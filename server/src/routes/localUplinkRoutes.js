@@ -113,10 +113,9 @@ function registerLocalUplinkRoutes(app) {
       const fallbackSid = String(prog?.sessionId || req.body?.sessionId || items[0]?.sessionId || `uplink_${Date.now()}`).trim();
 
       let ingested = 0;
-      for (const raw of items) {
-        if (!raw || !raw.name) continue;
-        const saved = store.saveVendor({ ...raw, ownerUserId: raw.ownerUserId || ownerId }, raw.sessionId || fallbackSid);
-        if (saved?.lead) ingested += 1;
+      if (items.length > 0) {
+        const bulk = store.saveVendorsBulk(items, fallbackSid, { ownerUserId: ownerId });
+        ingested = Number(bulk?.ingested) || 0;
       }
 
       if (prog && prog.sessionId) {

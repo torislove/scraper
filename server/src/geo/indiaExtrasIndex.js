@@ -11,6 +11,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
+const crypto = require('crypto');
 const { promisify } = require('util');
 const { foldGeoKey } = require('./geoCanonical');
 
@@ -24,6 +25,10 @@ let _alphaMeta = null;
 let _alphaMetaPending = null;
 const _shardCache = new Map();
 const _shardPending = new Map();
+const DISTRICT_CACHE_DIR = process.env.STORAGE_ROOT
+  ? path.resolve(process.env.STORAGE_ROOT, 'cache/india_districts')
+  : path.resolve(__dirname, '../../../cache/india_districts');
+const _districtCache = new Map();
 
 function loadPinIndex() {
   if (_pinIndex) return _pinIndex;
@@ -137,8 +142,8 @@ async function loadAlphaShard(letterKey) {
         list.push(obj);
       }
       const shard = { byKey, rows };
-      // Cap shard cache size cleanly (up to 10 active first letters keeps RSS well below 150MB)
-      if (_shardCache.size >= 10) {
+      // District results are cached separately; retain only a few name shards in RAM.
+      if (_shardCache.size >= 3) {
         const oldestKey = _shardCache.keys().next().value;
         _shardCache.delete(oldestKey);
       }
@@ -167,6 +172,28 @@ async function lookupIndiaAlphaExact(placeName, stateQualifier = '', limit = 10)
     : list;
   const pool = filtered.length > 0 ? filtered : list;
   return pool.slice(0, limit);
+}
+
+async function lookupIndiaAlphaMany(names, stateQualifier = '', limit = 10) {
+  const groups = new Map();
+  for (const name of names || []) {
+    const key = foldGeoKey(name);
+    if (!key || key.length < 2) continue;
+    const first = key[0];
+    if (!groups.has(first)) groups.set(first, []);
+    groups.get(first).push([name, key]);
+  }
+  const out = new Map();
+  const qNorm = foldGeoKey(stateQualifier);
+  for (const [first, requests] of groups) {
+    const shard = await loadAlphaShard(first);
+    for (const [name, key] of requests) {
+      const list = shard.byKey.get(key) || [];
+      const filtered = qNorm ? list.filter((row) => foldGeoKey(row.state).includes(qNorm) || foldGeoKey(row.district).includes(qNorm)) : list;
+      out.set(name, (filtered.length ? filtered : list).slice(0, limit));
+    }
+  }
+  return out;
 }
 
 async function lookupIndiaAlphaPrefix(prefix, limit = 8) {
@@ -224,6 +251,18 @@ function _inBounds(lat, lng, bounds) {
 async function getDistrictSettlementsFromIndiaExtras(districtName, stateName = '', bounds = null) {
   const targetDist = _normAdminName(districtName);
   const targetState = _normAdminName(stateName);
+  const boundsKey = bounds ? [bounds.minLat, bounds.maxLat, bounds.minLng, bounds.maxLng].map((n) => Number(n).toFixed(3)).join(':') : '';
+  const cacheKey = crypto.createHash('sha1').update(`${targetDist}|${targetState}|${boundsKey}`).digest('hex');
+  if (_districtCache.has(cacheKey)) return _districtCache.get(cacheKey);
+  const cacheFile = path.join(DISTRICT_CACHE_DIR, `${cacheKey}.json`);
+  try {
+    const cached = JSON.parse(await fs.promises.readFile(cacheFile, 'utf8'));
+    if (cached.version === 1 && cached.data && Array.isArray(cached.data.villages)) {
+      _districtCache.set(cacheKey, cached.data);
+      if (_districtCache.size > 8) _districtCache.delete(_districtCache.keys().next().value);
+      return cached.data;
+    }
+  } catch (_) { /* Build the district on the first lookup. */ }
   const mandals = [];
   const towns = [];
   const villages = [];
@@ -301,7 +340,16 @@ async function getDistrictSettlementsFromIndiaExtras(districtName, stateName = '
     }
   }
 
-  return { mandals, towns, villages };
+  const result = { mandals, towns, villages };
+  _districtCache.set(cacheKey, result);
+  if (_districtCache.size > 8) _districtCache.delete(_districtCache.keys().next().value);
+  try {
+    await fs.promises.mkdir(DISTRICT_CACHE_DIR, { recursive: true });
+    const tmp = `${cacheFile}.${process.pid}.tmp`;
+    await fs.promises.writeFile(tmp, JSON.stringify({ version: 1, data: result }));
+    await fs.promises.rename(tmp, cacheFile);
+  } catch (_) { /* Disk cache is optional. */ }
+  return result;
 }
 
 async function getIndiaSettlementsInBbox(bounds) {
@@ -353,6 +401,7 @@ module.exports = {
   lookupIndiaPin,
   lookupIndiaPinPrefix,
   lookupIndiaAlphaExact,
+  lookupIndiaAlphaMany,
   lookupIndiaAlphaPrefix,
   getDistrictSettlementsFromIndiaExtras,
   getIndiaSettlementsInBbox

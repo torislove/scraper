@@ -104,7 +104,7 @@ function sanitizeSocialUrl(rawUrl, platform = '') {
   if (platform === 'facebook' || /facebook\.com\//i.test(u)) {
     const m = u.match(/facebook\.com\/([^/?#]+)/i);
     const h = m ? m[1] : '';
-    if (!h || h.length < 3 || AGGREGATOR_SOCIAL_HANDLE_RE.test(h) || /^(?:2008|profile\.php|people|p|sharer(?:\.php)?|share(?:\.php)?|wordpresscom|tr|plugins|dialog|pages|settings|rsrc\.php|privacy|policies|directory|hashtag|business\.php|wedmegood)$/i.test(h)) return '';
+    if (!h || h.length < 3 || AGGREGATOR_SOCIAL_HANDLE_RE.test(h) || /^(?:2008|profile\.php|people|p|sharer(?:\.php)?|share(?:\.php)?|wordpresscom|tr|plugins|dialog|pages|settings|rsrc\.php|privacy|policies|directory|hashtag|marketplace|business\.php|wedmegood)$/i.test(h)) return '';
   }
   if (platform === 'instagram' || /instagram\.com\//i.test(u)) {
     const m = u.match(/instagram\.com\/([^/?#]+)/i);

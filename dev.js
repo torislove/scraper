@@ -2,7 +2,7 @@ const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { freePorts, isPortListening } = require('./scripts/free-port');
+const { freePort, freePorts, isPortListening } = require('./scripts/free-port');
 
 const root = __dirname;
 const children = [];
@@ -51,7 +51,7 @@ function startNode(name, cwd, args, autoRestart = true, portToEnsure = null, ext
   const launch = async () => {
     if (shuttingDown) return null;
     if (portToEnsure) {
-      try { await freePorts([portToEnsure]); } catch (_) {}
+      try { await freePort(portToEnsure); } catch (_) {}
     }
     if (shuttingDown) return null;
     const child = spawn(process.execPath, args, {
@@ -109,7 +109,7 @@ function startPythonTlsSidecar() {
       stdio: 'inherit',
       shell: false,
       windowsHide: true,
-      env: { ...process.env, TLS_BATCH_WORKERS: '12' }
+      env: { ...process.env, RUST_LOG: 'error,h2=off', TLS_BATCH_WORKERS: '2' }
     });
     sidecarChild = child;
     child.on('error', () => {
@@ -218,8 +218,9 @@ async function main() {
   const localTurboEnv = totalRamGb >= 7.5
     ? { LOCAL_TURBO_RAM: '1', LOCAL_TURBO_HEAP_MB: String(safeHeapMb) }
     : {};
-  console.log(`[dev.js] Starting Backend Engine on http://localhost:5002 (V8 Heap Cap: ${safeHeapMb}MB, OS RAM: ${totalRamGb.toFixed(1)}GB, Free: ${freeRamGb.toFixed(1)}GB, Local Turbo: ${localTurboEnv.LOCAL_TURBO_RAM === '1' ? `${(safeHeapMb / 1024).toFixed(0)}GB ULTRA` : 'STANDARD'}) ...`);
-  startNode('server', path.join(root, 'server'), ['--expose-gc', `--max-old-space-size=${safeHeapMb}`, 'index.js'], true, 5002, localTurboEnv);
+  const serverHeapMb = 192;
+  console.log(`[dev.js] Starting Backend Engine on http://localhost:5002 (V8 Heap Cap: ${serverHeapMb}MB) ...`);
+  startNode('server', path.join(root, 'server'), ['--expose-gc', `--max-old-space-size=${serverHeapMb}`, 'index.js'], true, 5002, { NO_AUTOSPAWN_SIDECAR: '1', MEMORY_LIMIT_MB: '300' });
 
   const localEngineEntry = path.join(root, 'local-engine', 'index.js');
   if (fs.existsSync(localEngineEntry) && !process.argv.includes('--no-local-engine')) {

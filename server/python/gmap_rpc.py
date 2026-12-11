@@ -6,6 +6,7 @@ Uses curl_cffi Chrome impersonation + ThreadPoolExecutor with zero Chromium brow
 
 import base64
 import json
+import os
 import re
 import threading
 import urllib.parse
@@ -16,10 +17,12 @@ try:
 except ImportError:
     curl_requests = None
 
-try:
-    import primp
-except ImportError:
-    primp = None
+primp = None
+if os.environ.get('TLS_PRIMP_FALLBACK', '0') == '1':
+    try:
+        import primp
+    except ImportError:
+        pass
 
 try:
     from bs4 import BeautifulSoup
@@ -102,13 +105,15 @@ def _http_get(url, timeout=6):
     is_jd = "justdial.com" in str(url).lower()
     for attempt in range(2 if is_jd else 1):
         imp = "chrome124" if attempt > 0 else "chrome"
+        curl_status = 0
         try:
             if curl_requests is not None:
                 sess = _get_session(imp)
                 r = sess.get(url, timeout=timeout)
+                curl_status = r.status_code
                 if r.status_code == 200 and not (is_jd and len(r.text or "") < 500):
                     return r.text
-            if primp is not None:
+            if primp is not None and not (is_jd and curl_status == 403):
                 p_client = _get_primp_client(imp, "windows")
                 r2 = p_client.get(url, timeout=timeout)
                 if r2.status_code == 200 and not (is_jd and len(r2.text or "") < 500):
@@ -574,7 +579,7 @@ def scrape_justdial_web_tls(category, city, max_pages=3, ncatid=None, zone=""):
         return out
 
     capped_pages = max(1, min(18, int(max_pages)))
-    with ThreadPoolExecutor(max_workers=min(4, capped_pages)) as pool:
+    with ThreadPoolExecutor(max_workers=min(2, capped_pages)) as pool:
         for batch in pool.map(fetch_page, range(1, capped_pages + 1)):
             if not batch:
                 continue

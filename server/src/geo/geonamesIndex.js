@@ -36,8 +36,10 @@ function loadCachedCountry(cc) {
   const fp = getCachePath(code);
   if (!fs.existsSync(fp)) return null;
   try {
+    if (fs.statSync(fp).size > 8 * 1024 * 1024) return null;
     const parsed = JSON.parse(fs.readFileSync(fp, 'utf8'));
     if (Array.isArray(parsed)) {
+      if (ramCache.size >= 2) ramCache.delete(ramCache.keys().next().value);
       ramCache.set(code, parsed);
       return parsed;
     }
@@ -135,15 +137,7 @@ async function buildCountryIndex(cc) {
 
 async function queryNearbyPlaces(countryCode, centerLat, centerLng, radiusKm = 18, { maxWaitMs = 4500 } = {}) {
   const code = String(countryCode || 'IN').toUpperCase();
-  let rows = loadCachedCountry(code);
-  if (!rows) {
-    // Wait up to maxWaitMs for first-time sync; if huge dump takes longer, continue syncing in background
-    const race = await Promise.race([
-      buildCountryIndex(code),
-      new Promise((resolve) => setTimeout(() => resolve(null), maxWaitMs))
-    ]);
-    rows = Array.isArray(race) ? race : [];
-  }
+  const rows = loadCachedCountry(code) || [];
 
   const degPad = (radiusKm + 6) / 111.0;
   const minLat = centerLat - degPad;

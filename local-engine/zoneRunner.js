@@ -57,7 +57,7 @@ class LocalZoneRunner extends EventEmitter {
       serverUrl: targetServerUrl,
       masterKey,
       bearerToken,
-      batchSize: 50,
+      batchSize: 100,
       onStats: (st) => this.emit('event', { type: 'uplink', sessionId, ...st })
     });
 
@@ -107,11 +107,17 @@ class LocalZoneRunner extends EventEmitter {
     let qPos = 0;
     const workersCount = Math.min(packets.length || 1, profile.zoneConcurrency);
 
+    // Per-zone watchdog: generous enough that slow-but-productive zones finish
+    // (they were previously truncated at 15s and counted complete, losing leads
+    // and forcing redundant re-scrapes). Still bounds hung zones so one dead
+    // engine can never stall the whole worker queue.
+    const zoneTimeoutMs = Math.max(30000, Number(process.env.LOCAL_ZONE_TIMEOUT_MS) || 180000);
+
     const runWorker = async () => {
       while (!signal.aborted && qPos < packets.length) {
         const idx = qPos++;
         const pkt = packets[idx];
-        const zSignal = AbortSignal.any([signal, AbortSignal.timeout(15000)]);
+        const zSignal = AbortSignal.any([signal, AbortSignal.timeout(zoneTimeoutMs)]);
         try {
           const zObj = { name: pkt.zoneName, lat: pkt.lat, lng: pkt.lng, radiusKm: pkt.radiusKm };
           const tasks = [

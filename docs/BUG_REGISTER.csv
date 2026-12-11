@@ -66,3 +66,5 @@ PERF-01,P1,Bundle,Confirmed,client/dist,-,index 543kB plus CommandCenter 354kB p
 PERF-02,P1,Fonts,Confirmed,client/src/index.css,2,Three families and 18 weights loaded render-blocking from Google,Two families and six weights with preconnect,6
 PERF-03,P1,CSS size,Confirmed,client/src/v2,-,26321 CSS lines across four override layers,Target under 8000 lines after consolidation,6
 DATA-01,P2,Docs,Confirmed,shared/search/suggestionBuilder.js,3,Comments claim 11 countries while policy is 5,Rewrite comments and remove test_all_11_countries.js,6
+LOCAL-01,P1,Zone truncation,Fixed,local-engine/zoneRunner.js,114,15s hard zone timeout truncated large zones losing unscraped businesses,Per-zone watchdog default 180s (LOCAL_ZONE_TIMEOUT_MS min 30s) via AbortSignal.any,7
+LOCAL-02,P1,Dedup wipe,Fixed,local-engine/leadUplink.js,32-94,seenKeys.clear() wiped the entire dedup cache mid-run re-sending duplicates,LRU-style eviction at 100000 keys deletes oldest half,7

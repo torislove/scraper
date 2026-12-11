@@ -188,7 +188,7 @@ const COUNTRY_ADMIN_LABELS = {
 const MASTER_ADMIN_PACK = {
   IN: {
     states: [
-      { name: 'Andhra Pradesh', aliases: ['ap', 'andhra'], capitalDistrict: 'NTR District', districts: ['Guntur District', 'NTR District', 'Krishna District', 'Visakhapatnam District', 'Tirupati District', 'Chittoor District', 'East Godavari District', 'West Godavari District', 'Prakasam District', 'Nellore District', 'Kurnool District', 'Anantapur District', 'Kadapa District', 'Palnadu District', 'Bapatla District', 'Srikakulam District', 'Vizianagaram District', 'Eluru District', 'Kakinada District'] },
+      { name: 'Andhra Pradesh', aliases: ['ap', 'andhra'], capitalDistrict: 'NTR District', districts: ['Alluri Sitharama Raju District', 'Anakapalli District', 'Anantapur District', 'Annamayya District', 'Bapatla District', 'Chittoor District', 'Dr B R Ambedkar Konaseema District', 'East Godavari District', 'Eluru District', 'Guntur District', 'Kakinada District', 'Krishna District', 'Kurnool District', 'Nandyal District', 'NTR District', 'Palnadu District', 'Parvathipuram Manyam District', 'Prakasam District', 'SPSR Nellore District', 'Sri Sathya Sai District', 'Srikakulam District', 'Tirupati District', 'Visakhapatnam District', 'Vizianagaram District', 'West Godavari District', 'YSR Kadapa District'] },
       { name: 'Telangana', aliases: ['ts', 'tg'], capitalDistrict: 'Hyderabad District', districts: ['Hyderabad District', 'Rangareddy District', 'Medchal-Malkajgiri District', 'Sangareddy District', 'Warangal District', 'Hanamkonda District', 'Nizamabad District', 'Karimnagar District', 'Khammam District', 'Nalgonda District', 'Mahabubnagar District', 'Suryapet District', 'Siddipet District'] },
       { name: 'Maharashtra', aliases: ['mh'], capitalDistrict: 'Mumbai Suburban District', districts: ['Mumbai Suburban District', 'Mumbai City District', 'Pune District', 'Thane District', 'Nagpur District', 'Nashik District', 'Chhatrapati Sambhajinagar District', 'Kolhapur District', 'Solapur District', 'Raigad District'] },
       { name: 'Karnataka', aliases: ['ka'], capitalDistrict: 'Bengaluru Urban District', districts: ['Bengaluru Urban District', 'Bengaluru Rural District', 'Mysuru District', 'Dakshina Kannada District', 'Hubballi-Dharwad District', 'Belagavi District', 'Kalaburagi District', 'Udupi District'] },
@@ -201,16 +201,33 @@ const MASTER_ADMIN_PACK = {
       { name: 'Kerala', aliases: ['kl'], capitalDistrict: 'Ernakulam District', districts: ['Ernakulam District', 'Thiruvananthapuram District', 'Kozhikode District', 'Thrissur District', 'Kottayam District'] }
     ],
     districts: {
+      'alluri sitharama raju district': { state: 'Andhra Pradesh', hq: 'Paderu', aliases: ['alluri district', 'asr district'] },
+      'anakapalli district': { state: 'Andhra Pradesh', hq: 'Anakapalli' },
+      'anantapur district': { state: 'Andhra Pradesh', hq: 'Anantapur', aliases: ['ananthapuramu', 'ananthapur', 'ananthapuram', 'ananthapur district'] },
+      'annamayya district': { state: 'Andhra Pradesh', hq: 'Rayachoti', aliases: ['annamayya'] },
+      'chittoor district': { state: 'Andhra Pradesh', hq: 'Chittoor' },
+      'dr b r ambedkar konaseema district': { state: 'Andhra Pradesh', hq: 'Amalapuram', aliases: ['konaseema district', 'dr br ambedkar konaseema'] },
+      'east godavari district': { state: 'Andhra Pradesh', hq: 'Rajamahendravaram', aliases: ['rajamahendravaram district'] },
       'guntur district': {
         state: 'Andhra Pradesh', hq: 'Guntur', center: { lat: 16.3067, lng: 80.4365 },
         towns: ['Tenali', 'Mangalagiri', 'Ponnur', 'Tadepalle'],
         mandals: ['Guntur East', 'Guntur West', 'Prathipadu', 'Phirangipuram', 'Tadikonda', 'Medikonduru', 'Pedakakani', 'Chebrolu', 'Vatticherukuru', 'Duggirala', 'Kollipara', 'Tsundur', 'Thullur', 'Kakumanu', 'Pedanandipadu']
       },
+      'kurnool district': { state: 'Andhra Pradesh', hq: 'Kurnool' },
+      'nandyal district': { state: 'Andhra Pradesh', hq: 'Nandyal' },
       'palnadu district': {
         state: 'Andhra Pradesh', hq: 'Narasaraopet', center: { lat: 16.2360, lng: 80.0490 },
         towns: ['Narasaraopet', 'Chilakaluripet', 'Sattenapalle', 'Piduguralla', 'Macherla', 'Vinukonda', 'Dachepalli', 'Gurazala'],
         mandals: ['Chilakaluripet', 'Edlapadu', 'Nadendla', 'Narasaraopet', 'Rompicherla', 'Nekarikallu', 'Sattenapalle', 'Rajupalem', 'Muppalla', 'Amaravathi', 'Krosuru', 'Pedakurapadu', 'Atchampet', 'Bellamkonda', 'Piduguralla', 'Gurazala', 'Dachepalli', 'Macherla', 'Rentachintala', 'Durgi', 'Karempudi', 'Vinukonda', 'Nuzendla', 'Savalyapuram', 'Ipuru', 'Bollapalle', 'Veldurthi']
       },
+      'parvathipuram manyam district': { state: 'Andhra Pradesh', hq: 'Parvathipuram', aliases: ['parvathipuram district', 'manyam district'] },
+      'prakasam district': { state: 'Andhra Pradesh', hq: 'Ongole' },
+      'spsr nellore district': { state: 'Andhra Pradesh', hq: 'Nellore', aliases: ['nellore district', 'sri potti sriramulu nellore district'] },
+      'sri sathya sai district': { state: 'Andhra Pradesh', hq: 'Puttaparthi', aliases: ['sri sathya sai', 'sri satya sai', 'sri satya sai district', 'sathya sai district'] },
+      'srikakulam district': { state: 'Andhra Pradesh', hq: 'Srikakulam' },
+      'vizianagaram district': { state: 'Andhra Pradesh', hq: 'Vizianagaram' },
+      'west godavari district': { state: 'Andhra Pradesh', hq: 'Bhimavaram' },
+      'ysr kadapa district': { state: 'Andhra Pradesh', hq: 'Kadapa', aliases: ['kadapa district', 'cuddapah district', 'ysr district'] },
       'bapatla district': {
         state: 'Andhra Pradesh', hq: 'Bapatla', center: { lat: 15.9044, lng: 80.4675 },
         towns: ['Bapatla', 'Chirala', 'Repalle', 'Addanki', 'Parchur', 'Martur', 'Inkollu'],
@@ -232,7 +249,7 @@ const MASTER_ADMIN_PACK = {
         mandals: ['Eluru', 'Denduluru', 'Pedapadu', 'Jangareddygudem', 'Nuzvid', 'Agiripalli', 'Kaikaluru']
       },
       'ntr district': {
-        state: 'Andhra Pradesh', hq: 'Vijayawada', center: { lat: 16.5062, lng: 80.6480 },
+        state: 'Andhra Pradesh', hq: 'Vijayawada', aliases: ['vijayawada district'], center: { lat: 16.5062, lng: 80.6480 },
         towns: ['Ibrahimpatnam', 'Jaggaiahpeta', 'Nandigama', 'Tiruvuru', 'Kondapalli'],
         mandals: ['Vijayawada Central', 'Vijayawada East', 'Vijayawada West', 'Vijayawada North', 'Mylavaram', 'G. Konduru', 'Kanchikacherla', 'Veerullapadu', 'Chandarlapadu', 'Penuganchiprolu', 'Vatsavai', 'A. Konduru', 'Gampalagudem', 'Reddigudem', 'Vissannapeta']
       },
@@ -252,7 +269,7 @@ const MASTER_ADMIN_PACK = {
         mandals: ['Serilingampally', 'Rajendranagar', 'Gandipet', 'Shamshabad', 'Maheshwaram', 'Kandukur', 'Hayathnagar', 'Abdullapurmet', 'Saroornagar', 'Balapur', 'Moinabad', 'Shankarpally', 'Chevella', 'Shabad', 'Farooqnagar']
       },
       'visakhapatnam district': {
-        state: 'Andhra Pradesh', hq: 'Visakhapatnam', center: { lat: 17.6868, lng: 83.2185 },
+        state: 'Andhra Pradesh', hq: 'Visakhapatnam', aliases: ['vizag district'], center: { lat: 17.6868, lng: 83.2185 },
         towns: ['Bheemunipatnam', 'Gajuwaka', 'Pendurthi', 'Anakapalle'],
         mandals: ['Visakhapatnam Urban', 'Visakhapatnam Rural', 'Bheemunipatnam', 'Gajuwaka', 'Pendurthi', 'Anandapuram', 'Padmanabham', 'Pedagantyada', 'Seethammadhara', 'Gopalapatnam', 'Maharanipeta']
       },

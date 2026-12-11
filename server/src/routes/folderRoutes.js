@@ -60,7 +60,10 @@ function registerFolderRoutes(app, orchestrator) {
     if (!detail) return res.status(404).json({ ok: false, error: 'Folder not found' });
     if (!canAccess(req, detail.folder)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
 
-    const csv = store.buildCsvForLeads(detail.leads);
+    const csv = store.buildCsvForLeads(detail.leads, {
+      targetDistrict: detail.folder.isMaster && detail.folder.scope === 'district' ? detail.folder.city : '',
+      targetState: detail.folder.zonesSnapshot?.find((z) => z.stateName)?.stateName || ''
+    });
     const parts = [detail.folder.query, detail.folder.city, subcat, subloc, segment].filter(Boolean);
     const slug = safeContentDispositionFilename(parts.map((p) => folderStore.slugKey(p)).filter(Boolean).join('_') || 'leads', 'leads');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');

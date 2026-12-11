@@ -7,7 +7,9 @@ Exposes high-speed HTTP API on http://127.0.0.1:5003 for Node.js backend.
 
 import sys
 import os
-os.environ.setdefault('RUST_LOG', 'off')
+# The launcher passes error,h2=off; primp also logs the driver under hyper.
+# Disable native diagnostics inside the sidecar before importing Rust modules.
+os.environ['RUST_LOG'] = 'off'
 import json
 import re
 import base64
@@ -21,10 +23,12 @@ from socketserver import ThreadingMixIn
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-try:
-    import primp
-except ImportError:
-    primp = None
+primp = None
+if os.environ.get('TLS_PRIMP_FALLBACK', '0') == '1':
+    try:
+        import primp
+    except ImportError:
+        pass
 
 try:
     from curl_cffi import requests as curl_requests
@@ -49,7 +53,7 @@ from distiller import query_journal_duckdb, score_relevance_remote
 class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
-    request_queue_size = 128
+    request_queue_size = 16
 
     def handle_error(self, request, client_address):
         exc_type, exc_val, exc_tb = sys.exc_info()
@@ -61,6 +65,7 @@ class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
 
 
 _HTTP_LOCAL = threading.local()
+_POST_SLOTS = threading.BoundedSemaphore(3)
 
 
 _AGGREGATOR_HOSTS_RE = re.compile(
@@ -139,6 +144,21 @@ def _get_primp_client(impersonate="chrome", impersonate_os="windows"):
         client = primp.Client(impersonate=impersonate, impersonate_os=impersonate_os)
         cache[key] = client
     return client
+
+
+def _close_thread_clients():
+    for name in ("curl_sessions", "primp_clients"):
+        clients = getattr(_HTTP_LOCAL, name, None)
+        if not clients:
+            continue
+        for client in clients.values():
+            close = getattr(client, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:
+                    pass
+        clients.clear()
 
 
 def _tls_fetch_text(url, impersonate="chrome", impersonate_os="windows", timeout=5):
@@ -505,6 +525,13 @@ def enrich_lead_dossier(name, locality, city, country="IN", website=""):
 class TLSEngineHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def handle_one_request(self):
+        try:
+            super().handle_one_request()
+        finally:
+            if getattr(self, "command", None) == "POST":
+                _close_thread_clients()
+
     def setup(self):
         super().setup()
         try:
@@ -558,6 +585,15 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "Not Found"})
 
     def do_POST(self):
+        if not _POST_SLOTS.acquire(timeout=0.5):
+            self._send_json(503, {"error": "Sidecar busy; retry shortly"})
+            return
+        try:
+            self._do_POST_inner()
+        finally:
+            _POST_SLOTS.release()
+
+    def _do_POST_inner(self):
         content_len = int(self.headers.get('Content-Length', 0))
         body = self.rfile.read(content_len).decode('utf-8') if content_len > 0 else '{}'
         try:
@@ -593,11 +629,15 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
                             resp = sess.get(url, timeout=timeout)
                         except Exception:
                             resp = None
-                    if (resp is None or resp.status_code >= 400 or (resp.status_code == 202 and len(resp.text or "") < 20000) or (is_justdial_target and len(resp.text or "") < 500)) and primp:
-                        alt = _get_primp_client(imp, impersonate_os)
-                        alt_resp = alt.get(url, timeout=timeout)
-                        if resp is None or (alt_resp.status_code == 200 and len(alt_resp.text or "") > len(resp.text or "")):
-                            resp = alt_resp
+                    retry_with_primp = resp is None or resp.status_code >= 400 or (resp.status_code == 202 and len(resp.text or "") < 20000) or (is_justdial_target and len(resp.text or "") < 500)
+                    if retry_with_primp and primp and not (is_justdial_target and resp is not None and resp.status_code == 403):
+                        try:
+                            alt = _get_primp_client(imp, impersonate_os)
+                            alt_resp = alt.get(url, timeout=timeout)
+                            if resp is None or (alt_resp.status_code == 200 and len(alt_resp.text or "") > len(resp.text or "")):
+                                resp = alt_resp
+                        except Exception:
+                            pass
                     if resp is not None and (not is_justdial_target or len(resp.text or "") >= 500):
                         break
                 if resp is None:
@@ -700,7 +740,7 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
             try:
                 all_leads = []
                 seen = set()
-                max_bw = max(4, min(16, int(os.environ.get('TLS_BATCH_WORKERS', '4') or 4)))
+                max_bw = max(1, min(3, int(os.environ.get('TLS_BATCH_WORKERS', '2') or 2)))
                 workers = min(max_bw, len(queries))
                 with ThreadPoolExecutor(max_workers=workers) as pool:
                     for batch in pool.map(_run_gmap_item, list(enumerate(queries))):
@@ -827,7 +867,7 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
             try:
                 merged = []
                 seen = set()
-                max_bw = max(4, min(16, int(os.environ.get('TLS_BATCH_WORKERS', '4') or 4)))
+                max_bw = max(1, min(3, int(os.environ.get('TLS_BATCH_WORKERS', '2') or 2)))
                 with ThreadPoolExecutor(max_workers=min(max_bw, len(jobs))) as pool:
                     for rows in pool.map(_run_dir_job, jobs[:10]):
                         for r in rows or []:

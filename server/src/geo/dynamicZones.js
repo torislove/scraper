@@ -14,7 +14,6 @@ const path = require('path');
 const { resolveCityBoundary, classifyCityTierLabel } = require('./osmPolygon');
 const { queryNearbyPlaces, findPlaceByName } = require('./geonamesIndex');
 const { findPlaceCoords5, getPlacesInBbox5 } = require('./places5Index');
-const { fetchQleverOsmZones, fetchOverpassWards, fetchWikipediaPlaces } = require('./externalHarvesters');
 const { buildCityZonePlan } = require('./coveragePlanner');
 const { COUNTRY_CENTROIDS } = require('./worldCountries');
 const zoneTopologyStore = require('./zoneTopologyStore');
@@ -22,18 +21,32 @@ const zoneTopologyStore = require('./zoneTopologyStore');
 const DB_DIR = process.env.STORAGE_ROOT
   ? require('path').resolve(process.env.STORAGE_ROOT, 'db')
   : path.resolve(__dirname, '../../db');
-const CACHE_FILE = path.join(DB_DIR, 'geo_cache.json');
-const GEO_CACHE_VERSION = 7;
+const CACHE_FILE = process.env.STORAGE_ROOT
+  ? path.resolve(process.env.STORAGE_ROOT, 'cache/geo_zones.json')
+  : path.resolve(__dirname, '../../../cache/geo_zones.json');
+const GEO_CACHE_VERSION = 8;
+const MAX_CACHE_ENTRIES = 32;
 
 const memoryCache = new Map();
 const inFlight = new Map();
 
 function loadDiskCache() {
-  // Zone disk caching disabled: always compute or use verified live topology without stale geo_cache.json
+  try {
+    const data = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
+    if (data.version !== GEO_CACHE_VERSION || !Array.isArray(data.items)) return;
+    for (const [key, entry] of data.items.slice(-MAX_CACHE_ENTRIES)) {
+      if (entry && Array.isArray(entry.allZones) && Array.isArray(entry.smartZones)) memoryCache.set(key, entry);
+    }
+  } catch (_) { /* Resolve normally on first run or damaged cache. */ }
 }
 
 function saveDiskCache() {
-  // No-op: never persist stale geo_cache.json
+  try {
+    fs.mkdirSync(path.dirname(CACHE_FILE), { recursive: true });
+    const tmp = `${CACHE_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ version: GEO_CACHE_VERSION, items: [...memoryCache].slice(-MAX_CACHE_ENTRIES) }));
+    fs.renameSync(tmp, CACHE_FILE);
+  } catch (_) { /* A cache failure must not stop a sweep. */ }
 }
 
 loadDiskCache();
@@ -129,9 +142,16 @@ async function resolveDynamicCity(
   }
 
   const key = cacheKey(cleanCity, cc);
-  const putMemory = () => {
-    // Zone caching disabled: resolve via live topology store or fresh computation
+  const putMemory = (entry) => {
+    memoryCache.delete(key);
+    memoryCache.set(key, entry);
+    if (memoryCache.size > MAX_CACHE_ENTRIES) memoryCache.delete(memoryCache.keys().next().value);
   };
+
+  const cached = memoryCache.get(key);
+  if (cached && (!validPin || Math.hypot((cached.center.lat - validPin.lat) * 111, (cached.center.lng - validPin.lng) * 111) < 50)) {
+    return formatModeResult(mergeCuratedIntoEntry(cached, curatedCity), zoneMode, true);
+  }
 
   const baseCityName = cleanCity.includes(',') ? cleanCity.split(',')[0].trim() : cleanCity;
   // Persistent SQLite / bundled Gzip Atlas check (<3ms across localhost & Railway deploys)
@@ -150,6 +170,7 @@ async function resolveDynamicCity(
     if (!isSparseStored && (!validPin || storedDistKm <= 50)) {
       const entry = mergeCuratedIntoEntry(storedEntry, curatedCity);
       putMemory(entry);
+      saveDiskCache();
       return formatModeResult(entry, zoneMode, true);
     }
   }
@@ -220,25 +241,8 @@ async function resolveDynamicCity(
 
     const radiusKm = Math.max(8, Math.min(24, Math.max(bounds.heightKm || 14, bounds.widthKm || 14) * 0.6));
 
-    // Primary OSM QLever (9.5s generous budget — zero rate limits) + Offline GeoNames
-    const [qleverRes, gnRes] = await Promise.allSettled([
-      fetchQleverOsmZones(bounds, cleanCity, 9500),
-      queryNearbyPlaces(cc, center.lat, center.lng, radiusKm, { maxWaitMs: 3200 })
-    ]);
-
-    let qlever = qleverRes.status === 'fulfilled' ? qleverRes.value : [];
-    const gn = gnRes.status === 'fulfilled' ? gnRes.value : { wards: [], otherTowns: [] };
-
-    // Hit secondary Overpass/Wikipedia fallbacks whenever QLever is sparse or disabled
-    let fallbackPlaces = [];
-    if (qlever.length < 40) {
-      const [ovRes, wpRes] = await Promise.allSettled([
-        fetchOverpassWards({ bounds }, cleanCity, 4000),
-        fetchWikipediaPlaces(center.lat, center.lng, radiusKm, cleanCity, 2800)
-      ]);
-      if (ovRes.status === 'fulfilled') fallbackPlaces.push(...ovRes.value);
-      if (wpRes.status === 'fulfilled') fallbackPlaces.push(...wpRes.value);
-    }
+    const gn = await queryNearbyPlaces(cc, center.lat, center.lng, radiusKm, { maxWaitMs: 900 })
+      .catch(() => ({ wards: [], otherTowns: [] }));
 
     // Always merge bundled offline 5-country + all-India settlements inside city bounds
     // so cloud/Docker deployments never miss neighbourhoods even if external OSM APIs fail.
@@ -256,7 +260,7 @@ async function resolveDynamicCity(
       ? curatedCity.zones.map((z) => ({ ...z, placeTag: 'suburb', source: 'curated', weight: 100 }))
       : [];
 
-    const candidates = [...curatedCandidates, ...qlever, ...gn.wards, ...fallbackPlaces, ...p5BboxCandidates, ...inBboxCandidates];
+    const candidates = [...curatedCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates];
     const { allZones, smartZones } = buildCityZonePlan({
       cityName: boundary?.displayName || curatedCity?.city || cleanCity,
       center,
@@ -286,7 +290,7 @@ async function resolveDynamicCity(
         hasPolygon: Boolean(geojson),
         areaKm2: Math.round(bounds.areaKm2 || 150),
         counts: {
-          qleverOsm: qlever.length,
+          qleverOsm: 0,
           geoNames: gn.wards.length,
           curated: curatedCandidates.length,
           allPlaces: allZones.length,
@@ -297,8 +301,7 @@ async function resolveDynamicCity(
 
     mergeCuratedIntoEntry(entry, curatedCity);
 
-    // Persist into SQLite topology store + bounded memory LRU when strong (>=2 zones with QLever or offline places)
-    if (entry.allZones.length >= 2 && (qlever.length > 0 || !boundary || entry.allZones.length >= 4)) {
+    if (entry.allZones.length >= 2) {
       putMemory(entry);
       saveDiskCache();
       try {
@@ -314,7 +317,7 @@ async function resolveDynamicCity(
           resolutionMeta: entry.resolutionMeta,
           zones: entry.allZones,
           smartZones: entry.smartZones,
-          source: qlever.length > 0 ? 'qlever_osm' : 'offline_places'
+          source: boundary ? 'nominatim_offline_places' : 'offline_places'
         });
       } catch (_) { }
     }
@@ -332,13 +335,14 @@ async function resolveDynamicCity(
 
 function getCachedCity(location, countryCode, zoneMode = 'all') {
   const cc = String(countryCode || 'IN').toUpperCase();
-  const entry = zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: location });
+  const entry = memoryCache.get(cacheKey(location, cc)) || zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: location });
   return entry ? formatModeResult(entry, zoneMode, false) : null;
 }
 
 function clearDynamicZoneCache() {
   memoryCache.clear();
   inFlight.clear();
+  try { fs.unlinkSync(CACHE_FILE); } catch (_) { }
   try { zoneTopologyStore.closeZoneTopologyStore(); } catch (_) { }
   for (const fname of ['geo_cache.json', 'master_geo_cache.json', 'zones_topology.sqlite']) {
     try {

@@ -105,6 +105,32 @@ function createAdminVaultSync({
     return true;
   }
 
+  // Bulk variant of enqueue(): queues many leads with a single outbox append
+  // instead of one fs.appendFileSync per lead (bulk local-uplink ingestion).
+  function enqueueMany(leads = []) {
+    if (!autoSync || !endpoint || !Array.isArray(leads) || leads.length === 0) return 0;
+    const rows = [];
+    for (const lead of leads) {
+      if (!lead?.id || (!lead.name && !lead.title)) continue;
+      const key = keyFor(lead);
+      const payload = { ...lead, sandboxOriginId: lead.sandboxOriginId || origin };
+      const item = { key, lead: payload, version: ++sequence };
+      pending.set(key, item);
+      delivered.delete(key);
+      rows.push({ op: 'put', key, lead: payload, version: item.version });
+    }
+    if (rows.length) {
+      try {
+        appendRecords(rows);
+      } catch (err) {
+        lastError = `Outbox write failed: ${err.message}`;
+        console.error('[AdminVaultSync] bulk outbox write failed', { origin, count: rows.length, error: err.message });
+      }
+    }
+    schedule();
+    return rows.length;
+  }
+
   function enqueueExisting(leads = []) {
     if (!endpoint || !Array.isArray(leads)) return 0;
     const additions = [];
@@ -200,7 +226,7 @@ function createAdminVaultSync({
     schedule(0);
   }
 
-  return { enqueue, enqueueExisting, flush, status, close };
+  return { enqueue, enqueueMany, enqueueExisting, flush, status, close };
 }
 
 async function pushBatchesDirect({

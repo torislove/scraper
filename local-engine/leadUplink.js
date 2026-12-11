@@ -3,8 +3,9 @@
 /**
  * local-engine/leadUplink.js
  * Cache-free streaming uploader: forwards ONLY normalized, deduplicated leads
- * and folder metadata in compact batches (<= 50 leads) directly to the live server,
- * clearing uploaded batches from RAM immediately on HTTP 200 ACK.
+ * and folder metadata in compact batches (<= 100 leads, the server uplink cap)
+ * directly to the live server, clearing uploaded batches from RAM immediately
+ * on HTTP 200 ACK.
  */
 
 function createLeadUplink({
@@ -12,7 +13,7 @@ function createLeadUplink({
   masterKey = '',
   bearerToken = '',
   fetchImpl = global.fetch,
-  batchSize = 50,
+  batchSize = 100,
   onStats = null
 } = {}) {
   const cleanUrl = String(serverUrl || process.env.LIVE_SERVER_URL || process.env.ADMIN_VAULT_SYNC_URL || '')
@@ -24,6 +25,19 @@ function createLeadUplink({
 
   const queue = [];
   const seenKeys = new Set();
+  // Bounded dedup memory: when the cap is hit, evict the OLDEST half instead of
+  // wiping everything. A full clear() previously re-admitted thousands of
+  // duplicates already uploaded this session (dedup wipe bug). Sets iterate in
+  // insertion order, so deleting the first N entries evicts the oldest keys.
+  const SEEN_KEYS_MAX = 100000;
+  function evictOldestSeenKeys() {
+    const drop = Math.ceil(seenKeys.size / 2);
+    let i = 0;
+    for (const k of seenKeys) {
+      seenKeys.delete(k);
+      if (++i >= drop) break;
+    }
+  }
   const stats = {
     enabled,
     serverUrl: cleanUrl,
@@ -77,7 +91,7 @@ function createLeadUplink({
     if (!lead || !lead.name) return false;
     const k = leadKey(lead);
     if (seenKeys.has(k)) return false;
-    if (seenKeys.size > 40000) seenKeys.clear();
+    if (seenKeys.size > SEEN_KEYS_MAX) evictOldestSeenKeys();
     seenKeys.add(k);
     if (!enabled) return false;
     queue.push(lead);
@@ -97,7 +111,7 @@ function createLeadUplink({
       method: 'POST',
       headers: buildHeaders(),
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(12000)
+      signal: AbortSignal.timeout(20000)
     });
     if (!res.ok) {
       const txt = await res.text().catch(() => '');

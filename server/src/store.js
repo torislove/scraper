@@ -8,7 +8,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { isUnsafeLeadOrUrl, isValidBusinessEmail, isSharedDirectoryHost, getRegistrableDomain, sanitizeSocialUrl } = require('./taxonomy/safetyFilter');
+const { isUnsafeLeadOrUrl, isValidBusinessEmail, isSharedDirectoryHost, getRegistrableDomain, sanitizeSocialUrl, namesMatchLoosely } = require('./taxonomy/safetyFilter');
 const { haversineKm } = require('./geo/osmPolygon');
 const { isDummyPhoneDigits, isTollFreeNumber, isVirtualProxyInPhone, isCoordinateLikePhone, parsePhoneDetails, BLACKLISTED_PHONES } = require('./engines/phoneUtils');
 const { trustRank, tokenSetRatio, extractBrandCore, computeQualityScore, computeRelevanceScore, dedupeByCompanyDomain, applyUniversalFilters } = require('./services/goldenMerger');
@@ -784,7 +784,11 @@ function sanitizeStoredLead(lead) {
   }
   for (const sk of ['instagram', 'facebook', 'linkedin', 'youtube', 'twitter']) {
     if (lead[sk]) {
-      const cleaned = sanitizeSocialUrl(lead[sk], sk);
+      let cleaned = sanitizeSocialUrl(lead[sk], sk);
+      if (sk === 'linkedin' && cleaned) {
+        const handle = cleaned.match(/linkedin\.com\/(?:company|in)\/([^/?#]+)/i)?.[1]?.replace(/[-_]/g, ' ') || '';
+        if (handle && !namesMatchLoosely(handle, lead.name) && !namesMatchLoosely(handle, lead.city)) cleaned = '';
+      }
       if (cleaned !== lead[sk]) { lead[sk] = cleaned; dirty = true; }
     }
   }
@@ -1116,6 +1120,107 @@ function saveVendor(arg1, arg2, arg3, arg4) {
   };
 }
 
+// Bulk ingestion path (local-engine uplink): identical per-lead semantics to
+// saveVendor (safety gate -> sanitize -> relevance -> dedup -> merge/new) but
+// batches the side-effects — one vault-sync outbox append, one change
+// notification, and buffered journal writes — instead of per-lead I/O.
+function saveVendorsBulk(rawLeads = [], defaultSessionId = '', options = {}) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const list = Array.isArray(rawLeads) ? rawLeads : [];
+  const result = { ingested: 0, created: 0, merged: 0, skipped: 0 };
+  if (list.length === 0) return result;
+
+  const specCache = new Map(); // query+country -> classifyQuery spec (batched)
+  const newLeads = [];
+  const mergedLeads = [];
+  const changedSessionIds = new Set();
+
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object' || (!raw.name && !raw.title) || isUnsafeLeadOrUrl(raw)) {
+      result.skipped += 1;
+      continue;
+    }
+    const lead = raw;
+    const sessionId = String(lead.sessionId || defaultSessionId || '').trim() || undefined;
+    if (!lead.ownerUserId && opts.ownerUserId) lead.ownerUserId = opts.ownerUserId;
+    sanitizeStoredLead(lead);
+
+    if (lead.query || lead.searchCategory) {
+      let scoreCtx = {};
+      try {
+        const qKey = `${lead.query || lead.searchCategory}\u0000${lead.country || 'IN'}`;
+        let spec = specCache.get(qKey);
+        if (spec === undefined) {
+          const { classifyQuery } = require('./taxonomy/classifier');
+          spec = classifyQuery(lead.query || lead.searchCategory, lead.country || 'IN') || null;
+          specCache.set(qKey, spec);
+        }
+        if (spec) scoreCtx = { strictFilterRe: spec.strictFilterRe, rejectRe: spec.rejectRe, rejectCategoryRe: spec.rejectCategoryRe };
+      } catch (_) { }
+      const relScore = computeRelevanceScore(lead, scoreCtx);
+      lead.relevanceScore = relScore;
+      // Persist everything that passed the domain purity gate; ranking happens at
+      // read/stream time. Only clearly off-domain records (score < 20) are muted.
+      lead.suppressed = relScore < 20;
+    }
+
+    if (sessionId) lead.sessionId = sessionId;
+    if (!lead.id) lead.id = `vnd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+
+    const existing = getLeadRaw(lead.id, { promote: true }) || findExistingLead(lead);
+    if (existing) {
+      const enriched = mergeIntoExisting(existing, lead);
+      let isNewForSession = false;
+      if (sessionId) {
+        if (!sessionLeadsMap.has(sessionId)) sessionLeadsMap.set(sessionId, new Set());
+        const sessSet = sessionLeadsMap.get(sessionId);
+        if (!sessSet.has(existing.id)) {
+          sessSet.add(existing.id);
+          isNewForSession = true;
+        }
+        existing.sessionIds = Array.from(new Set([...(existing.sessionIds || []), sessionId]));
+      }
+      if (enriched || isNewForSession) {
+        persistVendorUpdate(existing, { skipVaultSync: true });
+        mergedLeads.push(existing);
+        result.merged += 1;
+      }
+      if (sessionId) changedSessionIds.add(sessionId);
+      for (const sid of existing.sessionIds || []) changedSessionIds.add(sid);
+      result.ingested += 1;
+      continue;
+    }
+
+    setHotLead(lead);
+    indexLeadKeys(lead);
+    if (lead.sessionId) {
+      if (!sessionLeadsMap.has(lead.sessionId)) sessionLeadsMap.set(lead.sessionId, new Set());
+      sessionLeadsMap.get(lead.sessionId).add(lead.id);
+      lead.sessionIds = [lead.sessionId];
+      recordSessionMeta(lead, lead.sessionId, lead);
+      changedSessionIds.add(lead.sessionId);
+    }
+    enqueueJournalWrite(lead);
+    newLeads.push(lead);
+    result.created += 1;
+    result.ingested += 1;
+  }
+
+  // Batched side-effects: single outbox append for all persisted leads
+  // (new + merged, mirroring saveVendor's unconditional enqueue semantics),
+  // one change notification, then one overflow-eviction pass if needed.
+  if (!opts.skipVaultSync && (newLeads.length > 0 || mergedLeads.length > 0)) {
+    adminVaultSync.enqueueMany(newLeads.length > 0 && mergedLeads.length > 0
+      ? [...newLeads, ...mergedLeads]
+      : (newLeads.length > 0 ? newLeads : mergedLeads));
+  }
+  if (changedSessionIds.size > 0) notifyChange(Array.from(changedSessionIds));
+  if (newLeads.length > 0 && leadsById.size > getMaxHotLeads()) {
+    evictOverflowLeads();
+  }
+  return result;
+}
+
 function resolveBatchMap(ids) {
   const coldIds = [];
   for (const id of ids) {
@@ -1188,7 +1293,31 @@ function getAllVendors(filters = {}) {
   return applyUniversalFilters(base, filters);
 }
 
-function buildCsvForLeads(leads = []) {
+function buildCsvForLeads(leads = [], { targetState = '', targetDistrict = '' } = {}) {
+  const stateKey = String(targetState).toLowerCase().replace(/[^a-z]/g, '');
+  const districtKey = String(targetDistrict).toLowerCase().replace(/[^a-z]/g, '');
+  const requiredPinPrefix = districtKey.includes('anantapur') ? '515' : (districtKey.includes('kadapa') || districtKey.includes('cuddapah') ? '516' : '');
+  const unique = new Map();
+  for (const source of leads) {
+    if (!source || typeof source !== 'object') continue;
+    if (stateKey && source.state && String(source.state).toLowerCase().replace(/[^a-z]/g, '') !== stateKey) continue;
+    const pin = String(source.postalCode || source.pincode || '').replace(/\D/g, '');
+    if (requiredPinPrefix && pin.length === 6 && !pin.startsWith(requiredPinPrefix)) continue;
+    const digits = String(source.mobilePhone || (source.isMobile ? source.phone : '') || '').replace(/\D/g, '');
+    const mobile = digits.length >= 10 ? digits.slice(-10) : '';
+    const name = String(source.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const city = String(source.city || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const key = mobile ? `m:${mobile}` : (name && city ? `n:${name}:${city}` : `id:${source.id || unique.size}`);
+    if (!unique.has(key)) { unique.set(key, { ...source }); continue; }
+    const target = unique.get(key);
+    for (const [field, value] of Object.entries(source)) {
+      if ((target[field] === '' || target[field] == null) && value != null && value !== '') target[field] = value;
+    }
+    for (const field of ['sources', 'emails']) {
+      const merged = [...new Set([...(Array.isArray(target[field]) ? target[field] : []), ...(Array.isArray(source[field]) ? source[field] : [])].filter(Boolean))];
+      if (merged.length) target[field] = merged;
+    }
+  }
   const headers = [
     'Business Name', 'Search Group', 'Business Subcategory', 'Business Category', 'Primary Mobile', 'Mobile Verified',
     'WhatsApp Link', 'Secondary / STD Phone', 'Email', 'All Emails', 'Website', 'Instagram', 'Facebook', 'LinkedIn', 'YouTube',
@@ -1196,7 +1325,7 @@ function buildCsvForLeads(leads = []) {
     'Scrape Source', 'Search Folder', 'CRM Stage', 'Source Platform', 'Platform Link'
   ];
   const rows = [headers.join(',')];
-  for (const l of leads) {
+  for (const l of unique.values()) {
     const escape = sanitizeCsvCell;
     const sourcesList = Array.isArray(l.sources) && l.sources.length ? l.sources : [l.source || 'polyglot'];
     const primaryMobile = l.mobilePhone || (l.isMobile ? l.phone : '');
@@ -1250,7 +1379,7 @@ function exportCsv(sessionId = null, filters = {}) {
   })();
   const effectiveFilters = { filterRelevance: true, ...filters };
   const filtered = Object.keys(effectiveFilters || {}).length ? applyUniversalFilters(base, effectiveFilters) : base;
-  return buildCsvForLeads(filtered);
+  return buildCsvForLeads(filtered, { targetState: filters.state || '', targetDistrict: filters.district || '' });
 }
 
 function deleteSession(sessionId) {
@@ -1490,6 +1619,7 @@ function closeStore() {
 
 module.exports = {
   saveVendor,
+  saveVendorsBulk,
   upsertVendor: saveVendor,
   persistVendorUpdate,
   compactJournal,

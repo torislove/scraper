@@ -2,11 +2,11 @@
 
 /**
  * server/src/master/masterOsmFetcher.js
- * Zero-cost Nominatim + QLever OSM helpers for Master District/State subdivision discovery.
+ * Nominatim boundaries and bounded offline atlas subdivisions for Master sweeps.
  */
 
-const { haversineKm } = require('../geo/osmPolygon');
-const { nominatimSearch, qleverQuery } = require('../geo/geoFetch');
+const { nominatimSearch } = require('../geo/geoFetch');
+const { getPlacesInBbox5 } = require('../geo/places5Index');
 
 async function fetchNominatimAdmin(query, cc, featuretype = '') {
   try {
@@ -53,80 +53,15 @@ async function fetchDistrictBoundary(distName, stateName, cc) {
   }
 }
 
-function parseQleverRows(data) {
-  const out = [];
-  const seen = new Set();
-  for (const row of data?.results?.bindings || []) {
-    const name = String(row.name?.value || '').trim();
-    const place = String(row.place?.value || '').toLowerCase();
-    const m = String(row.geom?.value || '').match(/POINT\(\s*([-\d.]+)\s+([-\d.]+)\s*\)/i);
-    if (!name || !m || name.length > 48) continue;
-    const key = name.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ name, lat: Number(m[2]), lng: Number(m[1]), placeTag: place });
-  }
-  return out;
-}
-
-async function fetchQleverSubdivisions(bbox, center, timeoutMs = 6000) {
+async function fetchAtlasSubdivisions(bbox, countryCode = 'IN') {
   if (!bbox) return { towns: [], mandals: [], villages: [] };
-  const { minLat: s, minLng: w, maxLat: n, maxLng: e } = bbox;
-  const prefix = `PREFIX osmkey: <https://www.openstreetmap.org/wiki/Key:>
-PREFIX geo: <http://www.opengis.net/ont/geosparql#>
-PREFIX geof: <http://www.opengis.net/def/function/geosparql/>`;
-  const filter = `  ?osm osmkey:name ?name .
-  ?osm geo:hasGeometry/geo:asWKT ?geom .
-  BIND(geof:latitude(?geom) AS ?lat)
-  BIND(geof:longitude(?geom) AS ?lon)
-  FILTER(?lat >= ${s} && ?lat <= ${n} && ?lon >= ${w} && ?lon <= ${e})`;
-
-  const townsSparql = `${prefix}
-SELECT DISTINCT ?name ?place ?geom WHERE {
-  ?osm osmkey:place ?place .
-  VALUES ?place { "city" "town" "municipality" }
-${filter}
-} LIMIT 250`;
-
-  const mandalsSparql = `${prefix}
-SELECT DISTINCT ?name ?place ?geom WHERE {
-  {
-    ?osm osmkey:place ?place .
-    VALUES ?place { "subdistrict" "county" "borough" "district" }
-  } UNION {
-    ?osm osmkey:boundary "administrative" .
-    ?osm osmkey:admin_level ?place .
-    VALUES ?place { "6" "7" "8" }
-  }
-${filter}
-} LIMIT 250`;
-
-  const villagesSparql = `${prefix}
-SELECT DISTINCT ?name ?place ?geom WHERE {
-  ?osm osmkey:place ?place .
-  VALUES ?place { "village" "hamlet" "suburb" "neighbourhood" "quarter" "locality" }
-${filter}
-} LIMIT 2500`;
-
-  const sortDist = (arr) => {
-    if (!center) return arr;
-    return arr.sort((a, b) => haversineKm(center.lat, center.lng, a.lat, a.lng) - haversineKm(center.lat, center.lng, b.lat, b.lng));
-  };
-
-  try {
-    const [tRes, mRes, vRes] = await Promise.all([
-      qleverQuery(townsSparql, { timeoutMs, tag: 'qlever-towns', quiet: true }).catch(() => null),
-      qleverQuery(mandalsSparql, { timeoutMs, tag: 'qlever-mandals', quiet: true }).catch(() => null),
-      qleverQuery(villagesSparql, { timeoutMs, tag: 'qlever-villages', quiet: true }).catch(() => null)
-    ]);
-    return {
-      towns: sortDist(parseQleverRows(tRes)),
-      mandals: sortDist(parseQleverRows(mRes)),
-      villages: sortDist(parseQleverRows(vRes))
-    };
-  } catch (_) {
-    return { towns: [], mandals: [], villages: [] };
-  }
+  const cc = String(countryCode || 'IN').toUpperCase();
+  const atlas = getPlacesInBbox5(bbox, cc).slice(0, 1200);
+  const places = atlas.filter((p) => p.name && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)));
+  const unique = new Map();
+  for (const p of places) unique.set(`${p.name.toLowerCase()}:${Number(p.lat).toFixed(3)}`, { name: p.name, lat: Number(p.lat), lng: Number(p.lng), placeTag: p.placeTag || 'village' });
+  const rows = [...unique.values()];
+  return { towns: rows.filter((p) => /city|town|municipality/i.test(p.placeTag)), mandals: [], villages: rows };
 }
 
 async function resolveCoordsForPlaces(names, contextLabel, cc) {
@@ -156,6 +91,6 @@ async function resolveCoordsForPlaces(names, contextLabel, cc) {
 module.exports = {
   fetchNominatimAdmin,
   fetchDistrictBoundary,
-  fetchQleverSubdivisions,
+  fetchAtlasSubdivisions,
   resolveCoordsForPlaces
 };

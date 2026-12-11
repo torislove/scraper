@@ -1080,6 +1080,8 @@ class PolyglotOrchestrator {
             }
 
             const zoneDurSec = Math.max(1, Math.round((Date.now() - zoneStart) / 1000));
+            const zoneMemory = process.memoryUsage();
+            console.info(`[zone-memory] ${zone.name} rss=${Math.round(zoneMemory.rss / 1048576)}MB heap=${Math.round(zoneMemory.heapUsed / 1048576)}MB`);
             etaTracker.finish(`zone_${zIdx}`, zoneDurSec);
             completedZoneSet.add(zIdx);
             completedZonesCount = completedZoneSet.size;

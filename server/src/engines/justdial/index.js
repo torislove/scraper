@@ -145,7 +145,7 @@ function httpsPost(url, postBody, signal = null) {
           'Content-Length': Buffer.byteLength(postBody),
           'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36'
         },
-        timeout: 6500
+        timeout: 2500
       }, (res) => {
         let d = '';
         res.on('data', chunk => { d += chunk; });
@@ -253,7 +253,7 @@ async function lookupSingleNcatId(cleanCat, cleanCity) {
   const targetUrl = `${SUGGEST_URL}?${params.toString()}`;
   let data = await httpsGet(targetUrl);
   if (!data || !Array.isArray(data.results)) {
-    const sidecarTxt = await tlsSidecarFetchText(targetUrl, 6);
+    const sidecarTxt = await tlsSidecarFetchText(targetUrl, 2);
     if (sidecarTxt) {
       try { data = JSON.parse(sidecarTxt); } catch (_) { data = null; }
     }
@@ -499,7 +499,7 @@ function buildJustdialSsrUrl({ category, city, zoneName = '', ncatid, page = 1 }
 }
 
 async function fetchJustdialDesktopSsrRows({ category, city, zoneName = '', ncatid, page = 1, maxPages = 1, ownerUserId = '', sessionSeenDocIds = null, signal = null }) {
-  if (!ncatid || !city) return [];
+  if (!city) return [];
   const startPg = Math.max(1, Number(page) || 1);
   const endPg = Math.min(18, startPg + Math.max(1, Number(maxPages) || 1) - 1);
   const collected = [];
@@ -521,23 +521,15 @@ async function fetchJustdialDesktopSsrRows({ category, city, zoneName = '', ncat
     lastPageSig = sig;
 
     let addedOnPage = 0;
-    let unseenInSession = 0;
     for (const r of rows) {
       const docid = String(r?.[0] || r?.[1] || '').trim();
       if (docid && localDocIds.has(docid)) continue;
       if (docid) localDocIds.add(docid);
-      if (sessionSeenDocIds && docid) {
-        if (!sessionSeenDocIds.has(docid)) {
-          sessionSeenDocIds.add(docid);
-          unseenInSession++;
-        }
-      } else {
-        unseenInSession++;
-      }
+      if (sessionSeenDocIds && docid) sessionSeenDocIds.add(docid);
       collected.push(r);
       addedOnPage++;
     }
-    if (addedOnPage === 0 || (pn > startPg && sessionSeenDocIds && unseenInSession === 0)) break;
+    if (addedOnPage === 0 && pn > startPg) continue;
     if (total > 0 && pn * 10 >= total) break;
   }
   return collected;
@@ -588,14 +580,16 @@ async function scrapeJustdialTurbo({ category, city, district = '', subcategorie
   if (ncatid && !isJdMobileBlocked()) {
     for (let pn = 1; pn <= 12; pn += 4) {
       if (signal?.aborted || isJdMobileBlocked()) break;
-      let newInBatch = 0;
+      let rowsInBatch = 0;
       await Promise.all([pn, pn + 1, pn + 2, pn + 3].map(async (pageNo) => {
         if (signal?.aborted || pageNo > 12 || isJdMobileBlocked()) return;
         const body = `action=result&ncatid=${ncatid}&ccode=in&searchcity=${encodeURIComponent(city)}${geoSuffix}&source=2&pn=${pageNo}`;
         const data = await httpsPost(RESULTS_URL, body, signal);
-        newInBatch += ingestRows(data?.getResultData?.results?.data || [], category);
+        const rows = data?.getResultData?.results?.data || [];
+        rowsInBatch += rows.length;
+        ingestRows(rows, category);
       }));
-      if (newInBatch === 0) break;
+      if (rowsInBatch === 0) break;
     }
   }
 
@@ -698,11 +692,11 @@ async function scrapeJustdialTurbo({ category, city, district = '', subcategorie
 
 async function scrapeJustdialSingleZone({ category, city = '', district = '', zoneName = '', zone = null, zoneIndex = 0, subcategories = [], onLead, signal, ownerUserId = '', sessionSeenDocIds = null }) {
   if (signal?.aborted) return [];
-  const zoneBudgetSig = signal ? AbortSignal.any([signal, AbortSignal.timeout(5500)]) : AbortSignal.timeout(5500);
+  const zoneBudgetSig = signal ? AbortSignal.any([signal, AbortSignal.timeout(8500)]) : AbortSignal.timeout(8500);
   const baseKeywords = expandJdKeywords(category, subcategories);
   const queries = Array.from(new Set([category, ...baseKeywords].map((s) => String(s || '').trim()).filter(Boolean))).slice(0, 6);
   const hubs = resolveParentHubs(city, district);
-  await prewarmNcatIds(queries.slice(0, 4), city);
+  // Resolve only the primary category here; other categories use the same short zone budget.
 
   const lat = Number(zone?.lat);
   const lng = Number(zone?.lng);
@@ -737,11 +731,13 @@ async function scrapeJustdialSingleZone({ category, city = '', district = '', zo
   const cityEnc = encodeURIComponent(city);
   const primaryFallbackNcat = (await lookupNcatId(category, city)) || (hubs[0] ? await lookupNcatId(category, hubs[0]) : null);
 
-  // Sweep EVERY zone across distinct ncatid subvectors via fast paginated SSR __NEXT_DATA__ (bounded by 5.5s soft deadline)
+  // Sweep each zone across distinct categories within a bounded request budget.
   const catTargets = [];
   for (const cat of queries) {
     if (zoneBudgetSig.aborted) break;
-    const resolvedNcat = (await lookupNcatId(cat, city)) || (hubs[0] ? await lookupNcatId(cat, hubs[0]) : null);
+    const resolvedNcat = cat === category
+      ? primaryFallbackNcat
+      : (NCAT_CACHE.get(`${city.toLowerCase()}::${cat.toLowerCase()}`) || null);
     const useNcat = resolvedNcat && !seenNcats.has(resolvedNcat)
       ? resolvedNcat
       : (catTargets.length === 0 && primaryFallbackNcat && !seenNcats.has(primaryFallbackNcat) ? primaryFallbackNcat : null);
@@ -766,9 +762,9 @@ async function scrapeJustdialSingleZone({ category, city = '', district = '', zo
         let totalCatRows = 0;
 
         // Primary paginated SSR __NEXT_DATA__ path active across every zone
-        if (useNcat) {
+        if ((i === 0 && bIdx === 0) || useNcat) {
           const isPrimaryQuery = i === 0 && bIdx === 0;
-          const ssrPages = zoneIndex < 15 ? (isPrimaryQuery ? 4 : 2) : (isPrimaryQuery ? 2 : 1);
+          const ssrPages = !useNcat ? 2 : (zoneIndex < 15 ? (isPrimaryQuery ? 4 : 2) : (isPrimaryQuery ? 2 : 1));
           const ssrRows = await fetchJustdialDesktopSsrRows({
             category: cat,
             city,
@@ -786,7 +782,7 @@ async function scrapeJustdialSingleZone({ category, city = '', district = '', zo
         }
 
         if (!isJdMobileBlocked() && !zoneBudgetSig.aborted) {
-          const maxPages = useNcat ? 2 : 1;
+          const maxPages = useNcat ? 4 : 2;
           let lastPageSig = '';
           for (let pn = 1; pn <= maxPages; pn++) {
             if (zoneBudgetSig.aborted || isJdMobileBlocked()) break;
@@ -816,7 +812,7 @@ async function scrapeJustdialSingleZone({ category, city = '', district = '', zo
                 if (emitRow(row, cat)) addedThisPage++;
               }
             }
-            if (rows.length === 0 || addedThisPage === 0) break;
+            if (rows.length === 0) break;
           }
         }
         if (totalCatRows === 0) EMPTY_JD_CACHE.set(emptyKey, Date.now() + EMPTY_JD_TTL_MS);
