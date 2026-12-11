@@ -7,6 +7,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SearchWorkflowGuide from './SearchWorkflowGuide';
 import AuroraLandingHero from './AuroraLandingHero';
+import { useAutoCountryDetect, lockCountry } from '../utils/geoDetect';
 export const PENDING_LAUNCH_KEY = 'lp_pending_launch';
 
 export default function SinglePageLanding({
@@ -22,9 +23,21 @@ export default function SinglePageLanding({
   const [city, setCity] = useState('');
   const overviewRef = useRef(null);
 
+  // Instant location detection: silently preselect the visitor's market on
+  // first load (edge-header IP, 1h cache, user picks always win).
+  // City fill is race-safe: only populates when the field is still empty.
+  useAutoCountryDetect({
+    setCountry,
+    setCity: (next) => setCity((prev) => (prev ? prev : next)),
+    fillCity: true
+  });
+
   const pickSuggestion = useCallback((item) => {
     if (!item) return;
-    if (item.code) setCountry(item.code);
+    if (item.code) {
+      setCountry(item.code);
+      lockCountry(item.code);
+    }
     if (item.query) setQuery(item.query);
     if (item.city) setCity(item.city);
     window.setTimeout(() => {

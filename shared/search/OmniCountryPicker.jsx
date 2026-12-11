@@ -3,6 +3,7 @@ import { Globe, ChevronDown } from 'lucide-react';
 import { COUNTRIES as CORE_5_COUNTRIES, flagOf } from '../data/countries';
 import { API_URL } from '../utils/apiConfig';
 import { FlagSphere } from '../ui/FlagChip';
+import { lockCountry } from '../utils/geoDetect';
 
 export default function OmniCountryPicker({
   country = 'IN',
@@ -92,7 +93,7 @@ export default function OmniCountryPicker({
                   role="option"
                   aria-selected={selected}
                   className={`os-country__opt${selected ? ' is-active' : ''}`}
-                  onClick={() => { setCountry?.(c.code); setIsOpen(false); }}
+                  onClick={() => { setCountry?.(c.code); lockCountry(c.code); setIsOpen(false); }}
                 >
                   <span className="os-country__name">
                     <FlagSphere code={c.code} size={18} active={selected} />
