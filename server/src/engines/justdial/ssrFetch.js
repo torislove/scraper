@@ -10,7 +10,10 @@
 
 const http = require('http');
 const { localHttpAgent } = require('../../services/concurrency');
-const { JD_SIDECAR, tlsSidecarFetchText } = require('./mobileFetch');
+// Module-object reference (not destructured) so unit tests can stub the
+// transport/pacing primitives without monkey-patching internals.
+const mobileFetch = require('./mobileFetch');
+const { JD_SIDECAR, JD_BACKOFF_MS } = mobileFetch;
 
 // All-area upgrade: SSR sweep cap raised 18 -> 30 pages, tunable via JD_MAX_PAGES.
 const JD_SSR_MAX_PAGE = Math.max(1, Number(process.env.JD_MAX_PAGES) || 30);
@@ -77,7 +80,25 @@ async function fetchJustdialDesktopSsrRows({ category, city, zoneName = '', ncat
   for (let pn = startPg; pn <= endPg; pn++) {
     if (signal?.aborted) break;
     const urlPath = buildJustdialSsrUrl({ category, city, zoneName, ncatid, page: pn });
-    const html = await tlsSidecarFetchText(urlPath, 6);
+    // All-area upgrade Step 3: randomized pacing between SSR pages (150-600ms).
+    await mobileFetch.abortableSleep(mobileFetch.jdJitterMs(), signal);
+    if (signal?.aborted) break;
+    // 429/5xx: exponential backoff (1s/2s/4s, max 3 retries) using the
+    // sidecar-reported upstream status_code — never hammer a throttled feed.
+    let html = '';
+    let pageOk = false;
+    for (let attempt = 0; attempt <= JD_BACKOFF_MS.length; attempt++) {
+      if (signal?.aborted) break;
+      const fetched = await mobileFetch.tlsSidecarFetch(urlPath, 6);
+      const st = Number(fetched.statusCode) || 0;
+      if (st !== 429 && (st === 0 || st < 500)) {
+        html = fetched.text;
+        pageOk = true;
+        break;
+      }
+      if (attempt < JD_BACKOFF_MS.length) await mobileFetch.abortableSleep(JD_BACKOFF_MS[attempt], signal);
+    }
+    if (!pageOk) break;
     let { rows, total } = parseJustdialSsrPayload(html);
     if (rows.length === 0 && pn === 1) {
       rows = await fetchJustdialSsrViaExtension({ url: urlPath, ownerUserId, zoneName });

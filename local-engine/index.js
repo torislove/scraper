@@ -89,6 +89,12 @@ function createLocalEngineApp() {
           });
         }
       }
+      // All-area upgrade (Step 3): mode switch for the checkpointed JustDial
+      // all-area sweeper — same auth/quota gate, dedicated runner entry.
+      if (String(body.mode || '') === 'justdial_areas') {
+        const out = await runner.startJustdialAreaSweep({ ...body, bearerToken });
+        return res.json(out);
+      }
       const out = await runner.startSweep({ ...body, bearerToken });
       res.json(out);
     } catch (err) {

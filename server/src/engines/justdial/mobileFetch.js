@@ -15,6 +15,30 @@ const RESULTS_URL = 'https://m.justdial.com/verticals/hotel/searchziva?source=2'
 const JD_SIDECAR = new URL(process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003');
 let _jdMobileBlockedUntil = 0;
 
+// All-area upgrade Step 3: randomized pacing (150-600ms) + exponential backoff
+// (1s/2s/4s, max 3 retries) on 429/5xx for every JustDial request.
+const JD_PACING_MIN_MS = 150;
+const JD_PACING_MAX_MS = 600;
+const JD_BACKOFF_MS = [1000, 2000, 4000];
+
+function jdJitterMs() {
+  return JD_PACING_MIN_MS + Math.floor(Math.random() * (JD_PACING_MAX_MS - JD_PACING_MIN_MS + 1));
+}
+
+function abortableSleep(ms, signal) {
+  return new Promise((resolve) => {
+    if (signal?.aborted) return resolve();
+    const t = setTimeout(done, ms);
+    function onAbort() { clearTimeout(t); resolve(); }
+    function done() {
+      clearTimeout(t);
+      if (signal) { try { signal.removeEventListener('abort', onAbort); } catch (_) {} }
+      resolve();
+    }
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 function isJdMobileBlocked() {
   return Date.now() < _jdMobileBlockedUntil;
 }
@@ -23,10 +47,9 @@ function markJdMobileBlocked(ms = 5 * 60 * 1000) {
   _jdMobileBlockedUntil = Date.now() + ms;
 }
 
-function httpsPost(url, postBody, signal = null) {
-  if (signal?.aborted || isJdMobileBlocked()) return Promise.resolve(null);
-  return justdialSemaphore.run(() => new Promise((resolve) => {
-    if (signal?.aborted || isJdMobileBlocked()) return resolve(null);
+/** Single POST attempt. Resolves { data, statusCode } or null on transport error. */
+function httpsPostOnce(url, postBody, signal = null) {
+  return new Promise((resolve) => {
     let done = false;
     let onAbort = null;
     const finish = (val) => {
@@ -56,14 +79,11 @@ function httpsPost(url, postBody, signal = null) {
         res.on('data', chunk => { d += chunk; });
         res.on('end', () => {
           if (res.statusCode === 403 || /Access Denied/i.test(d)) {
-            markJdMobileBlocked();
-            return finish(null);
+            return finish({ data: null, statusCode: 403, blocked: true });
           }
-          try {
-            finish(JSON.parse(d));
-          } catch (_) {
-            finish(null);
-          }
+          let parsed = null;
+          try { parsed = JSON.parse(d); } catch (_) { /* non-JSON body */ }
+          finish({ data: parsed, statusCode: Number(res.statusCode) || 0, blocked: false });
         });
       });
       onAbort = () => {
@@ -78,10 +98,47 @@ function httpsPost(url, postBody, signal = null) {
     } catch (_) {
       finish(null);
     }
-  }));
+  });
 }
 
-function tlsSidecarFetchText(targetUrl, timeoutSec = 8) {
+function httpsPost(url, postBody, signal = null) {
+  if (signal?.aborted || isJdMobileBlocked()) return Promise.resolve(null);
+  return justdialSemaphore.run(async () => {
+    for (let attempt = 0; attempt <= JD_BACKOFF_MS.length; attempt++) {
+      if (signal?.aborted || isJdMobileBlocked()) return null;
+      // Randomized jitter pacing before every attempt.
+      await abortableSleep(jdJitterMs(), signal);
+      if (signal?.aborted || isJdMobileBlocked()) return null;
+      const out = await httpsPostOnce(url, postBody, signal);
+      if (!out) {
+        // Transport error/timeout: back off and retry like a server hiccup.
+        if (attempt < JD_BACKOFF_MS.length) {
+          await abortableSleep(JD_BACKOFF_MS[attempt], signal);
+          continue;
+        }
+        return null;
+      }
+      if (out.blocked || out.statusCode === 403) {
+        markJdMobileBlocked();
+        return null;
+      }
+      if (out.statusCode === 429 || out.statusCode >= 500) {
+        if (attempt < JD_BACKOFF_MS.length) {
+          await abortableSleep(JD_BACKOFF_MS[attempt], signal);
+          continue;
+        }
+        return null;
+      }
+      return out.data;
+    }
+    return null;
+  });
+}
+
+/** Sidecar /fetch passthrough. Returns { text, statusCode } — the sidecar JSON
+ * already carries the upstream status_code (tls_engine.py), which the SSR
+ * paging loop needs for 429/5xx backoff decisions. */
+function tlsSidecarFetch(targetUrl, timeoutSec = 8) {
   return justdialSemaphore.run(() => new Promise((resolve) => {
     try {
       const payload = JSON.stringify({ url: targetUrl, timeout: timeoutSec });
@@ -99,20 +156,27 @@ function tlsSidecarFetchText(targetUrl, timeoutSec = 8) {
         res.on('end', () => {
           try {
             const parsed = JSON.parse(body);
-            resolve(String(parsed?.text || parsed?.html || ''));
+            resolve({
+              text: String(parsed?.text || parsed?.html || ''),
+              statusCode: Number(parsed?.status_code) || 0
+            });
           } catch (_) {
-            resolve('');
+            resolve({ text: '', statusCode: 0 });
           }
         });
       });
-      req.on('error', () => resolve(''));
-      req.on('timeout', () => { req.destroy(); resolve(''); });
+      req.on('error', () => resolve({ text: '', statusCode: 0 }));
+      req.on('timeout', () => { req.destroy(); resolve({ text: '', statusCode: 0 }); });
       req.write(payload);
       req.end();
     } catch (_) {
-      resolve('');
+      resolve({ text: '', statusCode: 0 });
     }
   }));
+}
+
+function tlsSidecarFetchText(targetUrl, timeoutSec = 8) {
+  return tlsSidecarFetch(targetUrl, timeoutSec).then((r) => r.text);
 }
 
 function httpsGet(url) {
@@ -137,9 +201,15 @@ function httpsGet(url) {
 module.exports = {
   RESULTS_URL,
   JD_SIDECAR,
+  JD_PACING_MIN_MS,
+  JD_PACING_MAX_MS,
+  JD_BACKOFF_MS,
+  jdJitterMs,
+  abortableSleep,
   isJdMobileBlocked,
   markJdMobileBlocked,
   httpsPost,
+  tlsSidecarFetch,
   tlsSidecarFetchText,
   httpsGet
 };

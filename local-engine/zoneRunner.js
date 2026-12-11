@@ -312,10 +312,155 @@ class LocalZoneRunner extends EventEmitter {
     };
   }
 
+  /**
+   * All-area upgrade (Step 3): checkpointed JustDial all-area sweep. Sweeps
+   * every area/locality/zone of one city with full keyword variants, jitter +
+   * backoff transport, and streaming dedup; resumes from the exact uncompleted
+   * area index after restarts (justdial_sweep_checkpoint.json).
+   */
+  async startJustdialAreaSweep({
+    query,
+    city,
+    country = 'IN',
+    subcategories = [],
+    maxAreasPerCity = 0,
+    ownerUserId = 'default',
+    targetServerUrl = '',
+    masterKey = '',
+    bearerToken = ''
+  } = {}) {
+    if (!query || !city) throw new Error('query and city are required.');
+
+    const profile = getLocalSystemRamProfile();
+    const { applyResourceProfile } = require('../server/src/services/concurrency');
+    applyResourceProfile({
+      ...profile,
+      totalGb: String(profile.osTotalGb),
+      tier: profile.heapTargetMb >= 8192 ? 'local_10gb_ultraturbo' : 'local_6gb_ultraturbo'
+    });
+
+    const { classifyQuery, passesUniversalPurityGate } = require('../server/src/taxonomy/classifier');
+    const { createJustdialSweeper } = require('./justdialSweep');
+    const specificity = classifyQuery(String(query), String(country || 'IN').toUpperCase());
+
+    const sessionId = `jd_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const uplink = createLeadUplink({
+      serverUrl: targetServerUrl,
+      masterKey,
+      bearerToken,
+      batchSize: 100,
+      onStats: (st) => this.emit('event', { type: 'uplink', sessionId, ...st })
+    });
+
+    const seenKeys = new Set();
+    const sweeper = createJustdialSweeper({
+      query,
+      city,
+      country,
+      subcategories,
+      ownerUserId,
+      maxAreasPerCity,
+      onLead: (raw) => {
+        if (!raw || !raw.name) return;
+        const lead = { ...raw, sessionId, city: raw.city || city, country: raw.country || country, ownerUserId };
+        if (!passesUniversalPurityGate(lead, specificity)) return;
+        const key = lead.placeId || `${String(lead.name).toLowerCase()}::${String(lead.mobilePhone || lead.phone || '')}`;
+        if (seenKeys.has(key)) return;
+        seenKeys.add(key);
+        uplink.enqueueLead(lead);
+        this.emit('event', { type: 'vendor', sessionId, vendor: lead });
+      }
+    });
+
+    const session = {
+      id: sessionId,
+      status: 'running',
+      ownerUserId: String(ownerUserId || 'default').trim(),
+      profile,
+      query,
+      location: city,
+      country: String(country || 'IN').toUpperCase(),
+      scope: 'city_areas',
+      totalZones: 0,
+      completedZones: 0,
+      leadsFound: 0,
+      zoneErrors: [],
+      breaker: null,
+      recheckZones: [],
+      uncoveredZones: new Set(),
+      abortController: sweeper.abortController,
+      sweeper,
+      uplink,
+      startedAt: Date.now()
+    };
+    this.sessions.set(sessionId, session);
+
+    uplink.initRemoteSession({
+      sessionId,
+      query,
+      city,
+      country: session.country,
+      isMaster: false,
+      totalZones: 0,
+      ownerUserId
+    }).catch(() => {});
+
+    sweeper.on('progress', (ev) => {
+      session.completedZones = ev.completedAreas || 0;
+      session.totalZones = ev.totalAreas || 0;
+      session.leadsFound = ev.leadsEmitted || 0;
+      this.emit('event', { ...ev, sessionId });
+    });
+    sweeper.on('areaError', (ev) => {
+      session.zoneErrors.push(ev);
+      this.emit('event', { ...ev, sessionId });
+    });
+
+    (async () => {
+      const out = await sweeper.run();
+      session.status = out.status === 'completed' ? 'complete' : (out.status === 'failed' ? 'failed' : 'stopped');
+      const flushRes = await uplink.flush({
+        progress: { sessionId, status: session.status, completedZones: session.completedZones, totalZones: session.totalZones }
+      });
+      this.emit('event', {
+        type: 'status',
+        sessionId,
+        status: session.status,
+        stopReason: out.stopReason || '',
+        completedZones: session.completedZones,
+        totalZones: session.totalZones,
+        leadsFound: session.leadsFound,
+        failedZones: session.zoneErrors.length,
+        zoneErrors: session.zoneErrors.slice(0, 20),
+        uplink: flushRes?.stats || uplink.getStats()
+      });
+    })().catch((err) => {
+      session.status = 'failed';
+      this.emit('event', { type: 'status', sessionId, status: 'failed', error: String(err?.message || err) });
+    });
+
+    return {
+      ok: true,
+      sessionId,
+      mode: 'local_system_ram_justdial_areas',
+      query,
+      city,
+      country: session.country,
+      profile: { tier: profile.tier, heapTargetMb: profile.heapTargetMb },
+      uplinkEnabled: uplink.getStats().enabled
+    };
+  }
+
   stopSweep(sessionId) {
     const s = this.sessions.get(sessionId);
     if (!s) return { ok: false, error: 'Session not found' };
-    s.abortController.abort();
+    // All-area upgrade (Step 3): sweeper sessions checkpoint their progress on
+    // stop, so a later start resumes from the exact uncompleted area index.
+    if (s.sweeper && typeof s.sweeper.stop === 'function') {
+      s.sweeper.stop('stopped');
+    } else {
+      s.abortController.abort();
+    }
     s.status = 'stopped';
     return { ok: true, sessionId, status: 'stopped', completedZones: s.completedZones, leadsFound: s.leadsFound };
   }

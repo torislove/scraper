@@ -104,6 +104,7 @@ async function run() {
   assert.ok(bakeryScore >= 40, `Expected Bakery relevance >= 40, got ${bakeryScore}`);
 
   // 6. No stale historical subcategory cache reuse across searches
+  // (tenant-aware: pumpMatchingVaultLeads requires a real tenant owner since f0c41ca)
   const ts = Date.now();
   const mockCity = `CleanTestCity${ts}`;
   const uniquePhone = `+91 98${String(ts).slice(-8)}`;
@@ -117,7 +118,8 @@ async function run() {
     city: mockCity,
     country: 'IN',
     phone: uniquePhone,
-    sessionId: `old_sess_${ts}`
+    sessionId: `old_sess_${ts}`,
+    ownerUserId: 'paint_tenant'
   }, `old_sess_${ts}`);
 
   const staleLookup = store.findExistingLeadsForSearch({
@@ -132,7 +134,8 @@ async function run() {
     city: mockCity,
     country: 'IN',
     queriesToRun: ['Paint Stores & Dealers'],
-    sessionId: `new_sess_${ts}`
+    sessionId: `new_sess_${ts}`,
+    ownerUserId: 'paint_tenant'
   });
   const apex = pumped.pumpedLeads.find((l) => l.name === `Apex Colours ${ts}`);
   assert.ok(apex, 'Genuine paint lead must pump on current query');
