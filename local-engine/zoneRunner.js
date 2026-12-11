@@ -135,9 +135,24 @@ class LocalZoneRunner extends EventEmitter {
         const zSignal = AbortSignal.any([signal, AbortSignal.timeout(zoneTimeoutMs)]);
         try {
           const zObj = { name: pkt.zoneName, lat: pkt.lat, lng: pkt.lng, radiusKm: pkt.radiusKm };
+          // Step 3 fan-out: previously ONLY categoryChunks[0] reached gmap, so every
+          // later chunk (expanded queries ~4..12) was silently dropped, losing leads.
+          // The gmap batch engine parallelizes the full query list internally under
+          // the tier semaphore, so hand it the complete deduplicated list in ONE
+          // consolidated call per zone (no per-chunk calls, no cap changes).
+          const flatChunkQueries = (Array.isArray(pkt.categoryChunks) ? pkt.categoryChunks : [])
+            .flatMap((chunk) => (Array.isArray(chunk) ? chunk : [chunk]))
+            .map((q) => String(q || '').trim())
+            .filter(Boolean);
+          const gmapQueries = Array.from(new Set(flatChunkQueries));
+          const zoneQueries = gmapQueries.length > 0
+            ? gmapQueries
+            : Array.from(new Set(
+              (dispatchPlan.queriesToRun || []).map((q) => String(q || '').trim()).filter(Boolean)
+            )).slice(0, 12);
           const tasks = [
             scrapeDirectGoogleMapsBatch({
-              queries: pkt.categoryChunks[0] || dispatchPlan.queriesToRun.slice(0, 3),
+              queries: zoneQueries,
               zone: zObj,
               baseCity: session.location,
               countryCode: session.country,
@@ -156,7 +171,11 @@ class LocalZoneRunner extends EventEmitter {
               zone: zObj,
               zoneIndex: idx,
               intentType: dispatchPlan.specificity?.intentType || 'service',
-              subcategories: dispatchPlan.queriesToRun.slice(0, 8),
+              // Step 3: full expanded query list (was slice(0, 8), silently truncating
+              // subcategories 9+). scrapeSovereignSingleZone parallelizes internally
+              // via Promise.allSettled and applies its own per-country query caps
+              // (JD 6 / US+intl 4); real socket parallelism stays tier-semaphore-bound.
+              subcategories: Array.isArray(dispatchPlan.queriesToRun) ? dispatchPlan.queriesToRun : [],
               signal: zSignal,
               onLead: (r) => emitLead(r, pkt.zoneName)
             }),

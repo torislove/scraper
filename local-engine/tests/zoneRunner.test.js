@@ -1,8 +1,11 @@
 'use strict';
-// Zone-plan Step 1 suite — local-engine/zoneRunner.js error visibility.
-// Verifies zone failures are NEVER silently swallowed: every engine rejection
+// Zone-plan Step 1 + Step 3 suite — local-engine/zoneRunner.js.
+// Step 1: zone failures are NEVER silently swallowed — every engine rejection
 // must surface as a 'zoneError' event, appear in progress/status payloads,
-// and be reflected in getStatus(). Engines are stubbed via require.cache.
+// and be reflected in getStatus().
+// Step 3: parallel chunk fan-out — ALL categoryChunks (not just [0]) must
+// reach the gmap batch engine, and the FULL subcategory list (not a slice(0,8))
+// must reach scrapeSovereignSingleZone. Engines are stubbed via require.cache.
 // Run: node --test local-engine/tests/zoneRunner.test.js
 
 const { test } = require('node:test');
@@ -19,21 +22,28 @@ function stubModule(fromModule, request, exports) {
 }
 
 const stubs = [];
-function installStubs({ gmapImpl, directoriesImpl, socialImpl }) {
+function installStubs({ gmapImpl, directoriesImpl, socialImpl, plan } = {}) {
+  const basePlan = {
+    query: 'plumbers',
+    locationName: 'Testville',
+    country: 'IN',
+    scope: 'city',
+    totalZones: 2,
+    categoriesCount: 1,
+    queriesToRun: ['plumbers', 'drain cleaning'],
+    specificity: { intentType: 'service' },
+    dispatchPackets: [
+      { zoneName: 'ZoneA', lat: 16.4, lng: 78.2, radiusKm: 3, categoryChunks: [['plumbers']], gmapPages: 1, gmapSecondaryPages: 0 },
+      { zoneName: 'ZoneB', lat: 16.45, lng: 78.25, radiusKm: 3, categoryChunks: [['drain cleaning']], gmapPages: 1, gmapSecondaryPages: 0 }
+    ]
+  };
+  const finalPlan = plan ? { ...basePlan, ...plan } : basePlan;
   stubModule(ZONE_RUNNER_PATH, '../server/src/services/dispatchPlanner', {
     prepareCategoryZoneDispatch: async (input) => ({
-      query: input.query,
       locationName: input.location,
       country: input.country,
-      scope: 'city',
-      totalZones: 2,
-      categoriesCount: 1,
-      queriesToRun: ['plumbers', 'drain cleaning'],
-      specificity: { intentType: 'service' },
-      dispatchPackets: [
-        { zoneName: 'ZoneA', lat: 16.4, lng: 78.2, radiusKm: 3, categoryChunks: [['plumbers']], gmapPages: 1, gmapSecondaryPages: 0 },
-        { zoneName: 'ZoneB', lat: 16.45, lng: 78.25, radiusKm: 3, categoryChunks: [['drain cleaning']], gmapPages: 1, gmapSecondaryPages: 0 }
-      ]
+      ...finalPlan,
+      query: input.query
     })
   });
   stubModule(ZONE_RUNNER_PATH, '../server/src/services/concurrency', { applyResourceProfile: () => {} });
@@ -180,6 +190,87 @@ test('timing budget: failing sweep (2 zones, stubbed engines) < 5s', async () =>
   await waitStatus(events);
   const ms = Date.now() - t0;
   assert.ok(ms < 5000, `sweep took ${ms}ms (budget 5000ms)`);
+});
+
+// --- Step 3: parallel chunk fan-out -----------------------------------------
+
+const mkPacket = (zoneName, categoryChunks, extra = {}) => ({
+  zoneName, lat: 16.4, lng: 78.2, radiusKm: 3, categoryChunks, gmapPages: 1, gmapSecondaryPages: 0, ...extra
+});
+
+test('Step 3: gmap receives every category chunk flattened, not just chunk[0]', async () => {
+  const ten = Array.from({ length: 10 }, (_, i) => `cat${i + 1}`);
+  const gmapCalls = [];
+  installStubs({
+    plan: {
+      queriesToRun: ten,
+      totalZones: 1,
+      dispatchPackets: [mkPacket('ZoneA', [ten.slice(0, 3), ten.slice(3, 6), ten.slice(6, 9), ten.slice(9)])]
+    },
+    gmapImpl: async (args) => { gmapCalls.push(args); return []; },
+    directoriesImpl: async () => ({}),
+    socialImpl: async () => ({})
+  });
+  const runner = freshRunner();
+  const events = collectEvents(runner);
+  await runner.startSweep(startArgs);
+  const status = await waitStatus(events);
+  assert.equal(status.status, 'complete');
+  assert.equal(gmapCalls.length, 1, 'exactly one batched gmap call per zone (fan-out consolidated, not per-chunk calls)');
+  assert.deepEqual(gmapCalls[0].queries, ten, 'all 10 queries across 4 chunks reach gmap');
+});
+
+test('Step 3: flattened gmap queries are deduplicated', async () => {
+  const gmapCalls = [];
+  installStubs({
+    plan: {
+      queriesToRun: ['a', 'b', 'c'],
+      totalZones: 1,
+      dispatchPackets: [mkPacket('ZoneA', [['a', 'b'], ['b', 'c'], ['a']])]
+    },
+    gmapImpl: async (args) => { gmapCalls.push(args); return []; },
+    directoriesImpl: async () => ({}),
+    socialImpl: async () => ({})
+  });
+  const runner = freshRunner();
+  const events = collectEvents(runner);
+  await runner.startSweep(startArgs);
+  await waitStatus(events);
+  assert.deepEqual(gmapCalls[0].queries, ['a', 'b', 'c'], 'duplicates across chunks collapse');
+});
+
+test('Step 3: sovereign engine receives the FULL subcategory list (no slice(0,8) cap)', async () => {
+  const ten = Array.from({ length: 10 }, (_, i) => `sub${i + 1}`);
+  const dirCalls = [];
+  installStubs({
+    plan: { queriesToRun: ten, totalZones: 1, dispatchPackets: [mkPacket('ZoneA', [ten.slice(0, 5)])] },
+    gmapImpl: async () => [],
+    directoriesImpl: async (args) => { dirCalls.push(args); return {}; },
+    socialImpl: async () => ({})
+  });
+  const runner = freshRunner();
+  const events = collectEvents(runner);
+  await runner.startSweep(startArgs);
+  await waitStatus(events);
+  assert.equal(dirCalls.length, 1);
+  assert.equal(dirCalls[0].subcategories.length, 10, 'queries beyond the 8th are no longer truncated');
+  assert.deepEqual(dirCalls[0].subcategories, ten);
+});
+
+test('Step 3: empty categoryChunks falls back to the full queriesToRun list', async () => {
+  const six = ['x1', 'x2', 'x3', 'x4', 'x5', 'x6'];
+  const gmapCalls = [];
+  installStubs({
+    plan: { queriesToRun: six, totalZones: 1, dispatchPackets: [mkPacket('ZoneA', [])] },
+    gmapImpl: async (args) => { gmapCalls.push(args); return []; },
+    directoriesImpl: async () => ({}),
+    socialImpl: async () => ({})
+  });
+  const runner = freshRunner();
+  const events = collectEvents(runner);
+  await runner.startSweep(startArgs);
+  await waitStatus(events);
+  assert.deepEqual(gmapCalls[0].queries, six, 'no chunks → full query list used instead of slice(0,3)');
 });
 
 test.after(() => {
