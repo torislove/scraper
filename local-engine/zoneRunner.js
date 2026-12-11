@@ -10,6 +10,7 @@
 const EventEmitter = require('events');
 const { getLocalSystemRamProfile } = require('./hardwareProfile');
 const { createLeadUplink } = require('./leadUplink');
+const { EngineBreaker, zeroLeadRecheck } = require('./engineProbe');
 
 class LocalZoneRunner extends EventEmitter {
   constructor() {
@@ -75,6 +76,19 @@ class LocalZoneRunner extends EventEmitter {
       console.warn(`[LocalEngine] zone error (${entry.engine}) @ ${entry.zone}: ${entry.message}`);
       this.emit('event', { type: 'zoneError', sessionId, ...entry });
     };
+    // Step 4.2 circuit breaker: 5 consecutive failures -> engine 'degraded'
+    // (skipped for remaining zones so a dead engine never burns every zone);
+    // re-enabled after 10 completed zones via a half-open trial zone.
+    const breaker = new EngineBreaker({
+      threshold: Number(process.env.LOCAL_ENGINE_BREAKER_THRESHOLD) || 5,
+      reEnableAfter: 10,
+      onStateChange: (engine, status) => this.emit('event', { type: 'engineState', sessionId, engine, status })
+    });
+    const recheckZones = [];
+    const recordRecheck = (zoneName, counts) => {
+      recheckZones.push({ zone: zoneName, counts });
+      this.emit('event', { type: 'zoneRecheck', sessionId, zone: zoneName, counts });
+    };
     const session = {
       id: sessionId,
       status: 'running',
@@ -88,6 +102,9 @@ class LocalZoneRunner extends EventEmitter {
       completedZones: 0,
       leadsFound: 0,
       zoneErrors,
+      breaker,
+      recheckZones,
+      uncoveredZones: new Set(),
       abortController,
       uplink,
       startedAt: Date.now()
@@ -126,14 +143,18 @@ class LocalZoneRunner extends EventEmitter {
     // and forcing redundant re-scrapes). Still bounds hung zones so one dead
     // engine can never stall the whole worker queue.
     const zoneTimeoutMs = Math.max(30000, Number(process.env.LOCAL_ZONE_TIMEOUT_MS) || 180000);
-    const ENGINE_NAMES = ['gmapDirect', 'directories', 'socialDorks'];
+    const retryDelayMs = Math.max(0, Number(process.env.LOCAL_ZONE_RETRY_DELAY_MS ?? 5000));
 
     const runWorker = async () => {
       while (!signal.aborted && qPos < packets.length) {
         const idx = qPos++;
         const pkt = packets[idx];
-        const zSignal = AbortSignal.any([signal, AbortSignal.timeout(zoneTimeoutMs)]);
-        try {
+        // Step 4.3 zero-lead cross-check: per-engine lead counts for this zone.
+        const engineLeads = { gmapDirect: 0, directories: 0, socialDorks: 0 };
+        const mkOnLead = (engine) => (r) => { engineLeads[engine] += 1; emitLead(r, pkt.zoneName); };
+        // Step 4 (retry-once): a zone whose engines ALL reject is retried a
+        // single time after a short backoff before being marked uncovered.
+        const runZoneOnce = async (zSignal) => {
           const zObj = { name: pkt.zoneName, lat: pkt.lat, lng: pkt.lng, radiusKm: pkt.radiusKm };
           // Step 3 fan-out: previously ONLY categoryChunks[0] reached gmap, so every
           // later chunk (expanded queries ~4..12) was silently dropped, losing leads.
@@ -150,51 +171,98 @@ class LocalZoneRunner extends EventEmitter {
             : Array.from(new Set(
               (dispatchPlan.queriesToRun || []).map((q) => String(q || '').trim()).filter(Boolean)
             )).slice(0, 12);
-          const tasks = [
-            scrapeDirectGoogleMapsBatch({
-              queries: zoneQueries,
-              zone: zObj,
-              baseCity: session.location,
-              countryCode: session.country,
-              maxPages: pkt.gmapPages,
-              secondaryMaxPages: pkt.gmapSecondaryPages,
-              concurrency: profile.gmapDirectConcurrency,
-              signal: zSignal,
-              onLead: (r) => emitLead(r, pkt.zoneName)
-            }),
-            scrapeSovereignSingleZone({
-              country: session.country,
-              ownerUserId,
-              category: dispatchPlan.queriesToRun[0] || session.query,
-              city: session.location,
-              zoneName: pkt.zoneName,
-              zone: zObj,
-              zoneIndex: idx,
-              intentType: dispatchPlan.specificity?.intentType || 'service',
-              // Step 3: full expanded query list (was slice(0, 8), silently truncating
-              // subcategories 9+). scrapeSovereignSingleZone parallelizes internally
-              // via Promise.allSettled and applies its own per-country query caps
-              // (JD 6 / US+intl 4); real socket parallelism stays tier-semaphore-bound.
-              subcategories: Array.isArray(dispatchPlan.queriesToRun) ? dispatchPlan.queriesToRun : [],
-              signal: zSignal,
-              onLead: (r) => emitLead(r, pkt.zoneName)
-            }),
-            scrapeSocialDorks({
-              category: dispatchPlan.queriesToRun[idx % Math.max(1, dispatchPlan.queriesToRun.length)] || session.query,
-              location: `${pkt.zoneName}, ${session.location}`,
-              countryCode: session.country,
-              maxPages: 1,
-              signal: zSignal,
-              onLead: (r) => emitLead(r, pkt.zoneName)
-            })
+          const taskDefs = [
+            {
+              engine: 'gmapDirect',
+              // Step 4.2: skip engines whose breaker is open (degraded) so a
+              // dead engine never burns every remaining zone.
+              run: breaker.isSkipped('gmapDirect') ? null : () => scrapeDirectGoogleMapsBatch({
+                queries: zoneQueries,
+                zone: zObj,
+                baseCity: session.location,
+                countryCode: session.country,
+                maxPages: pkt.gmapPages,
+                secondaryMaxPages: pkt.gmapSecondaryPages,
+                concurrency: profile.gmapDirectConcurrency,
+                signal: zSignal,
+                onLead: mkOnLead('gmapDirect')
+              })
+            },
+            {
+              engine: 'directories',
+              run: breaker.isSkipped('directories') ? null : () => scrapeSovereignSingleZone({
+                country: session.country,
+                ownerUserId,
+                category: dispatchPlan.queriesToRun[0] || session.query,
+                city: session.location,
+                zoneName: pkt.zoneName,
+                zone: zObj,
+                zoneIndex: idx,
+                intentType: dispatchPlan.specificity?.intentType || 'service',
+                // Step 3: full expanded query list (was slice(0, 8), silently truncating
+                // subcategories 9+). scrapeSovereignSingleZone parallelizes internally
+                // via Promise.allSettled and applies its own per-country query caps
+                // (JD 6 / US+intl 4); real socket parallelism stays tier-semaphore-bound.
+                subcategories: Array.isArray(dispatchPlan.queriesToRun) ? dispatchPlan.queriesToRun : [],
+                signal: zSignal,
+                onLead: mkOnLead('directories')
+              })
+            },
+            {
+              engine: 'socialDorks',
+              run: breaker.isSkipped('socialDorks') ? null : () => scrapeSocialDorks({
+                category: dispatchPlan.queriesToRun[idx % Math.max(1, dispatchPlan.queriesToRun.length)] || session.query,
+                location: `${pkt.zoneName}, ${session.location}`,
+                countryCode: session.country,
+                maxPages: 1,
+                signal: zSignal,
+                onLead: mkOnLead('socialDorks')
+              })
+            }
           ];
-          const results = await Promise.allSettled(tasks);
-          results.forEach((res, i) => {
-            if (res.status === 'rejected') recordZoneError(pkt.zoneName, ENGINE_NAMES[i] || `task${i}`, res.reason);
+          const settled = await Promise.allSettled(taskDefs.map((t) => (t.run ? t.run() : Promise.resolve(null))));
+          let ranCount = 0;
+          let failedCount = 0;
+          let skippedCount = 0;
+          settled.forEach((res, i) => {
+            const engine = taskDefs[i].engine;
+            if (!taskDefs[i].run) { skippedCount += 1; return; } // breaker-skipped: not a failure
+            ranCount += 1;
+            if (res.status === 'fulfilled') breaker.recordSuccess(engine);
+            else {
+              failedCount += 1;
+              recordZoneError(pkt.zoneName, engine, res.reason);
+              breaker.recordFailure(engine);
+            }
           });
+          return { ranCount, failedCount, skippedCount, engineLeads: { ...engineLeads } };
+        };
+
+        let zResult;
+        try {
+          const zSignal = AbortSignal.any([signal, AbortSignal.timeout(zoneTimeoutMs)]);
+          zResult = await runZoneOnce(zSignal);
+          if (zResult.ranCount > 0 && zResult.failedCount === zResult.ranCount && !signal.aborted && retryDelayMs > 0) {
+            // Retry-once with short backoff (Step 1 deferral, now implemented).
+            await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+            if (!signal.aborted) {
+              const zSignal2 = AbortSignal.any([signal, AbortSignal.timeout(zoneTimeoutMs)]);
+              zResult = await runZoneOnce(zSignal2);
+            }
+          }
+          // Step 4.3 zero-lead cross-check: gmap 0 leads but another engine
+          // found leads -> geo-pin mismatch, flag the zone for recheck.
+          // A zone that produced nothing from any engine (all breaker-skipped,
+          // or all failed even after the retry-once) is uncovered.
+          const producedNothing = zResult.ranCount === 0 ||
+            (zResult.ranCount > 0 && zResult.failedCount === zResult.ranCount);
+          if (zeroLeadRecheck(zResult.engineLeads)) recordRecheck(pkt.zoneName, zResult.engineLeads);
+          else if (producedNothing) session.uncoveredZones.add(pkt.zoneName);
         } catch (err) {
           recordZoneError(pkt.zoneName, 'zone-dispatch', err);
+          session.uncoveredZones.add(pkt.zoneName);
         }
+        breaker.noteZone(); // advance half-open timers for degraded engines
         session.completedZones += 1;
         this.emit('event', {
           type: 'progress',
@@ -205,6 +273,7 @@ class LocalZoneRunner extends EventEmitter {
           totalZones: session.totalZones,
           leadsFound: session.leadsFound,
           failedZones: zoneErrors.length,
+          engineStates: breaker.getStatuses(),
           uplink: uplink.getStats()
         });
       }
@@ -225,6 +294,9 @@ class LocalZoneRunner extends EventEmitter {
         leadsFound: session.leadsFound,
         failedZones: zoneErrors.length,
         zoneErrors: zoneErrors.slice(0, 20),
+        uncoveredZones: [...session.uncoveredZones],
+        recheckZones: session.recheckZones,
+        engineStates: breaker.getStatuses(),
         uplink: flushRes?.stats || uplink.getStats()
       });
     })();
@@ -271,6 +343,9 @@ class LocalZoneRunner extends EventEmitter {
       leadsFound: s.leadsFound,
       failedZones: (s.zoneErrors || []).length,
       zoneErrors: (s.zoneErrors || []).slice(0, 20),
+      uncoveredZones: [...(s.uncoveredZones || [])],
+      recheckZones: s.recheckZones || [],
+      engineStates: s.breaker ? s.breaker.getStatuses() : {},
       uplink: s.uplink.getStats()
     };
   }

@@ -6,6 +6,57 @@ const engines = {
   justdial: () => require('../src/scrapers/engine-justdial').scrapeJustDial
 };
 
+// Step 4.4: offline wiring self-test for the live engines — no network.
+// Each engine is invoked with an already-aborted signal, which every engine
+// short-circuits on before any I/O (gmapDirect, justdial, sulekha, osmPoi,
+// socialDorks, tlsSidecar all verified). Proves export wiring end-to-end.
+const LIVE_ENGINES = {
+  gmapDirect: () => require('../src/engines/gmapDirect').scrapeDirectGoogleMapsBatch,
+  directories: () => require('../src/engines/directories').scrapeSovereignSingleZone,
+  socialDorks: () => require('../src/engines/socialDork').scrapeSocialDorks
+};
+
+async function liveEngineWiringTest() {
+  const ac = new AbortController();
+  ac.abort(); // already aborted -> engines short-circuit before any network I/O
+  const zone = { name: 'WiringProbe', lat: 0, lng: 0, radiusKm: 1 };
+  const targets = [
+    {
+      engine: 'gmapDirect',
+      run: () => LIVE_ENGINES.gmapDirect()({ queries: ['wiring-probe'], zone, baseCity: 'Probeville', countryCode: 'IN', maxPages: 1, secondaryMaxPages: 0, concurrency: 1, signal: ac.signal })
+    },
+    {
+      engine: 'directories',
+      run: () => LIVE_ENGINES.directories()({ country: 'IN', category: 'wiring-probe', city: 'Probeville', zoneName: 'WiringProbe', zone, zoneIndex: 99, intentType: 'service', subcategories: [], signal: ac.signal })
+    },
+    {
+      engine: 'socialDorks',
+      run: () => LIVE_ENGINES.socialDorks()({ category: 'wiring-probe', location: 'Probeville', countryCode: 'IN', maxPages: 1, signal: ac.signal })
+    }
+  ];
+  let failures = 0;
+  for (const t of targets) {
+    const t0 = Date.now();
+    try {
+      const r = await t.run();
+      const summary = r === undefined ? 'undefined (aborted)' : String(JSON.stringify(r) || '').slice(0, 80);
+      console.log(`[TEST] ${t.engine}: wiring OK (${Date.now() - t0}ms, aborted-signal return: ${summary})`);
+    } catch (err) {
+      failures += 1;
+      console.error(`[TEST] ${t.engine}: WIRING FAIL — ${err.message}`);
+    }
+  }
+  if (failures) process.exit(1);
+  console.log('[TEST] all live-engine wiring probes passed (zero network requests)');
+  process.exit(0);
+}
+
+if (process.argv[2] === 'wiring') {
+  liveEngineWiringTest().catch((err) => {
+    console.error('[TEST] wiring self-test crashed:', err);
+    process.exit(1);
+  });
+} else {
 const name = process.argv[2];
 const category = process.argv[3] || 'Banquet Halls';
 const location = process.argv[4] || 'Vijayawada, Andhra Pradesh';
@@ -61,3 +112,4 @@ if (!engines[name]) {
   dbAdapter.flushSync();
   process.exit(0);
 })();
+}

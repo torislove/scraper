@@ -9,6 +9,7 @@
 const express = require('../server/node_modules/express');
 const { getLocalSystemRamProfile } = require('./hardwareProfile');
 const { LocalZoneRunner } = require('./zoneRunner');
+const { probeAllEngines } = require('./engineProbe');
 
 function createLocalEngineApp() {
   const app = express();
@@ -34,7 +35,7 @@ function createLocalEngineApp() {
 
   app.get('/health', (req, res) => {
     const profile = getLocalSystemRamProfile();
-    res.json({ ok: true, status: 'online', ...profile });
+    res.json({ ok: true, status: 'online', engines: app.get('startupEngineProbe') || null, ...profile });
   });
 
   app.post('/api/local-engine/start', async (req, res) => {
@@ -115,15 +116,37 @@ function createLocalEngineApp() {
     req.on('close', () => sseClients.delete(res));
   });
 
-  return { app, runner };
+  // Step 4 startup self-test: prove each engine's export wiring with an
+  // already-aborted-signal probe (zero network I/O, ~0 ms). Result is stored
+  // on the app (visible at /health) and returned for the caller to log.
+  const runStartupProbe = async () => {
+    try {
+      const probe = await probeAllEngines();
+      app.set('startupEngineProbe', probe);
+      return probe;
+    } catch (err) {
+      return null;
+    }
+  };
+
+  return { app, runner, runStartupProbe };
 }
 
 if (require.main === module) {
   const port = Number(process.env.LOCAL_ENGINE_PORT || 5055);
-  const { app } = createLocalEngineApp();
-  app.listen(port, '127.0.0.1', () => {
+  const { app, runStartupProbe } = createLocalEngineApp();
+  app.listen(port, '127.0.0.1', async () => {
     const p = getLocalSystemRamProfile();
     console.log(`[LocalEngine] Listening on http://127.0.0.1:${port} | ${p.tier} (${(p.heapTargetMb / 1024).toFixed(0)} GB Heap, ${p.zoneConcurrency} zones)`);
+    const probe = await runStartupProbe();
+    if (probe) {
+      const line = Object.entries(probe)
+        .map(([name, r]) => `${name}=${r.status}${r.status !== 'ok' ? ` (${r.error})` : ''}`)
+        .join(' ');
+      console.log(`[LocalEngine] Engine self-test: ${line}`);
+    } else {
+      console.warn('[LocalEngine] Engine self-test failed to run');
+    }
   });
 }
 

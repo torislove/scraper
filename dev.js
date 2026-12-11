@@ -24,6 +24,34 @@ function checkHealth(url = 'http://127.0.0.1:5002/api/health', timeoutMs = 1500)
   });
 }
 
+function getJson(url, timeoutMs = 1200) {
+  return new Promise((resolve, reject) => {
+    const req = http.get(url, { timeout: timeoutMs }, (res) => {
+      let buf = '';
+      res.on('data', (c) => { buf += c; });
+      res.on('end', () => {
+        try { resolve(JSON.parse(buf)); } catch (e) { reject(e); }
+      });
+    });
+    req.on('error', reject);
+    req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
+  });
+}
+
+// Step 4: wait for the local-engine startup probe to land at /health.
+async function pollEngineHealth(port, timeoutMs = 12000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (shuttingDown) return null;
+    try {
+      const data = await getJson(`http://127.0.0.1:${port}/health`);
+      if (data && data.engines) return data.engines;
+    } catch (_) { /* worker still booting */ }
+    await wait(400);
+  }
+  return null;
+}
+
 async function waitForHealth(timeoutMs = 35000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -255,6 +283,17 @@ async function main() {
   if (!skipMaster) await waitForPort(5174, 20000);
   if (!skipAdmin) await waitForPort(5175, 20000);
   if (shuttingDown) return;
+
+  // Step 4: surface the local-engine's startup engine self-test.
+  if (!process.argv.includes('--no-local-engine')) {
+    const engines = await pollEngineHealth(5055);
+    if (engines) {
+      const line = Object.entries(engines)
+        .map(([name, r]) => `${name}=${r.status}`)
+        .join('  ');
+      console.log(`[dev.js] Local-engine self-test: ${line}`);
+    }
+  }
 
   // Watchdog: keep Python TLS Sidecar (:5003) alive if it ever freezes under heavy concurrency
   let sidecarMisses = 0;
