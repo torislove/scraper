@@ -1,35 +1,14 @@
-# Session Handoff (2026-12-12, Step 5 complete)
+# HANDOFF — JustDial All-Area Upgrade (Step 3 COMPLETE)
 
-## Git Status
-Committed locally (Step 5): benchmark + store + uplink test suites.
-NOT pushed (per repo policy — push only on explicit user command).
+## Completed (committed locally, NOT pushed; main = 0fda8c6, 12 ahead of origin)
+- Steps 0–2 (engine split, JD_VIRTUAL_P5 proxy prefixes) — earlier commits through 1e80f9f.
+- `server/src/geo/justdialAreas.js` (moved out of gitignored server/data) + `areaResolver.js`.
+- `local-engine/justdialSweep.js` checkpointed sweeper; `zoneRunner.startJustdialAreaSweep`; `POST /api/local-engine/start` `mode:'justdial_areas'`.
+- SSR paging jitter+backoff, `JD_MAX_PAGES` cap; `tests/justdial_area_sweep.test.js` 7/7; `tests/justdial_paging.test.js` 5/5.
+- `scripts/justdial-area-dryrun.js` — live Ahmedabad dry run: 167 raw → 111 unique, peak RSS 274 MB (<350 MB).
+- Fixed `tests/paint_palnadu_failproof.test.js` (tenant-aware vault pump, f0c41ca guard) — now passes.
+- Harness 10/10 GREEN, qa-gates GREEN, quarantine suite GREEN. Coverage verified: IN 7,511 / US 3,072 / GB 859 / AU 194 / AE 107 cities = 122,101 areas.
 
-## What Step 5 Added
-- `server/scripts/tests/benchmark.test.js` — 6/6 GREEN: timing budgets for
-  queryNormalizer (<1ms), coveragePlanner (<50ms/city, <200µs/zone),
-  buildCategoryPlan, probeAllEngines (cold/warm), saveVendorsBulk (100 leads <5s).
-- `local-engine/tests/benchmark.test.js` — 4/4 GREEN: category plan <25ms,
-  startup probe cold <150ms / warm <25ms, breaker 10k cycles <500ms,
-  20-zone stub sweep <3000ms.
-- `server/scripts/tests/uplink.test.js` — 6/6 GREEN: in-process HTTP endpoint,
-  100-lead batch end-to-end 41.6ms (<5000ms budget), slice-to-100 cap,
-  folder progress passthrough, production 401 + bearer auth.
-- `local-engine/tests/leadUplink.test.js` — 5/5 GREEN: zero-network uploader
-  with stubbed fetch, 250-lead split into [100,100,50], getStats totals.
-- `server/scripts/tests/store.test.js` — 5/5 GREEN: bulk ingest 100 leads
-  12ms (<5000ms budget), idempotent re-ingest, cross-session merge,
-  invalid-lead skip, journal durability.
-
-## Live Engine Verification (Mumbai, Photographers)
-- gmapDirect: 20 leads / 904ms (18 with phone) — requires TLS sidecar :5003.
-- directories: 78 leads / 7.5s (69 with phone).
-- socialDorks: 12 leads / 1.2s (name-only by design).
-
-## Persistent SSD Memory
-Topic: scraper
-- Keep extraction workers under 350 MB RAM with zero Chromium.
-- gmapDirect short-circuits to [] when the TLS sidecar (:5003) is down —
-  always start dev.js (or the sidecar) before live engine probes.
-
-## Next Step
-Write the final speed/quality report (Step 5 wrap-up) for the user.
+## Remaining (next session)
+1. Full production sweep: all 5 countries × all categories × all engines via local-engine (`mode:'justdial_areas'` + existing engines); report unique leads before/after, peak RAM, `git diff --stat`.
+2. Only commit/push on explicit user command. Tests: `node scripts/run-tests.mjs`, `node scripts/qa-gates.mjs`, top-level `node tests/<file>.test.js`.

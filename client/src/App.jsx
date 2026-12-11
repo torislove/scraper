@@ -25,6 +25,7 @@ const WhyUsPage = lazyRetry(() => import('@shared/pages/WhyUsPage'));
 const ExtensionsPage = lazyRetry(() => import('@shared/pages/ExtensionsPage'));
 const ApiDocsPage = lazyRetry(() => import('@shared/pages/DeveloperApiPortal'));
 const CommandCenter = lazyRetry(() => import('./v2/CommandCenter'));
+const TacticalHud = lazyRetry(() => import('./v2/hud/Hud'));
 const FoldersVaultPage = lazyRetry(() => import('@shared/pages/FoldersVaultPage'));
 const ShareHubPage = lazyRetry(() => import('@shared/pages/ShareHubPage'));
 const CrmIntegrationsPage = lazyRetry(() => import('@shared/pages/CRMStudio'));
@@ -51,7 +52,7 @@ const IS_CONTACTS_PORTAL = typeof window !== 'undefined' && (
 
 function GlobalPaletteHost() {
   const location = useLocation();
-  if (IS_CONTACTS_PORTAL || location.pathname === '/command' || location.pathname.startsWith('/l/') || location.pathname.startsWith('/s/') || location.pathname === '/contacts') return null;
+  if (IS_CONTACTS_PORTAL || location.pathname === '/command' || location.pathname === '/hud' || location.pathname.startsWith('/l/') || location.pathname.startsWith('/s/') || location.pathname === '/contacts') return null;
   return <CommandPalette />;
 }
 
@@ -288,6 +289,7 @@ export default function App() {
             <Route path="/contacts" element={<ContactsPortalHome />} />
             <Route path="/open-csv" element={<CsvQuickViewerPage />} />
             <Route path="/command" element={<RequireAuth><CommandCenter /></RequireAuth>} />
+            <Route path="/hud" element={<RequireAuth><TacticalHud /></RequireAuth>} />
             <Route path="/folders" element={<RequireAuth><FoldersVaultPage /></RequireAuth>} />
             <Route path="/share" element={<RequireAuth><ShareHubPage /></RequireAuth>} />
             <Route path="/crm" element={<RequireAuth><CrmIntegrationsPage /></RequireAuth>} />
