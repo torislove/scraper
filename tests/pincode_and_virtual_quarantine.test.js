@@ -45,6 +45,28 @@ for (const vmob of jdVirtualMobiles) {
   assert.strictEqual(parsed.mobileVerified, 'Proxy', `${vmob} must be tagged with mobileVerified = Proxy`);
 }
 
+// User-confirmed JustDial virtual/proxy prefixes (all-area upgrade Step 2)
+const jdUserVirtualMobiles = [
+  '+91 99806 11223',
+  '+91 99807 22334',
+  '+91 77956 33445',
+  '+91 90366 44556',
+  '+91 89711 55667',
+  '07947 123456',   // STD 079 47xx Ahmedabad proxy exchange
+  '+91 79471 23456' // same exchange, international form
+];
+
+for (const vmob of jdUserVirtualMobiles) {
+  assert.strictEqual(isVirtualProxyInPhone(vmob), true, `User-confirmed proxy ${vmob} must be quarantined`);
+  const parsed = parsePhoneDetails(vmob, 'IN');
+  assert.strictEqual(parsed.mobileVerified, 'Proxy', `User-confirmed proxy ${vmob} must be tagged mobileVerified = Proxy`);
+  assert.strictEqual(parsed.isMobile, false, `User-confirmed proxy ${vmob} must NOT be a direct mobile`);
+}
+
+// Sanity: genuine mobile numbers sharing only the P4 head of a 5-digit proxy prefix stay clean
+assert.strictEqual(isVirtualProxyInPhone('+91 99809 99999'), false, 'Non-listed 9980x numbers must NOT be quarantined');
+assert.strictEqual(isVirtualProxyInPhone('+91 98765 43210'), false, 'Genuine mobiles must stay clean');
+
 // Toll-free check
 assert.strictEqual(isTollFreeNumber('018001024647'), true, '01800 number must be recognized as toll-free');
 assert.strictEqual(isTollFreeNumber('18002082000'), true, '1800 number must be recognized as toll-free');

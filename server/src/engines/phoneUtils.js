@@ -84,12 +84,21 @@ const JD_VIRTUAL_P4 = new Set([
   '8488', '8792', '8904', '8732', '7947', '7942', '6353'
 ]);
 
+// User-confirmed JustDial virtual/proxy exchanges (5-digit prefixes).
+// Kept at P5 granularity: broader 4-digit forms (e.g. 9980) would
+// over-quarantine genuine mobile numbers sharing the same exchange head.
+const JD_VIRTUAL_P5 = new Set([
+  '99806', '99807', '77956', '90366', '89711'
+]);
+
 function isVirtualProxyInPhone(digits = '') {
   const d = String(digits || '').replace(/\D/g, '');
   const d10 = d.length === 12 && d.startsWith('91') ? d.slice(2) : (d.length === 11 && d.startsWith('0') ? d.slice(1) : d);
   if (d10.length === 10) {
     if (JD_VIRTUAL_P4.has(d10.slice(0, 4))) return true;
+    if (JD_VIRTUAL_P5.has(d10.slice(0, 5))) return true;
   }
+  // Full 079 47xx Ahmedabad STD exchange range + known proxy heads.
   if (/^0?(?:7947|7942|7949|8460|8128|8047)/.test(d)) return true;
   return false;
 }

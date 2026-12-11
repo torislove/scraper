@@ -5,13 +5,16 @@
  * Ultra-Fast Native HTTP JustDial Wave-1 + Wave-2 Directory Engine.
  * Direct mobile JSON API (m.justdial.com), zero Chromium overhead, ~0 MB extra RAM.
  * Extracts verified 10-digit mobile numbers, STD landlines, GPS coordinates, and ratings.
+ *
+ * Split (all-area upgrade Step 1): transport -> mobileFetch.js,
+ * desktop SSR/fallback -> ssrFetch.js, taxonomy lookup -> ncatLookup.js.
  */
 
-const https = require('https');
-const http = require('http');
 const { normalizeLead } = require('../contract');
 const { parsePhoneDetails } = require('../phoneUtils');
-const { justdialSemaphore, sharedHttpsAgent, localHttpAgent } = require('../../services/concurrency');
+const { RESULTS_URL, isJdMobileBlocked, httpsPost } = require('./mobileFetch');
+const { parseJustdialSsrPayload, buildJustdialSsrUrl, fetchJustdialDesktopSsrRows, fetchJustdialWebFallback } = require('./ssrFetch');
+const { NCAT_CACHE, lookupNcatId, prewarmNcatIds } = require('./ncatLookup');
 
 const EMPTY_JD_CACHE = new Map(); // cacheKey -> expiresAt
 const EMPTY_JD_TTL_MS = 90 * 1000;
@@ -106,212 +109,7 @@ function expandJdKeywords(category, subcategories = []) {
   return Array.from(new Set(set.filter(Boolean))).slice(0, 12);
 }
 
-const DEVICE_ID = '59e8afb06077a1793194377810Fgs4xk4vux6lnhiElsq4Bu33nFnp4E4wrACo';
-const SUGGEST_URL = 'https://www.justdial.com/webmain/ftxt.php';
-const RESULTS_URL = 'https://m.justdial.com/verticals/hotel/searchziva?source=2';
-
 const BLOCKED_NUMBERS = new Set(['+919967462575', '+919925252525', '+918124222266', '+918888888888', '+919999999999', '+911141444444']);
-const JD_SIDECAR = new URL(process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003');
-let _jdMobileBlockedUntil = 0;
-
-function isJdMobileBlocked() {
-  return Date.now() < _jdMobileBlockedUntil;
-}
-
-function httpsPost(url, postBody, signal = null) {
-  if (signal?.aborted || isJdMobileBlocked()) return Promise.resolve(null);
-  return justdialSemaphore.run(() => new Promise((resolve) => {
-    if (signal?.aborted || isJdMobileBlocked()) return resolve(null);
-    let done = false;
-    let onAbort = null;
-    const finish = (val) => {
-      if (done) return;
-      done = true;
-      if (signal && onAbort) {
-        try { signal.removeEventListener('abort', onAbort); } catch (_) {}
-      }
-      resolve(val);
-    };
-    try {
-      const u = new URL(url);
-      const req = https.request({
-        hostname: u.hostname,
-        port: 443,
-        path: `${u.pathname}${u.search}`,
-        method: 'POST',
-        agent: sharedHttpsAgent,
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          'Content-Length': Buffer.byteLength(postBody),
-          'User-Agent': 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36'
-        },
-        timeout: 2500
-      }, (res) => {
-        let d = '';
-        res.on('data', chunk => { d += chunk; });
-        res.on('end', () => {
-          if (res.statusCode === 403 || /Access Denied/i.test(d)) {
-            _jdMobileBlockedUntil = Date.now() + 5 * 60 * 1000;
-            return finish(null);
-          }
-          try {
-            finish(JSON.parse(d));
-          } catch (_) {
-            finish(null);
-          }
-        });
-      });
-      onAbort = () => {
-        try { req.destroy(); } catch (_) {}
-        finish(null);
-      };
-      if (signal) signal.addEventListener('abort', onAbort, { once: true });
-      req.on('error', () => finish(null));
-      req.on('timeout', () => { try { req.destroy(); } catch (_) {} finish(null); });
-      req.write(postBody);
-      req.end();
-    } catch (_) {
-      finish(null);
-    }
-  }));
-}
-
-function tlsSidecarFetchText(targetUrl, timeoutSec = 8) {
-  return justdialSemaphore.run(() => new Promise((resolve) => {
-    try {
-      const payload = JSON.stringify({ url: targetUrl, timeout: timeoutSec });
-      const req = http.request({
-        hostname: JD_SIDECAR.hostname,
-        port: Number(JD_SIDECAR.port) || 5003,
-        path: '/fetch',
-        method: 'POST',
-        agent: localHttpAgent,
-        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) },
-        timeout: (timeoutSec + 2) * 1000
-      }, (res) => {
-        let body = '';
-        res.on('data', (c) => { body += c; });
-        res.on('end', () => {
-          try {
-            const parsed = JSON.parse(body);
-            resolve(String(parsed?.text || parsed?.html || ''));
-          } catch (_) {
-            resolve('');
-          }
-        });
-      });
-      req.on('error', () => resolve(''));
-      req.on('timeout', () => { req.destroy(); resolve(''); });
-      req.write(payload);
-      req.end();
-    } catch (_) {
-      resolve('');
-    }
-  }));
-}
-
-function httpsGet(url) {
-  return new Promise((resolve) => {
-    try {
-      const req = https.get(url, { agent: sharedHttpsAgent, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 'Referer': 'https://www.justdial.com/' }, timeout: 5500 }, (res) => {
-        if (res.statusCode !== 200) {
-          res.resume();
-          return resolve(null);
-        }
-        let d = '';
-        res.on('data', chunk => { d += chunk; });
-        res.on('end', () => { try { resolve(JSON.parse(d)); } catch (_) { resolve(null); } });
-        res.on('error', () => resolve(null));
-      });
-      req.on('error', () => resolve(null));
-      req.on('timeout', () => { req.destroy(); resolve(null); });
-    } catch (_) { resolve(null); }
-  });
-}
-
-const NCAT_CACHE = new Map();
-const NCAT_NEG_CACHE = new Map();
-
-async function lookupSingleNcatId(cleanCat, cleanCity) {
-  const cacheKey = `${cleanCity.toLowerCase()}::${cleanCat.toLowerCase()}`;
-  if (NCAT_CACHE.has(cacheKey)) return NCAT_CACHE.get(cacheKey);
-  if ((NCAT_NEG_CACHE.get(cacheKey) || 0) > Date.now()) return null;
-
-  const params = new URLSearchParams({
-    source: '77',
-    wap: '77',
-    version: '2.9',
-    user: '1',
-    search: cleanCat,
-    city: cleanCity,
-    deviceId: DEVICE_ID,
-    freetext: '1',
-    case: 'auto_search',
-    format: '1'
-  });
-
-  const targetUrl = `${SUGGEST_URL}?${params.toString()}`;
-  let data = await httpsGet(targetUrl);
-  if (!data || !Array.isArray(data.results)) {
-    const sidecarTxt = await tlsSidecarFetchText(targetUrl, 2);
-    if (sidecarTxt) {
-      try { data = JSON.parse(sidecarTxt); } catch (_) { data = null; }
-    }
-  }
-  if (!data || !Array.isArray(data.results)) {
-    if (NCAT_NEG_CACHE.size > 1500) NCAT_NEG_CACHE.clear();
-    NCAT_NEG_CACHE.set(cacheKey, Date.now() + 10 * 60 * 1000);
-    return null;
-  }
-
-  const valid = data.results.find(r => r && r.id && (r.type === 1 || r.ncatid));
-  const resolved = valid ? Number(valid.id || valid.ncatid) : null;
-  if (resolved) {
-    if (NCAT_CACHE.size > 1500) NCAT_CACHE.clear();
-    NCAT_CACHE.set(cacheKey, resolved);
-  } else {
-    if (NCAT_NEG_CACHE.size > 1500) NCAT_NEG_CACHE.clear();
-    NCAT_NEG_CACHE.set(cacheKey, Date.now() + 10 * 60 * 1000);
-  }
-  return resolved;
-}
-
-async function lookupNcatId(category, city) {
-  const cleanCat = String(category || '').replace(/\s+in\s+.*$/i, '').trim();
-  const cleanCity = String(city || '').trim();
-  if (!cleanCat || !cleanCity) return null;
-
-  const direct = await lookupSingleNcatId(cleanCat, cleanCity);
-  if (direct) return direct;
-
-  // Compound phrase fallback ("Dentists & Dental Hospitals" -> "Dentists" / "Dental Hospitals", "Water Tank & Sump Cleaning" -> "Water Tank Cleaning")
-  const parts = cleanCat.split(/\s*(?:&|\/|\band\b|,)\s*/i).map((p) => p.trim()).filter(Boolean);
-  for (const part of parts) {
-    if (part.toLowerCase() === cleanCat.toLowerCase()) continue;
-    const hit = await lookupSingleNcatId(part, cleanCity);
-    if (hit) return hit;
-  }
-  const headWords = cleanCat.split(/\s+/).filter((w) => w.length >= 4);
-  if (headWords.length >= 2) {
-    const shortHit = await lookupSingleNcatId(headWords.slice(0, 2).join(' '), cleanCity);
-    if (shortHit) return shortHit;
-  }
-  return null;
-}
-
-async function prewarmNcatIds(categories = [], city = '') {
-  const expanded = [];
-  for (const c of categories) {
-    const clean = String(c || '').trim();
-    if (!clean) continue;
-    expanded.push(clean);
-    for (const part of clean.split(/\s*(?:&|\/|\band\b|,)\s*/i)) {
-      if (part.trim()) expanded.push(part.trim());
-    }
-  }
-  const unique = Array.from(new Set(expanded));
-  await Promise.all(unique.map((cat) => lookupNcatId(cat, city).catch(() => null)));
-}
 
 function extractAllJdPhones(row) {
   const r23 = row[23] && typeof row[23] === 'object' ? row[23] : {};
@@ -395,31 +193,6 @@ function parseJustdialRow(row, city, category) {
   }, 'justdial_turbo');
 }
 
-function fetchJustdialWebFallback({ category, city, ncatid = null, zone = '', maxPages = 3 }) {
-  return new Promise((resolve) => {
-    try {
-      const data = JSON.stringify({ category, city, ncatid, zone, maxPages });
-      const req = http.request({
-        hostname: JD_SIDECAR.hostname,
-        port: Number(JD_SIDECAR.port) || 5003,
-        path: '/scrape/justdial',
-        method: 'POST',
-        agent: localHttpAgent,
-        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) },
-        timeout: 18000
-      }, (res) => {
-        let body = '';
-        res.on('data', (c) => { body += c; });
-        res.on('end', () => { try { resolve(JSON.parse(body)?.leads || []); } catch (_) { resolve([]); } });
-      });
-      req.on('error', () => resolve([]));
-      req.on('timeout', () => { req.destroy(); resolve([]); });
-      req.write(data);
-      req.end();
-    } catch (_) { resolve([]); }
-  });
-}
-
 async function lookupBusinessInJustdial(name, area = '', city = '') {
   if (!name || !city) return null;
   const cleanName = String(name).replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -445,94 +218,6 @@ async function lookupBusinessInJustdial(name, area = '', city = '') {
     }
   }
   return null;
-}
-
-function parseJustdialSsrPayload(html) {
-  try {
-    const m = String(html || '').match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
-    if (!m) return { rows: [], total: 0 };
-    const nd = JSON.parse(m[1]);
-    const listData = nd?.props?.pageProps?.listData || {};
-    const rows = listData?.results?.data || [];
-    const total = Number(listData?.totalNumberofResults) || 0;
-    return { rows: Array.isArray(rows) ? rows : [], total };
-  } catch (_) {
-    return { rows: [], total: 0 };
-  }
-}
-
-function parseJustdialSsrHtml(html) {
-  return parseJustdialSsrPayload(html).rows;
-}
-
-async function fetchJustdialSsrViaExtension({ url, ownerUserId, zoneName = '' }) {
-  const pilot = String(process.env.SCRAPER_EXT_RELAY_PILOT || '').toLowerCase();
-  if (['0', 'false', 'off'].includes(pilot)) return [];
-  if (!url || !ownerUserId) return [];
-  try {
-    const { dispatchBlindTicket } = require('../../routes/extensionRoutes');
-    const result = await dispatchBlindTicket({
-      targetUrl: url,
-      mode: 'fetch',
-      userId: ownerUserId,
-      businessName: `JustDial ${zoneName || 'SSR'}`.slice(0, 80),
-      timeoutMs: 6000,
-      edition: 'client'
-    });
-    if (!result?.ok) return [];
-    return parseJustdialSsrHtml(String(result.rawBody || ''));
-  } catch (_) {
-    return [];
-  }
-}
-
-function buildJustdialSsrUrl({ category, city, zoneName = '', ncatid, page = 1 }) {
-  const toSlug = (s) => String(s || '').trim().replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  const citySlug = toSlug(city);
-  const catSlug = toSlug(category || 'Services');
-  const areaSlug = toSlug(zoneName);
-  const base = areaSlug && areaSlug.toLowerCase() !== citySlug.toLowerCase()
-    ? `https://www.justdial.com/${citySlug}/${catSlug}-in-${areaSlug}`
-    : `https://www.justdial.com/${citySlug}/${catSlug}`;
-  const nctPart = ncatid ? `/nct-${ncatid}` : '';
-  return `${base}${nctPart}?page=${Math.max(1, Number(page) || 1)}`;
-}
-
-async function fetchJustdialDesktopSsrRows({ category, city, zoneName = '', ncatid, page = 1, maxPages = 1, ownerUserId = '', sessionSeenDocIds = null, signal = null }) {
-  if (!city) return [];
-  const startPg = Math.max(1, Number(page) || 1);
-  const endPg = Math.min(18, startPg + Math.max(1, Number(maxPages) || 1) - 1);
-  const collected = [];
-  const localDocIds = new Set();
-  let lastPageSig = '';
-
-  for (let pn = startPg; pn <= endPg; pn++) {
-    if (signal?.aborted) break;
-    const urlPath = buildJustdialSsrUrl({ category, city, zoneName, ncatid, page: pn });
-    const html = await tlsSidecarFetchText(urlPath, 6);
-    let { rows, total } = parseJustdialSsrPayload(html);
-    if (rows.length === 0 && pn === 1) {
-      rows = await fetchJustdialSsrViaExtension({ url: urlPath, ownerUserId, zoneName });
-    }
-    if (!rows || rows.length === 0) break;
-
-    const sig = rows.slice(0, 4).map((r) => String(r?.[0] || r?.[1] || '')).join('|');
-    if (pn > startPg && sig && sig === lastPageSig) break;
-    lastPageSig = sig;
-
-    let addedOnPage = 0;
-    for (const r of rows) {
-      const docid = String(r?.[0] || r?.[1] || '').trim();
-      if (docid && localDocIds.has(docid)) continue;
-      if (docid) localDocIds.add(docid);
-      if (sessionSeenDocIds && docid) sessionSeenDocIds.add(docid);
-      collected.push(r);
-      addedOnPage++;
-    }
-    if (addedOnPage === 0 && pn > startPg) continue;
-    if (total > 0 && pn * 10 >= total) break;
-  }
-  return collected;
 }
 
 async function scrapeJustdialTurbo({ category, city, district = '', subcategories = [], zones = [], onLead, signal, ownerUserId = '' }) {
