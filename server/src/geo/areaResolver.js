@@ -12,7 +12,7 @@
  */
 
 const { loadBundledCountryAtlas, getTerritory, normToken } = require('./zoneTopologyStore');
-const { SUPPORTED_SWEEP_COUNTRIES, listSeedCities, getSeedAreas } = require('../../data/justdialAreas');
+const { SUPPORTED_SWEEP_COUNTRIES, listSeedCities, getSeedAreas } = require('./justdialAreas');
 
 const ATLAS_SCOPE_RANK = { city: 1, district: 2, state: 3 };
 
