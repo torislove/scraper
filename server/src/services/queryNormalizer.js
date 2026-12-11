@@ -118,7 +118,14 @@ const CITY_ALIASES = {
   londn: 'London', lndn: 'London', londo: 'London', manchesterr: 'Manchester', manchestr: 'Manchester', birmingam: 'Birmingham', engalnd: 'England', edinburg: 'Edinburgh',
   sydeny: 'Sydney', sydny: 'Sydney', melborn: 'Melbourne', melborne: 'Melbourne', brisban: 'Brisbane', brisbne: 'Brisbane', quensland: 'Queensland', tornto: 'Toronto', vancuver: 'Vancouver',
   singapoor: 'Singapore', dubay: 'Dubai', dubi: 'Dubai', abudabi: 'Abu Dhabi', abudhabi: 'Abu Dhabi', sharja: 'Sharjah',
-  businessbay: 'Business Bay', dubaimarina: 'Dubai Marina', deira: 'Deira', jlt: 'JLT', munic: 'Munich', francfurt: 'Frankfurt'
+  businessbay: 'Business Bay', dubaimarina: 'Dubai Marina', deira: 'Deira', jlt: 'JLT', munic: 'Munich', francfurt: 'Frankfurt',
+  ajman: 'Ajman', ajmaa: 'Ajman', ajma: 'Ajman',
+  fujairah: 'Fujairah', fujaira: 'Fujairah', fujair: 'Fujairah', fujara: 'Fujairah',
+  rasalkhaimah: 'Ras Al Khaimah', rasalhaymah: 'Ras Al Khaimah', rasalkaimah: 'Ras Al Khaimah', ralalkhaimah: 'Ras Al Khaimah', rak: 'Ras Al Khaimah',
+  ummualquwain: 'Umm Al Quwain', ummalquwain: 'Umm Al Quwain', ummulquwain: 'Umm Al Quwain', ummalkiwain: 'Umm Al Quwain', umlqaiwin: 'Umm Al Quwain',
+  alain: 'Al Ain', alainah: 'Al Ain',
+  bnglr: 'Bengaluru', bengalooru: 'Bengaluru', bengaluruu: 'Bengaluru',
+  chennai: 'Chennai', hyderabad: 'Hyderabad', tirupathi: 'Tirupati', vijayawada: 'Vijayawada'
 };
 
 const CANONICAL_CATEGORIES = [
@@ -157,6 +164,7 @@ const KNOWN_CITY_NAMES = Array.from(
     'Texas', 'California', 'Florida', 'Illinois', 'Georgia', 'Andhra Pradesh', 'Telangana', 'Maharashtra', 'Karnataka', 'Tamil Nadu',
     'England', 'Scotland', 'New South Wales', 'Victoria', 'Queensland',
     'Dallas', 'Houston', 'Austin', 'San Antonio', 'Fort Worth', 'New York', 'Chicago', 'Miami', 'Los Angeles', 'Atlanta', 'Seattle',
+    'Springfield', 'Richmond', 'Fairfax', 'Arlington', 'Columbia', 'Frankfort', 'Jackson', 'Madison', 'Salem', 'Trenton',
     'London', 'Manchester', 'Birmingham', 'Leeds', 'Edinburgh', 'Glasgow', 'Bristol',
     'Sydney', 'Melbourne', 'Brisbane', 'Perth', 'Adelaide', 'Canberra',
     'Toronto', 'Vancouver', 'Montreal', 'Calgary', 'Ottawa',
@@ -280,18 +288,33 @@ function normalizeCategory(raw = '') {
 function normalizeLocation(raw = '') {
   const clean = String(raw || '').trim();
   if (!clean) return { value: '', changed: false };
+  let suffixChanged = false;
+  const fixSuffix = (restStr) => {
+    if (!restStr.includes(',')) return restStr;
+    return restStr.split(',').map((seg, i) => {
+      const t = seg.trim();
+      if (!t) return '';
+      if (i === 0) return t;
+      const compact = t.toLowerCase().replace(/\s+/g, '');
+      const mapped = CITY_ALIASES[compact];
+      const capped = mapped || t.replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+      if (capped !== t) suffixChanged = true;
+      return capped;
+    }).join(', ');
+  };
   const firstSegment = clean.split(',')[0].trim();
-  const rest = clean.includes(',') ? ',' + clean.split(',').slice(1).join(',') : '';
+  const rest = clean.includes(',') ? fixSuffix(',' + clean.split(',').slice(1).join(',')) : '';
   const compacted = firstSegment.toLowerCase().replace(/\s+/g, '');
   if (CITY_ALIASES[compacted]) {
     const fixed = CITY_ALIASES[compacted] + rest;
-    return { value: fixed, changed: CITY_ALIASES[compacted].toLowerCase() !== firstSegment.toLowerCase() };
+    return { value: fixed, changed: CITY_ALIASES[compacted].toLowerCase() !== firstSegment.toLowerCase() || suffixChanged };
   }
   const exact = KNOWN_CITY_NAMES.find((c) => c.toLowerCase() === firstSegment.toLowerCase());
-  if (exact) return { value: exact + rest, changed: false };
+  if (exact) return { value: exact + rest, changed: suffixChanged };
   const fuzzy = fuzzyMatchWord(firstSegment, KNOWN_CITY_NAMES);
   if (fuzzy) return { value: fuzzy + rest, changed: true };
-  return { value: clean, changed: false };
+  const fixedClean = suffixChanged ? firstSegment + rest : clean;
+  return { value: fixedClean, changed: suffixChanged };
 }
 
 function normalizeScrapeIntent(input, locFallback = '', ccFallback = 'IN') {
@@ -426,6 +449,41 @@ function normalizeScrapeIntent(input, locFallback = '', ccFallback = 'IN') {
           }
         }
       }
+    }
+  }
+
+  // 5b. Leading-city extraction: "hyderbad hospitals" -> loc=Hyderabad, q=hospitals.
+  // Strict matching (alias/exact only, never fuzzy) so category words are never mistaken for cities.
+  if (!locRaw && qRaw) {
+    const lw = qRaw.split(/\s+/);
+    if (lw.length >= 2) {
+      for (let take = 1; take <= Math.min(3, lw.length - 1); take++) {
+        const head = lw.slice(0, take).join(' ');
+        const compact = head.toLowerCase().replace(/\s+/g, '');
+        const alias = CITY_ALIASES[compact];
+        const exact = KNOWN_CITY_NAMES.find((c) => c.toLowerCase() === head.toLowerCase());
+        const cityVal = alias || exact;
+        if (cityVal) {
+          const rest = lw.slice(take).join(' ');
+          if (rest) {
+            qRaw = rest;
+            locRaw = cityVal;
+            if (alias && alias.toLowerCase() !== head.toLowerCase()) locCorrected = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // 5c. Bare city query: "dallas, tx" leaves a lone city word after state strip — treat it as the location.
+  if (!locRaw && qRaw && !/\s/.test(qRaw)) {
+    const compact = qRaw.toLowerCase();
+    const alias = CITY_ALIASES[compact];
+    const exact = KNOWN_CITY_NAMES.find((c) => c.toLowerCase() === compact);
+    if (alias || exact) {
+      locRaw = alias || exact;
+      qRaw = '';
     }
   }
 
