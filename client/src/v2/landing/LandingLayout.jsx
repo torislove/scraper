@@ -4,6 +4,7 @@ import LandingNavbar from './LandingNavbar';
 import LegalFooter from '@shared/landing/LegalFooter';
 import AdminSitePopupHost from '@shared/popups/AdminSitePopupHost';
 import MobileBottomNav from '@shared/mobile/MobileBottomNav';
+import '../hud/whiteOps.css';
 
 export default function LandingLayout({ children }) {
   const location = useLocation();
@@ -21,7 +22,7 @@ export default function LandingLayout({ children }) {
   }, [location.pathname, location.hash]);
 
   return (
-    <div className="lp-landing-classic" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+    <div className="lp-landing-classic white-ops" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
       <LandingNavbar />
       <main id="main-content" style={{ flex: 1, width: '100%' }}>
         {children || <Outlet />}

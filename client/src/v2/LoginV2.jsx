@@ -16,6 +16,7 @@ import {
   loginWithFirebaseGoogle, loginWithGoogle, loginWithPassword, registerWithPassword, requestPasswordReset, useAuthSession
 } from './auth';
 import './login.css';
+import './hud/whiteOps.css';
 
 export default function LoginV2({ variant = 'client', initialMode = 'signin' }) {
   const isMaster = variant === 'master';
@@ -183,7 +184,7 @@ export default function LoginV2({ variant = 'client', initialMode = 'signin' }) 
   }[mode];
 
   return (
-    <div className={`login-shell login-shell--${variant}`}>
+    <div className={`login-shell white-ops login-shell--${variant}`}>
       <LoginTopbar BrandLogoComp={HeroBrandLockup} onHome={() => navigate('/')} />
 
       <main className="login-main">

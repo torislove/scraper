@@ -26,6 +26,7 @@ const ExtensionsPage = lazyRetry(() => import('@shared/pages/ExtensionsPage'));
 const ApiDocsPage = lazyRetry(() => import('@shared/pages/DeveloperApiPortal'));
 const CommandCenter = lazyRetry(() => import('./v2/CommandCenter'));
 const TacticalHud = lazyRetry(() => import('./v2/hud/Hud'));
+const WhiteOpsPage = lazyRetry(() => import('./v2/hud/WhiteOpsPage'));
 const FoldersVaultPage = lazyRetry(() => import('@shared/pages/FoldersVaultPage'));
 const ShareHubPage = lazyRetry(() => import('@shared/pages/ShareHubPage'));
 const CrmIntegrationsPage = lazyRetry(() => import('@shared/pages/CRMStudio'));
@@ -279,11 +280,11 @@ export default function App() {
               <Route path="hardware" element={<Navigate to="/#how-it-works" replace />} />
               <Route path="story" element={<Navigate to="/#compliance" replace />} />
             </Route>
-            <Route path="/why-us" element={<WhyUsPage />} />
-            <Route path="/pricing" element={<PricingPage />} />
-            <Route path="/extensions" element={<ExtensionsPage />} />
-            <Route path="/api-docs" element={<ApiDocsPage />} />
-            <Route path="/api-docs/:section" element={<ApiDocsPage />} />
+            <Route path="/why-us" element={<WhiteOpsPage><WhyUsPage /></WhiteOpsPage>} />
+            <Route path="/pricing" element={<WhiteOpsPage><PricingPage /></WhiteOpsPage>} />
+            <Route path="/extensions" element={<WhiteOpsPage><ExtensionsPage /></WhiteOpsPage>} />
+            <Route path="/api-docs" element={<WhiteOpsPage><ApiDocsPage /></WhiteOpsPage>} />
+            <Route path="/api-docs/:section" element={<WhiteOpsPage><ApiDocsPage /></WhiteOpsPage>} />
             <Route path="/s/:token" element={<PublicShareView />} />
             <Route path="/l/:slug" element={<PublicShareView />} />
             <Route path="/contacts" element={<ContactsPortalHome />} />
