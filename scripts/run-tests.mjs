@@ -10,6 +10,7 @@
  *   - shared test files                (shared pure logic / dictionaries)
  *   - client/src test files            (client pure logic)
  *   - master/src test files            (master pure logic)
+ *   - local-engine tests               (localhost worker unit suites)
  *
  * Usage:
  *   node scripts/run-tests.mjs            # run all discovered suites
@@ -32,7 +33,7 @@ const argv = process.argv.slice(2);
 const listOnly = argv.includes('--list');
 const filter = argv.filter((a) => !a.startsWith('--')).map((f) => f.toLowerCase());
 
-const SCAN_ROOTS = ['server/scripts/tests', 'shared', 'client/src', 'master/src'];
+const SCAN_ROOTS = ['server/scripts/tests', 'shared', 'client/src', 'master/src', 'local-engine/tests'];
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', '.git', 'coverage', '.vite']);
 
 function discover(dir, acc = []) {

@@ -62,6 +62,19 @@ class LocalZoneRunner extends EventEmitter {
     });
 
     const specificity = classifyQuery(dispatchPlan.query || query, dispatchPlan.country);
+    const zoneErrors = [];
+    const recordZoneError = (zoneName, engine, err) => {
+      if (signal.aborted) return; // user-initiated stop — not an engine failure
+      const entry = {
+        zone: zoneName,
+        engine,
+        message: String(err?.message || err || 'unknown error').slice(0, 300),
+        at: Date.now()
+      };
+      zoneErrors.push(entry);
+      console.warn(`[LocalEngine] zone error (${entry.engine}) @ ${entry.zone}: ${entry.message}`);
+      this.emit('event', { type: 'zoneError', sessionId, ...entry });
+    };
     const session = {
       id: sessionId,
       status: 'running',
@@ -74,6 +87,7 @@ class LocalZoneRunner extends EventEmitter {
       totalZones: dispatchPlan.totalZones,
       completedZones: 0,
       leadsFound: 0,
+      zoneErrors,
       abortController,
       uplink,
       startedAt: Date.now()
@@ -112,6 +126,7 @@ class LocalZoneRunner extends EventEmitter {
     // and forcing redundant re-scrapes). Still bounds hung zones so one dead
     // engine can never stall the whole worker queue.
     const zoneTimeoutMs = Math.max(30000, Number(process.env.LOCAL_ZONE_TIMEOUT_MS) || 180000);
+    const ENGINE_NAMES = ['gmapDirect', 'directories', 'socialDorks'];
 
     const runWorker = async () => {
       while (!signal.aborted && qPos < packets.length) {
@@ -152,10 +167,15 @@ class LocalZoneRunner extends EventEmitter {
               maxPages: 1,
               signal: zSignal,
               onLead: (r) => emitLead(r, pkt.zoneName)
-            }).catch(() => null)
+            })
           ];
-          await Promise.allSettled(tasks);
-        } catch (_) {}
+          const results = await Promise.allSettled(tasks);
+          results.forEach((res, i) => {
+            if (res.status === 'rejected') recordZoneError(pkt.zoneName, ENGINE_NAMES[i] || `task${i}`, res.reason);
+          });
+        } catch (err) {
+          recordZoneError(pkt.zoneName, 'zone-dispatch', err);
+        }
         session.completedZones += 1;
         this.emit('event', {
           type: 'progress',
@@ -165,6 +185,7 @@ class LocalZoneRunner extends EventEmitter {
           completedZones: session.completedZones,
           totalZones: session.totalZones,
           leadsFound: session.leadsFound,
+          failedZones: zoneErrors.length,
           uplink: uplink.getStats()
         });
       }
@@ -183,6 +204,8 @@ class LocalZoneRunner extends EventEmitter {
         completedZones: session.completedZones,
         totalZones: session.totalZones,
         leadsFound: session.leadsFound,
+        failedZones: zoneErrors.length,
+        zoneErrors: zoneErrors.slice(0, 20),
         uplink: flushRes?.stats || uplink.getStats()
       });
     })();
@@ -227,6 +250,8 @@ class LocalZoneRunner extends EventEmitter {
       completedZones: s.completedZones,
       totalZones: s.totalZones,
       leadsFound: s.leadsFound,
+      failedZones: (s.zoneErrors || []).length,
+      zoneErrors: (s.zoneErrors || []).slice(0, 20),
       uplink: s.uplink.getStats()
     };
   }
