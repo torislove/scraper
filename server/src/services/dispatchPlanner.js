@@ -15,6 +15,112 @@ const { buildZoneExecutionPlan } = require('../orchestrator');
 const HardwareSafetyEngine = require('./hardwareSafety');
 const zoneTopologyStore = require('../geo/zoneTopologyStore');
 const { assertCountryEnabled } = require('../countryRegistry');
+const { detectScopeKeyword } = require('../master/scopeKeywords');
+const { buildCityZonePlan } = require('../geo/coveragePlanner');
+
+// Zone-plan Step 2: master territories (district/state) whose atlas entry is a
+// degenerate HQ point (1-2 zones, zero-area bounds) get sector-grid expansion
+// so dispatch never silently ships a near-empty zone list. Corrupt HQ
+// geocodes (same-name place in the wrong country) are rejected via outlier
+// detection so the grid always expands around the real zone cluster.
+const MIN_MASTER_ZONES = 8;
+const CORRUPT_ZONE_KM = 400; // member zone farther than this from the cluster = bad geocode
+
+function haversineKm(a, b, c, d) {
+  const R = 6371;
+  const toRad = (x) => (x * Math.PI) / 180;
+  const dLat = toRad(c - a);
+  const dLng = toRad(d - b);
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a)) * Math.cos(toRad(c)) * Math.sin(dLng / 2);
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
+function padBounds(bounds, center, radiusKm = 14) {
+  if (!center || !Number.isFinite(center.lat) || !Number.isFinite(center.lng)) return null;
+  const dLat = radiusKm / 111.0;
+  const dLng = dLat / Math.max(0.25, Math.cos((center.lat * Math.PI) / 180));
+  const b = bounds && Number.isFinite(bounds.minLat) && Number.isFinite(bounds.maxLat) ? bounds : null;
+  return {
+    minLat: b ? Math.min(b.minLat, center.lat - dLat) : center.lat - dLat,
+    maxLat: b ? Math.max(b.maxLat, center.lat + dLat) : center.lat + dLat,
+    minLng: b ? Math.min(b.minLng, center.lng - dLng) : center.lng - dLng,
+    maxLng: b ? Math.max(b.maxLng, center.lng + dLng) : center.lng + dLng
+  };
+}
+
+// Cluster center/bounds: majority centroid with outlier rejection. Atlas HQ
+// geocodes are occasionally resolved to a same-named place in the wrong
+// country (e.g. Hocking County OH HQ -> Perth AU, Muskingum OH HQ -> a fixed
+// Oklahoma fallback point); those outliers must not drive sector expansion.
+function clusterAnchor(zones, declaredCenter, declaredBounds) {
+  const pts = zones
+    .filter((z) => z && Number.isFinite(z.lat) && Number.isFinite(z.lng))
+    .map((z) => ({ lat: z.lat, lng: z.lng }));
+  if (!pts.length) return null;
+  let center = { lat: pts[0].lat, lng: pts[0].lng };
+  if (pts.length >= 2) {
+    // Medoid anchor: the point minimizing total distance to all other points.
+    // Robust to wrong-country HQ outliers (mean-centroid gets dragged toward
+    // them, e.g. King County TX HQ at King NC would pull the whole cluster).
+    let best = { lat: pts[0].lat, lng: pts[0].lng };
+    let bestCost = Infinity;
+    for (const cand of pts) {
+      let cost = 0;
+      for (const p of pts) cost += haversineKm(cand.lat, cand.lng, p.lat, p.lng);
+      if (cost < bestCost) { bestCost = cost; best = cand; }
+    }
+    center = best;
+    // Drop outliers farther than CORRUPT_ZONE_KM from the medoid.
+    const kept = pts.filter((p) => haversineKm(p.lat, p.lng, center.lat, center.lng) <= CORRUPT_ZONE_KM);
+    if (kept.length > 1) pts.length = 0, pts.push(...kept);
+  }
+  if (declaredCenter && Number.isFinite(declaredCenter.lat) && Number.isFinite(declaredCenter.lng)) {
+    const d = haversineKm(declaredCenter.lat, declaredCenter.lng, center.lat, center.lng);
+    // Coherent declared center within 400 km of the cluster centroid is trusted;
+    // a declared center farther away is a corrupt geocode and gets overridden.
+    if (d <= CORRUPT_ZONE_KM) return { center, bounds: declaredBoundsOk(declaredBounds, center) };
+  }
+  return { center, bounds: null };
+
+  function declaredBoundsOk(b, c) {
+    if (!b || !Number.isFinite(b.minLat) || !Number.isFinite(b.minLng)) return null;
+    if (b.minLat === b.maxLat && b.minLng === b.maxLng) return null; // zero-area HQ point
+    const diagKm = haversineKm(b.minLat, b.minLng, b.maxLat, b.maxLng);
+    if (diagKm > 300) return null; // corrupt/incoherent bbox (wrong-country merge)
+    const cLat = Math.min(b.minLat, Math.max(b.maxLat, c.lat));
+    const cLng = Math.min(b.minLng, Math.max(b.maxLng, c.lng));
+    if (haversineKm(cLat, cLng, c.lat, c.lng) > CORRUPT_ZONE_KM) return null;
+    return b;
+  }
+}
+
+function withCoverageGuarantee(target) {
+  const zones = Array.isArray(target.zones) ? target.zones : [];
+  if (zones.length >= MIN_MASTER_ZONES) return target;
+
+  const anchor = clusterAnchor(zones, target.center, target.bounds);
+  if (!anchor) return target;
+  // padBounds merges the declared bbox (when coherent) with a center-derived
+  // radius, and works from null bounds too — so expansion never bails out.
+  const bounds = padBounds(anchor.bounds, anchor.center);
+  if (!bounds) return target;
+
+  const { allZones } = buildCityZonePlan({
+    cityName: target.locationName || 'territory',
+    center: anchor.center,
+    bounds,
+    geojson: null,
+    candidates: [],
+    otherTowns: []
+  });
+  const have = new Set(zones.map((z) => String(z.name || '').toLowerCase()));
+  const merged = [...zones];
+  for (const z of allZones) {
+    if (have.has(String(z.name || '').toLowerCase())) continue;
+    merged.push({ ...z, radiusKm: z.radiusKm || 3.0 });
+  }
+  return { ...target, zones: merged, counts: { ...(target.counts || {}), total: merged.length } };
+}
 
 function buildCategoryPlan(rawQuery, country = 'IN', explicitSubcategories = []) {
   const cc = String(country || 'IN').toUpperCase();
@@ -46,7 +152,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
   if (normalizedScope === 'district' || normalizedScope === 'state') {
     const master = await resolveMasterTerritoryAsync(cleanLoc, cc, { instantStateFast: true });
     if (master?.ok) {
-      return {
+      return withCoverageGuarantee({
         scope: master.scope || normalizedScope,
         country: cc,
         locationName: master.locationName || cleanLoc,
@@ -59,7 +165,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
         zones: master.zones || [],
         cached: Boolean(master.cached),
         progressiveHydrating: Boolean(master.progressiveHydrating)
-      };
+      });
     }
     if (normalizedScope === 'state' || normalizedScope === 'district') {
       // Fall back gracefully if auto wasn't used or suggest parent
@@ -88,7 +194,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
   if (normalizedScope === 'auto') {
     const stateHit = zoneTopologyStore.getTerritory({ scope: 'state', country: cc, name: cleanLoc });
     if (stateHit && stateHit.allZones?.length > 0) {
-      return {
+      return withCoverageGuarantee({
         scope: 'state',
         country: cc,
         locationName: stateHit.locationName,
@@ -101,11 +207,15 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
         zones: stateHit.allZones,
         cached: true,
         progressiveHydrating: stateHit.source === 'wave0_instant'
-      };
+      });
     }
     const masterCheck = await resolveMasterTerritoryAsync(cleanLoc, cc, { instantStateFast: true }).catch(() => null);
-    if (masterCheck?.ok && (masterCheck.scope === 'state' || /district|county|emirate|lga/i.test(cleanLoc))) {
-      return {
+    // Zone-plan Step 2: country-aware level-2 keyword gate (district/mandal/tehsil/
+    // taluk/county/parish/borough/lga/shire/emirate/freezone...) instead of a
+    // narrow 4-word regex, so every country's naming resolves as master territory.
+    const scopeHint = detectScopeKeyword(cleanLoc, cc);
+    if (masterCheck?.ok && (masterCheck.scope === 'state' || scopeHint.hasLevel2)) {
+      return withCoverageGuarantee({
         scope: masterCheck.scope,
         country: cc,
         locationName: masterCheck.locationName || cleanLoc,
@@ -118,7 +228,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
         zones: masterCheck.zones || [],
         cached: Boolean(masterCheck.cached),
         progressiveHydrating: Boolean(masterCheck.progressiveHydrating)
-      };
+      });
     }
   }
 
@@ -219,5 +329,6 @@ async function prepareCategoryZoneDispatch({
 module.exports = {
   buildCategoryPlan,
   resolveTargetZones,
-  prepareCategoryZoneDispatch
+  prepareCategoryZoneDispatch,
+  detectScopeKeyword
 };
