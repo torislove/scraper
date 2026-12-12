@@ -84,13 +84,9 @@ export async function navigateUnifiedUrl(targetUrl) {
   window.location.href = finalUrl;
 }
 
-export function openClientWorkspace(navigate, path = '/command?country=IN', ensureConnected) {
+export function openClientWorkspace(navigate, path = '/command?country=IN') {
   if (!isMasterRuntime()) {
-    if (typeof ensureConnected === 'function') {
-      ensureConnected(() => navigate(path), { country: 'IN' });
-    } else {
-      navigate(path);
-    }
+    navigate(path);
     return;
   }
   const cleanPath = path.startsWith('/') ? path : `/${path}`;

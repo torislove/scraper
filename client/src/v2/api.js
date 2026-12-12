@@ -25,9 +25,6 @@ client.interceptors.request.use(config => {
     const devHdr = getDeviceHeaders();
     if (devHdr['x-device-id']) config.headers['x-device-id'] = devHdr['x-device-id'];
     if (devHdr['x-system-sig']) config.headers['x-system-sig'] = devHdr['x-system-sig'];
-    if (typeof document !== 'undefined' && document.documentElement?.dataset?.scraperExtension) {
-      config.headers['x-scraper-extension'] = document.documentElement.dataset.scraperExtension;
-    }
   } catch (e) {}
   return config;
 });

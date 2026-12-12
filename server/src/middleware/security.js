@@ -41,22 +41,6 @@ function getAllowedOriginsSet() {
   return new Set(raw.map((s) => String(s || '').trim().replace(/\/+$/, '')).filter(Boolean));
 }
 
-const OFFICIAL_EXTENSION_IDS = [
-  'gcmknikiliglejekhghkdplkjgkjjkdm' // Official Microsoft Edge Add-ons CRX ID
-];
-
-function getAllowedExtensionIdsSet() {
-  const extra = [
-    process.env.EXTENSION_ID,
-    ...(String(process.env.EXTENSION_IDS || '').split(','))
-  ];
-  return new Set(
-    [...OFFICIAL_EXTENSION_IDS, ...extra]
-      .map((s) => String(s || '').trim().toLowerCase())
-      .filter(Boolean)
-  );
-}
-
 function isOriginAllowed(origin) {
   if (!origin) return true; // Non-browser / same-origin / server-to-server
   const normalized = String(origin).trim().replace(/\/+$/, '');
@@ -65,15 +49,6 @@ function isOriginAllowed(origin) {
   if (DEFAULT_DEV_ORIGIN_RE.test(normalized)) {
     // In production with explicit allowlist, do not allow unlisted localhost/LAN origins
     return !IS_PROD || allowSet.size === 0;
-  }
-  if (/^chrome-extension:\/\//i.test(normalized)) {
-    if (!IS_PROD) return true;
-    const extId = normalized.replace(/^chrome-extension:\/\//i, '').toLowerCase();
-    return getAllowedExtensionIdsSet().has(extId);
-  }
-  if (/^moz-extension:\/\//i.test(normalized)) {
-    // Firefox assigns per-install UUIDs to moz-extension:// origins
-    return true;
   }
   return false;
 }
@@ -176,7 +151,6 @@ function buildCorsOptions() {
       'Cache-Control',
       'x-user-id',
       'x-workspace-scope',
-      'x-scraper-extension',
       'x-scraper-edition',
       'x-scraper-source',
       'x-api-key',

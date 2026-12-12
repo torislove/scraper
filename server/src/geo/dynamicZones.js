@@ -149,7 +149,11 @@ async function resolveDynamicCity(
   };
 
   const cached = memoryCache.get(key);
-  if (cached && (!validPin || Math.hypot((cached.center.lat - validPin.lat) * 111, (cached.center.lng - validPin.lng) * 111) < 50)) {
+  // Yield floor (both cache layers): a cached territory below the 20-zone coverage
+  // minimum is stale (built before the sector-fill floor) and must rebuild fresh.
+  const cachedSparse = Boolean(cached && Array.isArray(cached.allZones) && cached.allZones.length < 20);
+  if (cachedSparse) memoryCache.delete(key);
+  if (cached && !cachedSparse && (!validPin || Math.hypot((cached.center.lat - validPin.lat) * 111, (cached.center.lng - validPin.lng) * 111) < 50)) {
     return formatModeResult(mergeCuratedIntoEntry(cached, curatedCity), zoneMode, true);
   }
 
@@ -162,7 +166,10 @@ async function resolveDynamicCity(
     const p5Stored = storedCount < 55 ? (findPlaceCoords5(cleanCity, cc) || (baseCityName !== cleanCity ? findPlaceCoords5(baseCityName, cc) : null)) : null;
     const isSparseStored = storedCount < 55 && (
       (p5Stored && Number(p5Stored.pop || 0) >= 100000) ||
-      ((storedEntry.source === 'places5_atlas' || storedEntry.source === 'atlas') && storedCount <= 48)
+      ((storedEntry.source === 'places5_atlas' || storedEntry.source === 'atlas') && storedCount <= 48) ||
+      // Yield floor: any stored territory below the 20-zone coverage minimum is
+      // stale (built before the sector-fill floor) and must rebuild fresh.
+      storedCount < 20
     );
     const storedDistKm = validPin && storedEntry?.center
       ? Math.hypot((storedEntry.center.lat - validPin.lat) * 111, (storedEntry.center.lng - validPin.lng) * 111 * Math.cos((validPin.lat * Math.PI) / 180))

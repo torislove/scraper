@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Puzzle, KeyRound, Save, Trash2, CheckCircle2, XCircle, ShieldCheck } from 'lucide-react';
+import { KeyRound, Trash2, CheckCircle2, XCircle, ShieldCheck } from 'lucide-react';
 import { adminFetch } from '../apiConfig';
 
 const SCOPE_LABELS = {
@@ -9,19 +9,17 @@ const SCOPE_LABELS = {
   both: 'Client + Master'
 };
 
-export default function ExtensionsApiPanel() {
-  const [extensions, setExtensions] = useState(null);
-  const [apiProgram, setApiProgram] = useState({ interestRequests: [], apiKeys: [] });
+export default function ApiProgramPanel() {
+  const [apiProgram, setApiProgram] = useState(null);
   const [apiPlans, setApiPlans] = useState([]);
   const [planByRequest, setPlanByRequest] = useState({});
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const res = await adminFetch('/api/admin/site-config');
       const data = await res.json();
       if (data?.ok && data.config) {
-        setExtensions(data.config.extensions || {});
         setApiProgram(data.config.apiProgram || { interestRequests: [], apiKeys: [] });
         const plans = Array.isArray(data.config.pricing?.apiPlans) ? data.config.pricing.apiPlans : [];
         setApiPlans(plans);
@@ -38,29 +36,11 @@ export default function ExtensionsApiPanel() {
 
   useEffect(() => { load(); }, [load]);
 
-  const saveExtensions = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const res = await adminFetch('/api/admin/extensions', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(extensions)
-      });
-      const data = await res.json();
-      if (!data?.ok) throw new Error(data?.error || 'Update failed');
-      toast.success('Extension store links updated live across Client & Master!');
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const approveRequest = async (reqItem) => {
     try {
       const apiPlanId = planByRequest[reqItem.id] || reqItem.approvedApiPlanId || apiPlans[0]?.id;
       if (!apiPlanId) throw new Error('Add an API plan in Pricing settings before approving requests.');
+      setBusy(true);
       const res = await adminFetch(`/api/admin/api-interest/${encodeURIComponent(reqItem.id)}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -72,12 +52,16 @@ export default function ExtensionsApiPanel() {
       load();
     } catch (err) {
       toast.error(err.message);
+    } finally {
+      setBusy(false);
     }
   };
 
   const rejectRequest = async (reqId) => {
     try {
-      await adminFetch(`/api/admin/api-interest/${encodeURIComponent(reqId)}/reject`, { method: 'POST' });
+      const res = await adminFetch(`/api/admin/api-interest/${encodeURIComponent(reqId)}/reject`, { method: 'POST' });
+      const data = await res.json();
+      if (!data?.ok) throw new Error(data?.error || 'Dismiss failed');
       toast.success('Request dismissed.');
       load();
     } catch (err) {
@@ -86,42 +70,21 @@ export default function ExtensionsApiPanel() {
   };
 
   const revokeKey = async (id) => {
-    await adminFetch(`/api/admin/api-keys/${id}`, { method: 'DELETE' });
-    toast.success('API key revoked');
-    load();
+    try {
+      const res = await adminFetch(`/api/admin/api-keys/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!data?.ok) throw new Error(data?.error || 'Revoke failed');
+      toast.success('API key revoked');
+      load();
+    } catch (err) {
+      toast.error(err.message);
+    }
   };
 
-  if (!extensions) return <div style={{ padding: 24, color: '#64748b' }}>Loading extensions &amp; API settings...</div>;
+  if (!apiProgram) return <div style={{ padding: 24, color: '#64748b' }}>Loading Developer API program...</div>;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Store Links Manager */}
-      <form onSubmit={saveExtensions} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 16, padding: 18, display: 'flex', flexDirection: 'column', gap: 11 }}>
-        <strong style={{ fontSize: 15, display: 'inline-flex', alignItems: 'center', gap: 7, color: '#0f172a' }}>
-          <Puzzle size={16} color="#0284c7" /> Browser Extension Store Links (Edge &amp; Firefox)
-        </strong>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 10 }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, fontWeight: 750, color: '#475569' }}>
-            Microsoft Edge Store URL (ID: {extensions.edgeStoreId || '0RDCKFNCZHD2'})
-            <input value={extensions.edgeUrl || ''} onChange={(e) => setExtensions({ ...extensions, edgeUrl: e.target.value })} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 12.5 }} />
-          </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, fontWeight: 750, color: '#475569' }}>
-            Mozilla Firefox AMO Store URL
-            <input value={extensions.firefoxUrl || ''} onChange={(e) => setExtensions({ ...extensions, firefoxUrl: e.target.value })} placeholder="https://addons.mozilla.org/en-US/firefox/addon/..." style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 12.5 }} />
-          </label>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, fontWeight: 750, color: '#475569' }}>
-            Latest Package Version
-            <input value={extensions.latestVersion || '3.3.1'} onChange={(e) => setExtensions({ ...extensions, latestVersion: e.target.value })} style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 12.5 }} />
-          </label>
-        </div>
-        <input value={extensions.releaseNotes || ''} onChange={(e) => setExtensions({ ...extensions, releaseNotes: e.target.value })} placeholder="Release notes shown on /extensions" style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 12.5 }} />
-        <div>
-          <button type="submit" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 16px', borderRadius: 9, border: 'none', background: '#0284c7', color: '#ffffff', fontWeight: 800, fontSize: 12.5, cursor: 'pointer' }}>
-            <Save size={14} /> {saving ? 'Saving...' : 'Save Extension Store Links'}
-          </button>
-        </div>
-      </form>
-
       <section style={{ display: 'grid', gap: 16 }}>
         <div style={{ background: 'linear-gradient(145deg,#f0fdfa,#ffffff)', border: '1px solid #b7dcd6', borderRadius: 16, padding: 16, display: 'flex', alignItems: 'flex-start', gap: 10 }}>
           <ShieldCheck size={18} color="#047857" />
@@ -148,7 +111,7 @@ export default function ExtensionsApiPanel() {
                         </select>
                         <select aria-label={`API scope for ${req.email}`} value={req.editionScope || 'both'} onChange={(e) => setApiProgram({ ...apiProgram, interestRequests: apiProgram.interestRequests.map((item) => item.id === req.id ? { ...item, editionScope: e.target.value } : item) })} style={{ minWidth: 0, height: 34, padding: '0 8px', border: '1px solid #cbd5e1', borderRadius: 9, background: '#fff', color: '#14283d', fontSize: 11 }}><option value="client">Client</option><option value="both">Client + Master</option><option value="master">Master</option></select>
                         <div style={{ display: 'flex', gap: 5 }}>
-                          <button type="button" onClick={() => approveRequest(req)} style={{ minHeight: 34, padding: '0 10px', border: 0, borderRadius: 9, background: 'linear-gradient(180deg,#10b981,#047857)', color: 'white', fontWeight: 800, fontSize: 10.5, cursor: 'pointer', boxShadow: 'inset 0 1px #ffffff66,0 4px 8px #04785733' }}><CheckCircle2 size={13} /> Approve</button>
+                          <button type="button" disabled={busy} onClick={() => approveRequest(req)} style={{ minHeight: 34, padding: '0 10px', border: 0, borderRadius: 9, background: 'linear-gradient(180deg,#10b981,#047857)', color: 'white', fontWeight: 800, fontSize: 10.5, cursor: busy ? 'wait' : 'pointer', boxShadow: 'inset 0 1px #ffffff66,0 4px 8px #04785733' }}><CheckCircle2 size={13} /> Approve</button>
                           {req.status !== 'approved' && <button type="button" onClick={() => rejectRequest(req.id)} title="Reject request" style={{ width: 34, border: '1px solid #fecdd3', borderRadius: 9, background: '#fff1f2', color: '#be123c', cursor: 'pointer' }}><XCircle size={14} /></button>}
                         </div>
                       </div>
@@ -160,7 +123,7 @@ export default function ExtensionsApiPanel() {
             )}
           </div>
           <div style={{ background: '#fff', border: '1px solid #dbe4ec', borderRadius: 16, padding: 16 }}>
-            <strong style={{ fontSize: 14, color: '#102238' }}>Issued API keys · {(apiProgram.apiKeys || []).length}</strong>
+            <strong style={{ fontSize: 14, color: '#102238', display: 'inline-flex', alignItems: 'center', gap: 6 }}><KeyRound size={15} color="#047857" /> Issued API keys · {(apiProgram.apiKeys || []).length}</strong>
             <p style={{ margin: '5px 0 12px', fontSize: 11.5, color: '#66758a' }}>Secrets are never shown in this list. Revoke immediately if a key is compromised.</p>
             <div style={{ display: 'grid', gap: 8, maxHeight: 610, overflow: 'auto' }}>
               {(apiProgram.apiKeys || []).map((key) => (

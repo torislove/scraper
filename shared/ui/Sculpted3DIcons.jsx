@@ -75,11 +75,3 @@ export function TerritoryGlobe3DIcon({ size = 40 }) {
     </Base3DIcon>
   );
 }
-
-export function ExtensionBolt3DIcon({ size = 40 }) {
-  return (
-    <Base3DIcon id="s3d-bolt" g1="#2dd4bf" g2="#0d9488" g3="#115e59" glow="rgba(13,148,136,0.32)" size={size}>
-      <path d="M21.5 9.5 13 20.5h6.2l-1.2 7 9-11h-6.2l.7-7Z" fill="#fff" />
-    </Base3DIcon>
-  );
-}

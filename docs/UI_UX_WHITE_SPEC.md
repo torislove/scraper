@@ -459,7 +459,7 @@ Avoid: "Instant Suggestions", "Search page", "Smart" without explanation, exclam
 - `master/src/v2/components/MasterOmniSearchBar.jsx` is a 463-line fork. Delete it and render the shared bar with `edition="master"`, `labels` for district terminology, and the master suggest function.
 - Keep `master`-specific behavior in props, never in copied JSX.
 - When changing search props, check both `client/src/v2/CommandCenter.jsx` and `master/src/v2/CommandCenter.jsx` (the shared-bar parity checklist).
-- Do not create `FooContext.js` next to `FooContext.jsx` on Windows; use `extensionState.js` / `uiFormatters.js` naming.
+- Do not create `FooContext.js` next to `FooContext.jsx` on Windows; give each module a single distinct base name so casing-only collisions cannot occur.
 - Keep every JS/JSX file ≤ 500 lines; the search rewrite must land as multiple small files, not one 900-line component.
 - Zero `indigo-*` / `violet-*` classes; the white palette uses ink + amber + emerald + sapphire.
 

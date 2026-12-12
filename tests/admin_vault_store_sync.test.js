@@ -12,6 +12,8 @@ async function run() {
   process.env.SANDBOX_USER_ID = 'sync-test';
   process.env.ADMIN_VAULT_SYNC_URL = 'https://admin.example';
   process.env.MASTER_KEY = 'test-master-key';
+  // Replication is opt-in (ADMIN_VAULT_AUTO_SYNC=1) so dev boxes never leak leads externally
+  process.env.ADMIN_VAULT_AUTO_SYNC = '1';
   global.fetch = async (url, options) => {
     assert.strictEqual(url, 'https://admin.example/api/admin/vault/ingest');
     assert.strictEqual(options.headers['x-master-key'], 'test-master-key');

@@ -8,7 +8,6 @@
 
 // JD_MAX_PAGES is read at require time -> set before requiring ssrFetch.
 process.env.JD_MAX_PAGES = '5';
-process.env.SCRAPER_EXT_RELAY_PILOT = '0'; // keep extension-relay path inert
 
 const assert = require('assert');
 const mobileFetch = require('../server/src/engines/justdial/mobileFetch');

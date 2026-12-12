@@ -811,7 +811,7 @@ class PolyglotOrchestrator {
             category: cleanQuery,
             city: wave0City,
             countryCode: cc,
-            maxResults: 60,
+            maxResults: 100,
             signal,
             onLead: (raw) => safeOnLead(raw, raw.locality || wave0City, raw.matchedSubcategory || primarySplit)
           })
@@ -925,9 +925,13 @@ class PolyglotOrchestrator {
                 baseCity: zoneBaseLoc,
                 countryCode: cc,
                 radius: zoneRadiusM,
-                depth: isVillageZone ? 3 : 4,
+                depth: isVillageZone ? 4 : 6,
                 concurrency: Math.min(8, gmapBulkSubConcurrency + 2),
-                timeoutMs: isVillageZone ? 10000 : 12000,
+                // Chunk timeout must outlive a full staged sweep (probe -> offset scan ->
+                // hex-ring). The sidecar clamps worker count itself (RAM-safe); the zone
+                // deadline still bounds total zone time, so this only recovers leads that
+                // were previously killed mid-sweep.
+                timeoutMs: isVillageZone ? 16000 : 22000,
                 signal: zoneSignal
               });
               for (const lead of leads) {
@@ -978,7 +982,7 @@ class PolyglotOrchestrator {
                         zone,
                         zoneIndex: zIdx,
                         intentType: specificity.intentType || 'service',
-                        subcategories: queriesToRun.slice(0, 8),
+                        subcategories: queriesToRun.slice(0, 12),
                         signal: zoneSignal,
                         sessionSeenDocIds,
                         onLead: (raw) => zoneOnLead(raw, raw.matchedSubcategory || chunkQueries[0] || cleanQuery)
@@ -1015,7 +1019,7 @@ class PolyglotOrchestrator {
                         category: socialQuery,
                         location: `${zone.name}, ${zoneBaseLoc}`,
                         countryCode: cc,
-                        maxPages: cIdx === 0 && zIdx < 15 ? 2 : 1,
+                        maxPages: cIdx === 0 && zIdx < 15 ? 3 : 2,
                         signal: zoneSignal,
                         onLead: (raw) => zoneOnLead(raw, socialQuery)
                       }).catch(() => null)
@@ -1269,16 +1273,18 @@ function buildZoneExecutionPlan({
   const compactContainer = Number(effectiveGb || 1) <= 1.2;
 
   const list = Array.isArray(allQueries) && allQueries.length > 0 ? allQueries : [];
-  let maxTier1 = 4;
+  // Yield-first breadth: feed the primary bulk engine every subcategory the plan
+  // produced (zone deadline + sidecar worker clamp remain the RAM/time governors).
+  let maxTier1 = 8;
   if (isVillageZone) maxTier1 = 2;
-  else if (isDenseUrbanGrid) maxTier1 = compactContainer ? 2 : (zoneIndex < 25 ? 3 : 2);
-  else if (isMasterCoreZone) maxTier1 = 4;
-  else if (isMasterMandalZone) maxTier1 = 3;
-  else maxTier1 = compactContainer ? 3 : 5;
+  else if (isDenseUrbanGrid) maxTier1 = compactContainer ? 2 : (zoneIndex < 25 ? 4 : 3);
+  else if (isMasterCoreZone) maxTier1 = 6;
+  else if (isMasterMandalZone) maxTier1 = 4;
+  else maxTier1 = compactContainer ? 3 : 8;
 
   // Preserve full category coverage via sequential micro-batches per zone (or 6-wide bursts on >=12GB local machines)
   const chunkSize = isVillageZone ? 2 : (compactContainer && isDenseUrbanGrid ? 2 : (Number(effectiveGb || 1) >= 12 ? 6 : 3));
-  const fullList = list.slice(0, compactContainer ? 9 : 12);
+  const fullList = list.slice(0, compactContainer ? 9 : 16);
   const categoryChunks = [];
   for (let i = 0; i < fullList.length; i += chunkSize) {
     categoryChunks.push(fullList.slice(i, i + chunkSize));
@@ -1287,11 +1293,12 @@ function buildZoneExecutionPlan({
   const tier2Queries = (!isVillageZone && !isDenseUrbanGrid && (zoneIndex === 0 || zoneIndex === 4)) ? list.slice(3, 5) : [];
   const gmapZoneQueries = fullList.length > 0 ? fullList : tier1Queries;
 
-  // Give Master zones equal Client-grade Google Maps depth across all 5 sovereign countries
+  // Give Master zones equal Client-grade Google Maps depth across all 5 sovereign countries.
+  // Non-compact tiers get full pagination depth; compact (<=512MB) tiers stay RAM-capped.
   const gmapPages = !compactContainer && !isVillageZone
-    ? ((zoneMode === 'all' || isMaster) ? 4 : 3)
+    ? ((zoneMode === 'all' || isMaster) ? 5 : 4)
     : (isMasterCoreZone ? 3 : (isVillageZone ? 2 : (isMasterMandalZone ? 3 : 2)));
-  const gmapSecondaryPages = (!compactContainer && !isVillageZone) ? 2 : 1;
+  const gmapSecondaryPages = (!compactContainer && !isVillageZone) ? 3 : 1;
 
   const zoneDeadlineMs = isVillageZone
     ? (compactContainer ? 7500 : 9000)

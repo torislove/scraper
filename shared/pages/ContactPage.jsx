@@ -13,7 +13,7 @@ const DESK_CARDS = [
   {
     title: 'General & Technical Support',
     email: OPERATOR_DETAILS.supportEmail,
-    desc: 'Workspace help, Client & Master sweeps, browser accelerator extension setup, and Developer API questions.',
+    desc: 'Workspace help, Client & Master sweeps, RAM tuning, and Developer API questions.',
     sla: OPERATOR_DETAILS.slaSupport,
     icon: Mail,
     bg: '#ecfdf5',

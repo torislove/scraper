@@ -18,23 +18,23 @@ const folderStore = require('../server/src/folderStore');
 const sse = require('../server/src/sse');
 const orchestrator = require('../server/src/orchestrator');
 const searchUsage = require('../server/src/services/searchUsage');
-const { registerExtensionRoutes } = require('../server/src/routes/extensionRoutes');
+const { registerUserRamRoutes } = require('../server/src/routes/userRamRoutes');
 const { resolveDynamicCity } = require('../server/src/geo/dynamicZones');
 
 async function main() {
   let srv;
   try {
-    // 1. Extension ingest & offline sync reject spoofed x-user-id / unauthenticated requests
+    // 1. User-RAM ingest rejects spoofed x-user-id / unauthenticated requests
     const app = express();
     app.use(express.json());
-    registerExtensionRoutes(app);
+    registerUserRamRoutes(app);
     srv = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
     const baseUrl = `http://127.0.0.1:${srv.address().port}`;
 
-    const spoofResp = await fetch(`${baseUrl}/api/scrape/extension-sync-offline`, {
+    const spoofResp = await fetch(`${baseUrl}/api/scrape/client-ingest`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-user-id': 'victim_user' },
-      body: JSON.stringify({ items: [{ name: 'Spoofed Biz' }] })
+      body: JSON.stringify({ query: 'plumbers', city: 'Delhi', leads: [{ name: 'Spoofed Biz' }] })
     });
     assert.strictEqual(spoofResp.status, 401, 'Spoofed x-user-id without authenticated req.user must fail with 401');
 
@@ -94,7 +94,10 @@ async function main() {
     const usageAfter = searchUsage.getUsage(reg.user.id, reg.user);
     assert.strictEqual(usageAfter.client_remaining, 4, 'Resuming the present stopped sweep must consume 0 extra scrapes');
 
-    // 4. 512MB hot+cold lead retention keeps 100% of live session leads intact
+    // 4. 512MB hot+cold lead retention keeps 100% of live session leads intact.
+    // RAM-safe design: with MEMORY_LIMIT_MB=512 the hot cap is 200 and overflow
+    // from a giant live sweep spills to SQLite automatically during ingestion,
+    // so the explicit eviction pass is a cap-respecting no-op once hot is full.
     const sid512 = 'sess_512_retention';
     store.markSessionActive(sid512, true);
     for (let i = 0; i < 460; i++) {
@@ -102,8 +105,11 @@ async function main() {
     }
     const beforeEvict = store.getVendorsBySession(sid512).length;
     assert.ok(beforeEvict >= 400, `Expected >= 400 saved live leads, got ${beforeEvict}`);
+    const stats512 = store.getStoreStats();
+    assert.ok(stats512.hotLeads <= stats512.maxHotLeads, `Expected hot set within 512MB RAM cap (${stats512.maxHotLeads}), got ${stats512.hotLeads}`);
+    assert.ok(stats512.coldLeads >= 100, `Expected overflow spilled to coldStore SQLite, got ${stats512.coldLeads}`);
     const evictedCount = store.evictOverflowLeads(250);
-    assert.ok(evictedCount >= 100, `Expected overflow spill to coldStore, evicted ${evictedCount}`);
+    assert.ok(store.getStoreStats().hotLeads <= stats512.maxHotLeads, `Explicit eviction pass must respect the RAM cap (evicted ${evictedCount})`);
     const retained = store.getVendorsBySession(sid512);
     assert.strictEqual(retained.length, beforeEvict, `Expected all ${beforeEvict} live leads retained across hot+cold SQLite, got ${retained.length}`);
 

@@ -2,8 +2,8 @@
 
 /**
  * engines/justdial/ssrFetch.js
- * Desktop SSR (__NEXT_DATA__ via TLS sidecar), extension-relay fallback,
- * and web-scrape fallback fetchers for the JustDial engine.
+ * Desktop SSR (__NEXT_DATA__ via TLS sidecar) and web-scrape fallback
+ * fetchers for the JustDial engine.
  * Split out of index.js (all-area upgrade Step 1) — behavior identical,
  * except the hard page cap is now env-tunable via JD_MAX_PAGES (default 30).
  */
@@ -34,27 +34,6 @@ function parseJustdialSsrPayload(html) {
 
 function parseJustdialSsrHtml(html) {
   return parseJustdialSsrPayload(html).rows;
-}
-
-async function fetchJustdialSsrViaExtension({ url, ownerUserId, zoneName = '' }) {
-  const pilot = String(process.env.SCRAPER_EXT_RELAY_PILOT || '').toLowerCase();
-  if (['0', 'false', 'off'].includes(pilot)) return [];
-  if (!url || !ownerUserId) return [];
-  try {
-    const { dispatchBlindTicket } = require('../../routes/extensionRoutes');
-    const result = await dispatchBlindTicket({
-      targetUrl: url,
-      mode: 'fetch',
-      userId: ownerUserId,
-      businessName: `JustDial ${zoneName || 'SSR'}`.slice(0, 80),
-      timeoutMs: 6000,
-      edition: 'client'
-    });
-    if (!result?.ok) return [];
-    return parseJustdialSsrHtml(String(result.rawBody || ''));
-  } catch (_) {
-    return [];
-  }
 }
 
 function buildJustdialSsrUrl({ category, city, zoneName = '', ncatid, page = 1 }) {
@@ -100,9 +79,6 @@ async function fetchJustdialDesktopSsrRows({ category, city, zoneName = '', ncat
     }
     if (!pageOk) break;
     let { rows, total } = parseJustdialSsrPayload(html);
-    if (rows.length === 0 && pn === 1) {
-      rows = await fetchJustdialSsrViaExtension({ url: urlPath, ownerUserId, zoneName });
-    }
     if (!rows || rows.length === 0) break;
 
     const sig = rows.slice(0, 4).map((r) => String(r?.[0] || r?.[1] || '')).join('|');
@@ -153,7 +129,6 @@ module.exports = {
   JD_SSR_MAX_PAGE,
   parseJustdialSsrPayload,
   parseJustdialSsrHtml,
-  fetchJustdialSsrViaExtension,
   buildJustdialSsrUrl,
   fetchJustdialDesktopSsrRows,
   fetchJustdialWebFallback

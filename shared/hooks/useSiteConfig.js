@@ -7,18 +7,6 @@ const FALLBACK_SITE_CONFIG = {
     offerBanner: { enabled: false, headline: '', discountPct: 0, couponCode: '', expiresAt: '', ctaLabel: 'View Pricing', ctaUrl: '/pricing' },
     plans: []
   },
-  extensions: {
-    latestVersion: '3.3.1',
-    liveEdgeVersion: '1.3.0',
-    reviewEdgeVersion: '3.0.1',
-    edgeUrl: 'https://microsoftedge.microsoft.com/addons/detail/gcmknikiliglejekhghkdplkjgkjjkdm',
-    edgeProductId: 'dfab289c-6f96-484c-814f-6c4be2d2ab93',
-    edgeStoreId: '0RDCKFNCZHD2',
-    edgeCrxId: 'gcmknikiliglejekhghkdplkjgkjjkdm',
-    firefoxUrl: '',
-    chromeUrl: '',
-    releaseNotes: 'Cockpit hardware telemetry, zero-recon transport, and live server policy sync.'
-  },
   apiProgram: { enabled: true, publicDocsEnabled: true }
 };
 
@@ -37,7 +25,6 @@ export function useSiteConfig({ onImmediatePopup } = {}) {
         setConfig((prev) => ({
           popups: Array.isArray(data.popups) ? data.popups : prev.popups,
           pricing: data.pricing || prev.pricing,
-          extensions: { ...prev.extensions, ...(data.extensions || {}) },
           apiProgram: data.apiProgram || prev.apiProgram,
           updatedAt: data.updatedAt || ''
         }));

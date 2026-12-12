@@ -8,12 +8,6 @@ import { isMobileDevice, getMobileRamProfile } from '@shared/utils/deviceDetect'
 import { spillLeadsToVault } from '@shared/utils/idbLeadVault';
 import { createBrowserRamPool, readBrowserMemoryTelemetry } from '@shared/utils/browserRamWorker';
 import { detectUserBrowser } from './browserDetect';
-import {
-  EXTENSION_DOWNLOAD_URL,
-  EXTENSION_STORE_URL,
-  detectRamExtension,
-  executeBlindTicketInExtension
-} from '@shared/utils/extensionBridge';
 
 export const HARDWARE_TIERS = [
   { tier: 'lite', badge: 'Lite', ram: '2–4 GB', parallelZones: 2, speed: 'Balanced' },
@@ -21,13 +15,6 @@ export const HARDWARE_TIERS = [
   { tier: 'turbo', badge: 'Turbo', ram: '8–12 GB', parallelZones: 8, speed: 'High' },
   { tier: 'ultra', badge: 'Ultra', ram: '16–32+ GB', parallelZones: 12, speed: 'Maximum' }
 ];
-
-export {
-  EXTENSION_DOWNLOAD_URL,
-  EXTENSION_STORE_URL,
-  detectRamExtension,
-  executeBlindTicketInExtension
-};
 
 let cachedGpuLabel = null;
 
@@ -267,79 +254,5 @@ export function startLocalDeviceRamEngine({
     }
   })();
 
-  let relayTimer = null;
-  if (!hardware.isMobile) {
-    const runRelayPoll = async () => {
-      if (stopped) return;
-      try {
-        const extInfo = await detectRamExtension(250);
-        if (!extInfo.installed || stopped) return;
-        const hbRes = await fetch(`${base}/api/scrape/extension-heartbeat`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-scraper-extension': extInfo.version || '3.3.1',
-            'x-scraper-edition': edition,
-            ...headers
-          },
-          signal: controller.signal,
-          body: JSON.stringify({
-            installed: true,
-            edition,
-            version: extInfo.version || '3.3.1',
-            ramGb: hardware.ramGb,
-            freeRamGb: hardware.freeRamGb,
-            cpuCores: hardware.cpuCores,
-            osLabel: hardware.osLabel,
-            browserName: hardware.browserName
-          })
-        });
-        if (!hbRes.ok || stopped) return;
-        const hbData = await hbRes.json();
-        const policy = hbData?.policy || { enabled: true, maxLanes: hardware.parallelZones };
-        if (policy.enabled === false) return;
-
-        const editionAllowed = edition === 'master' ? policy.allowMaster !== false : policy.allowClient !== false;
-        if (!editionAllowed) return;
-
-        const tickets = Array.isArray(hbData?.tickets) ? hbData.tickets : [];
-        if (!tickets.length) return;
-        const policyCap = Math.max(1, Number(policy.maxLanes) || hardware.parallelZones);
-        const laneConcurrency = Math.min(tickets.length, policyCap, Math.max(2, hardware.parallelZones || 4));
-        const cursor = { i: 0, completed: 0 };
-        const runLane = async () => {
-          while (!stopped && cursor.i < tickets.length) {
-            const ticket = tickets[cursor.i++];
-            const result = await executeBlindTicketInExtension(ticket);
-            cursor.completed += 1;
-            await fetch(`${base}/api/scrape/relay-result`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', ...headers },
-              signal: controller.signal,
-              body: JSON.stringify({
-                ticketId: ticket.ticketId,
-                signature: ticket.signature,
-                ...result
-              })
-            }).catch(() => {});
-          }
-        };
-        await Promise.all(Array.from({ length: laneConcurrency }, () => runLane()));
-        onStats?.({
-          hardware,
-          policy,
-          relayedTickets: cursor.completed,
-          done: false
-        });
-      } catch (_) { /* ignore */ }
-    };
-    runRelayPoll();
-    relayTimer = setInterval(runRelayPoll, 2500);
-  }
-
-  return () => {
-    if (relayTimer) clearInterval(relayTimer);
-    cleanup();
-  };
+  return () => cleanup();
 }

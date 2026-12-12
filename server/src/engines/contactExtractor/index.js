@@ -3,8 +3,10 @@
 /**
  * server/src/engines/contactExtractor/index.js
  * High-Speed Pure HTTP + JSON-LD + Microdata Business Contact & Social Extractor.
- * Zero Chromium instances. Follows bounded same-origin contact/about links, parses page text,
- * tel:/mailto:/JSON-LD signals, and falls back to the TLS Sidecar.
+ * Zero in-process Chromium. Follows bounded same-origin contact/about links, parses page text,
+ * tel:/mailto:/JSON-LD signals, then degrades through two optional sidecars:
+ *   1. ScraperPanda JS renderer (only when plain HTTP returns empty / anti-bot),
+ *   2. TLS Sidecar crawler (last resort for stubborn pages).
  */
 
 const http = require('http');
@@ -15,9 +17,6 @@ const { renderPageScraperpanda } = require('../scraperpanda');
 const { parsePhoneDetails, extractPhonesFromText, BLACKLISTED_PHONES } = require('../phoneUtils');
 const { isValidBusinessEmail, checkDomainMx, getRegistrableDomain, sanitizeSocialUrl, isSharedDirectoryHost } = require('../../taxonomy/safetyFilter');
 const { resolveSafePublicHost } = require('../../middleware/security');
-
-let activeScraperpanda = 0;
-const MAX_SCRAPERPANDA_CONCURRENT = 2;
 
 const IGNORE_IG = new Set(['p', 'reel', 'reels', 'stories', 'explore', 'popular', 'tags', 'hashtag', 'directory', 'search', 'about', 'legal', 'accounts', 'developer', 'o1']);
 const IGNORE_FB = new Set(['2008', 'people', 'p', 'sharer', 'sharer.php', 'share', 'share.php', 'wordpresscom', 'groups', 'events', 'help', 'pages', 'tr', 'plugins', 'dialog', 'privacy', 'policies', 'login', 'recover', 'watch', 'marketplace', 'pg', 'directory', 'hashtag', 'search']);
@@ -400,44 +399,6 @@ function setDomainEmailCache(domain, entry) {
   DOMAIN_EMAIL_CACHE.set(domain, entry);
 }
 
-async function tryExtensionContactOffload(lead, baseUrl, countryCode) {
-  const ownerId = String(lead?.ownerUserId || '').trim();
-  if (!ownerId || ownerId === 'default' || process.env.DISABLE_EXTENSION_CONTACT_OFFLOAD === '1') return null;
-  try {
-    const { getActiveWorkers, dispatchBlindTicket } = require('../../routes/extensionRoutes');
-    const edition = lead?.isMaster ? 'master' : 'client';
-    if (!getActiveWorkers(ownerId, edition).length) return null;
-    const res = await dispatchBlindTicket({
-      targetUrl: baseUrl,
-      mode: 'extract_contacts',
-      userId: ownerId,
-      businessName: lead?.name || '',
-      timeoutMs: 8000,
-      edition
-    });
-    if (!res?.ok) return null;
-    if (res.parsedContacts && typeof res.parsedContacts === 'object') {
-      const pc = res.parsedContacts;
-      const phoneInfo = extractPhonesFromText(Array.isArray(pc.phones) ? pc.phones.join(' , ') : '', countryCode);
-      return {
-        emails: Array.isArray(pc.emails) ? pc.emails : [],
-        mobilePhone: phoneInfo.mobilePhone || null,
-        landlinePhone: phoneInfo.landlinePhone || null,
-        whatsappLink: pc.whatsappLink || phoneInfo.whatsappLink || null,
-        instagram: pc.instagram || null,
-        facebook: pc.facebook || null,
-        linkedin: pc.linkedin || null,
-        twitter: pc.twitter || null,
-        youtube: pc.youtube || null
-      };
-    }
-    if (typeof res.rawBody === 'string' && res.rawBody.trim()) {
-      return parseContactDataFromHtml(res.rawBody, countryCode);
-    }
-  } catch (_) {}
-  return null;
-}
-
 async function extractDeepBusinessContacts(lead, countryCode = 'IN', opts = {}) {
   if (!lead || !lead.website) return false;
   const baseUrl = normalizeUrl(lead.website).replace(/\/$/, '');
@@ -456,18 +417,15 @@ async function extractDeepBusinessContacts(lead, countryCode = 'IN', opts = {}) 
     if (opts.emailOnly) return changed;
   }
 
-  // User-RAM Extension Offload: fetch & parse website HTML on the paired user's browser RAM first.
-  const extParsed = await tryExtensionContactOffload(lead, baseUrl, countryCode);
-  if (extParsed) {
-    if (extParsed.emails?.length && domain) {
-      setDomainEmailCache(domain, { emails: extParsed.emails.slice(0, 6), expiresAt: Date.now() + DOMAIN_EMAIL_TTL_MS });
-    }
-    if (await mergeParsedContacts(lead, extParsed, countryCode)) changed = true;
-    if (lead.email && (lead.mobilePhone || lead.instagram || lead.facebook)) return changed;
-  }
-
+  // Fetch & parse the business website directly (ScraperPanda JS-render
+  // fallback kicks in below when plain HTTP is blocked).
   try {
-    const homeHtml = await fetchText(baseUrl, 4000);
+    let homeHtml = await fetchText(baseUrl, 4000);
+    if (!homeHtml.trim()) {
+      // Plain HTTP was blocked / anti-bot: try our own JS renderer (optional
+      // sidecar; renderPageScraperpanda returns '' instantly when unconfigured).
+      homeHtml = await renderPageScraperpanda(baseUrl, { timeout: 8000 });
+    }
     const subPages = discoverContactSubpages(homeHtml, baseUrl);
     const subHtmls = await Promise.all(subPages.map((u) => fetchText(u, 3000).catch(() => '')));
     const visited = new Set([baseUrl, ...subPages].map((u) => { try { return new URL(u).toString().replace(/\/$/, ''); } catch (_) { return u; } }));

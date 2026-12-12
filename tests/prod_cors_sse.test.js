@@ -22,21 +22,22 @@ function test(name, fn) {
 
 console.log('Running production CORS, SSE, and monetization regression tests...');
 
-test('CORS allows scraper.co.in, master, official Edge CRX, and Firefox moz-extension in prod', () => {
+test('CORS allows scraper.co.in & master in prod and rejects extension & attacker origins', () => {
   assert.strictEqual(isOriginAllowed('https://scraper.co.in'), true);
   assert.strictEqual(isOriginAllowed('https://master.scraper.co.in'), true);
-  assert.strictEqual(isOriginAllowed('chrome-extension://gcmknikiliglejekhghkdplkjgkjjkdm'), true);
-  assert.strictEqual(isOriginAllowed('moz-extension://12345678-aaaa-bbbb-cccc-1234567890ab'), true);
+  assert.strictEqual(isOriginAllowed('chrome-extension://gcmknikiliglejekhghkdplkjgkjjkdm'), false, 'Browser extension origins must no longer be trusted');
+  assert.strictEqual(isOriginAllowed('moz-extension://12345678-aaaa-bbbb-cccc-1234567890ab'), false);
   assert.strictEqual(isOriginAllowed('https://evil-attacker.example.com'), false);
 });
 
-test('buildCorsOptions includes all extension heartbeat & API headers', () => {
+test('buildCorsOptions includes User-RAM worker & API headers, no extension header', () => {
   const opts = buildCorsOptions();
   assert.strictEqual(opts.credentials, true);
   assert.strictEqual(opts.optionsSuccessStatus, 204);
-  for (const h of ['Content-Type', 'Authorization', 'x-scraper-extension', 'x-scraper-edition', 'x-scraper-source', 'x-user-id', 'x-api-key']) {
+  for (const h of ['Content-Type', 'Authorization', 'x-scraper-edition', 'x-scraper-source', 'x-user-id', 'x-api-key']) {
     assert.ok(opts.allowedHeaders.includes(h), `Missing allowed header ${h}`);
   }
+  assert.ok(!opts.allowedHeaders.includes('x-scraper-extension'), 'Extension header must stay removed');
 });
 
 test('SSE allows brand-new active owned session and gracefully downgrades stale sessionId', () => {

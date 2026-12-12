@@ -4,7 +4,6 @@ import {
   PhoneCall, Search, Server, ShieldCheck, Sparkles, Users
 } from 'lucide-react';
 import LiquidButton from '../ui/LiquidButton';
-import BrowserExtensionStatus from './BrowserExtensionStatus';
 import PricingSection from './PricingSection';
 import WhiteVisualStories from './WhiteVisualStories';
 
@@ -194,8 +193,6 @@ export default function LandingValueSections({
         </section>
 
         <WhiteVisualStories country={country} onOpenClient={onOpenClient} onOpenMaster={onOpenMaster} />
-
-        <BrowserExtensionStatus />
 
         <PricingSection />
 

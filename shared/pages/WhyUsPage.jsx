@@ -20,7 +20,7 @@ const SOLVED_PAINS = [
     color: '#0284c7',
     title: '40x Lighter RAM (~80 MB vs 3.2 GB)',
     problem: 'Headless Chromium scrapers consume 2–4 GB RAM per worker and trigger heavy cloud fees.',
-    solution: 'Zero-Chromium multi-engine runs in ~80 MB RAM with optional local extension lanes or Dedicated Server RAM.'
+    solution: 'Zero-Chromium multi-engine runs in ~80 MB RAM directly on your device System RAM, with a Dedicated Server RAM tier for fleets.'
   },
   {
     icon: DollarSign,
@@ -40,19 +40,19 @@ const SOLVED_PAINS = [
 
 const RAM_BENCHMARKS = [
   { brand: 'scraper', label: 'Scraper (Zero-Chromium Engine)', mb: 82, maxMb: 3400, color: '#10b981', tag: '40x LIGHTER' },
-  { brand: 'instantdata', label: 'Browser Tab Extensions (DOM)', mb: 950, maxMb: 3400, color: '#64748b', tag: 'SINGLE TAB' },
+  { brand: 'instantdata', label: 'Browser Tab Automation (DOM)', mb: 950, maxMb: 3400, color: '#64748b', tag: 'SINGLE TAB' },
   { brand: 'phantombuster', label: 'PhantomBuster Cloud Browser', mb: 1850, maxMb: 3400, color: '#f97316', tag: 'CLOUD QUEUE' },
   { brand: 'apify', label: 'Apify Playwright / Puppeteer', mb: 2650, maxMb: 3400, color: '#14b8a6', tag: 'HIGH COMPUTE' },
   { brand: 'outscraper', label: 'Legacy Headless Chrome Farms', mb: 3400, maxMb: 3400, color: '#0ea5e9', tag: '40x HEAVIER' }
 ];
 
 const COMPARISON_ROWS = [
-  { brand: 'scraper', highlight: true, price: '$69 / $179 / $349 mo', per1k: 'Per Scrape · Client + Master', ram: '~80 MB (Zero Chromium)', freshness: 'Live Multi-Engine SSE', enrichment: 'Phone + Email + CSV Share + CRM', noExtOption: 'Yes (Dedicated RAM)' },
-  { brand: 'apollo', price: '$99 – $447+/mo', per1k: 'Credit-gated seats', ram: 'Static DB (Stale)', freshness: 'Months-old DB', enrichment: 'Extra export credits', noExtOption: 'Web only (no live zones)' },
-  { brand: 'outscraper', price: 'Metered + $299+ agency', per1k: '$20–$22 / 1k enriched', ram: 'Heavy cloud queue', freshness: 'Batch queue wait', enrichment: 'Paid add-on per field', noExtOption: 'Cloud queue only' },
-  { brand: 'apify', price: '$49 – $999/mo', per1k: 'Compute + Proxy fees', ram: '2.6 GB+ Playwright', freshness: 'Actor-dependent', enrichment: 'Separate Actors', noExtOption: 'Cloud actors only' },
-  { brand: 'phantombuster', price: '$69 – $439/mo', per1k: 'Time-slot limited', ram: '1.8 GB+ Cloud Chrome', freshness: 'Slot-throttled', enrichment: '3rd-party', noExtOption: 'Needs session cookies' },
-  { brand: 'instantdata', price: 'Free / Manual', per1k: 'Manual clicking', ram: '950 MB+ Local Tab', freshness: 'Single page only', enrichment: 'None (raw DOM)', noExtOption: 'Extension-only' }
+  { brand: 'scraper', highlight: true, price: '$69 / $179 / $349 mo', per1k: 'Per Scrape · Client + Master', ram: '~80 MB (Zero Chromium)', freshness: 'Live Multi-Engine SSE', enrichment: 'Phone + Email + CSV Share + CRM', zeroInstall: 'Yes (System RAM)' },
+  { brand: 'apollo', price: '$99 – $447+/mo', per1k: 'Credit-gated seats', ram: 'Static DB (Stale)', freshness: 'Months-old DB', enrichment: 'Extra export credits', zeroInstall: 'Web only (no live zones)' },
+  { brand: 'outscraper', price: 'Metered + $299+ agency', per1k: '$20–$22 / 1k enriched', ram: 'Heavy cloud queue', freshness: 'Batch queue wait', enrichment: 'Paid add-on per field', zeroInstall: 'Cloud queue only' },
+  { brand: 'apify', price: '$49 – $999/mo', per1k: 'Compute + Proxy fees', ram: '2.6 GB+ Playwright', freshness: 'Actor-dependent', enrichment: 'Separate Actors', zeroInstall: 'Cloud actors only' },
+  { brand: 'phantombuster', price: '$69 – $439/mo', per1k: 'Time-slot limited', ram: '1.8 GB+ Cloud Chrome', freshness: 'Slot-throttled', enrichment: '3rd-party', zeroInstall: 'Needs session cookies' },
+  { brand: 'instantdata', price: 'Free / Manual', per1k: 'Manual clicking', ram: '950 MB+ Local Tab', freshness: 'Single page only', enrichment: 'None (raw DOM)', zeroInstall: 'Browser add-on required' }
 ];
 
 export default function WhyUsPage() {
@@ -175,7 +175,7 @@ export default function WhyUsPage() {
                     <th style={{ padding: '10px 8px' }}>RAM Footprint</th>
                     <th style={{ padding: '10px 8px' }}>Freshness</th>
                     <th style={{ padding: '10px 8px' }}>Included Stack</th>
-                    <th style={{ padding: '10px 8px' }}>Zero-Ext Option</th>
+                    <th style={{ padding: '10px 8px' }}>Zero-Install</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -192,7 +192,7 @@ export default function WhyUsPage() {
                           {row.enrichment}
                         </span>
                       </td>
-                      <td style={{ padding: '11px 8px', color: row.highlight ? '#b45309' : '#64748b' }}>{row.noExtOption}</td>
+                      <td style={{ padding: '11px 8px', color: row.highlight ? '#b45309' : '#64748b' }}>{row.zeroInstall}</td>
                     </tr>
                   ))}
                 </tbody>

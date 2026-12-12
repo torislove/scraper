@@ -41,7 +41,7 @@ export default function MobilePwaModeCard({ hardware = {}, onContinueMobile }) {
           <b style={{ fontSize: 13.5, color: '#0f172a' }}>Mobile Turbo PWA Engine Active</b>
         </div>
         <p style={{ margin: 0, fontSize: 12, color: '#475569', lineHeight: 1.45 }}>
-          Desktop Chrome/Edge extensions stay exclusive to PCs. On phones, Scraper runs inside a bounded mobile RAM pool with automatic IndexedDB overflow so your browser tab stays crisp and crash-free.
+          On phones, Scraper runs inside a bounded mobile RAM pool with automatic IndexedDB overflow so your browser tab stays crisp and crash-free — no installs, no add-ons.
         </p>
       </div>
 
@@ -112,7 +112,7 @@ export default function MobilePwaModeCard({ hardware = {}, onContinueMobile }) {
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 11, color: '#64748b' }}>
         <Database size={12} />
-        <span>Zero Desktop extension needed on phones · Overflow leads save to on-device Vault.</span>
+        <span>Zero-install on every device · Overflow leads save to on-device Vault.</span>
       </div>
     </div>
   );

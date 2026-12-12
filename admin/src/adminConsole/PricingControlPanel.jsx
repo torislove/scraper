@@ -47,14 +47,6 @@ export default function PricingControlPanel() {
     });
   };
 
-  const updatePlanPolicy = (planIdx, key, val) => {
-    setPricing((prev) => {
-      const plans = [...(prev?.plans || [])];
-      plans[planIdx] = { ...plans[planIdx], extensionPolicy: { ...(plans[planIdx].extensionPolicy || {}), [key]: val } };
-      return { ...prev, plans };
-    });
-  };
-
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -119,15 +111,12 @@ export default function PricingControlPanel() {
             </div>
 
             {collectionKey === 'plans' && (
-              <div style={{ paddingTop: 7, borderTop: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', fontSize: 11.5 }}>
+              <div style={{ paddingTop: 7, borderTop: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 11.5 }}>
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700, color: '#047857' }}>
-                  <Cpu size={13} /> Max Lanes:
-                  <input type="number" min={0} max={32} value={item.extensionPolicy?.maxLanes ?? 8} onChange={(e) => updatePlanPolicy(idx, 'maxLanes', Number(e.target.value))} style={{ width: 50, padding: '3px 5px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 11.5 }} />
+                  <Cpu size={13} /> RAM Lanes:
+                  <input type="number" min={0} max={32} value={item.ramLanes || ''} placeholder="auto" onChange={(e) => updateCollectionField('plans', idx, 'ramLanes', Math.max(0, Math.min(32, Number(e.target.value) || 0)))} style={{ width: 50, padding: '3px 5px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 11.5 }} />
                 </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 700 }}>
-                  <input type="checkbox" checked={Boolean(item.extensionPolicy?.allowMaster)} onChange={(e) => updatePlanPolicy(idx, 'allowMaster', e.target.checked)} />
-                  Master Allowed
-                </label>
+                <small style={{ color: '#64748b' }}>0 or blank = built-in lane default for this plan</small>
               </div>
             )}
           </div>

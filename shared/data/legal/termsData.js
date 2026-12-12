@@ -25,7 +25,7 @@ export const TERMS_SECTIONS = [
     id: 'acceptance',
     heading: '1. Binding Agreement, Eligibility & Commercial B2B Scope',
     paragraphs: [
-      'By creating an account, signing in, installing our browser accelerator extension, calling our Developer API, or accessing Scraper ("Platform", "we", "us", "our"), you ("User", "Customer", "you") confirm that you are at least 18 years old, have legal authority to bind yourself or your business entity, and agree to be legally bound by these Terms of Service ("Terms"), our Privacy Policy, Acceptable Use & Anti-Spam Policy, Refund & Cancellation Policy, and Data Processing Addendum ("DPA").',
+      'By creating an account, signing in, calling our Developer API, or accessing Scraper ("Platform", "we", "us", "our"), you ("User", "Customer", "you") confirm that you are at least 18 years old, have legal authority to bind yourself or your business entity, and agree to be legally bound by these Terms of Service ("Terms"), our Privacy Policy, Acceptable Use & Anti-Spam Policy, Refund & Cancellation Policy, and Data Processing Addendum ("DPA").',
       'Scraper is strictly a Business-to-Business (B2B) commercial software and technical automation utility designed for lawful commercial market research, directory discovery, and business contact indexing. Under the Indian Consumer Protection Act, 2019 (Section 2(7)) and equivalent B2B commercial frameworks in the US, UK, Australia, and UAE, use of Scraper for business/commercial purposes is governed as a commercial B2B contract.'
     ]
   },

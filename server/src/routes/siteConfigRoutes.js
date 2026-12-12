@@ -3,7 +3,7 @@
 /**
  * server/src/routes/siteConfigRoutes.js
  * Admin-controlled Popups, Immediate SSE Live Push Broadcasts,
- * 5-Market Pricing & Offers, Browser Extension Store URLs, and API Interest/Keys.
+ * 5-Market Pricing & Offers, and Developer API Interest/Keys.
  */
 
 const siteConfigStore = require('../services/siteConfigStore');
@@ -181,12 +181,6 @@ function registerSiteConfigRoutes(app, { requireAdmin } = {}) {
     const deleted = siteConfigStore.deletePromoCode(req.params.id);
     broadcastLiveEvent('site_config_updated', { reason: 'promo_deleted', ts: Date.now() });
     res.json({ ok: true, success: true, deleted, promoCodes: siteConfigStore.getSiteConfig().pricing?.promoCodes || [] });
-  });
-
-  app.put('/api/admin/extensions', adminGuard, (req, res) => {
-    const extensions = siteConfigStore.updateExtensions(req.body || {});
-    broadcastLiveEvent('site_config_updated', { reason: 'extensions_updated', ts: Date.now() });
-    res.json({ ok: true, success: true, extensions });
   });
 
   app.get('/api/admin/api-program', adminGuard, (_req, res) => {

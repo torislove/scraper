@@ -49,37 +49,64 @@ function dedupeZones(candidates, cityName) {
   return Array.from(byKey.values());
 }
 
-function addOuterGapSectors(zones, { cityName, center, bounds, geojson, radiusKm = 2.0 }) {
+function addOuterGapSectors(zones, { cityName, center, bounds, geojson, radiusKm = 2.0, minZones = 20 }) {
   const list = [...zones];
-  const latStep = (radiusKm * 1.55) / 111.0;
-  const lngStep = (radiusKm * 1.55) / (111.0 * Math.max(0.25, Math.cos((center.lat * Math.PI) / 180)));
   const used = new Set(list.map((z) => z.name.toLowerCase()));
 
-  let sectorsAdded = 0;
-  for (let lat = bounds.minLat + latStep * 0.4; lat <= bounds.maxLat - latStep * 0.3; lat += latStep) {
-    for (let lng = bounds.minLng + lngStep * 0.4; lng <= bounds.maxLng - lngStep * 0.3; lng += lngStep) {
-      if (sectorsAdded >= 40) break;
-      if (geojson && !isPointInGeoJson(lat, lng, geojson)) continue;
-      const nearest = list.reduce((m, z) => Math.min(m, haversineKm(lat, lng, z.lat, z.lng)), Infinity);
-      if (nearest >= radiusKm * 1.45) {
-        const baseLabel = sectorDirectionLabel(cityName, lat, lng, center);
-        let label = baseLabel;
-        let idx = 2;
-        while (used.has(label.toLowerCase())) label = `${baseLabel} ${idx++}`;
-        used.add(label.toLowerCase());
-        list.push({
-          name: label,
-          lat: Number(lat.toFixed(5)),
-          lng: Number(lng.toFixed(5)),
-          radiusKm: Number(radiusKm.toFixed(2)),
-          placeTag: 'sector',
-          source: 'polygon_grid',
-          weight: 50
-        });
-        sectorsAdded += 1;
+  const pushSector = (lat, lng) => {
+    const baseLabel = sectorDirectionLabel(cityName, lat, lng, center);
+    let label = baseLabel;
+    let idx = 2;
+    while (used.has(label.toLowerCase())) label = `${baseLabel} ${idx++}`;
+    used.add(label.toLowerCase());
+    list.push({
+      name: label,
+      lat: Number(lat.toFixed(5)),
+      lng: Number(lng.toFixed(5)),
+      radiusKm: Number(radiusKm.toFixed(2)),
+      placeTag: 'sector',
+      source: 'polygon_grid',
+      weight: 50
+    });
+  };
+
+  const sweepSectors = ({ stepLatKm, stepLngKm, nearestKm, maxAdd }) => {
+    const latStep = stepLatKm / 111.0;
+    const lngStep = stepLngKm / (111.0 * Math.max(0.25, Math.cos((center.lat * Math.PI) / 180)));
+    let added = 0;
+    for (let lat = bounds.minLat + latStep * 0.4; lat <= bounds.maxLat - latStep * 0.3; lat += latStep) {
+      for (let lng = bounds.minLng + lngStep * 0.4; lng <= bounds.maxLng - lngStep * 0.3; lng += lngStep) {
+        if (added >= maxAdd || list.length >= minZones) return;
+        if (geojson && !isPointInGeoJson(lat, lng, geojson)) continue;
+        const nearest = list.reduce((m, z) => Math.min(m, haversineKm(lat, lng, z.lat, z.lng)), Infinity);
+        if (nearest >= nearestKm) {
+          pushSector(lat, lng);
+          added += 1;
+        }
       }
     }
+  };
+
+  // Pass 1: wide gaps around the curated/municipal coverage.
+  sweepSectors({
+    stepLatKm: radiusKm * 1.55,
+    stepLngKm: radiusKm * 1.55,
+    nearestKm: radiusKm * 1.45,
+    maxAdd: 40
+  });
+
+  // Pass 2 (yield floor): sparse markets (e.g. Toronto/Berlin/Dublin curated packs
+  // resolving offline to < 20 places) must never be silently capped below the
+  // 20-zone coverage floor — fill remaining gaps with a finer sector grid.
+  if (list.length < minZones) {
+    sweepSectors({
+      stepLatKm: radiusKm * 0.8,
+      stepLngKm: radiusKm * 0.8,
+      nearestKm: radiusKm * 0.55,
+      maxAdd: 60
+    });
   }
+
   return list;
 }
 

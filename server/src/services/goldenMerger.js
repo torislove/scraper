@@ -20,7 +20,6 @@ const SOURCE_TRUST_RANK = {
   yell_directory: 3,
   yp_au_directory: 3,
   uae_directory: 3,
-  extension_offline_tab: 2,
   directory: 2,
   deep_web_serp: 1,
   social_instagram: 1,

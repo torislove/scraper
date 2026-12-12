@@ -33,9 +33,9 @@ export const PRIVACY_SECTIONS = [
   },
   {
     id: 'browser-ram-local',
-    heading: '3. Local Browser Storage, Extension Privacy & Zero Tracking of Queries',
+    heading: '3. Local Browser Storage & Zero Tracking of Queries',
     paragraphs: [
-      'When using the Scraper Client Cockpit, browser Web Workers, or the optional Browser Accelerator Extension, local caching and UI filters operate in your device\'s browser memory/IndexedDB. The optional extension executes only signed, logged-out public HTTP requests (`credentials: "omit"`) and never reads your personal browsing history, cookies, banking tabs, or logged-in sessions.',
+      'When using the Scraper Client Cockpit and its browser Web Workers, local caching and UI filters operate in your device\'s browser memory/IndexedDB. All scraping executes signed, logged-out public HTTP requests (`credentials: "omit"`) directly from your device and never reads your personal browsing history, cookies, banking tabs, or logged-in sessions.',
       'We do not sell, rent, or auction your search history, exported lead folders, or CRM credentials to other customers or third-party data brokers. All user folders and scrapes are strictly tenant-isolated per account.'
     ]
   },

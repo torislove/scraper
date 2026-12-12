@@ -11,10 +11,10 @@ import SeoHead from '../seo/SeoHead';
 const MARKET_NAMES = { IN: 'India', US: 'United States', GB: 'United Kingdom', AU: 'Australia', AE: 'UAE' };
 
 const FALLBACK_PLANS = [
-  { id: 'starter', name: 'Free Starter', priceKey: null, cadence: '5 Client + 1 Master free', scrapesLabel: '5 Client + 1 Master scrape', extensionPolicy: { maxLanes: 4 }, points: ['5 free Client city scrapes (unlimited leads)', '1 free Master District/County scrape included', 'No 15-day time expiry · Promo codes supported'] },
-  { id: 'pro', name: 'Pro Growth', priceKey: 'proMonthly', cadence: '/ month', scrapesLabel: '40 Full Scrapes / mo', popular: true, extensionPolicy: { maxLanes: 10 }, points: ['40 full city scrapes (never per lead)', 'Client + Master unlocked simultaneously', 'Email + Phone + WhatsApp + 10 lanes'] },
-  { id: 'enterprise', name: 'Enterprise Master', priceKey: 'enterpriseMonthly', cadence: '/ month', scrapesLabel: '150 Full Scrapes / mo', extensionPolicy: { maxLanes: 16 }, points: ['150 full city/state scrapes (unlimited leads)', 'Client + Master (5 Sovereign Countries)', 'Developer API v1 + 16 User-RAM lanes'] },
-  { id: 'premium_server', name: 'Premium Server Access', priceKey: 'premiumServerMonthly', cadence: '/ month', scrapesLabel: '500 Full Scrapes / mo', noExtensionRequired: true, extensionPolicy: { maxLanes: 24, bypassExtensionGate: true }, points: ['500 scrapes/mo — zero extension needed', 'Dedicated Server RAM · Client + Master', 'Priority multi-engine + 120 req/min API v1'] }
+  { id: 'starter', name: 'Free Starter', priceKey: null, cadence: '5 Client + 1 Master free', scrapesLabel: '5 Client + 1 Master scrape', ramLanes: 4, points: ['5 free Client city scrapes (unlimited leads)', '1 free Master District/County scrape included', 'No 15-day time expiry · Promo codes supported'] },
+  { id: 'pro', name: 'Pro Growth', priceKey: 'proMonthly', cadence: '/ month', scrapesLabel: '40 Full Scrapes / mo', popular: true, ramLanes: 10, points: ['40 full city scrapes (never per lead)', 'Client + Master unlocked simultaneously', 'Email + Phone + WhatsApp + 10 lanes'] },
+  { id: 'enterprise', name: 'Enterprise Master', priceKey: 'enterpriseMonthly', cadence: '/ month', scrapesLabel: '150 Full Scrapes / mo', ramLanes: 16, points: ['150 full city/state scrapes (unlimited leads)', 'Client + Master (5 Sovereign Countries)', 'Developer API v1 + 16 User-RAM lanes'] },
+  { id: 'premium_server', name: 'Premium Server Access', priceKey: 'premiumServerMonthly', cadence: '/ month', scrapesLabel: '500 Full Scrapes / mo', ramLanes: 24, points: ['500 scrapes/mo — dedicated server RAM', 'Dedicated Server RAM · Client + Master', 'Priority multi-engine + 120 req/min API v1'] }
 ];
 
 const PLAN_STYLE = {
@@ -24,6 +24,9 @@ const PLAN_STYLE = {
   enterprise: { icon: Building2, color: '#0f172a' },
   premium_server: { icon: Server, color: '#059669' }
 };
+
+// Server-managed plans may omit lane metadata; fall back to the plan-tier defaults.
+const PLAN_RAM_LANES = { starter: 4, pro: 10, enterprise: 16, premium_server: 24 };
 
 export default function PricingPage() {
   const navigate = useNavigate();
@@ -410,7 +413,7 @@ export default function PricingPage() {
                 const isMonthly = rawMonthly > 0 && String(plan.cadence || '').includes('month');
                 const rawAmount = isMonthly && annualBilling ? Math.round(rawMonthly * 0.8) : rawMonthly;
                 const finalAmount = rawAmount > 0 && discountPct > 0 ? Math.max(1, Math.round(rawAmount * (1 - discountPct / 100))) : rawAmount;
-                const lanes = Number(plan.extensionPolicy?.maxLanes || 4);
+                const lanes = Number(plan.ramLanes || PLAN_RAM_LANES[plan.id] || 4);
                 const isFree = plan.id === 'starter' || finalAmount === 0;
                 return (
                   <article key={plan.id} style={{ background: isFree ? '#f0fdf4' : '#ffffff', border: isFree ? '2px solid #10b981' : (plan.popular ? '2px solid #d97706' : '1px solid #e2e8f0'), borderRadius: 16, padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -431,13 +434,11 @@ export default function PricingPage() {
                       )}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                      <span style={{ fontSize: 28, fontWeight: 900, color: '#0b1220' }}>
-                        {finalAmount === 0 ? 'Free' : formatPlanPrice(finalAmount, country)}
-                      </span>
+                      <span style={{ fontSize: 28, fontWeight: 900, color: '#0b1220' }}>{finalAmount === 0 ? 'Free' : formatPlanPrice(finalAmount, country)}</span>
                       <span style={{ fontSize: 11.5, color: '#64748b' }}>{plan.cadence}</span>
                     </div>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px', borderRadius: 7, background: (plan.noExtensionRequired || plan.id === 'premium_server') ? '#fffbeb' : '#ecfdf5', color: (plan.noExtensionRequired || plan.id === 'premium_server') ? '#b45309' : '#047857', fontSize: 11, fontWeight: 750, width: 'fit-content' }}>
-                      {(plan.noExtensionRequired || plan.id === 'premium_server') ? <><Server size={12} /> Dedicated Server RAM</> : <><Cpu size={12} /> Up to {lanes} RAM Lanes</>}
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px', borderRadius: 7, background: plan.id === 'premium_server' ? '#fffbeb' : '#ecfdf5', color: plan.id === 'premium_server' ? '#b45309' : '#047857', fontSize: 11, fontWeight: 750, width: 'fit-content' }}>
+                      {plan.id === 'premium_server' ? <><Server size={12} /> Dedicated Server RAM</> : <><Cpu size={12} /> Up to {lanes} RAM Lanes</>}
                     </div>
                     <ul style={{ listStyle: 'none', padding: 0, margin: '4px 0 auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {(plan.points || []).map((pt) => (

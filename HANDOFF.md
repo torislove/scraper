@@ -107,27 +107,36 @@ are removed or rebranded. All proprietary engines keep working.
    markets ⊇ countryRegistry markets, no paid-key strings in engines, and
    health endpoint never 500s when all optional engines are down.
 
-## Phase 6 — Extension removal & user-RAM mode (NEW — user requirement 2026-12-12)
+## Phase 6 — Extension removal & user-RAM mode (COMPLETED 2026-12-12)
 
 **No browser extension anymore** — all scraping runs directly from the
 client/user machine's RAM, all zones, all engines, ultra-fast & accurate.
 
-1. **Delete** top-level `extension/` app entirely (+ its icons/docs/scripts).
-2. **Server**: delete `src/routes/extensionRoutes.js` (blind-ticket dispatch,
-   offline-sync lane, hardware telemetry), `src/services/extensionPolicy.js`;
-   remove registration in `server.js` (`/api/scrape/extension-sync-offline`,
-   telemetry route), remove `dispatchBlindTicket` usage in `contactExtractor`.
-3. **Client/master/shared**: remove `ExtensionGatewayModal`, `ExtensionContext`,
+1. **Deleted** top-level `extension/` app entirely (+ its icons/docs/scripts).
+2. **Server**: deleted `src/routes/extensionRoutes.js` (blind-ticket dispatch,
+   offline-sync lane, hardware telemetry) and `src/services/extensionPolicy.js`;
+   removed registration from `server.js`. The two surviving user-RAM endpoints
+   (`GET /api/scrape/zone-plan`, `POST /api/scrape/client-ingest`) now live in a
+   dedicated `server/src/routes/userRamRoutes.js` with zero extension-policy
+   coupling; lane ceilings come from plan ids (`starter: 4, pro: 10,
+   enterprise: 16, premium_server: 24`) with an optional Admin
+   `siteConfigStore` `pricing.plans[].ramLanes` override.
+3. **Client/master/shared**: removed `ExtensionGatewayModal`, `ExtensionContext`,
    `extensionState`, `shared/utils/extensionBridge.js`, `shared/pages/ExtensionsPage`,
-   `shared/landing/BrowserExtensionStatus.jsx`; scrub landing/pill/nav references.
-4. **Admin**: remove `ExtensionsApiPanel.jsx` + its menu entry.
-5. **siteConfigStore.js**: strip `extensionPolicy` + extension messaging from
-   pricing plans ("Boost with our extension" → server-side/RAM messaging).
-6. **Docker**: remove `COPY extension/ ./extension/` from `Dockerfile.server`.
-7. **Tests**: remove `extension_policy_stealth.test.js`; update
-   `zero_crash_512mb_and_infra.test.js` (imports extensionRoutes) and
-   `prod_cors_sse_extension.test.js`.
-8. **User-RAM speed**: ensure orchestrator sweeps all zones × all engines with
+   `shared/landing/BrowserExtensionStatus.jsx`; landing/pill/nav scrubbed.
+   Admin nav entry renamed `extensions` → `api` (`ApiProgramPanel.jsx`),
+   keeping only the Developer API program (keys, approvals, interest requests).
+4. **security.js**: extension origins (`chrome://`/`moz-extension://`) no longer
+   trusted; `x-scraper-extension` header removed from CORS allowlist.
+5. **siteConfigStore.js**: `extensionPolicy` stripped; pricing plan policies are
+   id-keyed `ramLanes` (0/blank = built-in default).
+6. **Docker**: `COPY extension/ ./extension/` removed from `Dockerfile.server`.
+7. **Tests**: `extension_policy_stealth.test.js` deleted; `zero_crash_512mb_and_infra`,
+   `bug_hunter_security_and_concurrency`, `all_zones_delhi_ram_worker`,
+   `site_config_popups_api`, `low_ram_all_categories_zones`, `justdial_paging`
+   rewired away from extension modules; `prod_cors_sse_extension.test.js` →
+   `prod_cors_sse.test.js` (now asserts extension origins are REJECTED).
+8. **User-RAM speed**: orchestrator sweeps all zones × all engines with
    adaptive concurrency driven by `local-engine/hardwareProfile.js` (user RAM),
    no artificial caps; fail-proof if user RAM is small (profile handles it).
 

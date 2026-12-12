@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Code2, CreditCard, FolderOpen, Globe2, Plug, Puzzle, Share2, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Code2, CreditCard, FolderOpen, Globe2, Plug, Share2, Sparkles, X } from 'lucide-react';
 
 const PRIMARY = [
   { to: '/folders', label: 'Saved leads', description: 'Review finished and running searches, then export contacts.', icon: FolderOpen },
@@ -11,7 +11,6 @@ const PRIMARY = [
 
 const MORE = [
   { to: '/pricing', label: 'Plans and credits', description: 'See limits and choose a plan.', icon: CreditCard },
-  { to: '/extensions', label: 'Browser extension', description: 'Connect a supported browser.', icon: Puzzle },
   { to: '/why-us', label: 'How Scraper works', description: 'Understand coverage and the editions.', icon: Sparkles },
   { to: '/contacts', label: 'Contacts portal', description: 'Open the contacts page directory.', icon: Globe2 }
 ];

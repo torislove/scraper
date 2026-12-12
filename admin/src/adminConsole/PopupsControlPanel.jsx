@@ -23,8 +23,8 @@ const DESIGNER_PRESETS = [
     data: { title: 'Launch Week: 30% Off Pro & Enterprise', message: 'Unlock up to 16 User-RAM lanes across all 5 markets.', badgeText: 'FLASH SALE', ctaLabel: 'Claim Offer', ctaUrl: '/pricing', format: 'modal', theme: 'amber', targetPages: '/, /pricing', delaySec: 2 }
   },
   {
-    name: 'Smart Extension Prompt',
-    data: { title: 'Install Your Browser Accelerator', message: 'Auto-hides if already installed! Routes directly to Edge or Firefox store.', badgeText: 'AUTO-DETECT', ctaLabel: 'Install Extension', ctaUrl: 'auto-extension', format: 'slidein', theme: 'emerald', targetPages: '/, /command', delaySec: 3 }
+    name: 'Zero-Install RAM Worker',
+    data: { title: 'Run Sweeps From Your Own Device RAM', message: 'No install, no add-ons — Client and Master scrape directly through System-RAM engines in your session.', badgeText: 'ZERO-INSTALL', ctaLabel: 'See How It Works', ctaUrl: '/#how-it-works', format: 'slidein', theme: 'emerald', targetPages: '/, /command', delaySec: 3 }
   },
   {
     name: 'Developer API Beta',
@@ -32,7 +32,7 @@ const DESIGNER_PRESETS = [
   },
   {
     name: 'Premium Server Access',
-    data: { title: 'Skip Extensions — Dedicated Server RAM Speed', message: 'Upgrade to Premium Server Access for zero-queue priority compute on any device without installing an extension.', badgeText: 'VIP SERVER', ctaLabel: 'Unlock Priority Server', ctaUrl: '/pricing', format: 'modal', theme: 'emerald', targetPages: '/, /command', delaySec: 2 }
+    data: { title: 'Dedicated Server RAM Speed', message: 'Upgrade to Premium Server Access for zero-queue priority compute on any device — no local setup required.', badgeText: 'VIP SERVER', ctaLabel: 'Unlock Priority Server', ctaUrl: '/pricing', format: 'modal', theme: 'emerald', targetPages: '/, /command', delaySec: 2 }
   },
   {
     name: 'Urgent Notice',

@@ -4,8 +4,7 @@
  * server/src/services/siteConfigStore.js
  * Persistent, Railway-volume-safe Admin Site Control Store:
  *   - Popups & live push campaigns
- *   - 5-market Pricing plans, active offers/coupons & per-plan extension lane policies
- *   - Browser Extension live store URLs (Microsoft Edge, Firefox AMO, Chrome)
+ *   - 5-market Pricing plans, active offers/coupons
  *   - Developer API interest leads & hashed API keys with per-minute rate limiting
  */
 
@@ -18,31 +17,9 @@ const STORAGE_DIR = process.env.STORAGE_ROOT
   : path.resolve(__dirname, '../../data');
 const CONFIG_FILE = path.join(STORAGE_DIR, 'site_config.json');
 
-const OFFICIAL_EDGE_STORE_URL = 'https://microsoftedge.microsoft.com/addons/detail/gcmknikiliglejekhghkdplkjgkjjkdm';
-
 function buildDefaultConfig() {
   return {
-    popups: [
-      {
-        id: 'pop_auto_extension_center',
-        title: 'Install Scraper Browser Accelerator',
-        message: 'Boost your scraping speed for free using your PC RAM with our official Microsoft Edge & Firefox extension — or skip extensions completely with Premium Server Access.',
-        badgeText: 'AUTO-DETECTED BROWSER',
-        ctaLabel: 'Install Extension Free',
-        ctaUrl: 'auto-extension',
-        secondaryCtaLabel: 'Skip Extension → Premium Server Access',
-        secondaryCtaUrl: '/pricing',
-        format: 'modal',
-        theme: 'emerald',
-        edition: 'all',
-        targetPages: ['/', '/command'],
-        delaySec: 1.5,
-        frequency: 'session',
-        active: true,
-        priority: 10,
-        createdAt: '2026-12-01T00:00:00.000Z'
-      }
-    ],
+    popups: [],
     pricing: {
       pricingVersion: 5,
       strictQuotaMode: true,
@@ -95,7 +72,6 @@ function buildDefaultConfig() {
           popular: false,
           scrapesLabel: '5 Client + 1 Master scrape',
           points: ['5 free Client city scrapes (unlimited leads inside)', '1 free Master District/County scrape included', 'Upgrade anytime or redeem a 5-country promo code'],
-          extensionPolicy: { maxLanes: 4, allowClient: true, allowMaster: true },
           prices: { IN: 0, US: 0, GB: 0, AU: 0, AE: 0 }
         },
         {
@@ -107,7 +83,6 @@ function buildDefaultConfig() {
           popular: true,
           scrapesLabel: '40 Full Scrapes / mo',
           points: ['40 full city/territory scrapes (never per lead)', 'Client + Master unlocked simultaneously', 'Email + Phone + WhatsApp + 10 User-RAM lanes'],
-          extensionPolicy: { maxLanes: 10, allowClient: true, allowMaster: true },
           prices: { IN: 3999, US: 69, GB: 55, AU: 105, AE: 249 }
         },
         {
@@ -119,24 +94,21 @@ function buildDefaultConfig() {
           popular: false,
           scrapesLabel: '150 Full Scrapes / mo',
           points: ['150 full city/state scrapes (unlimited leads)', 'Client + Master simultaneously (5 Sovereign Countries)', 'Developer API v1 + up to 16 User-RAM lanes'],
-          extensionPolicy: { maxLanes: 16, allowClient: true, allowMaster: true },
           prices: { IN: 9999, US: 179, GB: 139, AU: 269, AE: 649 }
         },
         {
           id: 'premium_server',
           name: 'Premium Server Access',
           cadence: '/ month',
-          blurb: '500 Full Scrapes / mo — zero extension needed, Dedicated Server RAM',
+          blurb: '500 Full Scrapes / mo — Dedicated Server RAM, zero setup',
           active: true,
           popular: false,
-          noExtensionRequired: true,
           scrapesLabel: '500 Full Scrapes / mo',
           points: [
-            '500 full scrapes/mo — zero browser extension required',
+            '500 full scrapes/mo — zero queue, dedicated compute',
             'Client + Master simultaneously on Dedicated Server RAM',
             'Zero-queue priority multi-engine speed + 120 req/min API v1'
           ],
-          extensionPolicy: { maxLanes: 24, allowClient: true, allowMaster: true, bypassExtensionGate: true },
           prices: { IN: 19999, US: 349, GB: 279, AU: 529, AE: 1299 }
         }
       ],
@@ -160,7 +132,7 @@ function buildDefaultConfig() {
           badge: 'MOST POPULAR',
           popular: true,
           blurb: '20 full scrapes in a 5-hour power window — zero per-lead cap',
-          points: ['20 full city/district scrapes (unlimited leads)', 'Client + Master unlocked simultaneously', 'Up to 16 User-RAM lanes + instant exports'],
+          points: ['20 full city/district scrapes (unlimited leads)', 'Client + Master unlocked simultaneously', 'Instant CSV/JSON exports + priority enrichment'],
           prices: { IN: 999, US: 29, GB: 23, AU: 44, AE: 109 }
         },
         {
@@ -238,19 +210,6 @@ function buildDefaultConfig() {
         }
       ]
     },
-    extensions: {
-      directServerMode: false,
-      latestVersion: '3.3.1',
-      liveEdgeVersion: '1.3.0',
-      reviewEdgeVersion: '3.0.1',
-      edgeUrl: String(process.env.VITE_EXTENSION_STORE_URL_EDGE || OFFICIAL_EDGE_STORE_URL).trim(),
-      edgeProductId: 'dfab289c-6f96-484c-814f-6c4be2d2ab93',
-      edgeStoreId: '0RDCKFNCZHD2',
-      edgeCrxId: 'gcmknikiliglejekhghkdplkjgkjjkdm',
-      firefoxUrl: String(process.env.VITE_EXTENSION_STORE_URL_FIREFOX || '').trim(),
-      chromeUrl: String(process.env.VITE_EXTENSION_STORE_URL_CHROME || '').trim(),
-      releaseNotes: 'Cockpit hardware telemetry, zero-recon transport, and real-time server policy governance.'
-    },
     apiProgram: {
       enabled: true,
       publicDocsEnabled: true,
@@ -307,7 +266,6 @@ function mergeWithDefaults(parsed) {
       payPerScrapePacks,
       apiPlans
     },
-    extensions: { ...def.extensions, ...(parsed.extensions || {}) },
     apiProgram: {
       enabled: parsed.apiProgram?.enabled !== false,
       publicDocsEnabled: parsed.apiProgram?.publicDocsEnabled !== false,
@@ -411,7 +369,6 @@ function getPublicSiteConfig() {
   return {
     popups: state.popups.filter((p) => isPopupScheduledNow(p, now)),
     pricing: state.pricing,
-    extensions: state.extensions,
     apiProgram: {
       enabled: state.apiProgram.enabled,
       publicDocsEnabled: state.apiProgram.publicDocsEnabled
@@ -507,11 +464,6 @@ function updatePricing(patch = {}) {
       active: pl.active !== false,
       popular: Boolean(pl.popular),
       points: Array.isArray(pl.points) ? pl.points.map((x) => String(x).trim()).filter(Boolean).slice(0, 8) : [],
-      extensionPolicy: {
-        maxLanes: Math.max(0, Math.min(32, Number(pl.extensionPolicy?.maxLanes ?? 8))),
-        allowClient: pl.extensionPolicy?.allowClient !== false,
-        allowMaster: Boolean(pl.extensionPolicy?.allowMaster)
-      },
       prices: normalizePricesObj(pl.prices)
     }));
   }
@@ -619,17 +571,6 @@ function redeemPromoCode({ code, country = 'IN', userId = '' } = {}) {
     bonusMasterScrapes: alreadyRedeemed ? 0 : Number(promo.bonusMasterScrapes || 0),
     alreadyRedeemed
   };
-}
-
-function updateExtensions(patch = {}) {
-  const fields = ['latestVersion', 'liveEdgeVersion', 'reviewEdgeVersion', 'edgeUrl', 'edgeProductId', 'edgeStoreId', 'edgeCrxId', 'firefoxUrl', 'chromeUrl', 'releaseNotes'];
-  for (const key of fields) {
-    if (patch[key] !== undefined) {
-      state.extensions[key] = String(patch[key] || '').trim().slice(0, 350);
-    }
-  }
-  persistToDisk();
-  return state.extensions;
 }
 
 function normalizeEditionScope(raw) {
@@ -908,19 +849,6 @@ function verifyApiKey(rawKey) {
   };
 }
 
-function getPlanExtensionPolicy(planId) {
-  if (!planId) return null;
-  const target = String(planId).trim().toLowerCase();
-  const match = (state.pricing?.plans || []).find((p) => p.id === target || (target === 'professional' && p.id === 'pro'));
-  if (!match || !match.extensionPolicy) return null;
-  return {
-    maxLanes: Number(match.extensionPolicy.maxLanes),
-    allowClient: Boolean(match.extensionPolicy.allowClient),
-    allowMaster: Boolean(match.extensionPolicy.allowMaster),
-    mode: `plan_${match.id}`
-  };
-}
-
 module.exports = {
   getSiteConfig,
   getPublicSiteConfig,
@@ -932,7 +860,6 @@ module.exports = {
   upsertPromoCode,
   deletePromoCode,
   redeemPromoCode,
-  updateExtensions,
   addApiInterest,
   approveApiInterest,
   rejectApiInterest,
@@ -945,7 +872,6 @@ module.exports = {
   revokeWorkspaceApiKey,
   revokeApiKey,
   verifyApiKey,
-  getPlanExtensionPolicy,
   sanitizePopup,
   loadFromDisk
 };

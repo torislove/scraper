@@ -1,6 +1,6 @@
 /**
  * shared/utils/deviceDetect.js
- * Strict separation between Desktop (Extension-First) and Mobile (Mobile-Only PWA + Bounded RAM).
+ * Strict separation between Desktop (System-RAM Web Workers) and Mobile (Mobile-Only PWA + Bounded RAM).
  */
 
 export function isMobileDevice() {
@@ -39,7 +39,7 @@ export function getMobileRamProfile(hardware = {}) {
       heapUsedMb,
       heapLimitMb,
       crashGuardActive,
-      tier: 'desktop_extension',
+      tier: 'desktop_ram',
       tierLabel: `Using Your System RAM (~${ramGb} GB · IndexedDB Crash-Guard)`,
       inMemoryCap: safeCap,
       workerConcurrency: hardware.parallelZones || workers,

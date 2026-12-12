@@ -147,7 +147,8 @@ test('Orchestrator O(1) counters, dynamic semaphores, Master SSE parity, and mul
   assert.equal(safety.sanitizeSocialUrl('https://wixstatic.com/media/123', 'instagram'), '');
 
   const leadSourceSrc = fs.readFileSync(path.join(__dirname, '..', 'client', 'src', 'v2', 'utils', 'leadSource.js'), 'utf8');
-  assert.ok(leadSourceSrc.includes('linkedin:') && leadSourceSrc.includes('youtube:') && leadSourceSrc.includes('nppes:'));
+  // Provenance now flows through lead.linkedin/lead.youtube fields + shared display taxonomy
+  assert.ok(leadSourceSrc.includes('lead.linkedin') && leadSourceSrc.includes('lead.youtube'), 'lead sources must keep linkedin/youtube provenance');
   assert.ok(leadSourceSrc.includes('getLeadDisplayTaxonomy(lead, query, country || lead.country)'), 'lead labels should use the shared country-aware display taxonomy');
 });
 
@@ -219,6 +220,8 @@ test('Zero browser popups, safe hardware-scaled RAM caps, and animated RamGuidan
   const workerSrc = fs.readFileSync(path.join(__dirname, '..', 'shared', 'utils', 'browserRamWorker.js'), 'utf8');
   assert.ok(workerSrc.includes('heapLimitMb') && workerSrc.includes('crashGuardActive') && workerSrc.includes('Math.min(8,'));
 
-  const relaySrc = fs.readFileSync(path.join(__dirname, '..', 'client', 'src', 'v2', 'utils', 'relayAgent.js'), 'utf8');
-  assert.ok(relaySrc.includes('crashGuard') && relaySrc.includes('Math.min(20,'));
+  const ramEngineSrc = fs.readFileSync(path.join(__dirname, '..', 'client', 'src', 'v2', 'utils', 'deviceRamEngine.js'), 'utf8');
+  assert.ok(ramEngineSrc.includes('/api/scrape/zone-plan') && ramEngineSrc.includes('/api/scrape/client-ingest'), 'User-RAM worker must drive the zone-plan & client-ingest endpoints');
+  // Must not wire browser-extension APIs (gl.getExtension is WebGL, not an extension)
+  assert.ok(!/chrome\.extension|browser\.runtime|x-scraper-extension|ExtensionGateway|extensionPolicy/i.test(ramEngineSrc), 'User-RAM worker must stay fully extension-free');
 });

@@ -2,13 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Compass, Globe2, Laptop, Layers, LogIn, MapPin, Share2, Webhook, Code2, FolderOpen, CreditCard, Puzzle, Sparkles, Keyboard,
+  Compass, Globe2, Laptop, Layers, LogIn, MapPin, Share2, Webhook, Code2, FolderOpen, CreditCard, Sparkles, Keyboard,
   RefreshCw, Rocket, Search, Server, X
 } from 'lucide-react';
 import {
   isMasterRuntime, openClientWorkspace, openMasterWorkspace, openPortalLogin
 } from '../utils/editionSwitch';
-import { useExtension } from '../context/extensionState';
 import { requestEditionSwitch } from '@shared/utils/editionCompareHelpers';
 
 const MARKETS = [
@@ -21,7 +20,6 @@ const MARKETS = [
 
 export default function CommandPalette({ workspaceActions = null }) {
   const navigate = useNavigate();
-  const { ensureConnected } = useExtension() || {};
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedIdx, setSelectedIdx] = useState(0);
@@ -114,14 +112,6 @@ export default function CommandPalette({ workspaceActions = null }) {
         run: () => navigate('/pricing')
       },
       {
-        id: 'nav-ext',
-        group: 'Single-Screen Workspace',
-        label: 'Chrome / Edge / Firefox Accelerator',
-        hint: '/extensions',
-        icon: Puzzle,
-        run: () => navigate('/extensions')
-      },
-      {
         id: 'nav-why',
         group: 'Single-Screen Workspace',
         label: 'Why Scraper — Benchmarks & Speed',
@@ -145,7 +135,7 @@ export default function CommandPalette({ workspaceActions = null }) {
         icon: Laptop,
         run: () => {
           if (masterActive) requestEditionSwitch('client', { country: 'IN' });
-          else openClientWorkspace(navigate, '/command?country=IN', ensureConnected);
+          else openClientWorkspace(navigate, '/command?country=IN');
         }
       },
       {
@@ -224,7 +214,7 @@ export default function CommandPalette({ workspaceActions = null }) {
     }
 
     return list;
-  }, [navigate, ensureConnected, masterActive, workspaceActions]);
+  }, [navigate, masterActive, workspaceActions]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

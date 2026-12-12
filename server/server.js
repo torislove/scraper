@@ -28,6 +28,7 @@ const { enrichVendor, enrichBatchLeads, getEnricherStats } = require('./src/serv
 const { getEngineHealth } = require('./src/services/engineHealth');
 const { computeQualityScore } = require('./src/services/goldenMerger');
 const countryRegistry = require('./src/countryRegistry');
+const engineMatrix = require('./src/services/engineMatrix');
 const {
   securityHeaders,
   buildCorsOptions,
@@ -216,14 +217,12 @@ const { registerPublicRoutes } = require('./src/routes/publicApi');
 const { registerFolderRoutes } = require('./src/routes/folderRoutes');
 const { registerGeoRoutes } = require('./src/routes/geoRoutes');
 const { registerMasterRoutes } = require('./src/master/masterRoutes');
-const { registerExtensionRoutes } = require('./src/routes/extensionRoutes');
 
 // Protect operational & data routes cleanly before sub-routers mount
 app.use([
   '/api/scrape/start', '/api/sweep/start', '/api/scrape/omni', '/api/scrape/auto',
   '/api/scrape/jobs', '/api/auto', '/api/omni', '/api/start',
   '/api/scrape/stop', '/api/sweep/stop', '/api/stop', '/api/scrape/resume',
-  '/api/scrape/extension-sync-offline',
   '/api/scrape/zone-plan', '/api/scrape/client-ingest',
   '/api/master/scrape',
   '/api/folders', '/api/shares', '/api/crm', '/api/workspace/api-keys', '/api/vendors', '/api/leads', '/api/export', '/api/sessions',
@@ -235,11 +234,11 @@ registerPublicRoutes(app, orchestrator);
 registerFolderRoutes(app, orchestrator);
 registerGeoRoutes(app);
 registerMasterRoutes(app, orchestrator);
-registerExtensionRoutes(app);
 require('./src/routes/shareRoutes').registerShareRoutes(app, { requireAuth });
 require('./src/routes/crmRoutes').registerCrmRoutes(app);
 require('./src/routes/googleSheetsRoutes').registerGoogleSheetsRoutes(app);
 require('./src/routes/localUplinkRoutes').registerLocalUplinkRoutes(app);
+require('./src/routes/userRamRoutes').registerUserRamRoutes(app);
 require('./src/routes/geoIpRoutes').registerGeoIpRoutes(app);
 require('./src/routes/paymentRoutes').registerPaymentRoutes(app, { requireAuth });
 
@@ -262,6 +261,36 @@ app.get('/api/health', async (req, res) => {
 
 app.get('/api/deep-profile/health', (req, res) => {
   res.json({ ok: true, healthy: true, status: 'healthy', timestamp: Date.now() });
+});
+
+// Engine contract snapshot — markets derive from countryRegistry (AdminCountries),
+// so toggling a country automatically rewires this report.
+app.get('/api/engines', (req, res) => {
+  try {
+    const coverage = engineMatrix.coverageReport();
+    const engines = Object.entries(engineMatrix.ENGINES).map(([key, spec]) => ({
+      key,
+      label: spec.label,
+      layer: spec.layer,
+      transport: spec.transport,
+      needsSidecar: Boolean(spec.needsSidecar),
+      leads: Boolean(spec.leads),
+      markets: spec.allMarkets ? engineMatrix.getMarkets() : [...spec.markets],
+      degraded: spec.degraded || null,
+      marketNotes: spec.marketNotes ? { ...spec.marketNotes } : null
+    }));
+    res.json({
+      ok: true,
+      markets: engineMatrix.getMarkets(),
+      primaryMarkets: [...engineMatrix.PRIMARY_MARKETS],
+      secondaryMarkets: [...engineMatrix.SECONDARY_MARKETS],
+      engines,
+      coverage,
+      degradedEngines: { ...engineMatrix.DEGRADED_REASONS }
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
 });
 function geoModeDetail() {
   const info = geoStatus();
@@ -1049,7 +1078,7 @@ app.post('/api/scrape/resume', async (req, res) => {
 });
 
 // -----------------------------------------------------------------------------
-// 5b. Hardware Telemetry (Extension endpoints handled in src/routes/extensionRoutes.js)
+// 5b. Hardware Telemetry (server RAM safety profile)
 // -----------------------------------------------------------------------------
 
 app.all('/api/scrape/hardware', (req, res) => {

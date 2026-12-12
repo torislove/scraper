@@ -134,14 +134,26 @@ test('Localhost 6GB Ultra-Turbo RAM tier activates cleanly when LOCAL_TURBO_RAM=
   const prevTurbo = process.env.LOCAL_TURBO_RAM;
   const prevRail = process.env.RAILWAY_ENVIRONMENT;
   const prevEnv = process.env.NODE_ENV;
+  const prevHeap = process.env.LOCAL_TURBO_HEAP_MB;
   try {
     process.env.LOCAL_TURBO_RAM = '1';
     delete process.env.RAILWAY_ENVIRONMENT;
     process.env.NODE_ENV = 'development';
+    process.env.LOCAL_TURBO_HEAP_MB = '8192';
     const HardwareSafetyEngine = require('../server/src/services/hardwareSafety');
     const conc = require('../server/src/services/concurrency');
-    const prof = HardwareSafetyEngine.getProfile();
-    assert.ok(['local_10gb_ultraturbo', 'local_6gb_ultraturbo', '16gb_turbo_parallel', '32gb_balanced_turbo', '8gb_standard', '4gb_cloud_parallel'].includes(prof.tier));
+    // Deterministic: inject healthy 16 GB machine stats instead of live os.freemem()
+    // (a busy dev box with <8% free RAM would otherwise trigger emergency_throttle)
+    const GiB = 1024 ** 3;
+    const prof = HardwareSafetyEngine.calculateProfile({
+      totalBytes: 16 * GiB,
+      freeBytes: 10 * GiB,
+      rssBytes: 2 * GiB,
+      cpuCores: 16,
+      memoryLimitBytes: 16 * GiB
+    });
+    assert.equal(prof.tier, 'local_10gb_ultraturbo');
+    assert.equal(prof.isThrottled, false);
     conc.applyResourceProfile({ ...prof, tier: 'local_10gb_ultraturbo', totalGb: '16.0' });
     assert.equal(conc.tlsSemaphore.stats().limit, 40);
     assert.equal(conc.justdialSemaphore.stats().limit, 28);
@@ -152,6 +164,7 @@ test('Localhost 6GB Ultra-Turbo RAM tier activates cleanly when LOCAL_TURBO_RAM=
     if (prevTurbo === undefined) delete process.env.LOCAL_TURBO_RAM; else process.env.LOCAL_TURBO_RAM = prevTurbo;
     if (prevRail === undefined) delete process.env.RAILWAY_ENVIRONMENT; else process.env.RAILWAY_ENVIRONMENT = prevRail;
     if (prevEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prevEnv;
+    if (prevHeap === undefined) delete process.env.LOCAL_TURBO_HEAP_MB; else process.env.LOCAL_TURBO_HEAP_MB = prevHeap;
   }
 });
 

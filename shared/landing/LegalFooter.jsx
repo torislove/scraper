@@ -13,7 +13,6 @@ const PRODUCT_LINKS = [
   { to: '/pricing', label: 'Pricing & Plans' },
   { to: '/why-us', label: 'Why Scraper' },
   { to: '/api-docs', label: 'Developer API' },
-  { to: '/extensions', label: 'Browser Accelerator' },
   { to: '/directory', label: '5-Country Directory' }
 ];
 

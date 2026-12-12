@@ -8,7 +8,6 @@ import React, { useEffect } from 'react';
 import SinglePageLanding from '@shared/landing/SinglePageLanding';
 import MasterOmniSearchBar from '../components/MasterOmniSearchBar';
 import { apiBase, suggestSearch } from '../api';
-import { useExtension } from '../context/extensionState';
 import {
   isMasterRuntime,
   openClientWorkspace,
@@ -31,7 +30,6 @@ function switchContext(path) {
 }
 
 export default function LandingHome() {
-  const { ensureConnected } = useExtension() || {};
   const masterActive = isMasterRuntime();
 
   useEffect(() => {
@@ -48,7 +46,7 @@ export default function LandingHome() {
   const openEdition = (target, nav, path) => {
     const current = masterActive ? 'master' : 'client';
     if (target === current) {
-      if (target === 'client') openClientWorkspace(nav, path, ensureConnected);
+      if (target === 'client') openClientWorkspace(nav, path);
       else openMasterWorkspace(nav, path);
       return;
     }

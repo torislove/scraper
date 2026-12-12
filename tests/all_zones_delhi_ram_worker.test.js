@@ -12,7 +12,7 @@ const express = require('../server/node_modules/express');
 const geo = require('../server/src/geo');
 const { STARTER_MASTER_MAX_LEADS } = require('../server/src/services/planAccess');
 const { registerGeoRoutes } = require('../server/src/routes/geoRoutes');
-const { registerExtensionRoutes } = require('../server/src/routes/extensionRoutes');
+const { registerUserRamRoutes } = require('../server/src/routes/userRamRoutes');
 
 async function main() {
   let srv;
@@ -37,7 +37,7 @@ async function main() {
     const app = express();
     app.use(express.json());
     registerGeoRoutes(app);
-    registerExtensionRoutes(app);
+    registerUserRamRoutes(app);
     srv = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
     const baseUrl = `http://127.0.0.1:${srv.address().port}`;
 

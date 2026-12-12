@@ -116,8 +116,11 @@ function addClient(req, res, opts = {}) {
   const viewerId = user?.id || (devLoopback ? 'local_dev_owner' : 'default');
   const devUnlimited = devLoopback && process.env.ENFORCE_LOCAL_QUOTA !== '1';
   // Localhost/dev: open every workspace to any viewer (deployment stays strict).
+  // ENFORCE_LOCAL_QUOTA=1 (or ENFORCE_LOCAL_AUTH=1) opts a dev box into the
+  // strict path, matching the isProdStrict gate used across server/master.
   const localOpen = process.env.NODE_ENV !== 'production'
     && !process.env.RAILWAY_ENVIRONMENT
+    && process.env.ENFORCE_LOCAL_QUOTA !== '1'
     && process.env.ENFORCE_LOCAL_AUTH !== '1';
   const isAdmin = Boolean(devUnlimited || localOpen || user?.role === 'admin' || user?.role === 'superadmin');
   const requestedSessionId = String(req.query.sessionId || req.query.session || '').trim() || null;

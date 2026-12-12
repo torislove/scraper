@@ -22,7 +22,7 @@ const DOMAINS_FILE = path.join(DB_DIR, 'share_domains.json');
 const PUBLIC_CONTACTS_ORIGIN = 'https://contacts.scraper.co.in';
 const RESERVED_SLUGS = new Set([
   's', 'l', 'c', 'contacts', 'command', 'folders', 'share', 'crm', 'api-docs',
-  'pricing', 'extensions', 'why-us', 'open-csv', 'login', 'signup', 'forgot-password',
+  'pricing', 'why-us', 'open-csv', 'login', 'signup', 'forgot-password',
   'logout', 'admin', 'terms', 'privacy', 'directory', 'categories', 'leads', 'api'
 ]);
 

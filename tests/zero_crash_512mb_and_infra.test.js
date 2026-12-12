@@ -15,7 +15,6 @@ const {
   serpSemaphore,
   justdialSemaphore
 } = require('../server/src/services/concurrency');
-const { registerExtensionRoutes, dispatchBlindTicket } = require('../server/src/routes/extensionRoutes');
 const { extractDeepBusinessContacts } = require('../server/src/engines/contactExtractor');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -74,51 +73,7 @@ async function run() {
   s3Res.release();
   assert.strictEqual(gate.stats().active, 0);
 
-  // 3. Extension extract_contacts offload + parsedContacts avoids heavy server crawling
-  const mockApp = { routes: {}, get(p, h) { this.routes[`GET ${p}`] = h; }, post(p, h) { this.routes[`POST ${p}`] = h; } };
-  registerExtensionRoutes(mockApp);
-  mockApp.routes['POST /api/scrape/extension-heartbeat']({
-    body: { edition: 'client', ramGb: 16, freeRamGb: 8, cpuCores: 8, version: '3.3.1' },
-    headers: { 'x-user-id': 'offload_user_1' },
-    ip: '127.0.0.1'
-  }, { json: () => {} });
-
-  const offloadPromise = dispatchBlindTicket({
-    targetUrl: 'https://acme-jewellers.example',
-    mode: 'extract_contacts',
-    userId: 'offload_user_1',
-    businessName: 'Acme Jewellers',
-    edition: 'client'
-  });
-  let queued = [];
-  mockApp.routes['POST /api/scrape/extension-heartbeat']({
-    body: { edition: 'client', ramGb: 16, freeRamGb: 8, cpuCores: 8, version: '3.3.1' },
-    headers: { 'x-user-id': 'offload_user_1' },
-    ip: '127.0.0.1'
-  }, { json: (d) => { queued = d.tickets || []; } });
-  assert.strictEqual(queued.length, 1);
-  assert.strictEqual(queued[0].mode, 'extract_contacts');
-
-  mockApp.routes['POST /api/scrape/relay-result']({
-    body: {
-      ticketId: queued[0].ticketId,
-      signature: queued[0].signature,
-      ok: true,
-      status: 200,
-      rawBody: '',
-      parsedContacts: {
-        emails: ['sales@acme-jewellers.example'],
-        phones: ['+91 98480 12345'],
-        instagram: 'https://instagram.com/acmejewellers'
-      }
-    },
-    headers: { 'x-user-id': 'offload_user_1' },
-    ip: '127.0.0.1'
-  }, { status: () => ({ json: () => {} }), json: () => {} });
-
-  const offloadResult = await offloadPromise;
-  assert.strictEqual(offloadResult.ok, true);
-  assert.strictEqual(offloadResult.parsedContacts?.emails?.[0], 'sales@acme-jewellers.example');
+  // 3. contactExtractor stays loadable for the guarded JS-render fallback
   assert.strictEqual(typeof extractDeepBusinessContacts, 'function');
 
   // 4. Infrastructure alignment: Dockerfile.server, Dockerfiles, Docker Compose, K8s, Python TLS pooling

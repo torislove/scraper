@@ -33,7 +33,7 @@ const argv = process.argv.slice(2);
 const listOnly = argv.includes('--list');
 const filter = argv.filter((a) => !a.startsWith('--')).map((f) => f.toLowerCase());
 
-const SCAN_ROOTS = ['server/scripts/tests', 'shared', 'client/src', 'master/src', 'local-engine/tests'];
+const SCAN_ROOTS = ['server/scripts/tests', 'shared', 'client/src', 'master/src', 'local-engine/tests', 'tests'];
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', '.git', 'coverage', '.vite']);
 
 function discover(dir, acc = []) {

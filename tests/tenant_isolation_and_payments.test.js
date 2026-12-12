@@ -9,6 +9,8 @@ const path = require('path');
 const TMP_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'scraper-tenant-pay-'));
 process.env.STORAGE_ROOT = TMP_ROOT;
 process.env.ENFORCE_LOCAL_QUOTA = '1';
+// Simulate deployment strictness: folder/lead isolation must hold without the localhost dev-open bypass
+process.env.ENFORCE_LOCAL_AUTH = '1';
 process.env.RAZORPAY_KEY_SECRET = 'rzp_test_secret_123';
 process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test_secret_456';
 

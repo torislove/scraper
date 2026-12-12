@@ -11,7 +11,7 @@ import ClientsPanel from './ClientsPanel';
 import VaultPanel from './VaultPanel';
 import PopupsControlPanel from './PopupsControlPanel';
 import PricingControlPanel from './PricingControlPanel';
-import ExtensionsApiPanel from './ExtensionsApiPanel';
+import ApiProgramPanel from './ApiProgramPanel';
 import ChangePasswordModal from './ChangePasswordModal';
 import useAdminStream from './useAdminStream';
 import ConsoleBoundary from './ConsoleBoundary';
@@ -382,7 +382,7 @@ export default function AdminConsole({ onLogout }) {
               {active === 'vault' ? <VaultPanel folders={bundle.folders} sweeps={sweeps} loading={loading} onExport={exportFolder} onSyncVault={syncVault} onPushFolder={pushFolder} /> : null}
               {active === 'popups' ? <PopupsControlPanel /> : null}
               {active === 'pricing' ? <PricingControlPanel /> : null}
-              {active === 'extensions' ? <ExtensionsApiPanel /> : null}
+              {active === 'api' ? <ApiProgramPanel /> : null}
               </ConsoleBoundary>
             </div>
             <footer className="ac-footer">

@@ -9,7 +9,6 @@ import { lazyRetry, isChunkLoadError } from './v2/lazyRetry';
 import {
   AUTH_REQUIRED, fetchAuthConfig, getCachedAuthConfig, isLocalDev, logout, useAuthReady, useAuthSession
 } from './v2/auth';
-import { ExtensionProvider } from './v2/context/ExtensionContext';
 import EditionSwitchHost from '@shared/ui/EditionSwitchHost';
 import './v2/v2.css';
 import './v2/whiteTheme.css';
@@ -20,7 +19,6 @@ import LandingLayout from './v2/landing/LandingLayout';
 import LandingHome from './v2/landing/LandingHome';
 const PricingPage = lazyRetry(() => import('@shared/pages/PricingPage'));
 const WhyUsPage = lazyRetry(() => import('@shared/pages/WhyUsPage'));
-const ExtensionsPage = lazyRetry(() => import('@shared/pages/ExtensionsPage'));
 const ApiDocsPage = lazyRetry(() => import('@shared/pages/DeveloperApiPortal'));
 const CommandCenter = lazyRetry(() => import('./v2/CommandCenter'));
 const FoldersVaultPage = lazyRetry(() => import('@shared/pages/FoldersVaultPage'));
@@ -254,67 +252,64 @@ export default function App() {
         }}
       />
 
-      <ExtensionProvider>
-        <EditionSwitchHost />
-        <Suspense fallback={<PageLoader />}>
-          <GlobalPaletteHost />
-          <GoogleSheetsToastHost />
-          <PublishContactsModal />
-          <Routes>
-            <Route path="/" element={<LandingLayout />}>
-              <Route index element={<LandingHome />} />
-              <Route path="solutions" element={<Navigate to="/#how-it-works" replace />} />
-              <Route path="architecture" element={<Navigate to="/#how-it-works" replace />} />
-              <Route path="global-coverage" element={<Navigate to="/#markets" replace />} />
-              <Route path="hardware" element={<Navigate to="/#how-it-works" replace />} />
-              <Route path="story" element={<Navigate to="/#compliance" replace />} />
-            </Route>
-            <Route path="/why-us" element={<WhyUsPage />} />
-            <Route path="/pricing" element={<PricingPage />} />
-            <Route path="/extensions" element={<ExtensionsPage />} />
-            <Route path="/api-docs" element={<ApiDocsPage />} />
-            <Route path="/api-docs/:section" element={<ApiDocsPage />} />
-            <Route path="/s/:token" element={<PublicShareView />} />
-            <Route path="/l/:slug" element={<PublicShareView />} />
-            <Route path="/contacts" element={<ContactsPortalHome />} />
-            <Route path="/open-csv" element={<CsvQuickViewerPage />} />
-            <Route path="/command" element={<RequireAuth><CommandCenter /></RequireAuth>} />
-            <Route path="/folders" element={<RequireAuth><FoldersVaultPage /></RequireAuth>} />
-            <Route path="/share" element={<RequireAuth><ShareHubPage /></RequireAuth>} />
-            <Route path="/crm" element={<RequireAuth><CrmIntegrationsPage /></RequireAuth>} />
-            <Route path="/crm/:section" element={<RequireAuth><CrmIntegrationsPage /></RequireAuth>} />
-            <Route path="/login" element={<LoginV2 initialMode="signin" />} />
-            <Route path="/signup" element={<LoginV2 initialMode="signup" />} />
-            <Route path="/forgot-password" element={<LoginV2 initialMode="reset" />} />
-            <Route path="/logout" element={<LogoutRoute />} />
+      <EditionSwitchHost />
+      <Suspense fallback={<PageLoader />}>
+        <GlobalPaletteHost />
+        <GoogleSheetsToastHost />
+        <PublishContactsModal />
+        <Routes>
+          <Route path="/" element={<LandingLayout />}>
+            <Route index element={<LandingHome />} />
+            <Route path="solutions" element={<Navigate to="/#how-it-works" replace />} />
+            <Route path="architecture" element={<Navigate to="/#how-it-works" replace />} />
+            <Route path="global-coverage" element={<Navigate to="/#markets" replace />} />
+            <Route path="hardware" element={<Navigate to="/#how-it-works" replace />} />
+            <Route path="story" element={<Navigate to="/#compliance" replace />} />
+          </Route>
+          <Route path="/why-us" element={<WhyUsPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/api-docs" element={<ApiDocsPage />} />
+          <Route path="/api-docs/:section" element={<ApiDocsPage />} />
+          <Route path="/s/:token" element={<PublicShareView />} />
+          <Route path="/l/:slug" element={<PublicShareView />} />
+          <Route path="/contacts" element={<ContactsPortalHome />} />
+          <Route path="/open-csv" element={<CsvQuickViewerPage />} />
+          <Route path="/command" element={<RequireAuth><CommandCenter /></RequireAuth>} />
+          <Route path="/folders" element={<RequireAuth><FoldersVaultPage /></RequireAuth>} />
+          <Route path="/share" element={<RequireAuth><ShareHubPage /></RequireAuth>} />
+          <Route path="/crm" element={<RequireAuth><CrmIntegrationsPage /></RequireAuth>} />
+          <Route path="/crm/:section" element={<RequireAuth><CrmIntegrationsPage /></RequireAuth>} />
+          <Route path="/login" element={<LoginV2 initialMode="signin" />} />
+          <Route path="/signup" element={<LoginV2 initialMode="signup" />} />
+          <Route path="/forgot-password" element={<LoginV2 initialMode="reset" />} />
+          <Route path="/logout" element={<LogoutRoute />} />
 
-            <Route path="/terms" element={<Terms />} />
-            <Route path="/privacy" element={<Privacy />} />
-            <Route path="/acceptable-use" element={<AcceptableUse />} />
-            <Route path="/dpa" element={<Dpa />} />
-            <Route path="/refund-policy" element={<RefundPolicy />} />
-            <Route path="/opt-out" element={<OptOut />} />
-            <Route path="/contact" element={<Contact />} />
-            <Route path="/directory" element={<DirectoryPage />} />
-            <Route path="/categories" element={<DirectoryPage />} />
-            <Route path="/leads/:countryCode" element={<SeoLandingPage />} />
-            <Route path="/leads/:countryCode/:stateSlug" element={<SeoLandingPage />} />
-            <Route path="/leads/:countryCode/:stateSlug/:citySlug" element={<SeoLandingPage />} />
-            <Route path="/leads/:countryCode/:stateSlug/:citySlug/:subvectorSlug" element={<SeoLandingPage />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/acceptable-use" element={<AcceptableUse />} />
+          <Route path="/dpa" element={<Dpa />} />
+          <Route path="/refund-policy" element={<RefundPolicy />} />
+          <Route path="/opt-out" element={<OptOut />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/directory" element={<DirectoryPage />} />
+          <Route path="/categories" element={<DirectoryPage />} />
+          <Route path="/leads/:countryCode" element={<SeoLandingPage />} />
+          <Route path="/leads/:countryCode/:stateSlug" element={<SeoLandingPage />} />
+          <Route path="/leads/:countryCode/:stateSlug/:citySlug" element={<SeoLandingPage />} />
+          <Route path="/leads/:countryCode/:stateSlug/:citySlug/:subvectorSlug" element={<SeoLandingPage />} />
 
-            <Route path="/admin" element={<AdminRedirect />} />
-            <Route path="/admin/*" element={<AdminRedirect />} />
+          <Route path="/admin" element={<AdminRedirect />} />
+          <Route path="/admin/*" element={<AdminRedirect />} />
 
-            <Route path="/clients" element={<Navigate to="/command" replace />} />
-            <Route path="/clients/*" element={<Navigate to="/command" replace />} />
+          <Route path="/clients" element={<Navigate to="/command" replace />} />
+          <Route path="/clients/*" element={<Navigate to="/command" replace />} />
 
-            <Route path="/app/*" element={<Navigate to="/command" replace />} />
-            <Route path="/marketplace/*" element={<Navigate to="/command" replace />} />
-            <Route path="/landing-legacy" element={<Navigate to={IS_DESKTOP ? '/command' : '/'} replace />} />
-            <Route path="*" element={<Navigate to={IS_DESKTOP ? '/command' : '/'} replace />} />
-          </Routes>
-        </Suspense>
-      </ExtensionProvider>
+          <Route path="/app/*" element={<Navigate to="/command" replace />} />
+          <Route path="/marketplace/*" element={<Navigate to="/command" replace />} />
+          <Route path="/landing-legacy" element={<Navigate to={IS_DESKTOP ? '/command' : '/'} replace />} />
+          <Route path="*" element={<Navigate to={IS_DESKTOP ? '/command' : '/'} replace />} />
+        </Routes>
+      </Suspense>
     </ErrorBoundary>
   );
 }

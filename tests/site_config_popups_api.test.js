@@ -13,7 +13,7 @@ process.on('exit', () => {
 const siteConfigStore = require('../server/src/services/siteConfigStore');
 const { registerSiteConfigRoutes, liveEventClients } = require('../server/src/routes/siteConfigRoutes');
 const { registerDeveloperApiRoutes } = require('../server/src/routes/developerApiRoutes');
-const { getExtensionPolicy } = require('../server/src/services/extensionPolicy');
+const { resolvePlanLanes } = require('../server/src/routes/userRamRoutes');
 
 let passed = 0;
 let failed = 0;
@@ -183,19 +183,13 @@ async function runRoute(handlers, req, res) {
     assert.strictEqual(revRes.body.revoked, true);
   });
 
-  await test('extensionPolicy adopts Admin plan maxLanes & simultaneous Client+Master automatically', async () => {
-    const proPolicy = getExtensionPolicy({ req: { user: { plan: 'pro' } }, edition: 'master', hardware: { ramGb: 32, cpuCores: 16 } });
-    assert.strictEqual(proPolicy.allowMaster, true);
-    assert.strictEqual(proPolicy.maxLanes, 10);
-
-    const entPolicy = getExtensionPolicy({ req: { user: { plan: 'enterprise' } }, edition: 'master', hardware: { ramGb: 32, cpuCores: 16 } });
-    assert.strictEqual(entPolicy.allowMaster, true);
-    assert.strictEqual(entPolicy.maxLanes, 16);
-
-    const premPolicy = getExtensionPolicy({ req: { user: { plan: 'premium_server' } }, edition: 'master', hardware: { ramGb: 32, cpuCores: 16 } });
-    assert.strictEqual(premPolicy.allowMaster, true);
-    assert.strictEqual(premPolicy.bypassExtensionGate, true);
-    assert.strictEqual(premPolicy.priorityServerRam, true);
+  await test('user-RAM plan lanes adopt id-keyed defaults & Admin ramLanes overrides automatically', async () => {
+    assert.strictEqual(resolvePlanLanes({ plan: 'starter' }), 4);
+    assert.strictEqual(resolvePlanLanes({ plan: 'pro' }), 10);
+    assert.strictEqual(resolvePlanLanes({ plan: 'enterprise' }), 16);
+    assert.strictEqual(resolvePlanLanes({ plan: 'premium_server' }), 24);
+    assert.strictEqual(resolvePlanLanes({ plan: 'unknown_future_plan' }), 4, 'Unknown plans must fall back to the built-in default');
+    assert.strictEqual(resolvePlanLanes(null), 4);
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);
