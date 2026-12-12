@@ -6,17 +6,7 @@
  * Merges Authoritative 11-Nation Packs with Zero-Cost QLever OSM Planet + Nominatim Polygons.
  */
 
-const citiesIn = require('./geo/cities_in');
-const citiesUs = require('./geo/cities_us');
-const citiesGb = require('./geo/cities_gb');
-const citiesAu = require('./geo/cities_au');
-const citiesCa = require('./geo/cities_ca');
-const citiesDe = require('./geo/cities_de');
-const citiesFr = require('./geo/cities_fr');
-const citiesAe = require('./geo/cities_ae');
-const citiesSg = require('./geo/cities_sg');
-const citiesNz = require('./geo/cities_nz');
-const citiesIe = require('./geo/cities_ie');
+const { KNOWN_CITIES, findCuratedPack } = require('./geo/curatedPacks');
 const { resolveDynamicCity, getCachedCity } = require('./geo/dynamicZones');
 const { haversineKm } = require('./geo/osmPolygon');
 const { parseAddress, US_STATE_NAMES, AU_STATE_NAMES } = require('./services/addressParser');
@@ -24,20 +14,6 @@ const { WORLD_COUNTRIES, ALL_COUNTRY_CODES, COUNTRY_CENTROIDS, getCountry } = re
 const { findPlaceByName } = require('./geo/geonamesIndex');
 const { getEnabledCountryCodes, isCountryEnabled, assertCountryEnabled } = require('./countryRegistry');
 const { findPlaceCoords5 } = require('./geo/places5Index');
-
-const KNOWN_CITIES = {
-  ...citiesIn,
-  ...citiesUs,
-  ...citiesGb,
-  ...citiesAu,
-  ...citiesCa,
-  ...citiesDe,
-  ...citiesFr,
-  ...citiesAe,
-  ...citiesSg,
-  ...citiesNz,
-  ...citiesIe
-};
 
 const ACTIVE_MARKETS = ['IN', 'US', 'GB', 'AU', 'AE'];
 
@@ -161,7 +137,7 @@ function resolveZones(location, countryCode = 'IN', zoneMode = 'smart') {
 
   // 1. Check dynamic disk/memory cache FIRST! Returns rich municipal wards (e.g. 107 for Vijayawada, 81 for Guntur)
   const targetName = cityData?.city || String(location || '').trim();
-  const cached = getCachedCity(targetName, normCountry, zoneMode);
+  const cached = getCachedCity(targetName, normCountry, zoneMode, cityData);
   if (cached && cached.zones?.length > 0) {
     return {
       ...cached,
@@ -387,6 +363,22 @@ function isWithinCityBounds(lead, targetLocation, resolvedGeo = null) {
   return true;
 }
 
+/**
+ * Resolve a real curated municipal pack (hand-authored zone clusters) for a
+ * city. Returns null for GeoNames-synthesised single-zone stubs so callers can
+ * prefer genuine neighbourhood coverage over synthetic centroids.
+ */
+function findCuratedCityPack(cityName, countryCode = '') {
+  try {
+    const key = resolveCityKey(cityName, countryCode) || resolveCityKey(cityName);
+    const pack = key ? KNOWN_CITIES[key] : null;
+    if (pack && !pack.isGeoNames && Array.isArray(pack.zones) && pack.zones.length > 0) return pack;
+    return findCuratedPack(cityName, countryCode);
+  } catch (_) {
+    return null;
+  }
+}
+
 module.exports = {
   ACTIVE_MARKETS,
   KNOWN_CITIES,
@@ -394,5 +386,6 @@ module.exports = {
   resolveCityKey,
   resolveZones,
   resolveZonesAsync,
+  findCuratedCityPack,
   isWithinCityBounds
 };

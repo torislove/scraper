@@ -616,6 +616,7 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
             impersonate_os = payload.get('os', 'windows')
             timeout = payload.get('timeout', 15)
             do_unwrap = bool(payload.get('unwrap'))
+            proxy = str(payload.get('proxy') or '').strip()
 
             try:
                 # curl_cffi first: primp receives DuckDuckGo's HTTP 202 challenge
@@ -627,7 +628,11 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
                     if curl_requests:
                         try:
                             sess = _get_curl_session(imp)
-                            resp = sess.get(url, timeout=timeout)
+                            # Optional residential proxy (e.g. Practo India IP):
+                            # curl_cffi applies it per request without breaking the
+                            # cached impersonation session.
+                            proxies = {"http": proxy, "https": proxy} if proxy else None
+                            resp = sess.get(url, timeout=timeout, proxies=proxies)
                         except Exception:
                             resp = None
                     retry_with_primp = resp is None or resp.status_code >= 400 or (resp.status_code == 202 and len(resp.text or "") < 20000) or (is_justdial_target and len(resp.text or "") < 500)

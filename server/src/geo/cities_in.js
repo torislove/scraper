@@ -31,7 +31,17 @@ module.exports = {
       { name: 'Koritepadu', lat: 16.3250, lng: 80.4410, radiusKm: 1.5 },
       { name: 'Naaz Centre', lat: 16.3025, lng: 80.4445, radiusKm: 1.0 },
       { name: 'Krishna Nagar', lat: 16.3085, lng: 80.4192, radiusKm: 1.5 },
-      { name: 'Brindavan Gardens', lat: 16.3150, lng: 80.4220, radiusKm: 1.5 }
+      { name: 'Brindavan Gardens', lat: 16.3150, lng: 80.4220, radiusKm: 1.5 },
+      { name: 'Sangadigunta', lat: 16.2990, lng: 80.4400, radiusKm: 1.5 },
+      { name: 'Etukuru Road', lat: 16.2920, lng: 80.4180, radiusKm: 2.0 },
+      { name: 'Pedakakani', lat: 16.3400, lng: 80.4900, radiusKm: 2.5 },
+      { name: 'Namburu', lat: 16.3560, lng: 80.5120, radiusKm: 2.5 },
+      { name: 'Gorantla', lat: 16.3280, lng: 80.4660, radiusKm: 2.0 },
+      { name: 'Chowdavaram', lat: 16.3450, lng: 80.4480, radiusKm: 2.0 },
+      { name: 'Jonnalagadda', lat: 16.3720, lng: 80.4420, radiusKm: 2.5 },
+      { name: 'Perecherla', lat: 16.3640, lng: 80.4280, radiusKm: 2.0 },
+      { name: 'Ankireddypalem', lat: 16.3480, lng: 80.4780, radiusKm: 2.0 },
+      { name: 'Budampadu', lat: 16.3230, lng: 80.4820, radiusKm: 2.0 }
     ]
   },
 
@@ -50,7 +60,20 @@ module.exports = {
       { name: 'Morrispet', lat: 16.2390, lng: 80.6350, radiusKm: 1.5 },
       { name: 'Station Road', lat: 16.2480, lng: 80.6430, radiusKm: 1.5 },
       { name: 'Market Yard', lat: 16.2360, lng: 80.6480, radiusKm: 1.5 },
-      { name: 'Gandhi Nagar', lat: 16.2450, lng: 80.6500, radiusKm: 1.5 }
+      { name: 'Gandhi Nagar', lat: 16.2450, lng: 80.6500, radiusKm: 1.5 },
+      { name: 'Kothapet Tenali', lat: 16.2420, lng: 80.6480, radiusKm: 1.5 },
+      { name: 'Ganganammapet', lat: 16.2500, lng: 80.6330, radiusKm: 1.5 },
+      { name: 'Iswarpet', lat: 16.2380, lng: 80.6420, radiusKm: 1.5 },
+      { name: 'Angalakuduru', lat: 16.2290, lng: 80.6160, radiusKm: 2.0 },
+      { name: 'Nandivelugu', lat: 16.2630, lng: 80.6170, radiusKm: 2.5 },
+      { name: 'Burripalem', lat: 16.2330, lng: 80.6280, radiusKm: 2.0 },
+      { name: 'Kollipara', lat: 16.2070, lng: 80.6050, radiusKm: 3.0 },
+      { name: 'Tsundur', lat: 16.1600, lng: 80.5900, radiusKm: 3.5 },
+      { name: 'Nelapadu', lat: 16.2700, lng: 80.6600, radiusKm: 2.5 },
+      { name: 'Sangam Jagarlamudi', lat: 16.2000, lng: 80.6700, radiusKm: 3.0 },
+      { name: 'Pedapalem', lat: 16.2560, lng: 80.6760, radiusKm: 2.0 },
+      { name: 'Chinnapalem', lat: 16.2210, lng: 80.6650, radiusKm: 2.0 },
+      { name: 'Vemuru Road', lat: 16.2350, lng: 80.6850, radiusKm: 3.0 }
     ]
   },
 
@@ -70,7 +93,19 @@ module.exports = {
       { name: 'Market Yard & Cotton Market', lat: 16.0840, lng: 80.1640, radiusKm: 1.5 },
       { name: 'RTC Bus Stand Area', lat: 16.0905, lng: 80.1665, radiusKm: 1.5 },
       { name: 'Ganapathi Nagar', lat: 16.0950, lng: 80.1700, radiusKm: 1.5 },
-      { name: 'Purushothapatnam Road', lat: 16.0929, lng: 80.1550, radiusKm: 2.0 }
+      { name: 'Purushothapatnam Road', lat: 16.0929, lng: 80.1550, radiusKm: 2.0 },
+      { name: 'Edlapadu', lat: 16.0700, lng: 80.1400, radiusKm: 3.0 },
+      { name: 'Nadendla', lat: 16.0500, lng: 80.1500, radiusKm: 3.0 },
+      { name: 'Pedakurapadu', lat: 16.1200, lng: 80.1500, radiusKm: 3.0 },
+      { name: 'Rajupalem', lat: 16.0833, lng: 80.1000, radiusKm: 3.0 },
+      { name: 'Kavuru', lat: 16.0833, lng: 80.1333, radiusKm: 2.5 },
+      { name: 'Gottipadu', lat: 16.1000, lng: 80.1100, radiusKm: 2.5 },
+      { name: 'Ganapavaram', lat: 16.1167, lng: 80.1667, radiusKm: 2.5 },
+      { name: 'Kothapet Chilakaluripet', lat: 16.0860, lng: 80.1580, radiusKm: 1.5 },
+      { name: 'Ramireddypet', lat: 16.0940, lng: 80.1720, radiusKm: 1.5 },
+      { name: 'Bandar Road', lat: 16.0780, lng: 80.1600, radiusKm: 1.5 },
+      { name: 'Canal Road', lat: 16.0860, lng: 80.1740, radiusKm: 1.5 },
+      { name: 'Nadendla Road', lat: 16.0700, lng: 80.1650, radiusKm: 3.0 }
     ]
   },
 
@@ -88,7 +123,21 @@ module.exports = {
       { name: 'Prakash Nagar', lat: 16.2320, lng: 80.0460, radiusKm: 1.5 },
       { name: 'Kotappakonda Road', lat: 16.2280, lng: 80.0440, radiusKm: 2.0 },
       { name: 'Vinukonda Road', lat: 16.2340, lng: 80.0390, radiusKm: 2.0 },
-      { name: 'Guntur Road', lat: 16.2420, lng: 80.0620, radiusKm: 2.0 }
+      { name: 'Guntur Road', lat: 16.2420, lng: 80.0620, radiusKm: 2.0 },
+      { name: 'Sattenapalle Road', lat: 16.2450, lng: 80.0400, radiusKm: 2.0 },
+      { name: 'Dachepalli Road', lat: 16.2520, lng: 80.0300, radiusKm: 2.5 },
+      { name: 'Macherla Road', lat: 16.2600, lng: 80.0200, radiusKm: 2.5 },
+      { name: 'Ramireddypet', lat: 16.2340, lng: 80.0520, radiusKm: 1.5 },
+      { name: 'Ravipadu', lat: 16.2333, lng: 80.0500, radiusKm: 2.5 },
+      { name: 'Rompicherla', lat: 16.2167, lng: 79.9833, radiusKm: 3.5 },
+      { name: 'Bollapalle', lat: 16.2833, lng: 79.9833, radiusKm: 3.5 },
+      { name: 'Kesanapalli', lat: 16.2500, lng: 80.0700, radiusKm: 2.0 },
+      { name: 'Danduvaripalem', lat: 16.2280, lng: 80.0580, radiusKm: 2.0 },
+      { name: 'Lingamguntla', lat: 16.2000, lng: 80.0333, radiusKm: 3.0 },
+      { name: 'Uppalapadu', lat: 16.2500, lng: 80.0100, radiusKm: 2.5 },
+      { name: 'Ibrahimpatnam Road', lat: 16.2700, lng: 80.0550, radiusKm: 2.5 },
+      { name: 'Subbareddypalem', lat: 16.2200, lng: 80.0700, radiusKm: 2.0 },
+      { name: 'Vinukonda Road South', lat: 16.2250, lng: 80.0350, radiusKm: 3.0 }
     ]
   },
 
@@ -104,7 +153,24 @@ module.exports = {
       { name: 'Main Bazar Sattenapalle', lat: 16.3962, lng: 80.1497, radiusKm: 1.5 },
       { name: 'Amaravathi Road Sattenapalle', lat: 16.4010, lng: 80.1530, radiusKm: 1.5 },
       { name: 'Narasaraopet Road', lat: 16.3900, lng: 80.1440, radiusKm: 2.0 },
-      { name: 'Railway Station Area', lat: 16.3990, lng: 80.1560, radiusKm: 1.5 }
+      { name: 'Railway Station Area', lat: 16.3990, lng: 80.1560, radiusKm: 1.5 },
+      { name: 'Krosuru Road', lat: 16.4060, lng: 80.1420, radiusKm: 2.5 },
+      { name: 'Piduguralla Road', lat: 16.4110, lng: 80.1300, radiusKm: 2.5 },
+      { name: 'Guntur Road Sattenapalle', lat: 16.3880, lng: 80.1620, radiusKm: 2.0 },
+      { name: 'Macherla Road Sattenapalle', lat: 16.3830, lng: 80.1380, radiusKm: 2.5 },
+      { name: 'Gandhi Nagar Sattenapalle', lat: 16.3980, lng: 80.1450, radiusKm: 1.5 },
+      { name: 'Nehru Nagar Sattenapalle', lat: 16.3930, lng: 80.1540, radiusKm: 1.5 },
+      { name: 'Bhagavan Nagar', lat: 16.4020, lng: 80.1600, radiusKm: 1.5 },
+      { name: 'Venkateswara Nagar', lat: 16.3900, lng: 80.1520, radiusKm: 1.5 },
+      { name: 'Ramnagar Sattenapalle', lat: 16.3950, lng: 80.1370, radiusKm: 1.5 },
+      { name: 'Krishnapuram', lat: 16.4050, lng: 80.1660, radiusKm: 2.0 },
+      { name: 'Pedamakkena', lat: 16.3760, lng: 80.1480, radiusKm: 3.0 },
+      { name: 'Kattubadipuram', lat: 16.4200, lng: 80.1550, radiusKm: 2.5 },
+      { name: 'Panidem', lat: 16.3660, lng: 80.1320, radiusKm: 3.0 },
+      { name: 'Bollanapalli', lat: 16.4300, lng: 80.1700, radiusKm: 3.0 },
+      { name: 'Nekarikallu', lat: 16.3600, lng: 80.1050, radiusKm: 3.5 },
+      { name: 'Bellamkonda', lat: 16.4000, lng: 80.0900, radiusKm: 3.5 },
+      { name: 'Abhyudaya Nagar', lat: 16.3870, lng: 80.1580, radiusKm: 1.5 }
     ]
   },
 
@@ -120,7 +186,23 @@ module.exports = {
       { name: 'Car Shed Area Bapatla', lat: 15.9044, lng: 80.4675, radiusKm: 1.5 },
       { name: 'GBC Road Bapatla', lat: 15.9020, lng: 80.4710, radiusKm: 1.5 },
       { name: 'Suryalanka Road', lat: 15.8950, lng: 80.4750, radiusKm: 2.0 },
-      { name: 'Chirala Road Bapatla', lat: 15.8990, lng: 80.4590, radiusKm: 2.0 }
+      { name: 'Chirala Road Bapatla', lat: 15.8990, lng: 80.4590, radiusKm: 2.0 },
+      { name: 'Gandhi Nagar Bapatla', lat: 15.9060, lng: 80.4640, radiusKm: 1.5 },
+      { name: 'Pandurangapuram', lat: 15.9010, lng: 80.4700, radiusKm: 1.5 },
+      { name: 'Kotha Peta Bapatla', lat: 15.9070, lng: 80.4720, radiusKm: 1.5 },
+      { name: 'Ramannapet', lat: 15.8980, lng: 80.4650, radiusKm: 1.5 },
+      { name: 'Bhagavan Nagar Bapatla', lat: 15.9040, lng: 80.4610, radiusKm: 1.5 },
+      { name: 'Karlapalem Road', lat: 15.9120, lng: 80.4780, radiusKm: 2.5 },
+      { name: 'Repalle Road', lat: 15.9150, lng: 80.4520, radiusKm: 3.0 },
+      { name: 'Cherukupalle Road', lat: 15.8900, lng: 80.4450, radiusKm: 3.0 },
+      { name: 'Suryalanka Beach Road', lat: 15.8600, lng: 80.5120, radiusKm: 3.0 },
+      { name: 'Ananthavaram', lat: 15.9200, lng: 80.4880, radiusKm: 2.5 },
+      { name: 'Ponnur Road', lat: 15.9300, lng: 80.4600, radiusKm: 3.0 },
+      { name: 'Vadlamudi', lat: 15.9400, lng: 80.4400, radiusKm: 3.5 },
+      { name: 'Kakumanu Road', lat: 15.8800, lng: 80.4800, radiusKm: 3.5 },
+      { name: 'Tsundur Road Bapatla', lat: 15.8700, lng: 80.4900, radiusKm: 3.0 },
+      { name: 'Marripudi', lat: 15.9350, lng: 80.4750, radiusKm: 3.0 },
+      { name: 'Locala Bazar', lat: 15.9030, lng: 80.4680, radiusKm: 1.0 }
     ]
   },
 
@@ -214,7 +296,21 @@ module.exports = {
       { name: 'JP Nagar', lat: 12.9063, lng: 77.5857, radiusKm: 2.5 },
       { name: 'Malleshwaram', lat: 13.0031, lng: 77.5643, radiusKm: 2.0 },
       { name: 'Marathahalli', lat: 12.9591, lng: 77.6974, radiusKm: 2.5 },
-      { name: 'BTM Layout', lat: 12.9165, lng: 77.6101, radiusKm: 2.0 }
+      { name: 'BTM Layout', lat: 12.9165, lng: 77.6101, radiusKm: 2.0 },
+      { name: 'Bellandur', lat: 12.9300, lng: 77.6784, radiusKm: 2.5 },
+      { name: 'Domlur', lat: 12.9609, lng: 77.6387, radiusKm: 1.5 },
+      { name: 'Ulsoor', lat: 12.9816, lng: 77.6209, radiusKm: 1.5 },
+      { name: 'Frazer Town', lat: 12.9977, lng: 77.6180, radiusKm: 1.5 },
+      { name: 'Shivajinagar', lat: 12.9857, lng: 77.6030, radiusKm: 1.5 },
+      { name: 'Rajajinagar', lat: 12.9910, lng: 77.5527, radiusKm: 2.0 },
+      { name: 'Basavanagudi', lat: 12.9422, lng: 77.5738, radiusKm: 2.0 },
+      { name: 'Banashankari', lat: 12.9255, lng: 77.5468, radiusKm: 2.5 },
+      { name: 'Hebbal', lat: 13.0358, lng: 77.5970, radiusKm: 2.5 },
+      { name: 'Yelahanka', lat: 13.1007, lng: 77.5963, radiusKm: 3.5 },
+      { name: 'Kengeri', lat: 12.9060, lng: 77.4850, radiusKm: 3.0 },
+      { name: 'Vijayanagar', lat: 12.9720, lng: 77.5330, radiusKm: 2.0 },
+      { name: 'Sadashivanagar', lat: 13.0068, lng: 77.5790, radiusKm: 1.5 },
+      { name: 'Sarjapur Road', lat: 12.9010, lng: 77.6870, radiusKm: 3.5 }
     ]
   },
 
@@ -235,7 +331,47 @@ module.exports = {
       { name: 'Borivali', lat: 19.2307, lng: 72.8567, radiusKm: 3.0 },
       { name: 'Juhu', lat: 19.0988, lng: 72.8264, radiusKm: 2.0 },
       { name: 'Lower Parel', lat: 18.9953, lng: 72.8301, radiusKm: 1.5 },
-      { name: 'Thane', lat: 19.2183, lng: 72.9781, radiusKm: 3.5 }
+      { name: 'Thane', lat: 19.2183, lng: 72.9781, radiusKm: 3.5 },
+      { name: 'Andheri East', lat: 19.1136, lng: 72.8697, radiusKm: 2.5 },
+      { name: 'Vile Parle', lat: 19.0990, lng: 72.8470, radiusKm: 2.0 },
+      { name: 'Santacruz', lat: 19.0810, lng: 72.8410, radiusKm: 2.0 },
+      { name: 'Malad', lat: 19.1860, lng: 72.8490, radiusKm: 2.5 },
+      { name: 'Goregaon', lat: 19.1660, lng: 72.8490, radiusKm: 2.5 },
+      { name: 'Kandivali', lat: 19.2090, lng: 72.8520, radiusKm: 2.5 },
+      { name: 'Dahisar', lat: 19.2500, lng: 72.8590, radiusKm: 2.5 },
+      { name: 'Mulund', lat: 19.1720, lng: 72.9560, radiusKm: 2.5 },
+      { name: 'Ghatkopar', lat: 19.0860, lng: 72.9080, radiusKm: 2.5 },
+      { name: 'Chembur', lat: 19.0520, lng: 72.9000, radiusKm: 2.5 },
+      { name: 'Kurla', lat: 19.0720, lng: 72.8790, radiusKm: 2.0 },
+      { name: 'Worli', lat: 19.0090, lng: 72.8170, radiusKm: 1.5 },
+      { name: 'Fort', lat: 18.9330, lng: 72.8350, radiusKm: 1.5 },
+      { name: 'Sion', lat: 19.0390, lng: 72.8620, radiusKm: 1.5 },
+      { name: 'Vashi', lat: 19.0770, lng: 72.9980, radiusKm: 2.5 },
+      { name: 'Prabhadevi', lat: 19.0160, lng: 72.8300, radiusKm: 1.5 },
+      { name: 'Mahim', lat: 19.0400, lng: 72.8400, radiusKm: 1.5 },
+      { name: 'Matunga', lat: 19.0270, lng: 72.8500, radiusKm: 1.5 },
+      { name: 'Wadala', lat: 19.0170, lng: 72.8630, radiusKm: 1.5 },
+      { name: 'Byculla', lat: 18.9760, lng: 72.8330, radiusKm: 1.5 },
+      { name: 'Versova', lat: 19.1330, lng: 72.8140, radiusKm: 2.0 },
+      { name: 'Vikhroli', lat: 19.1080, lng: 72.9310, radiusKm: 2.5 },
+      { name: 'Bhandup', lat: 19.1450, lng: 72.9370, radiusKm: 2.5 },
+      { name: 'Jogeshwari', lat: 19.1350, lng: 72.8480, radiusKm: 2.5 },
+      { name: 'Khar', lat: 19.0720, lng: 72.8350, radiusKm: 1.5 },
+      { name: 'Santacruz West', lat: 19.0820, lng: 72.8380, radiusKm: 1.5 },
+      { name: 'Vile Parle East', lat: 19.1030, lng: 72.8560, radiusKm: 1.5 },
+      { name: 'Kurla West', lat: 19.0700, lng: 72.8790, radiusKm: 2.0 },
+      { name: 'Sion East', lat: 19.0430, lng: 72.8720, radiusKm: 1.5 },
+      { name: 'Chembur East', lat: 19.0620, lng: 72.9080, radiusKm: 2.0 },
+      { name: 'Mulund West', lat: 19.1720, lng: 72.9440, radiusKm: 2.0 },
+      { name: 'Ghatkopar East', lat: 19.0830, lng: 72.9160, radiusKm: 2.0 },
+      { name: 'Marol', lat: 19.1130, lng: 72.8780, radiusKm: 2.0 },
+      { name: 'Oshiwara', lat: 19.1420, lng: 72.8340, radiusKm: 2.0 },
+      { name: 'Chandivali', lat: 19.1120, lng: 72.8980, radiusKm: 2.0 },
+      { name: 'Kanjurmarg', lat: 19.1310, lng: 72.9270, radiusKm: 2.0 },
+      { name: 'Tardeo', lat: 18.9680, lng: 72.8170, radiusKm: 1.5 },
+      { name: 'Borivali West', lat: 19.2340, lng: 72.8520, radiusKm: 2.5 },
+      { name: 'Malad West', lat: 19.1860, lng: 72.8450, radiusKm: 2.5 },
+      { name: 'Kandivali West', lat: 19.2130, lng: 72.8420, radiusKm: 2.5 }
     ]
   },
 
@@ -256,7 +392,22 @@ module.exports = {
       { name: 'Dwarka', lat: 28.5921, lng: 77.0460, radiusKm: 3.5 },
       { name: 'Noida Sector 18', lat: 28.5708, lng: 77.3260, radiusKm: 2.5 },
       { name: 'Gurgaon Cyber City', lat: 28.4950, lng: 77.0895, radiusKm: 3.0 },
-      { name: 'Lajpat Nagar', lat: 28.5700, lng: 77.2400, radiusKm: 2.0 }
+      { name: 'Lajpat Nagar', lat: 28.5700, lng: 77.2400, radiusKm: 2.0 },
+      { name: 'Greater Kailash', lat: 28.5490, lng: 77.2420, radiusKm: 2.0 },
+      { name: 'Nehru Place', lat: 28.5490, lng: 77.2530, radiusKm: 1.5 },
+      { name: 'Okhla', lat: 28.5350, lng: 77.2760, radiusKm: 2.5 },
+      { name: 'Mayur Vihar', lat: 28.6090, lng: 77.2940, radiusKm: 2.5 },
+      { name: 'Preet Vihar', lat: 28.6410, lng: 77.2950, radiusKm: 2.0 },
+      { name: 'Laxmi Nagar', lat: 28.6360, lng: 77.2770, radiusKm: 2.0 },
+      { name: 'Shahdara', lat: 28.6740, lng: 77.2890, radiusKm: 2.5 },
+      { name: 'Chandni Chowk', lat: 28.6560, lng: 77.2300, radiusKm: 1.5 },
+      { name: 'Daryaganj', lat: 28.6440, lng: 77.2400, radiusKm: 1.5 },
+      { name: 'Paharganj', lat: 28.6420, lng: 77.2130, radiusKm: 1.5 },
+      { name: 'Janakpuri', lat: 28.6210, lng: 77.0870, radiusKm: 2.5 },
+      { name: 'Pitampura', lat: 28.6940, lng: 77.1310, radiusKm: 2.5 },
+      { name: 'Punjabi Bagh', lat: 28.6680, lng: 77.1320, radiusKm: 2.0 },
+      { name: 'Vasant Kunj', lat: 28.5200, lng: 77.1590, radiusKm: 3.0 },
+      { name: 'Mehrauli', lat: 28.5090, lng: 77.1780, radiusKm: 2.5 }
     ]
   },
 
@@ -277,7 +428,20 @@ module.exports = {
       { name: 'Nungambakkam', lat: 13.0569, lng: 80.2425, radiusKm: 2.0 },
       { name: 'Guindy', lat: 13.0067, lng: 80.2030, radiusKm: 2.5 },
       { name: 'OMR Tech Corridor', lat: 12.9249, lng: 80.2289, radiusKm: 3.5 },
-      { name: 'Kilpauk', lat: 13.0813, lng: 80.2424, radiusKm: 2.0 }
+      { name: 'Kilpauk', lat: 13.0813, lng: 80.2424, radiusKm: 2.0 },
+      { name: 'Egmore', lat: 13.0790, lng: 80.2610, radiusKm: 1.5 },
+      { name: 'Royapettah', lat: 13.0540, lng: 80.2660, radiusKm: 1.5 },
+      { name: 'Saidapet', lat: 13.0220, lng: 80.2270, radiusKm: 2.0 },
+      { name: 'Kodambakkam', lat: 13.0480, lng: 80.2250, radiusKm: 1.5 },
+      { name: 'Vadapalani', lat: 13.0500, lng: 80.2120, radiusKm: 2.0 },
+      { name: 'Ashok Nagar', lat: 13.0380, lng: 80.2120, radiusKm: 1.5 },
+      { name: 'Besant Nagar', lat: 12.9980, lng: 80.2710, radiusKm: 1.5 },
+      { name: 'Thiruvanmiyur', lat: 12.9830, lng: 80.2590, radiusKm: 2.0 },
+      { name: 'Perambur', lat: 13.1080, lng: 80.2440, radiusKm: 2.5 },
+      { name: 'Ambattur', lat: 13.0980, lng: 80.1610, radiusKm: 3.0 },
+      { name: 'Avadi', lat: 13.1150, lng: 80.1090, radiusKm: 3.0 },
+      { name: 'Tambaram', lat: 12.9240, lng: 80.1270, radiusKm: 3.0 },
+      { name: 'Chromepet', lat: 12.9510, lng: 80.1410, radiusKm: 2.0 }
     ]
   }
 };

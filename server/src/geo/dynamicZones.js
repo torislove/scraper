@@ -16,6 +16,7 @@ const { queryNearbyPlaces, findPlaceByName } = require('./geonamesIndex');
 const { findPlaceCoords5, getPlacesInBbox5 } = require('./places5Index');
 const { buildCityZonePlan } = require('./coveragePlanner');
 const { COUNTRY_CENTROIDS } = require('./worldCountries');
+const { findCuratedPack } = require('./curatedPacks');
 const zoneTopologyStore = require('./zoneTopologyStore');
 
 const DB_DIR = process.env.STORAGE_ROOT
@@ -24,7 +25,7 @@ const DB_DIR = process.env.STORAGE_ROOT
 const CACHE_FILE = process.env.STORAGE_ROOT
   ? path.resolve(process.env.STORAGE_ROOT, 'cache/geo_zones.json')
   : path.resolve(__dirname, '../../../cache/geo_zones.json');
-const GEO_CACHE_VERSION = 8;
+const GEO_CACHE_VERSION = 9;
 const MAX_CACHE_ENTRIES = 32;
 
 const memoryCache = new Map();
@@ -57,30 +58,58 @@ function cacheKey(city, countryCode) {
   return `${cc}:${c}`;
 }
 
+function isSyntheticZone(z) {
+  return Boolean(z) && (z.source === 'polygon_grid' || /\bSector\b/i.test(String(z.name || '')));
+}
+
+/** Real place names must never be diluted by synthetic grid sectors. */
+const MIN_REAL_ZONES = 20;
+
+function stripSyntheticIfCovered(list) {
+  if (!Array.isArray(list)) return list;
+  const real = list.filter((z) => !isSyntheticZone(z));
+  return real.length >= MIN_REAL_ZONES ? real : list;
+}
+
 function mergeCuratedIntoEntry(entry, curatedCity) {
-  if (!entry || !curatedCity || !Array.isArray(curatedCity.zones)) return entry;
-  const existingNames = new Set((entry.allZones || []).map((z) => z.name.toLowerCase()));
-  const smartNames = new Set((entry.smartZones || []).map((z) => z.name.toLowerCase()));
-  for (const cz of curatedCity.zones) {
-    const low = cz.name.toLowerCase();
-    if (!existingNames.has(low)) {
-      entry.allZones.push(cz);
-      existingNames.add(low);
-    }
-    if (!smartNames.has(low)) {
-      entry.smartZones.push(cz);
-      smartNames.add(low);
+  if (!entry) return entry;
+  const allZones = [...(entry.allZones || [])];
+  const smartZones = [...(entry.smartZones || [])];
+  const curatedZones = Array.isArray(curatedCity?.zones) ? curatedCity.zones : [];
+  if (curatedZones.length > 0) {
+    const existingNames = new Set(allZones.map((z) => z.name.toLowerCase()));
+    const smartNames = new Set(smartZones.map((z) => z.name.toLowerCase()));
+    for (const cz of curatedZones) {
+      const low = cz.name.toLowerCase();
+      if (!existingNames.has(low)) {
+        allZones.push(cz);
+        existingNames.add(low);
+      }
+      if (!smartNames.has(low)) {
+        smartZones.push(cz);
+        smartNames.add(low);
+      }
     }
   }
-  if (curatedCity.bounds) {
-    entry.bounds = {
+  let bounds = entry.bounds;
+  if (curatedCity?.bounds) {
+    bounds = {
       minLat: Math.min(entry.bounds?.minLat ?? curatedCity.bounds.minLat, curatedCity.bounds.minLat),
       maxLat: Math.max(entry.bounds?.maxLat ?? curatedCity.bounds.maxLat, curatedCity.bounds.maxLat),
       minLng: Math.min(entry.bounds?.minLng ?? curatedCity.bounds.minLng, curatedCity.bounds.minLng),
       maxLng: Math.max(entry.bounds?.maxLng ?? curatedCity.bounds.maxLng, curatedCity.bounds.maxLng)
     };
   }
-  return entry;
+  const cleanAll = stripSyntheticIfCovered(allZones);
+  const cleanSmart = stripSyntheticIfCovered(smartZones);
+  // Return a copy: the cached entry must never be mutated by a curated merge,
+  // otherwise stale curated zones get written back into the persistent cache.
+  return {
+    ...entry,
+    allZones: cleanAll,
+    smartZones: cleanSmart.length > 0 ? cleanSmart : cleanAll,
+    bounds
+  };
 }
 
 function formatModeResult(entry, zoneMode = 'smart', cached = false) {
@@ -112,6 +141,10 @@ async function resolveDynamicCity(
   countryCode = 'IN',
   { zoneMode = 'smart', curatedCity = null, fallbackCentroid = null, pinCenter = null, state = '' } = {}
 ) {
+  // Auto-resolve the hand-authored pack when the caller did not supply one, so
+  // every entry point (CLI, dispatch planner, master district sweep) walks real
+  // neighbourhoods instead of falling back to a synthetic sector grid.
+  curatedCity = curatedCity || findCuratedPack(location, countryCode);
   let cleanCity = String(location || curatedCity?.city || '').trim();
   const cc = String(countryCode || curatedCity?.country || 'IN').toUpperCase();
   const rawPinMatch = cc === 'IN' ? cleanCity.match(/\b(\d{6})\b/) : null;
@@ -174,9 +207,14 @@ async function resolveDynamicCity(
     const storedDistKm = validPin && storedEntry?.center
       ? Math.hypot((storedEntry.center.lat - validPin.lat) * 111, (storedEntry.center.lng - validPin.lng) * 111 * Math.cos((validPin.lat * Math.PI) / 180))
       : 0;
-    if (!isSparseStored && (!validPin || storedDistKm <= 50)) {
+    // A stored territory made only of synthetic sector labels is stale whenever a
+    // real curated pack exists — rebuild so genuine neighbourhood names win.
+    const storedOnlySynthetic = Boolean(curatedCity) && !(storedEntry.allZones || []).some(
+      (z) => z && z.source !== 'polygon_grid' && !/\bSector\b/i.test(String(z.name || ''))
+    );
+    if (!isSparseStored && !storedOnlySynthetic && (!validPin || storedDistKm <= 50)) {
       const entry = mergeCuratedIntoEntry(storedEntry, curatedCity);
-      putMemory(entry);
+      putMemory(storedEntry);
       saveDiskCache();
       return formatModeResult(entry, zoneMode, true);
     }
@@ -306,8 +344,6 @@ async function resolveDynamicCity(
       }
     };
 
-    mergeCuratedIntoEntry(entry, curatedCity);
-
     if (entry.allZones.length >= 2) {
       putMemory(entry);
       saveDiskCache();
@@ -340,10 +376,12 @@ async function resolveDynamicCity(
   }
 }
 
-function getCachedCity(location, countryCode, zoneMode = 'all') {
+function getCachedCity(location, countryCode, zoneMode = 'all', curatedCity = null) {
   const cc = String(countryCode || 'IN').toUpperCase();
   const entry = memoryCache.get(cacheKey(location, cc)) || zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: location });
-  return entry ? formatModeResult(entry, zoneMode, false) : null;
+  if (!entry) return null;
+  const merged = mergeCuratedIntoEntry(entry, curatedCity);
+  return formatModeResult(merged, zoneMode, false);
 }
 
 function clearDynamicZoneCache() {

@@ -426,8 +426,16 @@ async function buildDistrictPlan(districtMeta, cc, labels) {
   const hqState = districtMeta.stateName || staticDist?.state || '';
   let hqPlan = null;
   try {
+    // Prefer the hand-authored municipal zone pack for this HQ when one exists,
+    // so district sweeps walk real neighbourhoods instead of synthetic sectors.
+    let curatedCity = null;
+    try {
+      const { findCuratedCityPack } = require('../geo');
+      curatedCity = findCuratedCityPack(hqCity, cc);
+    } catch (_) { /* geo resolver optional at this stage */ }
     hqPlan = await resolveDynamicCity(hqCity, cc, {
       zoneMode: 'all',
+      curatedCity,
       pinCenter: center || undefined,
       state: hqState,
       fallbackCentroid: center || COUNTRY_CENTROIDS[cc] || { lat: 0, lng: 0 }

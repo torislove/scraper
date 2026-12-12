@@ -51,6 +51,11 @@ function dedupeZones(candidates, cityName) {
 
 function addOuterGapSectors(zones, { cityName, center, bounds, geojson, radiusKm = 2.0, minZones = 20 }) {
   const list = [...zones];
+
+  // Real places always win: when genuine neighbourhoods already satisfy the
+  // coverage floor, never dilute them with synthetic grid sectors.
+  if (list.length >= minZones) return list;
+
   const used = new Set(list.map((z) => z.name.toLowerCase()));
 
   const pushSector = (lat, lng) => {
