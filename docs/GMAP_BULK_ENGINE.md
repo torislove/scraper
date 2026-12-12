@@ -67,11 +67,13 @@ Multi-country benchmark (maxPages 5, radius 12 km, 6 workers):
 | Dentists — Soho, London | GB | 63 | 60 | 1.8 s |
 | Gyms — Brooklyn, New York | US | 93 | 76 | 3.1 s |
 
-Legacy-engine A/B on this machine is not possible: the legacy binary is not
-installed here (`server/bin/google_maps_scraper.exe` absent, no `GOSOM_BIN`),
-and all legacy call sites are guarded by an availability check. Re-run
-`python "C:/Users/manoj/AppData/Local/Temp/opencode/gmap_yield_bench.py"`
-(kept for reference) against the legacy engine on a machine that has it.
+The legacy third-party Go engine has been **removed from the codebase** (Phase 1,
+commit `7f1873d`): `server/src/engines/gosom/` deleted, orchestrator swapped to
+`gmapBulk`, source tag `gosom_google_maps_fast` → `gmap_bulk_rpc`. `gmapBulk`
+is now the **sole** Google Maps engine. A/B benchmarking against the legacy
+engine is therefore no longer possible (and no longer needed); the bench script
+is kept at `C:/Users/manoj/AppData/Local/Temp/opencode/gmap_yield_bench.py` for
+reference only.
 
 ## Tests
 

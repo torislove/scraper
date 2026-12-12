@@ -12,7 +12,7 @@ instant location detection for all 5 countries (IN, US, GB, AU, AE).
 - Zero forbidden indigo/violet classes (`scripts/check-parity.mjs`).
 - All 3 production builds must pass (client, master, admin).
 - Git: local commits only; NO push unless user says "push the code".
-- Zero paid/API keys anywhere (gosom, TLS, OSM are already key-free).
+- Zero paid/API keys anywhere (gmapBulk, TLS, OSM are already key-free).
 
 ## STATUS: ALREADY DONE (committed @ 3d347ca)
 - Bug #1: 15s zone truncation → per-zone 180s watchdog (`LOCAL_ZONE_TIMEOUT_MS`).
@@ -59,7 +59,7 @@ instant location detection for all 5 countries (IN, US, GB, AU, AE).
 
 ## PHASE 3 — Engine & ingestion speed (RAM-safe)
 1. Verify end-to-end uplink throughput after bulk change (bench 1000 leads).
-2. gosom zone concurrency: keep tier caps, but batch sub-queries per zone
+2. gmapBulk zone concurrency: keep tier caps, but batch sub-queries per zone
    instead of sequential (check `orchestrator.js` zone worker pool @828–1147).
 3. TLS engine: confirm batch endpoints already at safe workers; no change if
    RAM-bound. Micro-win: connection reuse / keep-alive pooling.

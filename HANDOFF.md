@@ -1,5 +1,18 @@
 # PROPRIETARY-ONLY ENGINE PLAN — remove all third-party scrapers
 
+## STATUS (2026-12-12)
+
+- ✅ **Phase 1 (gosom removal)** — DONE, committed `7f1873d`.
+- ✅ **Phase 2 (lightpanda → scraperpanda)** — DONE, committed `7f1873d`.
+- ✅ **Phase 3 (sweep & docs)** — DONE. Repo grep clean except intentional
+  (HANDOFF history, historical audit/bug-register records, guard test, deprecated
+  `LIGHTPANDA_CDP_URL` fallback).
+- ✅ **Phase 4 gates** — `run-tests.mjs` GREEN (10/10), `check-lines` OK (355 files),
+  `check-parity` OK, client+master+admin builds PASS. Live sidecar smoke pending
+  (local-engine :5055 down; sidecar :5003 up).
+- ⏳ **Phase 5 (fail-proof / future-proof)** — NEXT.
+- ⏳ **Phase 6 (extension removal + user-RAM mode)** — pending.
+
 **Goal:** every scraper in the codebase is ours; the two non-proprietary pieces
 (`gosom` third-party Go binary, `lightpanda` renamed to our own **`scraperpanda`**)
 are removed or rebranded. All proprietary engines keep working.
