@@ -18,7 +18,7 @@ const { detectIntentAndProduct, isServiceStoreMismatch, resolveIntentForUmbrella
 const { isUnsafeLeadOrUrl } = require('./safetyFilter');
 
 const UNIVERSAL_NOISE_CATEGORY_RE = /\b(furniture\s*(?:maker|manufacturer|store|shop)|supermarket|grocery\s*store|kirana|atm\b|petrol\s*pump|gas\s*station|temple|church|mosque|bus\s*stop|auto\s*stand|metro\s*station|railway\s*station|jewelry\s*store|jeweller|clothing\s*store|apparel|shoe\s*store|hardware\s*(?:store|shop)|toy\s*store|canteen|cafeteria|apartment\s*building|housing\s*society|residential\s*society|training\s*cent(?:er|re)|corporate\s*office|publisher|warehouse|paint\s*store|tile\s*store|mirror\s*shop|electronics\s*store|home\s*goods\s*store|building\s*materials?\s*store|electric\s*motor\s*store|electrical\s*(?:supply\s*)?(?:store|shop)|public\s*bathroom|public\s*toilet|restroom|book\s*(?:store|shop)|stationery|sporting\s*goods|seed\s*(?:store|shop)|agricultural|auto\s*parts|car\s*wash|saw\s*mill|timber|computer\s*(?:store|shop)|mobile\s*phone\s*shop|appliance\s*store|bakery|salon|beauty\s*parlou?r)\b/i;
-const PRIMARY_STRUCTURED_SOURCES = new Set(['gosom_google_maps_fast', 'gmap_direct_rpc', 'justdial_turbo', 'justdial_tls', 'yellowpages_tls', 'openstreetmap_poi']);
+const PRIMARY_STRUCTURED_SOURCES = new Set(['gmap_bulk_rpc', 'gmap_direct_rpc', 'justdial_turbo', 'justdial_tls', 'yellowpages_tls', 'openstreetmap_poi']);
 const CONTAINER_CATEGORY_RE = /^(?:hospital|private\s*hospital|medical\s*cent(?:er|re)|medical\s*clinic|clinic|clinics|doctor|doctors|polyclinic|healthcare|health\s*cent(?:er|re))$/i;
 const HEALTHCARE_FAMILY_SET = new Set([
   'healthcare', 'dental', 'eye', 'ortho', 'ent', 'cardiology', 'oncology', 'dermatology',

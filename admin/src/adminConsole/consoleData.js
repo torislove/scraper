@@ -136,7 +136,7 @@ export function downloadCsv(filename, rows) {
 
 export function marketRows(countries) {
   if (!Array.isArray(countries) || !countries.length) {
-    return MARKETS.map((m) => ({ ...m, enabled: false, leadsCount: 0, mobileRate: 0, sessionCount: 0, engines: [] }));
+    return MARKETS.map((m) => ({ ...m, enabled: false, leadsCount: 0, mobileRate: 0, sessionCount: 0 }));
   }
   return countries
     .filter((c) => MARKETS.some((m) => m.code === c.code) || c.isPrimary)

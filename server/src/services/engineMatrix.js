@@ -17,12 +17,12 @@ const MARKETS = Object.freeze(['IN', 'US', 'GB', 'AU', 'AE']);
 const LAYERS = Object.freeze(['zone', 'city', 'enrichment']);
 
 const ENGINES = Object.freeze({
-  gosom: {
-    label: 'Google Maps (gosom binary)',
+  gmap_bulk: {
+    label: 'Google Maps bulk RPC (TLS sidecar)',
     markets: MARKETS,
     layer: 'zone',
-    transport: 'binary',
-    needsSidecar: false,
+    transport: 'sidecar',
+    needsSidecar: true,
     leads: true
   },
   gmap_direct: {
@@ -128,11 +128,11 @@ const ENGINES = Object.freeze({
 });
 
 const REQUIRED_BY_MARKET = Object.freeze({
-  IN: Object.freeze(['gosom', 'gmap_direct', 'justdial', 'serp', 'osm_poi', 'social_dork', 'registries']),
-  US: Object.freeze(['gosom', 'gmap_direct', 'yellowpages', 'serp', 'osm_poi', 'social_dork', 'registries']),
-  GB: Object.freeze(['gosom', 'gmap_direct', 'directory', 'serp', 'osm_poi', 'social_dork', 'registries']),
-  AU: Object.freeze(['gosom', 'gmap_direct', 'directory', 'serp', 'osm_poi', 'social_dork', 'registries']),
-  AE: Object.freeze(['gosom', 'gmap_direct', 'directory', 'serp', 'osm_poi', 'social_dork', 'registries'])
+  IN: Object.freeze(['gmap_bulk', 'gmap_direct', 'justdial', 'serp', 'osm_poi', 'social_dork', 'registries']),
+  US: Object.freeze(['gmap_bulk', 'gmap_direct', 'yellowpages', 'serp', 'osm_poi', 'social_dork', 'registries']),
+  GB: Object.freeze(['gmap_bulk', 'gmap_direct', 'directory', 'serp', 'osm_poi', 'social_dork', 'registries']),
+  AU: Object.freeze(['gmap_bulk', 'gmap_direct', 'directory', 'serp', 'osm_poi', 'social_dork', 'registries']),
+  AE: Object.freeze(['gmap_bulk', 'gmap_direct', 'directory', 'serp', 'osm_poi', 'social_dork', 'registries'])
 });
 
 // Engines kept wired for recall but temporarily unable to return data from every

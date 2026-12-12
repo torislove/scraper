@@ -23,7 +23,7 @@ function shapeStreamLead(raw) {
 
 /**
  * Low-RAM live Admin stream observer:
- * Keeps only a 40-lead sliding window & per-session live zone/engine telemetry
+ * Keeps only a 40-lead sliding window & per-session live zone telemetry
  * without building client-side vaults or heavy Web Workers in browser RAM.
  */
 export default function useAdminStream(enabled = true) {

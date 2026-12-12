@@ -1322,12 +1322,11 @@ function buildCsvForLeads(leads = [], { targetState = '', targetDistrict = '' } 
     'Business Name', 'Search Group', 'Business Subcategory', 'Business Category', 'Primary Mobile', 'Mobile Verified',
     'WhatsApp Link', 'Secondary / STD Phone', 'Email', 'All Emails', 'Website', 'Instagram', 'Facebook', 'LinkedIn', 'YouTube',
     'Zone / Ward', 'Area', 'Address', 'City', 'State', 'Pincode', 'Country', 'Rating', 'Reviews', 'Google Maps Link',
-    'Scrape Source', 'Search Folder', 'CRM Stage', 'Source Platform', 'Platform Link'
+    'Photo', 'Logo', 'Search Folder', 'CRM Stage', 'Source Platform', 'Platform Link'
   ];
   const rows = [headers.join(',')];
   for (const l of unique.values()) {
     const escape = sanitizeCsvCell;
-    const sourcesList = Array.isArray(l.sources) && l.sources.length ? l.sources : [l.source || 'polyglot'];
     const primaryMobile = l.mobilePhone || (l.isMobile ? l.phone : '');
     const secondaryPhone = l.landlinePhone || (l.phone && l.phone !== primaryMobile ? l.phone : '');
     const emails = Array.isArray(l.emails) && l.emails.length ? l.emails : [l.email].filter(Boolean);
@@ -1361,7 +1360,8 @@ function buildCsvForLeads(leads = [], { targetState = '', targetDistrict = '' } 
       escape(l.mapsLink || l.googleMapsUrl || (l.placeId
         ? `https://www.google.com/maps/place/?q=place_id:${l.placeId}`
         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([l.name, l.locality || l.zone, l.city].filter(Boolean).join(', '))}`)),
-      escape(sourcesList.join(' | ')),
+      escape(l.photo || ''),
+      escape(l.logo || ''),
       escape(l.sessionId || ''),
       escape(l.crmStage || 'new'),
       escape('Scraper'),

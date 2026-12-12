@@ -7,7 +7,7 @@ import BrandLogo from '../components/BrandLogo';
 import { adminFetch } from '../apiConfig';
 import './adminLogin.css';
 
-async function engineIsOnline() {
+async function backendIsOnline() {
   try {
     const res = await adminFetch('/api/health');
     return res.ok;
@@ -22,24 +22,24 @@ export default function AdminLogin({ onLoginSuccess }) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [engine, setEngine] = useState('checking');
+  const [backend, setBackend] = useState('checking');
   const [probing, setProbing] = useState(false);
 
   useEffect(() => {
     let alive = true;
     const probe = async () => {
-      const online = await engineIsOnline();
-      if (alive) setEngine(online ? 'online' : 'offline');
+      const online = await backendIsOnline();
+      if (alive) setBackend(online ? 'online' : 'offline');
     };
     probe();
     const timer = window.setInterval(probe, 8000);
     return () => { alive = false; window.clearInterval(timer); };
   }, []);
 
-  const retryEngine = async () => {
+  const retryBackend = async () => {
     setProbing(true);
-    const online = await engineIsOnline();
-    setEngine(online ? 'online' : 'offline');
+    const online = await backendIsOnline();
+    setBackend(online ? 'online' : 'offline');
     setProbing(false);
   };
 
@@ -55,12 +55,12 @@ export default function AdminLogin({ onLoginSuccess }) {
       });
       const data = await res.json().catch(() => ({}));
       if (data.backendOffline || res.status === 502) {
-        setEngine('offline');
-        setError('Backend engine is offline on port 5002. Start the full stack with node dev.js, then retry.');
+        setBackend('offline');
+        setError('Backend service is offline on port 5002. Start the full stack with node dev.js, then retry.');
         return;
       }
       if ((data.ok || data.success) && data.token && data.user?.role === 'admin') {
-        setEngine('online');
+        setBackend('online');
         try {
           localStorage.setItem('scraper_auth_token', data.token);
           localStorage.setItem('admin_user', JSON.stringify(data.user));
@@ -74,15 +74,15 @@ export default function AdminLogin({ onLoginSuccess }) {
       }
       setError(data.message || data.error || 'Invalid administrator credentials.');
     } catch (_) {
-      setEngine('offline');
-      setError('Backend engine is offline on port 5002. Start the full stack with node dev.js, then retry.');
+      setBackend('offline');
+      setError('Backend service is offline on port 5002. Start the full stack with node dev.js, then retry.');
     } finally {
       setLoading(false);
     }
   };
 
-  const engineOnline = engine === 'online';
-  const engineOffline = engine === 'offline';
+  const backendOnline = backend === 'online';
+  const backendOffline = backend === 'offline';
 
   return (
     <div className="al-page">
@@ -96,7 +96,7 @@ export default function AdminLogin({ onLoginSuccess }) {
           <div className="al-story-copy">
             <span className="al-eyebrow"><Shield size={13} /> Sovereign command console</span>
             <h1>Run every lead,<br /><em>from one screen.</em></h1>
-            <p>Live intake, five markets, client access and the permanent vault — one role-protected control room for the entire engine.</p>
+            <p>Live intake, five markets, client access and the permanent vault — one role-protected control room for the entire platform.</p>
           </div>
           <div className="al-proof">
             <div><span><Activity size={15} /></span><strong>Live telemetry</strong><small>SSE feed with 5s failover</small></div>
@@ -116,16 +116,16 @@ export default function AdminLogin({ onLoginSuccess }) {
           <h2 id="al-title">Welcome back</h2>
           <p className="al-subtitle">Sign in to open the command console.</p>
 
-          <div className={'al-engine is-' + engine} role="status" aria-live="polite">
+          <div className={'al-engine is-' + backend} role="status" aria-live="polite">
             <span className="al-engine-icon">
-              {engineOnline ? <CheckCircle2 size={15} /> : engineOffline ? <WifiOff size={15} /> : <RefreshCw size={15} className="al-spin" />}
+              {backendOnline ? <CheckCircle2 size={15} /> : backendOffline ? <WifiOff size={15} /> : <RefreshCw size={15} className="al-spin" />}
             </span>
             <span className="al-engine-copy">
-              <strong>{engineOnline ? 'All services connected' : engineOffline ? 'Engine offline' : 'Checking connection…'}</strong>
-              <small>{engineOnline ? 'Backend healthy on 127.0.0.1:5002' : engineOffline ? 'Waiting for the API on 127.0.0.1:5002' : 'Pinging the backend engine'}</small>
+              <strong>{backendOnline ? 'All services connected' : backendOffline ? 'Backend offline' : 'Checking connection…'}</strong>
+              <small>{backendOnline ? 'Backend healthy on 127.0.0.1:5002' : backendOffline ? 'Waiting for the API on 127.0.0.1:5002' : 'Pinging the backend service'}</small>
             </span>
-            {engineOffline ? (
-              <button type="button" onClick={retryEngine} disabled={probing}>{probing ? 'Checking…' : 'Retry'}</button>
+            {backendOffline ? (
+              <button type="button" onClick={retryBackend} disabled={probing}>{probing ? 'Checking…' : 'Retry'}</button>
             ) : (
               <span className="al-engine-port">:5002</span>
             )}

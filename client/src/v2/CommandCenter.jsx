@@ -65,7 +65,6 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
   const handleFilterChange = useCallback((key, val) => {
     setFilterState((prev) => ({ ...prev, [key]: val }));
     if (key === 'query') vault.setSearchQuery(val);
-    if (key === 'source') vault.setSourceFilter(val || 'all');
     if (key === 'phoneOnly') { vault.setMobileOnly(val); if (val) vault.setLandlineOnly(false); }
     if (key === 'landlineOnly') { vault.setLandlineOnly(val); if (val) vault.setMobileOnly(false); }
     if (key === 'whatsAppOnly') vault.setWhatsappOnly(Boolean(val));
@@ -80,7 +79,7 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
   }, [vault]);
 
   const handleResetFilters = useCallback(() => {
-    setFilterState({ query: '', source: 'all', phoneOnly: false, landlineOnly: false, whatsAppOnly: false, dmOnly: false, websiteOnly: false, noWebsiteOnly: false, emailOnly: false, deepOnly: false, primeOnly: false, minRating: 0, sort: 'newest' });
+    setFilterState({ query: '', phoneOnly: false, landlineOnly: false, whatsAppOnly: false, dmOnly: false, websiteOnly: false, noWebsiteOnly: false, emailOnly: false, deepOnly: false, primeOnly: false, minRating: 0, sort: 'newest' });
     vault.resetFilters();
   }, [vault]);
 

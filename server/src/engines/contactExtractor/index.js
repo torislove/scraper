@@ -11,13 +11,13 @@ const http = require('http');
 const https = require('https');
 const { URL } = require('url');
 const { crawlWebsiteContactsTls } = require('../tlsSidecar');
-const { renderPageLightpanda } = require('../lightpanda');
+const { renderPageScraperpanda } = require('../scraperpanda');
 const { parsePhoneDetails, extractPhonesFromText, BLACKLISTED_PHONES } = require('../phoneUtils');
 const { isValidBusinessEmail, checkDomainMx, getRegistrableDomain, sanitizeSocialUrl, isSharedDirectoryHost } = require('../../taxonomy/safetyFilter');
 const { resolveSafePublicHost } = require('../../middleware/security');
 
-let activeLightpanda = 0;
-const MAX_LIGHTPANDA_CONCURRENT = 2;
+let activeScraperpanda = 0;
+const MAX_SCRAPERPANDA_CONCURRENT = 2;
 
 const IGNORE_IG = new Set(['p', 'reel', 'reels', 'stories', 'explore', 'popular', 'tags', 'hashtag', 'directory', 'search', 'about', 'legal', 'accounts', 'developer', 'o1']);
 const IGNORE_FB = new Set(['2008', 'people', 'p', 'sharer', 'sharer.php', 'share', 'share.php', 'wordpresscom', 'groups', 'events', 'help', 'pages', 'tr', 'plugins', 'dialog', 'privacy', 'policies', 'login', 'recover', 'watch', 'marketplace', 'pg', 'directory', 'hashtag', 'search']);

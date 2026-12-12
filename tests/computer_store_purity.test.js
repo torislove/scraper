@@ -20,7 +20,7 @@ subs.forEach((sub) => {
 
 // 2. Purity: computer shops and electronics stores explicitly carrying computers/laptops pass;
 //    generic electricals, malls, mobile-only, appliance-only and CCTV vendors fail.
-const accepts = (lead) => passesUniversalPurityGate({ source: 'gosom_google_maps_fast', ...lead }, COMPUTER);
+const accepts = (lead) => passesUniversalPurityGate({ source: 'gmap_bulk_rpc', ...lead }, COMPUTER);
 
 assert.strictEqual(accepts({ name: 'Lenovo Exclusive Store', category: 'Computer store' }), true);
 assert.strictEqual(accepts({ name: 'Sri Sai Computers', category: 'Computer hardware store' }), true);
@@ -60,21 +60,21 @@ assert.strictEqual(accepts({ name: 'Watches and goggles order online', category:
 const MOBILE = classifyQuery('mobile phone shop', 'IN');
 assert.strictEqual(MOBILE.key, 'mobile_phone_products');
 assert.strictEqual(
-  passesUniversalPurityGate({ name: 'Dell Laptop Store', category: 'Computer store', source: 'gosom_google_maps_fast' }, MOBILE),
+  passesUniversalPurityGate({ name: 'Dell Laptop Store', category: 'Computer store', source: 'gmap_bulk_rpc' }, MOBILE),
   false
 );
 
 const CCTV = classifyQuery('cctv dealers', 'IN');
 assert.strictEqual(CCTV.key, 'security_cctv_products');
 assert.strictEqual(
-  passesUniversalPurityGate({ name: 'Lenovo Laptop Shop', category: 'Computer store', source: 'gosom_google_maps_fast' }, CCTV),
+  passesUniversalPurityGate({ name: 'Lenovo Laptop Shop', category: 'Computer store', source: 'gmap_bulk_rpc' }, CCTV),
   false
 );
 
 const TV = classifyQuery('television showroom', 'IN');
 assert.strictEqual(TV.key, 'tv_appliance_products');
 assert.strictEqual(
-  passesUniversalPurityGate({ name: 'HP Computer World', category: 'Computer store', source: 'gosom_google_maps_fast' }, TV),
+  passesUniversalPurityGate({ name: 'HP Computer World', category: 'Computer store', source: 'gmap_bulk_rpc' }, TV),
   false
 );
 
@@ -94,7 +94,7 @@ for (const country of ['IN', 'US', 'GB', 'AU', 'AE']) {
 // 6. Online-store noise never passes a non-product search.
 assert.strictEqual(
   passesUniversalPurityGate(
-    { name: 'Watches and goggles order online', category: 'Eye care center', source: 'gosom_google_maps_fast' },
+    { name: 'Watches and goggles order online', category: 'Eye care center', source: 'gmap_bulk_rpc' },
     classifyQuery('hospitals', 'IN')
   ),
   false

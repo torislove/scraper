@@ -27,7 +27,10 @@ function registerFolderRoutes(app, orchestrator) {
   app.get('/api/folders', (req, res) => {
     const uid = viewerId(req);
     const isAdmin = req.user?.role === 'admin' || req.user?.role === 'superadmin';
-    if (!uid && !isAdmin) return res.json({ ok: true, folders: [] });
+    const localOpen = process.env.NODE_ENV !== 'production'
+      && !process.env.RAILWAY_ENVIRONMENT
+      && process.env.ENFORCE_LOCAL_AUTH !== '1';
+    if (!uid && !isAdmin && !localOpen) return res.json({ ok: true, folders: [] });
     const folders = folderStore.listFolders(uid, isAdmin);
     res.json({ ok: true, folders });
   });

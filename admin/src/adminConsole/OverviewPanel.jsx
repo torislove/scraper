@@ -58,7 +58,7 @@ export default function OverviewPanel({
       <div className="ac-kpi-grid ac-kpi-grid--deck">
         <MetricCard index={0} icon={Database} label="Total leads" value={formatNumber(totalLeads)} sub="Permanent vault records" tone="gold" />
         <MetricCard index={1} icon={Activity} label="Direct mobiles" value={formatNumber(totalPhones)} sub={phoneRate + '% phone coverage'} tone="cyan" progress={phoneRate} />
-        <MetricCard index={2} icon={Radio} label="Live sweeps" value={formatNumber(activeSweeps.length)} sub={whatsapp ? formatNumber(whatsapp) + ' WhatsApp ready' : 'Engine standing by'} tone="emerald" />
+        <MetricCard index={2} icon={Radio} label="Live sweeps" value={formatNumber(activeSweeps.length)} sub={whatsapp ? formatNumber(whatsapp) + ' WhatsApp ready' : 'Standing by'} tone="emerald" />
         <MetricCard index={3} icon={Gauge} label="Markets on" value={marketCount + '/5'} sub={formatNumber(clientCount) + ' client accounts'} tone="ink" progress={(marketCount / 5) * 100} />
       </div>
 
@@ -87,7 +87,7 @@ export default function OverviewPanel({
         </article>
 
         <article className="ac-card ac-deck-panel ac-deck-leads">
-          <DeckHead icon={Radio} kicker="Multi-user live stream (Zones · Engines · Sandboxes)" title={activeSweeps.length ? `Active User Operations (${activeSweeps.length})` : 'Live leads'} action={<button type="button" className="ac-text-btn" onClick={() => onNavigate('leads')}>Open all {formatNumber(leads.length)} <ArrowRight size={12} /></button>} />
+          <DeckHead icon={Radio} kicker="Multi-user live stream (Zones · Markets · Sessions)" title={activeSweeps.length ? `Active User Operations (${activeSweeps.length})` : 'Live leads'} action={<button type="button" className="ac-text-btn" onClick={() => onNavigate('leads')}>Open all {formatNumber(leads.length)} <ArrowRight size={12} /></button>} />
           {activeSweeps.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
               {activeSweeps.slice(0, 4).map((sw) => (
@@ -101,9 +101,6 @@ export default function OverviewPanel({
                   <div style={{ fontSize: 11, color: '#475569', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     <span>Current Zone: <b>{sw.currentZone}</b></span>
                     {sw.searchSandboxId && <span>Sandbox: <code>{sw.searchSandboxId}</code></span>}
-                    {sw.engines && Object.keys(sw.engines).length > 0 && (
-                      <span>Engines: {Object.entries(sw.engines).map(([k, v]) => `${k}=${v}`).join(' · ')}</span>
-                    )}
                   </div>
                 </div>
               ))}

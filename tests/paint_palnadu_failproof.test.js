@@ -155,7 +155,7 @@ async function run() {
 
   // 9. EngineHealth reports complete stack cleanly
   const health = await getEngineHealth(true);
-  assert.ok(health.engines.gosom && health.engines.justdial && health.engines.osmPoi && health.engines.serp && health.engines.tlsSidecar);
+  assert.ok(health.engines.gmapBulk && health.engines.justdial && health.engines.osmPoi && health.engines.serp && health.engines.tlsSidecar);
 
   // 10. Direct geo typo normalization, Justdial Palnadu hub + Shalimar free-text modifiers, IndiaMART, and DDG Lite listicle rejection
   const syncGeo = resolveZones('chilakluriper', 'IN');

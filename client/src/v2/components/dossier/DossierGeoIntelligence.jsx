@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { MapPin, Navigation, Tag, MessageSquare, Send, Layers, Copy, Check } from 'lucide-react';
 import { updateVendorCrm } from '../../api';
-import { leadSourceMeta } from '../../utils/leadSource';
 
 const CARD_STYLE = {
   padding: 14, borderRadius: 16, background: '#ffffff',
@@ -33,7 +32,6 @@ export default function DossierGeoIntelligence({ vendor, country = 'IN' }) {
   const lng = vendor.lng ?? vendor.longitude;
   const hasCoords = lat != null && lng != null && (Number(lat) !== 0 || Number(lng) !== 0);
   const coordStr = hasCoords ? `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}` : '';
-  const srcList = Array.isArray(vendor.sources) && vendor.sources.length ? vendor.sources : [leadSourceMeta(vendor).label];
 
   const copyVal = (txt, k) => {
     if (!txt) return;
@@ -61,7 +59,6 @@ export default function DossierGeoIntelligence({ vendor, country = 'IN' }) {
     ['State', vendor.state],
     ['Pincode', vendor.pincode],
     ['Country', vendor.country || country],
-    ['Engines', srcList.join(', ')],
     ['Folder / Session', vendor.sessionId]
   ].filter(([, val]) => Boolean(val));
 

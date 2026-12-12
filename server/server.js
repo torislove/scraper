@@ -187,15 +187,24 @@ function hasAdminRole(req) {
   return req.user?.role === 'admin' || req.user?.role === 'superadmin';
 }
 
+// Localhost/dev: every lead & folder is visible to any user (owner scoping is
+// relaxed). Deployment (Railway / production): strict owner-only visibility.
+function isLocalOpenEnv() {
+  return process.env.NODE_ENV !== 'production'
+    && !process.env.RAILWAY_ENVIRONMENT
+    && process.env.ENFORCE_LOCAL_AUTH !== '1';
+}
+
 function tenantFilters(req, extra = {}) {
   const filters = { ...extra };
-  if (!hasAdminRole(req)) filters.ownerUserId = requesterId(req) || '__unowned__';
+  if (!hasAdminRole(req) && !isLocalOpenEnv()) filters.ownerUserId = requesterId(req) || '__unowned__';
   return filters;
 }
 
 function ownsLead(req, lead) {
   if (!lead) return false;
   if (hasAdminRole(req)) return true;
+  if (isLocalOpenEnv()) return true;
   const uid = requesterId(req);
   return Boolean(uid) && String(lead.ownerUserId || '') === uid;
 }
@@ -258,7 +267,7 @@ function geoModeDetail() {
   const info = geoStatus();
   const scope = info.countries.join(', ');
   if (info.mode === 'self-hosted') return 'Self-hosted · ' + scope + ' · no public rate limit';
-  return 'Public Nominatim/Photon · ' + scope + ' · 1 req/s policy enforced';
+  return 'Public geocoder · ' + scope + ' · 1 req/s policy enforced';
 }
 
 app.get('/api/diagnostics/selftest', requireAdmin, async (req, res) => {
@@ -269,16 +278,16 @@ app.get('/api/diagnostics/selftest', requireAdmin, async (req, res) => {
     health = { healthy: false, engines: {}, labels: {}, error: err.message };
   }
   const checks = [
-    { id: 'gosom', ok: Boolean(health.engines?.gosom?.ok), label: 'Native Google Maps engine', detail: health.labels?.gosom || 'unknown' },
-    { id: 'tlsSidecar', ok: Boolean(health.engines?.tlsSidecar?.ok), label: 'TLS directory sidecar', detail: health.labels?.tlsSidecar || 'unknown' },
-    { id: 'gmapDirect', ok: Boolean(health.engines?.gmapDirect?.ok), label: 'Google Maps Direct RPC', detail: health.labels?.gmapDirect || 'unknown' },
-    { id: 'justdial', ok: Boolean(health.engines?.justdial?.ok), label: 'JustDial mobile JSON + free-text', detail: health.labels?.justdial || 'ready' },
-    { id: 'sulekha', ok: Boolean(health.engines?.sulekha?.ok), label: 'Sulekha India directory', detail: health.labels?.sulekha || 'unknown' },
-    { id: 'directories', ok: Boolean(health.engines?.directories?.ok), label: '11-Nation YellowPages / Local directories', detail: health.labels?.directories || 'unknown' },
-    { id: 'osmPoi', ok: Boolean(health.engines?.osmPoi?.ok), label: 'OSM Commercial POIs (QLever + Overpass)', detail: health.labels?.osmPoi || 'ready' },
-    { id: 'serp', ok: Boolean(health.engines?.serp?.ok), label: 'Deep Web SERP + Social Dorks', detail: health.labels?.serp || 'ready' },
-    { id: 'registries', ok: Boolean(health.engines?.registries?.ok), label: 'Sovereign Practitioner & Angel Registries', detail: health.labels?.registries || 'ready' },
-    { id: 'lightpanda', ok: health.engines?.lightpanda?.ok !== false, label: 'Lightpanda renderer', detail: health.labels?.lightpanda || 'optional' },
+    { id: 'geoCoverage', ok: Boolean(health.engines?.gmapBulk?.ok), label: 'Global geo coverage', detail: 'ready' },
+    { id: 'directorySweep', ok: Boolean(health.engines?.tlsSidecar?.ok), label: 'Business directory sweep', detail: 'ready' },
+    { id: 'mapsSweep', ok: Boolean(health.engines?.gmapDirect?.ok), label: 'Maps business sweep', detail: 'ready' },
+    { id: 'directoryIndia', ok: Boolean(health.engines?.justdial?.ok), label: 'India business directory sweep', detail: 'ready' },
+    { id: 'directoryIndia2', ok: Boolean(health.engines?.sulekha?.ok), label: 'India local services directory', detail: 'ready' },
+    { id: 'directories', ok: Boolean(health.engines?.directories?.ok), label: '11-Nation local directories', detail: 'ready' },
+    { id: 'openPoi', ok: Boolean(health.engines?.osmPoi?.ok), label: 'Open commercial POI coverage', detail: 'ready' },
+    { id: 'serp', ok: Boolean(health.engines?.serp?.ok), label: 'Deep Web SERP + Social Dorks', detail: 'ready' },
+    { id: 'registries', ok: Boolean(health.engines?.registries?.ok), label: 'Sovereign Practitioner & Angel Registries', detail: 'ready' },
+    { id: 'renderer', ok: health.engines?.scraperpanda?.ok !== false, label: 'Headless renderer', detail: 'optional' },
     {
       id: 'geocoder',
       ok: true,
@@ -913,7 +922,6 @@ const handleGetScrapeJob = (req, res) => {
       maxLeads: Number(s.maxLeads || 0),
       activeWorkers,
       recentZones: Array.isArray(s.recentZones) ? s.recentZones : [],
-      engineCounts: s.engineCounts || {},
       elapsedSec,
       cityEtaSec: etaSec
     };
@@ -922,7 +930,7 @@ const handleGetScrapeJob = (req, res) => {
   if (sid) {
     const s = orchestrator.activeSessions.get(sid);
     if (s) {
-      if (!isAdmin && String(s.ownerUserId || 'default') !== String(uid)) {
+      if (!isAdmin && !isLocalOpenEnv() && String(s.ownerUserId || 'default') !== String(uid)) {
         return res.status(403).json({ ok: false, error: 'Forbidden' });
       }
       return res.json(formatSession(s));
@@ -951,7 +959,7 @@ const handleGetScrapeJob = (req, res) => {
   }
 
   const jobs = Array.from(orchestrator.activeSessions.values())
-    .filter((s) => isAdmin || String(s.ownerUserId || 'default') === String(uid))
+    .filter((s) => isAdmin || isLocalOpenEnv() || String(s.ownerUserId || 'default') === String(uid))
     .map(formatSession);
   return res.json({ ok: true, jobs });
 };
@@ -1279,21 +1287,12 @@ app.get('/api/admin/overview', (req, res) => {
         activeSessions: runningSessions.filter(s => s.isMaster).length,
         totalSessions: allSessions.filter(s => s.isMaster).length,
         targetCountries: countryRegistry.getEnabledCountryCodes().length,
-        activeCountryCodes: countryRegistry.getEnabledCountryCodes(),
-        engine: 'gmap_direct_rpc + tls_sidecar'
+        activeCountryCodes: countryRegistry.getEnabledCountryCodes()
       },
       clientScrapers: {
         status: 'online',
         activeCount: runningSessions.filter(s => !s.isMaster).length,
         registeredClients: users.length
-      },
-      engines: {
-        tlsSidecar: { port: 5003, status: 'operational' },
-        nodeEngine: { port: 5002, status: 'operational' },
-        osmPoi: { status: 'operational' },
-        gmapDirect: { status: 'operational' },
-        gosom: { status: 'standby' },
-        lightpanda: { status: 'standby' }
       }
     }
   };
@@ -1383,7 +1382,6 @@ app.get('/api/admin/metrics/countries', (req, res) => {
       currency: spec.currency,
       isPrimary: Boolean(spec.isPrimary),
       enabled: Boolean(spec.enabled),
-      engines: spec.engines || [],
       sessionCount: cSessions,
       leadsCount: cLeads,
       mobileRate: cLeads > 0 ? Math.round((cMobile / cLeads) * 100) : 0,
@@ -1478,8 +1476,7 @@ app.get('/api/admin/telemetry/live', (req, res) => {
       elapsedSec,
       etaSec,
       status: s.status,
-      isMaster: Boolean(s.isMaster),
-      engines: s.engineCounts || {}
+      isMaster: Boolean(s.isMaster)
     };
   });
 

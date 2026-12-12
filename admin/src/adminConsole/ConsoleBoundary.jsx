@@ -23,7 +23,7 @@ export default class ConsoleBoundary extends React.Component {
         <div className="ac-boundary" role="alert">
           <span className="ac-boundary-icon"><AlertTriangle size={22} /></span>
           <h2>This view hit a data problem</h2>
-          <p>The rest of the console is safe. Refresh the view to reconnect to the live engine.</p>
+          <p>The rest of the console is safe. Refresh the view to reconnect to the live feed.</p>
           <button type="button" className="ac-btn ac-btn--gold" onClick={() => window.location.reload()}>
             <RefreshCw size={14} /> Reload console
           </button>

@@ -4,7 +4,7 @@
  * server/src/orchestrator.js
  * Parallel Zone-Worker & Multi-Engine Batch Coordinator.
  * Launches Wave-0 city bursts at t=0 and runs calibrated parallel zone workers where
- * each zone executes single-process batched Gosom (-input + -c), Directory/JustDial/YP,
+ * each zone executes single-process batched bulk Maps RPC (-input + -c), Directory/JustDial/YP,
  * QLever OSM POI, SERP, and Social Dorks simultaneously.
  */
 
@@ -12,7 +12,7 @@ const { resolveZonesAsync, isWithinCityBounds } = require('./geo');
 const { getSubvectorsForQuery } = require('./taxonomy');
 const { classifyQuery, passesUniversalPurityGate } = require('./taxonomy/classifier');
 const { expandCompoundSearchPhrases, normalizeScrapeIntent, disambiguateEntity } = require('./services/queryNormalizer');
-const { runGosomZoneBatch } = require('./engines/gosom');
+const { runGmapBulkZoneBatch } = require('./engines/gmapBulk');
 const { scrapeDirectGoogleMapsBatch } = require('./engines/gmapDirect');
 const { scrapeSovereignDirectory, scrapeSovereignSingleZone } = require('./engines/directories');
 const { prewarmNcatIds } = require('./engines/justdial');
@@ -269,7 +269,7 @@ class PolyglotOrchestrator {
     // Zero floors: emergency/container profiles must not be overridden by a speed minimum.
     const isLocalTurboTier = String(safetyProfile.tier || '').startsWith('local_');
     const zoneConcurrency = Math.min(zones.length || 1, Math.max(1, Number(safetyProfile.zoneConcurrency) || 1));
-    const gosomSubConcurrency = Math.max(1, Math.min(isLocalTurboTier ? 16 : 8, Number(safetyProfile.gosomConcurrency) || 1));
+    const gmapBulkSubConcurrency = Math.max(1, Math.min(isLocalTurboTier ? 16 : 8, Number(safetyProfile.gmapBulkConcurrency) || 1));
     const gmapDirectConcurrency = Math.max(1, Math.min(isLocalTurboTier ? 12 : 6, Number(safetyProfile.gmapDirectConcurrency) || 1));
     const rawPriorLeads = isResuming
       ? (existingFolder?.sessionIds?.length
@@ -655,7 +655,7 @@ class PolyglotOrchestrator {
           overallCompletedMandals: session.completedSteps, totalMandalsAcrossAll: zones.length,
           vendorsFound: session.leadsHarvested, verifiedLeadsFound: session.verifiedLeadsHarvested,
           maxLeads: session.maxLeads, phonesFound, mobilesFound, landlinesFound, emailsFound,
-          engineCounts: session.engineCounts, activeWorkers: Object.values(session.activeWorkers)
+          activeWorkers: Object.values(session.activeWorkers)
         }, sessionId, sseAudience);
         queueLeadEnrichment(targetLead, sessionId, cc);
         return true;
@@ -745,20 +745,19 @@ class PolyglotOrchestrator {
           }).catch(() => null)
         ]));
         // Wave-0 Lightweight City/District Burst: Runs directories, SERP, registries & primary Maps seeds.
-        // On <= 512MB compact containers, defer Gosom to serialized zone workers so two Go binaries never overlap.
+        // On <= 512MB compact containers, defer bulk Maps RPC to serialized zone workers so two sidecar sweeps never overlap.
         const wave0Promise = Promise.allSettled([
           ...masterHqSeeds,
           compact512Wave
             ? Promise.resolve([])
-            : runGosomZoneBatch({
+            : runGmapBulkZoneBatch({
                 queries: queriesToRun.slice(0, 2),
                 zone: cityCenterZone,
                 baseCity: wave0City,
                 countryCode: cc,
                 radius: 18000,
                 depth: 8,
-                concurrency: gosomSubConcurrency,
-                extractEmail: false,
+                concurrency: gmapBulkSubConcurrency,
                 timeoutMs: 18000,
                 signal
               }).then(async (cityLeads) => {
@@ -907,7 +906,7 @@ class PolyglotOrchestrator {
               categoryChunks,
               gmapPages,
               gmapSecondaryPages,
-              enableGosomPrimary
+              enableBulkPrimary
             } = zonePlan;
             const zoneAbort = new AbortController();
             const zoneSignal = zoneAbort.signal;
@@ -918,18 +917,17 @@ class PolyglotOrchestrator {
             // Blazing Streaming Multi-Category Zone Harvest with strict per-zone deadline & low-RAM chunking:
             const zoneRadiusM = Math.max(2500, Math.round((zone.radiusKm || 2.2) * 1400));
 
-            const runFastGosomWave = async () => {
+            const runFastBulkWave = async () => {
               if (zoneSignal.aborted || tier1Queries.length === 0) return;
-              const leads = await runGosomZoneBatch({
+              const leads = await runGmapBulkZoneBatch({
                 queries: tier1Queries,
                 zone,
                 baseCity: zoneBaseLoc,
                 countryCode: cc,
                 radius: zoneRadiusM,
                 depth: isVillageZone ? 3 : 4,
-                concurrency: Math.min(8, gosomSubConcurrency + 2),
-                extractEmail: false,
-                timeoutMs: isVillageZone ? 8000 : 10000,
+                concurrency: Math.min(8, gmapBulkSubConcurrency + 2),
+                timeoutMs: isVillageZone ? 10000 : 12000,
                 signal: zoneSignal
               });
               for (const lead of leads) {
@@ -986,8 +984,8 @@ class PolyglotOrchestrator {
                         onLead: (raw) => zoneOnLead(raw, raw.matchedSubcategory || chunkQueries[0] || cleanQuery)
                       })
                     );
-                    if (enableGosomPrimary) {
-                      burstTasks.unshift(runFastGosomWave());
+                    if (enableBulkPrimary) {
+                      burstTasks.unshift(runFastBulkWave());
                     }
                   } else if (cc === 'US' || cc === 'GB' || cc === 'AU' || cc === 'AE') {
                     burstTasks.push(
@@ -1026,9 +1024,9 @@ class PolyglotOrchestrator {
                 }
                 await Promise.allSettled(burstTasks);
               }
-              if (!isVillageZone && !enableGosomPrimary && !zoneSignal.aborted && !signal.aborted && zoneLeadsHarvested < 5) {
+              if (!isVillageZone && !enableBulkPrimary && !zoneSignal.aborted && !signal.aborted && zoneLeadsHarvested < 5) {
                 await Promise.race([
-                  runFastGosomWave(),
+                  runFastBulkWave(),
                   new Promise((resolve) => setTimeout(resolve, 6500))
                 ]);
               }
@@ -1201,7 +1199,7 @@ class PolyglotOrchestrator {
           autoStopped: isTargetStop, stopReason: session.stopReason,
           overallCompletedMandals: session.completedSteps, totalMandalsAcrossAll: zones.length,
           vendorsFound: session.leadsHarvested, verifiedLeadsFound: session.verifiedLeadsHarvested,
-          maxLeads: session.maxLeads, engineCounts: session.engineCounts,
+          maxLeads: session.maxLeads,
           activeWorkers: [], recentZones: session.recentZones,
           cityEtaSec: 0, etaSec: 0, etaConfidence: 'done', etaBasis: session.status === 'complete' ? 'complete' : 'paused',
           message: isTargetStop
@@ -1301,8 +1299,8 @@ function buildZoneExecutionPlan({
       ? (compactContainer ? 13000 : 14000)
       : (isMasterCoreZone ? 16000 : (isMasterMandalZone ? 13000 : (zoneMode === 'all' ? 18000 : 14000))));
 
-  const gosomHubCutoff = compactContainer ? 12 : 25;
-  const enableGosomPrimary = !isVillageZone && (!isDenseUrbanGrid || zoneIndex < gosomHubCutoff);
+  const bulkHubCutoff = compactContainer ? 12 : 25;
+  const enableBulkPrimary = !isVillageZone && (!isDenseUrbanGrid || zoneIndex < bulkHubCutoff);
 
   return {
     isVillageZone,
@@ -1317,7 +1315,7 @@ function buildZoneExecutionPlan({
     categoryChunks,
     gmapPages,
     gmapSecondaryPages,
-    enableGosomPrimary
+    enableBulkPrimary
   };
 }
 

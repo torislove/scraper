@@ -48,7 +48,7 @@ function getLocalSystemRamProfile() {
     osFreeGb: Number(freeGb.toFixed(1)),
     cpuCores: cores,
     zoneConcurrency,
-    gosomConcurrency: is10Gb ? 14 : (is8Gb ? 10 : 8),
+    gmapBulkConcurrency: is10Gb ? 14 : (is8Gb ? 10 : 8),
     gmapDirectConcurrency: is10Gb ? 12 : (is8Gb ? 10 : 8),
     directoryConcurrency: is10Gb ? 12 : (is8Gb ? 10 : 8),
     tlsLimit: is10Gb ? 40 : 28,

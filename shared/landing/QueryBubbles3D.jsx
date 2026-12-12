@@ -22,18 +22,7 @@ const MASTER_SUGGESTIONS = [
   { code: 'AE', text: 'Logistics in Abu Dhabi Region', query: 'Logistics Companies', city: 'Abu Dhabi Region, Abu Dhabi' }
 ];
 
-const SUGGESTIONS = [
-  { code: 'IN', text: 'Multi-speciality hospitals in Hyderabad', query: 'Hospitals', city: 'Hyderabad', primary: true },
-  { code: 'IN', text: 'Dental clinics in Bengaluru', query: 'Dental Clinics', city: 'Bengaluru' },
-  { code: 'US', text: 'Dental clinics in Austin', query: 'Dental Clinics', city: 'Austin', primary: true },
-  { code: 'US', text: 'Personal injury attorneys in Chicago', query: 'Personal Injury Attorneys', city: 'Chicago' },
-  { code: 'GB', text: 'Private hospitals in London', query: 'Private Hospitals', city: 'London', primary: true },
-  { code: 'GB', text: 'Gas Safe engineers in Manchester', query: 'Gas Safe Engineers', city: 'Manchester' },
-  { code: 'AU', text: 'Physiotherapy clinics in Sydney', query: 'Physiotherapy Clinics', city: 'Sydney', primary: true },
-  { code: 'AU', text: 'Solar installers in Melbourne', query: 'Solar Installers', city: 'Melbourne' },
-  { code: 'AE', text: 'Dental clinics in Dubai', query: 'Dental Clinics', city: 'Dubai', primary: true },
-  { code: 'AE', text: 'Business setup consultants in Abu Dhabi', query: 'Business Setup Consultants', city: 'Abu Dhabi' },
-];
+const SUGGESTIONS = [];
 
 // Two depth-staged columns hug the hero edges so the headline, pod and proof stay clear.
 const STAGE = [

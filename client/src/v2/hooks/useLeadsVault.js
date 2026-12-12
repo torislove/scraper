@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { getAllDisplayPhones, resolveLeadCountry } from '../../utils/phoneClassify';
 import { isDummyPhoneDigits, isTollFreeNumber } from '../../utils/phoneBase';
-import { downloadLeadCsv, leadSourceKey } from '../utils/leadSource';
+import { downloadLeadCsv } from '../utils/leadSource';
 import { exportLeadsToVcf } from '../../utils/whatsappCatalog';
 import { getSessionVault, getVendors } from '../api';
 import { safeStr, safeLeadId } from '../utils/safeTypes';
@@ -83,7 +83,6 @@ export function useLeadsVault({ country = 'IN' } = {}) {
   const [noWebsiteOnly, setNoWebsiteOnly] = useState(false);
   const [emailOnly, setEmailOnly] = useState(false);
   const [deepOnly, setDeepOnly] = useState(false);
-  const [sourceFilter, setSourceFilter] = useState('all');
   const [minRating, setMinRating] = useState(0);
   const [sortOrder, setSortOrder] = useState('newest');
   const [currentPage, setCurrentPage] = useState(1);
@@ -238,7 +237,6 @@ export function useLeadsVault({ country = 'IN' } = {}) {
     setNoWebsiteOnly(false);
     setEmailOnly(false);
     setDeepOnly(false);
-    setSourceFilter('all');
     setMinRating(0);
     setSortOrder('newest');
     setCurrentPage(1);
@@ -275,9 +273,6 @@ export function useLeadsVault({ country = 'IN' } = {}) {
         const zone = safeStr(v.zone || v.locality).toLowerCase();
         return name.includes(q) || address.includes(q) || category.includes(q) || phone.includes(q) || zone.includes(q);
       });
-    }
-    if (sourceFilter && sourceFilter !== 'all') {
-      list = list.filter((v) => leadSourceKey(v) === sourceFilter);
     }
     if (mobileOnly) {
       list = list.filter((v) => Boolean(getAllDisplayPhones(v, resolveLeadCountry(v, country)).mobile));
@@ -346,7 +341,7 @@ export function useLeadsVault({ country = 'IN' } = {}) {
       });
     }
     return list;
-  }, [vendors, searchQuery, sourceFilter, mobileOnly, landlineOnly, whatsappOnly, decisionMakerOnly, websiteOnly, noWebsiteOnly, emailOnly, deepOnly, minRating, sortOrder, country]);
+  }, [vendors, searchQuery, mobileOnly, landlineOnly, whatsappOnly, decisionMakerOnly, websiteOnly, noWebsiteOnly, emailOnly, deepOnly, minRating, sortOrder, country]);
 
   const pageCount = Math.max(1, Math.ceil(filteredVendors.length / pageSize));
   const safePage = Math.min(currentPage, pageCount);
@@ -446,8 +441,8 @@ export function useLeadsVault({ country = 'IN' } = {}) {
   return {
     vendors, filteredVendors, pageRows, currentPage: safePage, pageSize, pageCount,
     metrics, freshLeadIds, phoneJustFoundIds, latestLead, syncNonce,
-    filters: { searchQuery, sourceFilter, mobileOnly, landlineOnly, whatsappOnly, decisionMakerOnly, websiteOnly, noWebsiteOnly, emailOnly, deepOnly, minRating, sortOrder },
-    setSearchQuery, setSourceFilter, setMobileOnly, setLandlineOnly, setWhatsappOnly, setDecisionMakerOnly, setWebsiteOnly, setNoWebsiteOnly, setEmailOnly, setDeepOnly, setMinRating, setSortOrder,
+    filters: { searchQuery, mobileOnly, landlineOnly, whatsappOnly, decisionMakerOnly, websiteOnly, noWebsiteOnly, emailOnly, deepOnly, minRating, sortOrder },
+    setSearchQuery, setMobileOnly, setLandlineOnly, setWhatsappOnly, setDecisionMakerOnly, setWebsiteOnly, setNoWebsiteOnly, setEmailOnly, setDeepOnly, setMinRating, setSortOrder,
     setCurrentPage, setPageSize, resetFilters, ingestLead, loadSessionLeads,
     exportCsv, exportVcf, clearVault, replaceLeads
   };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Globe, ShieldCheck, Zap, CheckCircle2, Power } from 'lucide-react';
+import { Globe, ShieldCheck, CheckCircle2, Power } from 'lucide-react';
 import toast, { Toaster } from 'react-hot-toast';
 import { adminFetch } from '../apiConfig';
 
@@ -153,9 +153,9 @@ export default function AdminCountries() {
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 9.5, fontWeight: 700, color: '#64748b' }}>ENGINES</div>
+                  <div style={{ fontSize: 9.5, fontWeight: 700, color: '#64748b' }}>SESSIONS</div>
                   <div style={{ fontSize: 15, fontWeight: 850, color: '#059669' }}>
-                    {c.engines ? c.engines.length : 0}
+                    {Number(c.sessionCount || 0).toLocaleString()}
                   </div>
                 </div>
               </div>
@@ -172,7 +172,7 @@ export default function AdminCountries() {
               <span style={{ fontSize: 32 }}>{selectedCountry.flag}</span>
               <div>
                 <h2 style={{ margin: 0, fontSize: 20, fontWeight: 850, color: '#0f172a' }}>
-                  {selectedCountry.name} Engine Matrix &amp; Boundaries
+                  {selectedCountry.name} Sovereign Boundaries
                 </h2>
                 <p style={{ margin: '2px 0 0', fontSize: 12, color: '#64748b' }}>
                   International Phone Normalization (+{selectedCountry.dialPrefix}) &bull; Status: {selectedCountry.enabled ? 'ACTIVE IN FRONTENDS' : 'BLOCKED / OFF'}
@@ -190,32 +190,6 @@ export default function AdminCountries() {
                 <span>{selectedCountry.enabled ? 'Sovereign Boundary Active' : 'Disabled by Admin'}</span>
               </span>
             </div>
-          </div>
-
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#475569', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            Active Specialized Discovery Engines for {selectedCountry.name}:
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {(selectedCountry.engines || []).map((eng) => (
-              <div
-                key={eng}
-                style={{
-                  padding: '7px 14px',
-                  borderRadius: 10,
-                  background: '#f8fafc',
-                  border: '1.5px solid #e2e8f0',
-                  fontSize: 12,
-                  fontWeight: 750,
-                  color: '#1e293b',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6
-                }}
-              >
-                <Zap size={13} color="#0891b2" />
-                <span>{eng}</span>
-              </div>
-            ))}
           </div>
         </div>
       )}

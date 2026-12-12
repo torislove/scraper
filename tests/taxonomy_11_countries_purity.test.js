@@ -55,7 +55,7 @@ test('Computer shops in IN strictly accept PC/Laptop stores & reject Electricals
   assert.strictEqual(cls.key, 'computer_it_products');
   assert.strictEqual(cls.intentType, 'store');
 
-  const accept = (name, category) => passesUniversalPurityGate({ source: 'gosom_google_maps_fast', name, category }, cls);
+  const accept = (name, category) => passesUniversalPurityGate({ source: 'gmap_bulk_rpc', name, category }, cls);
   assert.strictEqual(accept('Dell Exclusive Store', 'Computer store'), true);
   assert.strictEqual(accept('Sri Sai Computers', 'Electronics store'), true);
   assert.strictEqual(accept('HP World', 'Computer hardware store'), true);
@@ -117,8 +117,8 @@ test('All 11 sovereign countries localize core and regional queries accurately',
     assert.strictEqual(cls.key, tc.expectedKey, `${tc.country} "${tc.query}" -> expected ${tc.expectedKey}, got ${cls.key}`);
     const subs = getSubvectorsForQuery(tc.query, tc.country);
     assert.ok(subs.length > 0, `${tc.country} "${tc.query}" must return localized subvectors`);
-    assert.strictEqual(passesUniversalPurityGate({ source: 'gosom_google_maps_fast', ...tc.passLead }, cls), true, `${tc.country} "${tc.query}" dropped valid lead ${tc.passLead.name}`);
-    assert.strictEqual(passesUniversalPurityGate({ source: 'gosom_google_maps_fast', ...tc.failLead }, cls), false, `${tc.country} "${tc.query}" leaked invalid lead ${tc.failLead.name}`);
+    assert.strictEqual(passesUniversalPurityGate({ source: 'gmap_bulk_rpc', ...tc.passLead }, cls), true, `${tc.country} "${tc.query}" dropped valid lead ${tc.passLead.name}`);
+    assert.strictEqual(passesUniversalPurityGate({ source: 'gmap_bulk_rpc', ...tc.failLead }, cls), false, `${tc.country} "${tc.query}" leaked invalid lead ${tc.failLead.name}`);
   }
 
   for (const country of ELEVEN_COUNTRIES) {

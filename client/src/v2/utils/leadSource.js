@@ -1,10 +1,6 @@
 /**
- * Lead source helpers — one place that answers "which scrape produced this
- * lead?" and exports the visible rows as a CSV spreadsheet.
- *
- * The engine stamps every row with `source` (human label) and `sourceEngine`
- * (stable key). Older rows may only carry one of them, so both are normalised
- * to the same key before anything is displayed or filtered.
+ * Lead export helpers — turns the live lead list into a clean, branded
+ * spreadsheet (CSV) ready for Excel / Google Sheets / CRM import.
  */
 
 import { getAllDisplayPhones, resolveLeadCountry } from '../../utils/phoneClassify.js';
@@ -17,136 +13,6 @@ import {
 } from '@shared/utils/googleSheetsLauncher';
 import { sanitizeCsvFormulaCell } from '@shared/utils/sheetHtmlBuilder';
 import { getLeadDisplayTaxonomy } from '@shared/data/leadDisplayTaxonomy';
-
-const SOURCE_MAP = {
-  'google-places': { key: 'google', label: 'Google Maps', short: 'Google Maps', tone: 'google' },
-  'google maps': { key: 'google', label: 'Google Maps', short: 'Google Maps', tone: 'google' },
-  'gosom google maps fast': { key: 'google', label: 'Google Maps', short: 'Google Maps', tone: 'google' },
-  'gmap direct rpc': { key: 'gmap-direct', label: 'Direct Maps RPC', short: 'Direct Maps', tone: 'google' },
-  google: { key: 'google', label: 'Google Maps', short: 'Google Maps', tone: 'google' },
-  'google-local-finder': { key: 'google-local-finder', label: 'Google More Places', short: 'More Places', tone: 'google' },
-  'google search local finder': { key: 'google-local-finder', label: 'Google More Places', short: 'More Places', tone: 'google' },
-  'google local finder': { key: 'google-local-finder', label: 'Google More Places', short: 'More Places', tone: 'google' },
-  'overture-maps': { key: 'overture-maps', label: 'Overture 55M', short: 'Overture 55M', tone: 'cyan' },
-  'overture maps': { key: 'overture-maps', label: 'Overture 55M', short: 'Overture 55M', tone: 'cyan' },
-  overture: { key: 'overture-maps', label: 'Overture 55M', short: 'Overture 55M', tone: 'cyan' },
-  'google-serp': { key: 'google-serp', label: 'Google Search', short: 'Google Web', tone: 'google' },
-  'deep web serp': { key: 'web-discovery', label: 'Web Discovery', short: 'Web', tone: 'osm' },
-  justdial: { key: 'justdial', label: 'JustDial', short: 'JustDial', tone: 'justdial' },
-  'justdial turbo': { key: 'justdial', label: 'JustDial', short: 'JustDial', tone: 'justdial' },
-  'justdial tls': { key: 'justdial', label: 'JustDial', short: 'JustDial', tone: 'justdial' },
-  openstreetmap: { key: 'osm', label: 'OpenStreetMap', short: 'OSM', tone: 'osm' },
-  'openstreetmap poi': { key: 'osm', label: 'OpenStreetMap', short: 'OSM', tone: 'osm' },
-  osm: { key: 'osm', label: 'OpenStreetMap', short: 'OSM', tone: 'osm' },
-  'web discovery': { key: 'web-discovery', label: 'Web Discovery', short: 'Web', tone: 'osm' },
-  'web-discovery': { key: 'web-discovery', label: 'Web Discovery', short: 'Web', tone: 'osm' },
-  'web contact': { key: 'web-contact', label: 'Official Website', short: 'Site', tone: 'osm' },
-  indiamart: { key: 'indiamart', label: 'IndiaMART', short: 'IndiaMART', tone: 'indiamart' },
-  sulekha: { key: 'sulekha', label: 'Sulekha', short: 'Sulekha', tone: 'sulekha' },
-  practo: { key: 'practo', label: 'Practo', short: 'Practo', tone: 'practo' },
-  bing: { key: 'bing', label: 'Bing', short: 'Bing', tone: 'bing' },
-  brave: { key: 'brave', label: 'Brave Search', short: 'Brave', tone: 'bing' },
-  instagram: { key: 'social', label: 'Social (Instagram)', short: 'Social', tone: 'social' },
-  facebook: { key: 'social', label: 'Social (Facebook)', short: 'Social', tone: 'social' },
-  linkedin: { key: 'social', label: 'Social (LinkedIn)', short: 'Social', tone: 'social' },
-  youtube: { key: 'social', label: 'Social (YouTube)', short: 'Social', tone: 'social' },
-  'social dork (instagram)': { key: 'social', label: 'Social (Instagram)', short: 'Social', tone: 'social' },
-  'social dork': { key: 'social', label: 'Social Search', short: 'Social', tone: 'social' },
-  'json-ld': { key: 'web-contact', label: 'Official Website', short: 'Site', tone: 'osm' },
-  'page-text': { key: 'web-contact', label: 'Official Website', short: 'Site', tone: 'osm' },
-  yelp: { key: 'yelp', label: 'Yelp', short: 'Yelp', tone: 'red' },
-  'bing-places': { key: 'bing-places', label: 'Bing Places', short: 'Bing Places', tone: 'cyan' },
-  'bing places': { key: 'bing-places', label: 'Bing Places', short: 'Bing Places', tone: 'cyan' },
-  tripadvisor: { key: 'tripadvisor', label: 'TripAdvisor', short: 'TripAdvisor', tone: 'lime' },
-  'trip advisor': { key: 'tripadvisor', label: 'TripAdvisor', short: 'TripAdvisor', tone: 'lime' },
-  wikidata: { key: 'wikidata', label: 'Wikidata', short: 'Wikidata', tone: 'blue' },
-  'wikidata-businesses': { key: 'wikidata', label: 'Wikidata', short: 'Wikidata', tone: 'blue' },
-  yellowpages: { key: 'yellowpages', label: 'YellowPages', short: 'YellowPages', tone: 'amber' },
-  'yellow pages': { key: 'yellowpages', label: 'YellowPages', short: 'YellowPages', tone: 'amber' },
-  yell: { key: 'yellowpages', label: 'Yell (UK)', short: 'Yell', tone: 'amber' },
-  'freeindex-uk': { key: 'freeindex', label: 'FreeIndex (UK)', short: 'FreeIndex', tone: 'blue' },
-  freeindex: { key: 'freeindex', label: 'FreeIndex (UK)', short: 'FreeIndex', tone: 'blue' },
-  'goldenpages-ie': { key: 'goldenpages', label: 'GoldenPages (IE)', short: 'GoldenPages', tone: 'amber' },
-  goldenpages: { key: 'goldenpages', label: 'GoldenPages (IE)', short: 'GoldenPages', tone: 'amber' },
-  cylex: { key: 'cylex', label: 'Cylex', short: 'Cylex', tone: 'cyan' },
-  trustpilot: { key: 'trustpilot', label: 'Trustpilot', short: 'Trustpilot', tone: 'lime' },
-  'social-dork-intl': { key: 'social-dork-intl', label: 'Social Dork', short: 'Social Dork', tone: 'social' },
-  'social dork intl': { key: 'social-dork-intl', label: 'Social Dork', short: 'Social Dork', tone: 'social' },
-  nppes: { key: 'nppes', label: 'NPPES Registry', short: 'NPPES', tone: 'blue' },
-  angel: { key: 'angel', label: 'Official Registry', short: 'Registry', tone: 'blue' },
-  doctify: { key: 'practo', label: 'Doctify Registry', short: 'Doctify', tone: 'practo' },
-  topdoctors: { key: 'practo', label: 'TopDoctors Registry', short: 'TopDoctors', tone: 'practo' },
-  healthengine: { key: 'practo', label: 'HealthEngine (AU)', short: 'HealthEngine', tone: 'practo' },
-  hotdoc: { key: 'practo', label: 'HotDoc (AU)', short: 'HotDoc', tone: 'practo' },
-  okadoc: { key: 'practo', label: 'Okadoc (UAE)', short: 'Okadoc', tone: 'practo' },
-  medarabia: { key: 'practo', label: 'MedArabia (UAE)', short: 'MedArabia', tone: 'practo' },
-  ratemds: { key: 'practo', label: 'RateMDs', short: 'RateMDs', tone: 'practo' },
-  jameda: { key: 'practo', label: 'Jameda (DE)', short: 'Jameda', tone: 'practo' },
-  doctolib: { key: 'practo', label: 'Doctolib (FR)', short: 'Doctolib', tone: 'practo' },
-  whatclinic: { key: 'practo', label: 'WhatClinic', short: 'WhatClinic', tone: 'practo' },
-  healthpoint: { key: 'practo', label: 'HealthPoint (NZ)', short: 'HealthPoint', tone: 'practo' },
-  healthhub: { key: 'practo', label: 'HealthHub (SG)', short: 'HealthHub', tone: 'practo' },
-  'yp au': { key: 'yellowpages', label: 'YellowPages (AU)', short: 'YellowPages', tone: 'amber' },
-  'yp ae': { key: 'yellowpages', label: 'YellowPages (UAE)', short: 'YellowPages', tone: 'amber' },
-  'yell uk': { key: 'yellowpages', label: 'Yell (UK)', short: 'Yell', tone: 'amber' },
-  directories: { key: 'yellowpages', label: 'Directory Listing', short: 'Directory', tone: 'amber' }
-};
-
-const UNKNOWN = { key: 'unknown', label: 'Unknown source', short: 'Unknown', tone: 'other' };
-
-function normalise(value) {
-  return String(value || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[_\s]+/g, ' ')
-    .replace(/\s*\((.*?)\)\s*/g, ' $1 ')
-    .trim();
-}
-
-export function leadSourceKey(lead) {
-  if (!lead) return UNKNOWN.key;
-  const candidates = [
-    lead.sourceEngine,
-    lead.engine,
-    lead.provider,
-    lead.source,
-    Array.isArray(lead.sources) ? lead.sources[0] : '',
-    Array.isArray(lead.sourceProvenance) ? lead.sourceProvenance[0]?.engine : ''
-  ];
-  for (const raw of candidates) {
-    const key = normalise(raw);
-    if (!key) continue;
-    if (SOURCE_MAP[key]) return SOURCE_MAP[key].key;
-    // Tolerate "social dork (instagram)" & other variants.
-    for (const [needle, meta] of Object.entries(SOURCE_MAP)) {
-      if (key.includes(needle)) return meta.key;
-    }
-  }
-  return UNKNOWN.key;
-}
-
-export function leadSourceMeta(leadOrKey) {
-  const key = typeof leadOrKey === 'string' && leadOrKey
-    ? leadOrKey
-    : leadSourceKey(leadOrKey);
-  if (SOURCE_MAP[key]) return SOURCE_MAP[key];
-  for (const meta of Object.values(SOURCE_MAP)) {
-    if (meta.key === key) return meta;
-  }
-  return UNKNOWN;
-}
-
-/** Every distinct scrape source present in a list, with live counts. */
-export function listLeadSources(leads) {
-  const counts = new Map();
-  for (const lead of Array.isArray(leads) ? leads : []) {
-    const meta = leadSourceMeta(lead);
-    const entry = counts.get(meta.key) || { ...meta, count: 0 };
-    entry.count += 1;
-    counts.set(meta.key, entry);
-  }
-  return [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-}
 
 function csvCell(value) {
   const text = sanitizeCsvFormulaCell(value);
@@ -223,7 +89,7 @@ export function buildLeadCsv(leads, { city = '', query = '', country = '' } = {}
     'WhatsApp Link', 'Secondary / STD Phone', 'Email', 'All Emails', 'Website',
     'Instagram', 'Facebook', 'LinkedIn', 'YouTube',
     'Zone / Ward', 'Area', 'Address', 'City', 'State', 'Pincode', 'Country',
-    'Rating', 'Reviews', 'Google Maps Link', 'Scrape Source', 'Search Folder', 'CRM Stage',
+    'Rating', 'Reviews', 'Google Maps Link', 'Search Folder', 'CRM Stage',
     'Source Platform', 'Platform Link'
   ];
   const seenExport = new Set();
@@ -243,7 +109,6 @@ export function buildLeadCsv(leads, { city = '', query = '', country = '' } = {}
     deduped.push({ lead, phones });
   }
   const rows = deduped.map(({ lead, phones }) => {
-    const source = leadSourceMeta(lead);
     const displayTaxonomy = getLeadDisplayTaxonomy(lead, query, country || lead.country);
     const zoneName = lead.locality || lead.area || lead.zone || lead.searchZone || '';
     const area = lead.area || lead.locality || zoneName;
@@ -347,7 +212,6 @@ export function buildLeadCsv(leads, { city = '', query = '', country = '' } = {}
       lead.googleMapsUrl || lead.mapsLink || (lead.placeId
         ? `https://www.google.com/maps/place/?q=place_id:${lead.placeId}`
         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([lead.name, area, cityVal].filter(Boolean).join(', '))}`),
-      source.label,
       lead.sessionId || '',
       lead.crmStage || 'new',
       BRAND_NAME,

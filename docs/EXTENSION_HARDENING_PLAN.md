@@ -130,7 +130,7 @@ lanes     = clamp(floor(ramLanes * speed), 0, 16)
 
 | Check | Result |
 |---|---|
-| `GET /api/health` | 200, `online`, engines ready (gosom native, TLS sidecar, Lightpanda), RSS guard `rss_compacting_guard` |
+| `GET /api/health` | 200, `online`, engines ready (gmapBulk via TLS sidecar, ScraperPanda), RSS guard `rss_compacting_guard` |
 | `GET /api/scrape/extension-status` (no workers) | `connected:false`, `workers:0`, **`lanes:1`** (should be 0) |
 | Heartbeat, 16 GB / 8 cores / 12 lanes | Accepted, `effectiveLanes:12`, policy `maxLanes:16`, `tickets:[]` |
 | Heartbeat, spoofed `x-user-id: victim_user` | **Accepted**, `effectiveLanes:16`, no auth, no pairing token |

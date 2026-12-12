@@ -15,9 +15,9 @@ Returns server operational status, memory usage, and polyglot engine availabilit
   "ramMb": 74,
   "heapUsedMb": 11,
   "engines": {
-    "gosom": "ready (native go binary)",
+    "gmapBulk": "ready (proprietary bulk RPC via TLS sidecar)",
     "tlsSidecar": "ready (primp + curl_cffi)",
-    "lightpanda": "ready (zig cdp)"
+    "scraperpanda": "ready (zig cdp)"
   }
 }
 ```

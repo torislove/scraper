@@ -66,7 +66,7 @@ export default function AdminSidebar({ active, onNavigate, counts, user, onLogou
         <div className="ac-health-grid">
           <span><small>Uptime</small><strong>{formatUptime(health?.uptime)}</strong></span>
           <span><small>Memory</small><strong>{health?.ramMb ? health.ramMb + ' MB' : '—'}</strong></span>
-          <span><small>Engine</small><strong className="ac-health-ok"><Circle size={7} fill="currentColor" /> Online</strong></span>
+          <span><small>Backend</small><strong className="ac-health-ok"><Circle size={7} fill="currentColor" /> Online</strong></span>
         </div>
       </div>
 

@@ -10,7 +10,7 @@
  *
  * Usage:
  *   node scripts/verify/five-market-engines.mjs
- *   node scripts/verify/five-market-engines.mjs --countries=IN,US --engines=gosom,serp
+ *   node scripts/verify/five-market-engines.mjs --countries=IN,US --engines=gmap_bulk,serp
  *   node scripts/verify/five-market-engines.mjs --timeout=15000 --parallel=4
  *   node scripts/verify/five-market-engines.mjs --strict --json=scripts/verify/report.json
  *
@@ -27,8 +27,7 @@ const geo = require('../../server/src/geo');
 const matrix = require('../../server/src/services/engineMatrix');
 const { normalizeLead } = require('../../server/src/engines/contract');
 const { isTlsSidecarHealthy } = require('../../server/src/engines/tlsSidecar');
-const { isGosomAvailable } = require('../../server/src/engines/gosom');
-const { runGosomZoneBatch } = require('../../server/src/engines/gosom');
+const { runGmapBulkZoneBatch } = require('../../server/src/engines/gmapBulk');
 const { scrapeDirectGoogleMapsBatch } = require('../../server/src/engines/gmapDirect');
 const { scrapeJustdialSingleZone } = require('../../server/src/engines/justdial');
 const { scrapeSulekha } = require('../../server/src/engines/sulekha');
@@ -99,10 +98,10 @@ async function probe(engine, cc) {
   let note = '';
 
   switch (engine) {
-    case 'gosom': {
-      const out = await runGosomZoneBatch({
+    case 'gmap_bulk': {
+      const out = await runGmapBulkZoneBatch({
         queries: [category], zone, baseCity: city, countryCode: cc,
-        radius: 2500, depth: 2, concurrency: 1, extractEmail: false, signal
+        radius: 2500, depth: 2, concurrency: 1, timeoutMs: TIMEOUT_MS, signal
       });
       if (Array.isArray(out)) leads.push(...out);
       else if (Array.isArray(out?.leads)) leads.push(...out.leads);
@@ -180,8 +179,7 @@ async function main() {
   matrix.validateMatrix();
 
   const sidecar = await isTlsSidecarHealthy(true);
-  const gosom = isGosomAvailable();
-  console.log(`   tls_sidecar=${sidecar ? 'healthy' : 'DOWN'}  gosom=${gosom ? 'available' : 'MISSING'}\n`);
+  console.log(`   tls_sidecar=${sidecar ? 'healthy' : 'DOWN'}\n`);
 
   const selected = Object.keys(matrix.ENGINES)
     .filter((e) => matrix.ENGINES[e].leads)
@@ -247,7 +245,7 @@ async function main() {
   if (JSON_OUT) {
     const outPath = path.resolve(process.cwd(), JSON_OUT);
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    fs.writeFileSync(outPath, JSON.stringify({ generatedAt: new Date().toISOString(), sidecar, gosom, byMarket, rows }, null, 2));
+    fs.writeFileSync(outPath, JSON.stringify({ generatedAt: new Date().toISOString(), sidecar, byMarket, rows }, null, 2));
     console.log(`   report → ${outPath}`);
   }
 

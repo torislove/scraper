@@ -3,7 +3,7 @@
 /**
  * server/src/services/concurrency.js
  * Shared Zero-Contention Concurrency Semaphores & HTTP Keep-Alive Agents.
- * Prevents Go binary CPU thrashing, Python :5003 thread storms, and socket exhaustion.
+ * Prevents sidecar CPU thrashing, Python :5003 thread storms, and socket exhaustion.
  */
 
 const http = require('http');
@@ -48,7 +48,6 @@ function createSemaphore(maxConcurrent = 4) {
   };
 }
 
-const gosomSemaphore = createSemaphore(1);
 const gmapRpcSemaphore = createSemaphore(3);
 const gmapBulkSemaphore = createSemaphore(2);
 const rescueRpcSemaphore = createSemaphore(2);
@@ -64,9 +63,6 @@ function applyResourceProfile(profile = {}) {
   const gmapCap = isCompact512 || profile.isThrottled
     ? Math.max(1, Math.min(2, Number(profile.gmapDirectConcurrency) || 2))
     : Math.max(2, Number(profile.gmapDirectConcurrency) || (isCompact ? 4 : 2));
-  gosomSemaphore.setLimit(isCompact512 || profile.isThrottled
-    ? 1
-    : (isCompact ? Math.min(2, Math.max(1, Number(profile.gosomConcurrency) || 1)) : Math.max(2, Number(profile.gosomConcurrency) || 2)));
   gmapRpcSemaphore.setLimit(gmapCap);
   // Bulk zone engine: sidecar fans out internally; cap concurrent sidecar bulk calls to protect RAM.
   gmapBulkSemaphore.setLimit(isCompact512 || profile.isThrottled ? 1 : 2);
@@ -192,7 +188,6 @@ module.exports = {
   createCloudSweepGate,
   cloudSweepGate,
   applyResourceProfile,
-  gosomSemaphore,
   gmapRpcSemaphore,
   gmapBulkSemaphore,
   rescueRpcSemaphore,

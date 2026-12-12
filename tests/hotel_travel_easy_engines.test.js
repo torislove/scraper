@@ -18,12 +18,12 @@ for (const cc of ALL_11_COUNTRIES) {
   const subs = getSubvectorsForQuery('travel agencies', cc);
   assert.ok(Array.isArray(subs) && subs.length >= 4, `${cc} missing travel_tourism subvectors`);
   assert.strictEqual(
-    passesUniversalPurityGate({ source: 'gosom_google_maps_fast', name: 'Apex Holidays & Tour Operators', category: 'Travel agency' }, cls),
+    passesUniversalPurityGate({ source: 'gmap_bulk_rpc', name: 'Apex Holidays & Tour Operators', category: 'Travel agency' }, cls),
     true,
     `${cc} rejected valid travel agency`
   );
   assert.strictEqual(
-    passesUniversalPurityGate({ source: 'gosom_google_maps_fast', name: 'Blue Dart Courier & Cargo', category: 'Courier service' }, cls),
+    passesUniversalPurityGate({ source: 'gmap_bulk_rpc', name: 'Blue Dart Courier & Cargo', category: 'Courier service' }, cls),
     false,
     `${cc} leaked courier under travel_tourism`
   );

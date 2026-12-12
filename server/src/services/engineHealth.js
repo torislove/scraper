@@ -6,10 +6,8 @@
  * never claim an engine is ready just because the process is alive.
  */
 
-const fs = require('fs');
-const { isGosomAvailable, GOSOM_BINARY_PATH } = require('../engines/gosom');
 const { isTlsSidecarHealthy } = require('../engines/tlsSidecar');
-const { isLightpandaAvailable } = require('../engines/lightpanda');
+const { isScraperpandaAvailable } = require('../engines/scraperpanda');
 
 const CACHE_MS = 10000;
 let cache = { at: 0, value: null };
@@ -24,17 +22,15 @@ async function getEngineHealth(force = false) {
   const ttl = cache.value?.healthy ? CACHE_MS : 1500;
   if (!force && cache.value && now - cache.at < ttl) return cache.value;
 
-  const gosomConfigured = Boolean(String(process.env.GOSOM_BIN || '').trim() || fs.existsSync(GOSOM_BINARY_PATH));
-  const lightpandaConfigured = Boolean(String(process.env.LIGHTPANDA_CDP_URL || '').trim());
+  const scraperpandaConfigured = Boolean(String(process.env.SCRAPERPANDA_CDP_URL || process.env.LIGHTPANDA_CDP_URL || '').trim());
   const qleverConfigured = !/^(off|none|disabled|false|0)$/i.test(String(process.env.QLEVER_URL || '').trim());
-  const [gosom, tls, lightpanda] = await Promise.all([
-    Promise.resolve(isGosomAvailable()),
+  const [tls, scraperpanda] = await Promise.all([
     isTlsSidecarHealthy(force).catch(() => false),
-    lightpandaConfigured ? isLightpandaAvailable().catch(() => false) : Promise.resolve(false)
+    scraperpandaConfigured ? isScraperpandaAvailable().catch(() => false) : Promise.resolve(false)
   ]);
 
   const engines = {
-    gosom: state(gosom, gosomConfigured),
+    gmapBulk: state(tls),
     tlsSidecar: state(tls),
     gmapDirect: state(tls),
     justdial: state(true),
@@ -44,9 +40,9 @@ async function getEngineHealth(force = false) {
     serp: state(true),
     socialDork: state(true),
     registries: state(true),
-    lightpanda: state(lightpanda, lightpandaConfigured)
+    scraperpanda: state(scraperpanda, scraperpandaConfigured)
   };
-  const healthy = engines.gosom.ok && engines.tlsSidecar.ok && engines.lightpanda.ok;
+  const healthy = engines.gmapBulk.ok && engines.tlsSidecar.ok && engines.scraperpanda.ok;
   const value = {
     healthy,
     status: healthy ? 'ready' : 'degraded',

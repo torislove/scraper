@@ -115,7 +115,11 @@ function addClient(req, res, opts = {}) {
 
   const viewerId = user?.id || (devLoopback ? 'local_dev_owner' : 'default');
   const devUnlimited = devLoopback && process.env.ENFORCE_LOCAL_QUOTA !== '1';
-  const isAdmin = Boolean(devUnlimited || user?.role === 'admin' || user?.role === 'superadmin');
+  // Localhost/dev: open every workspace to any viewer (deployment stays strict).
+  const localOpen = process.env.NODE_ENV !== 'production'
+    && !process.env.RAILWAY_ENVIRONMENT
+    && process.env.ENFORCE_LOCAL_AUTH !== '1';
+  const isAdmin = Boolean(devUnlimited || localOpen || user?.role === 'admin' || user?.role === 'superadmin');
   const requestedSessionId = String(req.query.sessionId || req.query.session || '').trim() || null;
   let sessionId = requestedSessionId;
   let expiredSessionId = null;

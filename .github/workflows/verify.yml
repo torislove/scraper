@@ -149,8 +149,8 @@ jobs:
           node --check server/src/engines/tlsSidecar/index.js
           node --check server/src/engines/gmapDirect/index.js
           node --check server/src/engines/osmPoi/index.js
-          node --check server/src/engines/gosom/index.js
-          node --check server/src/engines/lightpanda/index.js
+          node --check server/src/engines/gmapBulk/index.js
+          node --check server/src/engines/scraperpanda/index.js
           node --check server/src/engines/serp/index.js
           node --check server/src/engines/socialDork/index.js
           node --check server/src/services/leadEnricher.js

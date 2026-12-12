@@ -301,8 +301,7 @@ function sanitizeSharedLead(l) {
     address: l.address || '',
     rating: l.rating ?? null,
     reviewsCount: l.reviewsCount ?? null,
-    mapsLink: l.mapsLink || l.googleMapsUrl || '',
-    source: l.source || ''
+    mapsLink: l.mapsLink || l.googleMapsUrl || ''
   };
 }
 

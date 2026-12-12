@@ -75,8 +75,8 @@ test('All 28 umbrellas localize across IN, US, GB, AU, AE and reject cross-secto
       assert.strictEqual(cP.key, expectedKey, `${cc} plural "${plur}" -> ${cP.key} !== ${expectedKey}`);
       assert.strictEqual(cS.subvectors.length, cP.subvectors.length, `${cc} "${sing}" vs "${plur}" subvector count mismatch`);
       assert.ok(cS.subvectors.length >= 2, `${cc} "${expectedKey}" needs localized subvectors`);
-      assert.strictEqual(passesUniversalPurityGate({ source: 'gosom_google_maps_fast', ...goodLead }, cS), true, `${expectedKey} dropped valid lead ${goodLead.name}`);
-      assert.strictEqual(passesUniversalPurityGate({ source: 'gosom_google_maps_fast', ...badLead }, cS), false, `${expectedKey} leaked trap lead ${badLead.name}`);
+      assert.strictEqual(passesUniversalPurityGate({ source: 'gmap_bulk_rpc', ...goodLead }, cS), true, `${expectedKey} dropped valid lead ${goodLead.name}`);
+      assert.strictEqual(passesUniversalPurityGate({ source: 'gmap_bulk_rpc', ...badLead }, cS), false, `${expectedKey} leaked trap lead ${badLead.name}`);
     }
   }
 });
@@ -129,13 +129,13 @@ test('All 22 product store families enforce strict purity & singular/plural equi
       assert.strictEqual(cS.intentType, 'store');
       assert.strictEqual(cP.intentType, 'store');
       assert.strictEqual(cS.subvectors.length, cP.subvectors.length, `${cc} "${sing}" vs "${plur}" subvector mismatch`);
-      assert.strictEqual(passesUniversalPurityGate({ source: 'gosom_google_maps_fast', ...goodLead }, cS), true, `${expectedKey} dropped valid lead ${goodLead.name}`);
+      assert.strictEqual(passesUniversalPurityGate({ source: 'gmap_bulk_rpc', ...goodLead }, cS), true, `${expectedKey} dropped valid lead ${goodLead.name}`);
       for (const trap of extraTraps) {
-        assert.strictEqual(passesUniversalPurityGate({ source: 'gosom_google_maps_fast', ...trap }, cS), false, `${expectedKey} leaked ${trap.name}`);
+        assert.strictEqual(passesUniversalPurityGate({ source: 'gmap_bulk_rpc', ...trap }, cS), false, `${expectedKey} leaked ${trap.name}`);
       }
       for (const baseTrap of UNIVERSAL_BAD_TRAPS) {
         if (baseTrap.exceptKeys.has(expectedKey)) continue;
-        assert.strictEqual(passesUniversalPurityGate({ source: 'gosom_google_maps_fast', name: baseTrap.name, category: baseTrap.category }, cS), false, `${expectedKey} leaked universal trap ${baseTrap.name}`);
+        assert.strictEqual(passesUniversalPurityGate({ source: 'gmap_bulk_rpc', name: baseTrap.name, category: baseTrap.category }, cS), false, `${expectedKey} leaked universal trap ${baseTrap.name}`);
       }
     }
   }
@@ -161,8 +161,8 @@ test('All 5 primary countries resolve regional vernaculars cleanly in singular &
     const cP = classifyQuery(normalizeScrapeIntent(plur, '', cc).query, cc);
     assert.strictEqual(cS.key, expectedKey, `${cc} "${sing}" -> ${cS.key}`);
     assert.strictEqual(cP.key, expectedKey, `${cc} "${plur}" -> ${cP.key}`);
-    assert.strictEqual(passesUniversalPurityGate({ source: 'gosom_google_maps_fast', ...goodLead }, cS), true, `${cc} "${sing}" dropped ${goodLead.name}`);
-    assert.strictEqual(passesUniversalPurityGate({ source: 'gosom_google_maps_fast', ...badLead }, cS), false, `${cc} "${sing}" leaked ${badLead.name}`);
+    assert.strictEqual(passesUniversalPurityGate({ source: 'gmap_bulk_rpc', ...goodLead }, cS), true, `${cc} "${sing}" dropped ${goodLead.name}`);
+    assert.strictEqual(passesUniversalPurityGate({ source: 'gmap_bulk_rpc', ...badLead }, cS), false, `${cc} "${sing}" leaked ${badLead.name}`);
   }
 });
 
@@ -211,8 +211,8 @@ test('AdaptiveLearner auto-builds domain regex filters so unknown searches stay 
   const learned = getOrLearnCategory('custom robotics labs', 'US');
   assert.ok(learned && learned.strictFilterRe instanceof RegExp, 'AdaptiveLearner must produce compiled strictFilterRe');
   const cls = { ...learned, isGeneric: false, isParticular: true };
-  assert.strictEqual(passesUniversalPurityGate({ name: 'Apex Robotics Lab', category: 'Education center', source: 'gosom_google_maps_fast' }, cls), true);
-  assert.strictEqual(passesUniversalPurityGate({ name: 'Phoenix Marketcity', category: 'Shopping mall', source: 'gosom_google_maps_fast' }, cls), false);
+  assert.strictEqual(passesUniversalPurityGate({ name: 'Apex Robotics Lab', category: 'Education center', source: 'gmap_bulk_rpc' }, cls), true);
+  assert.strictEqual(passesUniversalPurityGate({ name: 'Phoenix Marketcity', category: 'Shopping mall', source: 'gmap_bulk_rpc' }, cls), false);
 });
 
 // 7. Vault Pre-Pump & Cache Replay isolation across multiple categories

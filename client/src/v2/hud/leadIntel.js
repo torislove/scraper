@@ -18,7 +18,6 @@ export const leadEmail = (v) => pick(v, ['email', 'emailAddress', 'mail']);
 export const leadWebsite = (v) => pick(v, ['website', 'site', 'url', 'webUrl']);
 export const leadWhatsapp = (v) => pick(v, ['whatsapp', 'whatsappNumber', 'whatsapp_number']) || leadPhone(v);
 export const leadSocial = (v) => pick(v, ['instagram', 'facebook', 'social', 'socials', 'instagramUrl', 'facebookUrl']);
-export const leadSource = (v) => pick(v, ['source', 'engine', 'origin']).toLowerCase();
 export const leadName = (v) => pick(v, ['name', 'title', 'businessName', 'business_name']);
 export const leadArea = (v) => pick(v, ['area', 'locality', 'address', 'city', 'region']);
 
@@ -56,8 +55,6 @@ export function matchesFilter(v, filter) {
     case 'MOBILE': return Boolean(phone) && !isProxyLead(v);
     case 'EMAIL': return Boolean(leadEmail(v));
     case 'WHATSAPP': return Boolean(leadWhatsapp(v));
-    case 'JUSTDIAL': return leadSource(v).includes('justdial') || leadSource(v).includes('jd');
-    case 'MAPS': return leadSource(v).includes('maps') || leadSource(v).includes('rpc') || leadSource(v).includes('direct');
     default: return true;
   }
 }

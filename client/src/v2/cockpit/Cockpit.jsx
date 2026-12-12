@@ -43,7 +43,7 @@ function NodeCard({ name, url, state, icon: Icon }) {
         {state?.detail ? ` · ${state.detail}` : ''}
       </div>
       {state?.raw?.ramProfile?.totalMb ? (
-        <div className="cp-node__meta">RAM budget {state.raw.ramProfile.totalMb} MB · engines {Object.keys(state.raw.engines || {}).length}</div>
+        <div className="cp-node__meta">RAM budget {state.raw.ramProfile.totalMb} MB</div>
       ) : null}
     </div>
   );

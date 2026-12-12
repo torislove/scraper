@@ -45,7 +45,7 @@ export default function MarketsPanel({ rows, totalLeads, onToggle, busyCode, loa
                 </div>
 
                 <div className="ac-market-tile-foot">
-                  <span className="ac-market-engines"><ShieldCheck size={12} /> Engine routing ready</span>
+                  <span className="ac-market-engines"><ShieldCheck size={12} /> Coverage ready</span>
                   <button
                     type="button"
                     role="switch"
@@ -69,7 +69,7 @@ export default function MarketsPanel({ rows, totalLeads, onToggle, busyCode, loa
         <div className="ac-callout-icon"><Power size={16} /></div>
         <div>
           <strong>Expansion stays locked</strong>
-          <p>Only IN, US, GB, AU and AE are managed here. Additional countries remain rejected at the engine layer until a future governed rollout.</p>
+          <p>Only IN, US, GB, AU and AE are managed here. Additional countries remain gated until a future governed rollout.</p>
         </div>
         <span className="ac-callout-meta"><PhoneCall size={13} /> {formatNumber(totalLeads)} records retained</span>
         <span className="ac-callout-meta"><Radio size={13} /> {enabled} live</span>

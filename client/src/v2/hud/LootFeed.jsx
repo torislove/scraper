@@ -19,9 +19,7 @@ export const FILTERS = [
   { id: 'S', label: 'S-Tier' },
   { id: 'MOBILE', label: 'Verified Mobile' },
   { id: 'EMAIL', label: 'Has Email' },
-  { id: 'WHATSAPP', label: 'Has WhatsApp' },
-  { id: 'JUSTDIAL', label: 'JustDial' },
-  { id: 'MAPS', label: 'Maps RPC' }
+  { id: 'WHATSAPP', label: 'Has WhatsApp' }
 ];
 
 function waLink(v) {

@@ -480,9 +480,18 @@ function summarizeFolder(folder) {
   return summary;
 }
 
+function isLocalDevEnv() {
+  return process.env.NODE_ENV !== 'production'
+    && !process.env.RAILWAY_ENVIRONMENT
+    && process.env.ENFORCE_LOCAL_AUTH !== '1';
+}
+
 function canAccessFolder(folder, viewerUserId = null, isAdmin = false) {
   if (!folder) return false;
   if (isAdmin) return true;
+  // Localhost/dev: fully open — every scraped folder & lead is visible to any user.
+  // Deployment: strict ownership — only the logged-in user who scraped it (or an admin).
+  if (isLocalDevEnv()) return true;
   const uid = String(viewerUserId || '').trim();
   if (!uid || uid === 'default' || uid === '__unowned__') return false;
   const folderOwner = String(folder.ownerUserId || '').trim();

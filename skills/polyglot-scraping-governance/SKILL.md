@@ -20,7 +20,7 @@ When a scrape sweep is triggered, the **Polyglot Orchestrator (`server/src/orche
 ```mermaid
 flowchart LR
     REQ["Incoming Scrape Request"] --> ORCH["Polyglot Orchestrator (orchestrator.js)"]
-    ORCH --> L1["Lane 1: Google Maps Go Engine (Gosom)"]
+    ORCH --> L1["Lane 1: Google Maps Bulk RPC Engine (gmapBulk)"]
     ORCH --> L2["Lane 2: JustDial TLS Engine (India)"]
     ORCH --> L3["Lane 3: Social Media Dorks (Instagram & Facebook)"]
     ORCH --> L4["Lane 4: Deep Web Google SERP Engine"]
@@ -29,11 +29,11 @@ flowchart LR
     DEDUPE --> SSE["Live SSE Broadcast Stream (sse.js)"]
 ```
 
-### Lane 1: Google Maps Go Engine (`gosom`)
-- **Technology**: Native compiled Go binary (`server/bin/google_maps_scraper.exe`).
+### Lane 1: Google Maps Bulk RPC Engine (`gmapBulk`)
+- **Technology**: Proprietary Python bulk RPC core (`server/python/gmap_rpc.py`) exposed through the TLS sidecar (`server/python/tls_engine.py`, endpoint `/scrape/gmap-zone-batch`).
 - **Role**: Spatial grid sweeps across target city mandals/zones without browser rendering.
-- **Execution**: Direct HTTP/2 requests with geographic bounding boxes and localized query subvectors.
-- **Data Yield**: Business name, street address, coordinates, Google star rating, review count, landlines, and listed mobiles.
+- **Execution**: Batched HTTP/2 requests with geographic bounding boxes and localized query subvectors; Node bridge at `server/src/engines/gmapBulk/index.js`.
+- **Data Yield**: Business name, street address, coordinates, Google star rating, review count, landlines, and listed mobiles. Source tag: `gmap_bulk_rpc`.
 
 ### Lane 2: JustDial TLS Impersonation Engine (`scrapeJustdialTls`)
 - **Technology**: Python sidecar on port `5003` powered by `curl_cffi` (C) and `primp` (Rust).

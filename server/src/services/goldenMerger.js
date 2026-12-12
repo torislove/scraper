@@ -10,7 +10,7 @@ const { isSharedDirectoryHost, getRegistrableDomain } = require('../taxonomy/saf
 
 const SOURCE_TRUST_RANK = {
   gmap_direct_rpc: 5,
-  gosom_google_maps_fast: 5,
+  gmap_bulk_rpc: 5,
   bing_local: 4,
   openstreetmap_poi: 3,
   justdial_turbo: 3,

@@ -537,6 +537,7 @@ async function verifyFirebaseIdToken(idToken) {
 
 const FOUNDER_ADMIN_EMAILS = new Set([
   'manojkadiyala8@gmail.com',
+  'manojakdiyala82@gmail.com',
   'admin@scraper.co.in',
   ...String(process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
 ]);

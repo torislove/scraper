@@ -130,7 +130,7 @@ test('Orchestrator O(1) counters, dynamic semaphores, Master SSE parity, and mul
   assert.ok(orchSrc.includes('session.stats.mobilesFound'), 'orchestrator must maintain O(1) incremental counters');
 
   const conc = require('../server/src/services/concurrency');
-  conc.applyResourceProfile({ totalGb: '16.0', gmapDirectConcurrency: 8, directoryConcurrency: 6, huntWorkers: 6, gosomConcurrency: 8 });
+  conc.applyResourceProfile({ totalGb: '16.0', gmapDirectConcurrency: 8, directoryConcurrency: 6, huntWorkers: 6, gmapBulkConcurrency: 8 });
   assert.ok(conc.tlsSemaphore.stats().limit >= 12);
   assert.ok(conc.osmSemaphore.stats().limit >= 4);
 

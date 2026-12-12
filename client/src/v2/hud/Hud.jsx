@@ -1,7 +1,7 @@
 /**
  * hud/Hud.jsx
  * Tactical Command — White Ops Edition.
- * The game-HUD command deck: mission bar on top, radar + engine pods +
+ * The game-HUD command deck: mission bar on top, radar + system status +
  * comms on the left, ranked loot feed on the right. All data flows from
  * three existing contracts (zero backend changes):
  *   - useSweepStream  → SSE vendors / progress / activePoint / status
@@ -11,7 +11,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Download, Radar as RadarIcon } from 'lucide-react';
+import { Archive, Download, Radar as RadarIcon, Activity } from 'lucide-react';
 import { useSweepStream } from '../hooks/useSweepStream';
 import { useFleetHealth } from '../cockpit/useFleetHealth';
 import { getSessions, sessionExportUrl } from '../api';
@@ -19,7 +19,6 @@ import { setSfxEnabled, sfxMilestone, sfxSector, sfxSTier, sfxWarn } from './hud
 import { tierOf } from './leadIntel';
 import MissionBar from './MissionBar';
 import SectorRadar from './SectorRadar';
-import EnginePods from './EnginePods';
 import CommsLog from './CommsLog';
 import LootFeed from './LootFeed';
 import './hudDesign.css';
@@ -282,7 +281,33 @@ export default function Hud() {
               </div>
               <SectorRadar total={total} done={done} activeName={activeName} recentZones={recentZones} />
             </div>
-            <EnginePods engineRaw={engineRaw} leads={leads} />
+            <div className="hud-panel">
+              <div className="hud-panel__head">
+                <span className="hud-panel__title"><Activity size={13} /> System Status</span>
+                <span className="hud-mono" style={{ fontSize: 10, color: 'var(--hud-muted)' }}>
+                  {fleet.server.status === 'online' ? 'UPLINK ONLINE' : 'UPLINK DOWN'}
+                </span>
+              </div>
+              <div style={{ display: 'grid', gap: 8, fontSize: 11 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--hud-muted)' }}>
+                  <span>RAM USAGE</span>
+                  <span className="hud-mono">{ramMb} MB{ramBudgetMb ? ` / ${ramBudgetMb} MB` : ''}</span>
+                </div>
+                <div style={{ height: 6, borderRadius: 999, background: 'rgba(148,163,184,0.18)', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${ramBudgetMb ? Math.min(100, Math.round((ramMb / ramBudgetMb) * 100)) : 0}%`,
+                      background: 'var(--hud-cyan, #22d3ee)'
+                    }}
+                  />
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--hud-muted)' }}>
+                  <span>LEADS CAPTURED</span>
+                  <span className="hud-mono">{leads.length.toLocaleString()}</span>
+                </div>
+              </div>
+            </div>
             <CommsLog lines={comms} />
             {sessions.length > 0 && (
               <div className="hud-panel">

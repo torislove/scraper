@@ -9,9 +9,9 @@ Scraper.co.in is an ultra-fast, minimalist, and memory-efficient local business 
 
 | Engine | Technology | Role & Target Sources | RAM Usage | Speed |
 | :--- | :--- | :--- | :--- | :--- |
-| **`gosom`** | Native Go Binary (`server/bin/google_maps_scraper.exe`) | Primary Google Maps business leads + fast-mode geo coordinate sweeps. No Google Maps API keys required. | ~50 MB | Very Fast (~120 places/min) |
+| **`gmapBulk`** | Proprietary Python bulk RPC (`server/python/gmap_rpc.py` via TLS sidecar) | Primary Google Maps business leads + fast-mode geo coordinate sweeps. No Google Maps API keys required. | ~5 MB (sidecar-internal) | Very Fast (batched zone RPC) |
 | **`tlsSidecar`** | Python Microservice (`primp` + `curl_cffi` on port 5003) | Bypasses Cloudflare JA3/TLS bot checks without a browser. Targets directories: Justdial (IN), YellowPages (US), PagesJaunes (FR), Yell (UK). | ~20 MB | Blazing Fast (HTTP/2 TLS spoofing) |
-| **`lightpanda`** | Zig Binary (`server/bin/lightpanda` via WSL) | Drop-in JS-rendering replacement for Chromium. Exposes standard CDP on port 9222 for dynamic client-rendered web pages. | ~50 MB | 9x faster than Chromium, 16x less RAM |
+| **`scraperpanda`** | Zig Binary (`server/bin/scraperpanda` via WSL) | Drop-in JS-rendering replacement for Chromium. Exposes standard CDP on port 9222 for dynamic client-rendered web pages. Env: `SCRAPERPANDA_CDP_URL` (legacy `LIGHTPANDA_CDP_URL` still accepted as deprecated fallback). | ~50 MB | 9x faster than Chromium, 16x less RAM |
 | **`contactExtractor`** | Pure Node HTTP + TLS Sidecar | In-flight deep website crawler extracting verified 10-digit Indian mobiles (`+91 9/8/7/6XXXXXXXX`), WhatsApp direct links (`wa.me/91...`), business emails, and social profiles (Instagram, Facebook, LinkedIn). | ~10 MB | Sub-second per domain |
 
 ---
@@ -23,21 +23,21 @@ The entire backend resides in `server/`:
 ```text
 server/
 ├── bin/
-│   ├── google_maps_scraper.exe        # Standalone Go binary (Google Maps + Emails) [62.5MB]
-│   └── lightpanda                     # Standalone Zig binary (JS headless browser) [78MB]
+│   └── scraperpanda                   # Standalone Zig binary (JS headless browser) [78MB]
 ├── python/
+│   ├── gmap_rpc.py                    # Proprietary Google Maps bulk RPC core
 │   └── tls_engine.py                  # Single Python microservice (primp + curl_cffi) [port 5003]
 ├── src/
-│   ├── orchestrator.js                # Polyglot coordinator (Go, Python, LP, Contacts)
+│   ├── orchestrator.js                # Polyglot coordinator (Python bulk, Python TLS, LP, Contacts)
 │   ├── auth.js                        # Production JWT, session & user registry
 │   ├── geo.js                         # Ward & zone resolver with strict boundary purity
 │   ├── taxonomy.js                    # Localized subcategories & query expansion
 │   ├── store.js                       # In-memory journal database with CSV export
 │   ├── sse.js                         # Real-time Server-Sent Events broadcaster
 │   └── engines/                       # Polyglot wrappers
-│       ├── gosom/index.js             # Go Google Maps binary runner
+│       ├── gmapBulk/index.js          # Proprietary Google Maps bulk RPC bridge
 │       ├── tlsSidecar/index.js        # Python TLS microservice client
-│       ├── lightpanda/index.js        # Zig headless browser runner
+│       ├── scraperpanda/index.js      # Zig headless browser runner
 │       ├── contactExtractor/index.js  # Pure HTTP deep contact extractor
 │       ├── socialDork/index.js        # Pure HTTP DuckDuckGo social profile dorks
 │       └── contract.js                # Canonical lead schema & normalizer

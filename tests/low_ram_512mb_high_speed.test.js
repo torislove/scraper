@@ -20,7 +20,7 @@ function testHardwareSafety512Mb() {
   assert.strictEqual(healthy512.tier, 'cloud_512mb_turbo');
   assert.strictEqual(healthy512.isThrottled, false);
   assert.strictEqual(healthy512.zoneConcurrency, 1);
-  assert.strictEqual(healthy512.gosomConcurrency, 1);
+  assert.strictEqual(healthy512.gmapBulkConcurrency, 1);
   assert.strictEqual(healthy512.gmapDirectConcurrency, 2);
 
   const guarded512 = calculateProfile({
@@ -183,7 +183,7 @@ function testDenseUrbanZonePlan() {
   });
   assert.strictEqual(wave0.isDenseUrbanGrid, true);
   assert.strictEqual(wave0.tier1Queries.length, 2);
-  assert.strictEqual(wave0.enableGosomPrimary, true);
+  assert.strictEqual(wave0.enableBulkPrimary, true);
   assert.strictEqual(wave0.zoneDeadlineMs, 13000);
 
   const secondaryDelhiZone = orchestrator.buildZoneExecutionPlan({
@@ -197,7 +197,7 @@ function testDenseUrbanZonePlan() {
   });
   assert.strictEqual(secondaryDelhiZone.isDenseUrbanGrid, true);
   assert.strictEqual(secondaryDelhiZone.tier1Queries.length, 2);
-  assert.strictEqual(secondaryDelhiZone.enableGosomPrimary, false);
+  assert.strictEqual(secondaryDelhiZone.enableBulkPrimary, false);
 
   const sparseTown = orchestrator.buildZoneExecutionPlan({
     zonesCount: 18,
@@ -209,7 +209,7 @@ function testDenseUrbanZonePlan() {
     isMaster: false
   });
   assert.strictEqual(sparseTown.isDenseUrbanGrid, false);
-  assert.strictEqual(sparseTown.enableGosomPrimary, true);
+  assert.strictEqual(sparseTown.enableBulkPrimary, true);
 }
 
 testHardwareSafety512Mb();

@@ -1,9 +1,6 @@
 # ==============================================================================
 # Railway-friendly server-only build (use when Railway root directory is /server)
 # ==============================================================================
-FROM golang:1.27-bookworm AS gosom-builder
-RUN CGO_ENABLED=0 GOOS=linux go install github.com/gosom/google-maps-scraper@latest || true
-
 FROM node:22-bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -15,10 +12,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     make \
     g++ \
     && rm -rf /var/lib/apt/lists/*
-
-RUN mkdir -p /app/bin
-COPY --from=gosom-builder /go/bin/google-maps-scraper /app/bin/google_maps_scraper
-RUN chmod +x /app/bin/google_maps_scraper || true
 
 WORKDIR /app
 

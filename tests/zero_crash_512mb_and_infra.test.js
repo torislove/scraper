@@ -8,7 +8,7 @@ const { calculateProfile } = require('../server/src/services/hardwareSafety');
 const {
   createCloudSweepGate,
   applyResourceProfile,
-  gosomSemaphore,
+  gmapBulkSemaphore,
   gmapRpcSemaphore,
   tlsSemaphore,
   osmSemaphore,
@@ -21,7 +21,7 @@ const { extractDeepBusinessContacts } = require('../server/src/engines/contactEx
 const ROOT = path.resolve(__dirname, '..');
 
 async function run() {
-  // 1. 512MB profile must stay serialized (zoneConcurrency=1, gosomConcurrency=1) and applyResourceProfile must respect caps
+  // 1. 512MB profile must stay serialized (zoneConcurrency=1, gmapBulkConcurrency=1) and applyResourceProfile must respect caps
   const prof512 = calculateProfile({
     totalBytes: 512 * 1024 * 1024,
     freeBytes: 240 * 1024 * 1024,
@@ -30,9 +30,9 @@ async function run() {
     memoryLimitBytes: 512 * 1024 * 1024
   });
   assert.strictEqual(prof512.zoneConcurrency, 1, '512MB profile must serialize zones to 1');
-  assert.strictEqual(prof512.gosomConcurrency, 1, '512MB profile must cap gosomConcurrency to 1');
+  assert.strictEqual(prof512.gmapBulkConcurrency, 1, '512MB profile must cap gmapBulkConcurrency to 1');
   applyResourceProfile(prof512);
-  assert.strictEqual(gosomSemaphore.stats().limit, 1, 'gosomSemaphore must stay 1 on 512MB');
+  assert.strictEqual(gmapBulkSemaphore.stats().limit, 1, 'gmapBulkSemaphore must stay 1 on 512MB');
   assert(gmapRpcSemaphore.stats().limit <= 2, 'gmapRpcSemaphore must stay <= 2 on 512MB');
   assert(tlsSemaphore.stats().limit <= 6, 'tlsSemaphore must stay <= 6 on 512MB');
   assert(osmSemaphore.stats().limit <= 2, 'osmSemaphore must stay <= 2 on 512MB');
