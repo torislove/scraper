@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from '@shared/ui/toast';
-import { RefreshCw, FolderArchive } from 'lucide-react';
 import EDITION_CONFIG from '../edition.config';
 import { IS_DESKTOP } from '../desktop';
 import { useSweepStream } from './hooks/useSweepStream';
@@ -18,6 +17,8 @@ import CommandCenterHeader from './components/CommandCenterHeader';
 import CockpitGuide from '@shared/cockpit/CockpitGuide';
 import CockpitLeadMetrics from '@shared/cockpit/CockpitLeadMetrics';
 import LeadsTableView from './components/views/LeadsTableView';
+import SavedRunsPanel from './components/SavedRunsPanel';
+import CockpitTacticalRail from './hud/CockpitTacticalRail';
 import CockpitDossierDrawer from './components/dossier/CockpitDossierDrawer';
 import MissionCompleteDrawer from './components/popups/MissionCompleteDrawer';
 import { exportLeadsToVcf } from '../utils/whatsappCatalog';
@@ -424,34 +425,23 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
                 </div>
               </div>
             ) : (
-              <div className="lp-glass-subtle" style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                  <h2 style={{ margin: 0, fontSize: 14, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    <FolderArchive size={16} color="#d97706" /> Saved Runs ({sessions.length})
-                  </h2>
-                  <button type="button" onClick={refreshSessions} disabled={loadingSessions} style={{ padding: 6, borderRadius: 8, border: 'none', background: '#f8fafc', cursor: 'pointer' }}>
-                    <RefreshCw size={14} />
-                  </button>
-                </div>
-                {sessions.length === 0 ? (
-                  <div style={{ padding: 32, textAlign: 'center', fontSize: 12.5, color: 'var(--lp-ink-4)' }}>No saved runs yet.</div>
-                ) : (
-                  sessions.map((s) => (
-                    <div key={s.id || s.sessionId} style={{ padding: '10px 0', borderBottom: '1px solid rgba(15,23,42,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <div>
-                        <div style={{ fontSize: 13, fontWeight: 700 }}>{s.name || s.query || 'Saved Run'}</div>
-                        <div style={{ fontSize: 11.5, color: 'var(--lp-ink-4)' }}>{s.location || s.city || country} · {s.leadsHarvested || 0} leads</div>
-                      </div>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <button type="button" onClick={() => { vault.loadSessionLeads(s.id || s.sessionId); setActiveTab('leads'); }} style={{ padding: '4px 10px', borderRadius: 8, border: '1px solid rgba(217,119,6,0.34)', background: '#fffbeb', color: '#92400e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Load</button>
-                        <button type="button" onClick={async () => { await deleteSession(s.id || s.sessionId); refreshSessions(); }} style={{ padding: '4px 10px', borderRadius: 8, border: '1px solid rgba(225,29,72,0.24)', background: '#fff1f2', color: '#be123c', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Delete</button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
+              <SavedRunsPanel
+                sessions={sessions} loadingSessions={loadingSessions} country={country}
+                onRefresh={refreshSessions}
+                onLoad={(s) => { vault.loadSessionLeads(s.id || s.sessionId); setActiveTab('leads'); }}
+                onDelete={async (s) => { await deleteSession(s.id || s.sessionId); refreshSessions(); }}
+              />
             )}
         </div>
+        <aside className="lp-cockpit-right">
+          <CockpitTacticalRail
+            sweepProgress={stream.sweepProgress}
+            activePoint={stream.activePoint}
+            sseStatus={stream.sseStatus}
+            scanning={stream.scanning}
+            metrics={vault.metrics}
+          />
+        </aside>
         </div>
       </main>
 

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Compass, Globe2, Laptop, Layers, LogIn, MapPin, Share2, Webhook, Code2, FolderOpen, CreditCard, Sparkles, Keyboard,
-  RefreshCw, Rocket, Search, Server, X
+  RefreshCw, Rocket, Search, Server, X, Gamepad2
 } from 'lucide-react';
 import {
   isMasterRuntime, openClientWorkspace, openMasterWorkspace, openPortalLogin
@@ -70,6 +70,14 @@ export default function CommandPalette({ workspaceActions = null }) {
         hint: '/command',
         icon: Rocket,
         run: () => navigate('/command')
+      },
+      {
+        id: 'nav-hud',
+        group: 'Single-Screen Workspace',
+        label: 'Tactical HUD — Game-Style Command Deck & Loot Feed',
+        hint: '/hud',
+        icon: Gamepad2,
+        run: () => navigate('/hud')
       },
       {
         id: 'nav-folders',

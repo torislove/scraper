@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, FolderArchive, Wifi, WifiOff, Menu, X, Share2, Webhook, Code2 } from 'lucide-react';
+import { Search, FolderArchive, Wifi, WifiOff, Menu, X, Share2, Webhook, Code2, Gamepad2 } from 'lucide-react';
 import { StatusPill } from '../ui';
 import HeroBrandLockup from '@shared/ui/HeroBrandLockup';
 import { formatNumber } from '../uiFormatters';
@@ -121,6 +121,7 @@ export default function CommandCenterHeader({
             <button type="button" data-guide-target="share" onClick={() => navigate?.('/share')} style={{ minHeight: 36, flexShrink: 0, border: 'none', borderRadius: 9, background: 'transparent', padding: '0 10px', color: '#0f172a', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Share</button>
             <button type="button" data-guide-target="crm" onClick={() => navigate?.('/crm')} style={{ minHeight: 36, flexShrink: 0, border: 'none', borderRadius: 9, background: 'transparent', padding: '0 10px', color: '#0f172a', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>CRM</button>
             <button type="button" data-guide-target="api" onClick={() => navigate?.('/api-docs')} style={{ minHeight: 36, flexShrink: 0, border: 'none', borderRadius: 9, background: 'transparent', padding: '0 10px', color: '#0f172a', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>API</button>
+            <button type="button" data-guide-target="hud" onClick={() => navigate?.('/hud')} style={{ minHeight: 36, flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid #0891b2', borderRadius: 9, background: '#ecfeff', padding: '0 10px', color: '#0e7490', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}><Gamepad2 size={12} /> HUD</button>
           </div>
 
           {mobileMenuOpen && (
@@ -236,6 +237,17 @@ export default function CommandCenterHeader({
               style={{ height: 36, padding: '0 11px', fontSize: 12, borderRadius: 9, flexShrink: 0 }}
             >
               API
+            </LiquidButton>
+            <LiquidButton
+              size="sm"
+              variant="ghost"
+              icon={Gamepad2}
+              onClick={() => navigate?.('/hud')}
+              guideTarget="hud"
+              className="is-nav-link"
+              style={{ height: 36, padding: '0 11px', fontSize: 12, borderRadius: 9, flexShrink: 0, color: '#0e7490', fontWeight: 700 }}
+            >
+              HUD
             </LiquidButton>
           </nav>
 
