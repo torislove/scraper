@@ -59,7 +59,7 @@ function postSidecarJson(pathName, payload, timeoutMs = 12000, signal = null) {
   });
 }
 
-function classifyAndBuildGmapLead(raw, zone, baseCity, countryCode, matchedCategory) {
+function classifyAndBuildGmapLead(raw, zone, baseCity, countryCode, matchedCategory, source = 'gmap_direct_rpc') {
   if (!raw || !raw.name || String(raw.businessStatus || '').toUpperCase() === 'CLOSED_PERMANENTLY') return null;
   const cc = String(countryCode || 'IN').toUpperCase();
   const candidates = Array.from(new Set([raw.phone, ...(Array.isArray(raw.phones) ? raw.phones : [])].filter(Boolean)));
@@ -115,9 +115,9 @@ function classifyAndBuildGmapLead(raw, zone, baseCity, countryCode, matchedCateg
     photo: raw.photo || '',
     logo: raw.logo || '',
     photos: Array.isArray(raw.photos) ? raw.photos : (raw.photo ? [raw.photo] : []),
-    source: 'gmap_direct_rpc',
+    source,
     verified: Boolean(mobile || primary)
-  }, 'gmap_direct_rpc');
+  }, source);
 }
 
 async function scrapeDirectGoogleMapsBatch({
@@ -222,5 +222,6 @@ async function lookupPlaceInGoogleMaps({ name, locality = '', city = '', lat = n
 
 module.exports = {
   scrapeDirectGoogleMapsBatch,
-  lookupPlaceInGoogleMaps
+  lookupPlaceInGoogleMaps,
+  classifyAndBuildGmapLead
 };

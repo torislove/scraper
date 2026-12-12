@@ -42,6 +42,7 @@ except ImportError:
 
 from gmap_rpc import (
     scrape_gmap_paginated,
+    scrape_gmap_zone_batch,
     lookup_gmap_place,
     scrape_justdial_web_tls,
     scrape_yellowpages_paginated,
@@ -750,6 +751,67 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
                                 seen.add(k)
                                 all_leads.append(item)
                 self._send_json(200, {"success": True, "count": len(all_leads), "leads": all_leads})
+            except Exception as e:
+                self._send_json(500, {"success": False, "error": str(e), "leads": []})
+
+        # 3d. Proprietary Bulk Zone Engine (staged sweep + spatial dedup, high yield)
+        elif endpoint == '/scrape/gmap-zone-batch':
+            raw_zones = payload.get('zones')
+            if not isinstance(raw_zones, list) or not raw_zones:
+                single = payload.get('zone')
+                raw_zones = [single] if isinstance(single, dict) else []
+            if not raw_zones:
+                self._send_json(400, {"error": "zones array (or single zone object) is required", "leads": []})
+                return
+            country = payload.get('country', 'IN')
+            max_pages = int(payload.get('maxPages', 5) or 5)
+            radius_m = int(payload.get('radius', 12000) or 12000)
+            dedup_radius_m = int(payload.get('dedupRadiusM', 400) or 400)
+            zone_workers = max(2, min(10, int(payload.get('workers', 6) or 6)))
+
+            def _run_zone(idx_zone):
+                idx, z = idx_zone
+                z = z if isinstance(z, dict) else {}
+                q = str(z.get('q') or z.get('query') or '').strip()
+                if not q:
+                    return []
+                variants = z.get('variants') if isinstance(z.get('variants'), list) else None
+                items = scrape_gmap_zone_batch(
+                    q,
+                    lat=z.get('lat'),
+                    lng=z.get('lng'),
+                    country=country,
+                    max_pages=max_pages,
+                    radius_m=radius_m,
+                    workers=zone_workers,
+                    variants=variants,
+                    dedup_radius_m=dedup_radius_m,
+                )
+                for it in items:
+                    it["_queryIndex"] = idx
+                return items
+
+            try:
+                started = __import__('time').perf_counter()
+                all_leads = []
+                seen = set()
+                # 2 concurrent zones keep sidecar RAM low; each zone fans out internally
+                max_bw = max(1, min(2, len(raw_zones)))
+                with ThreadPoolExecutor(max_workers=max_bw) as pool:
+                    for batch in pool.map(_run_zone, list(enumerate(raw_zones))):
+                        for item in batch or []:
+                            k = item.get("placeId") or f"{item.get('name', '').lower()}::{(item.get('phone') or '')}"
+                            if k not in seen:
+                                seen.add(k)
+                                all_leads.append(item)
+                elapsed_ms = int((__import__('time').perf_counter() - started) * 1000)
+                self._send_json(200, {
+                    "success": True,
+                    "count": len(all_leads),
+                    "zones": len(raw_zones),
+                    "ms": elapsed_ms,
+                    "leads": all_leads
+                })
             except Exception as e:
                 self._send_json(500, {"success": False, "error": str(e), "leads": []})
 

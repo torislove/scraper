@@ -6,6 +6,7 @@ Uses curl_cffi Chrome impersonation + ThreadPoolExecutor with zero Chromium brow
 
 import base64
 import json
+import math
 import os
 import re
 import threading
@@ -699,3 +700,156 @@ def scrape_yellowpages_paginated(category, city, state="", country="US", max_pag
                     seen.add(k)
                     leads.append(item)
     return leads
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Proprietary Bulk Zone Engine — high-yield Google Maps zone sweep.
+# scrape_gmap_zone_batch: staged sweep (tight probe → parallel full-radius
+# offset scan → hex-ring subdivision → optional query variants) with
+# placeId / name+phone / ~400m spatial-grid dedup. Zero browsers, zero API
+# keys, thread-local curl_cffi sessions → minimal RAM per worker.
+# ─────────────────────────────────────────────────────────────────────────────
+
+_GMAP_DEDUP_GRID_MIN_DEG = 1e-4
+
+
+def _gmap_haversine_m(lat1, lng1, lat2, lng2):
+    r = 6371000.0
+    p1 = math.radians(float(lat1))
+    p2 = math.radians(float(lat2))
+    dp = p2 - p1
+    dl = math.radians(float(lng2) - float(lng1))
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(min(1.0, math.sqrt(a)))
+
+
+def _gmap_norm_name(name):
+    return re.sub(r'[^a-z0-9]+', '', str(name or '').lower())
+
+
+def _gmap_identity_key(p):
+    pid = str((p or {}).get('placeId') or '').strip()
+    if pid:
+        return ('pid', pid)
+    digits = re.sub(r'\D', '', str((p or {}).get('phone') or ''))
+    return ('np', _gmap_norm_name((p or {}).get('name')), digits[-10:] if digits else '')
+
+
+def _gmap_dedup_places(places, dedup_radius_m=400):
+    """Identity dedup (placeId / name+phone) + spatial grid dedup within radius."""
+    radius_m = float(dedup_radius_m or 0)
+    cell_deg = max(radius_m / 111320.0, _GMAP_DEDUP_GRID_MIN_DEG) if radius_m > 0 else 0.0
+    seen_ids = set()
+    buckets = {}
+    out = []
+    for p in places or []:
+        ikey = _gmap_identity_key(p)
+        if ikey in seen_ids:
+            continue
+        seen_ids.add(ikey)
+        lat = p.get('lat')
+        lng = p.get('lng')
+        if cell_deg > 0 and lat is not None and lng is not None:
+            try:
+                lat_f = float(lat)
+                lng_f = float(lng)
+            except (TypeError, ValueError):
+                lat_f = lng_f = None
+            if lat_f is not None:
+                nkey = _gmap_norm_name(p.get('name'))
+                bx = int(math.floor(lat_f / cell_deg))
+                by = int(math.floor(lng_f / cell_deg))
+                dup = False
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        for o_lat, o_lng, o_name in buckets.get((bx + dx, by + dy), ()):
+                            if o_name == nkey and _gmap_haversine_m(lat_f, lng_f, o_lat, o_lng) <= radius_m:
+                                dup = True
+                                break
+                        if dup:
+                            break
+                    if dup:
+                        break
+                if dup:
+                    continue
+                buckets.setdefault((bx, by), []).append((lat_f, lng_f, nkey))
+        out.append(p)
+    return out
+
+
+def scrape_gmap_zone_batch(zone_query, lat=None, lng=None, country="IN",
+                           max_pages=5, radius_m=12000, workers=6,
+                           variants=None, dedup_radius_m=400):
+    """High-yield bulk sweep for a single zone query.
+
+    Stages:
+      A. Tight-radius probe (cheap; empty zones exit immediately)
+      B. Full-radius parallel offset sweep (offsets 20..(pages-1)*20)
+      C. Hex-ring subdivision when the zone saturates (>=80 leads)
+      D. Optional query-variant expansion (synonyms / alternate spellings)
+    All stages merge into one placeId/name+phone + ~400m spatial-deduped list.
+    """
+    if not zone_query or curl_requests is None:
+        return []
+    cc = str(country or "IN").upper()
+    pages = max(1, min(7, int(max_pages)))
+    radius = max(1000, min(25000, int(radius_m)))
+    thr = max(2, min(10, int(workers)))
+    if lat is None or lng is None:
+        lat, lng = COUNTRY_DEFAULT_COORDS.get(cc, (19.0760, 72.8777))
+
+    collected = []
+    seen = set()
+
+    def absorb(batch):
+        added = 0
+        for item in batch or []:
+            k = _gmap_identity_key(item)
+            if k in seen:
+                continue
+            seen.add(k)
+            collected.append(item)
+            added += 1
+        return added
+
+    # Stage A: tight-radius probe — empty zones exit after one cheap call
+    probe = _fetch_gmap_offset(zone_query, lat, lng, cc, 0, min(radius, 4500))
+    count_a = absorb(probe)
+    if count_a == 0 and not (variants or []):
+        return []
+
+    # Stage B: full-radius parallel offset sweep for zone density
+    deeper = [i * 20 for i in range(1, pages)]
+    if deeper:
+        with ThreadPoolExecutor(max_workers=min(thr, len(deeper))) as pool:
+            for batch in pool.map(lambda off: _fetch_gmap_offset(zone_query, lat, lng, cc, off, radius), deeper):
+                absorb(batch)
+
+    # Stage C: hex ring subdivision when dense metros saturate near ~95+ results
+    if h3 is not None and len(collected) >= 80 and pages >= 3:
+        try:
+            center_cell = h3.latlng_to_cell(float(lat), float(lng), 7)
+            ring = [c for c in h3.grid_ring(center_cell, 1) if c != center_cell][:6]
+            sub_centers = [h3.cell_to_latlng(c) for c in ring]
+            if sub_centers:
+                with ThreadPoolExecutor(max_workers=min(3, len(sub_centers))) as pool:
+                    for batch in pool.map(
+                        lambda pt: _fetch_gmap_offset(zone_query, pt[0], pt[1], cc, 0, max(2500, radius // 2)),
+                        sub_centers
+                    ):
+                        absorb(batch)
+        except Exception:
+            pass
+
+    # Stage D: optional query-variant expansion (synonyms / alternate spellings)
+    seen_variants = {str(zone_query).lower()}
+    for variant in [str(v).strip() for v in (variants or []) if str(v).strip()][:3]:
+        if variant.lower() in seen_variants:
+            continue
+        seen_variants.add(variant.lower())
+        offs = [0, 20, 40]
+        with ThreadPoolExecutor(max_workers=min(thr, len(offs))) as pool:
+            for batch in pool.map(lambda off: _fetch_gmap_offset(variant, lat, lng, cc, off, radius), offs):
+                absorb(batch)
+
+    return _gmap_dedup_places(collected, dedup_radius_m)

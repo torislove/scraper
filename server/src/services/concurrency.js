@@ -50,6 +50,7 @@ function createSemaphore(maxConcurrent = 4) {
 
 const gosomSemaphore = createSemaphore(1);
 const gmapRpcSemaphore = createSemaphore(3);
+const gmapBulkSemaphore = createSemaphore(2);
 const rescueRpcSemaphore = createSemaphore(2);
 const justdialSemaphore = createSemaphore(6);
 const serpSemaphore = createSemaphore(6);
@@ -67,6 +68,8 @@ function applyResourceProfile(profile = {}) {
     ? 1
     : (isCompact ? Math.min(2, Math.max(1, Number(profile.gosomConcurrency) || 1)) : Math.max(2, Number(profile.gosomConcurrency) || 2)));
   gmapRpcSemaphore.setLimit(gmapCap);
+  // Bulk zone engine: sidecar fans out internally; cap concurrent sidecar bulk calls to protect RAM.
+  gmapBulkSemaphore.setLimit(isCompact512 || profile.isThrottled ? 1 : 2);
   rescueRpcSemaphore.setLimit(isCompact512 || profile.isThrottled ? 1 : Math.max(1, Number(profile.huntWorkers) || 2));
   const isLocal10Gb = profile.tier === 'local_10gb_ultraturbo';
   const isLocalTurbo = isLocal10Gb || profile.tier === 'local_6gb_ultraturbo';
@@ -191,6 +194,7 @@ module.exports = {
   applyResourceProfile,
   gosomSemaphore,
   gmapRpcSemaphore,
+  gmapBulkSemaphore,
   rescueRpcSemaphore,
   justdialSemaphore,
   serpSemaphore,

@@ -205,6 +205,7 @@ jobs:
           node tests/prod_cors_sse_extension.test.js
           node tests/site_config_popups_api.test.js
           node tests/computer_store_purity.test.js
+          node tests/proprietary_gmap_bulk_engine.test.js
           node tests/taxonomy_invariants.test.js
           node tests/cache_replay.test.js
           node tests/taxonomy_11_countries_purity.test.js
