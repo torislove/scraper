@@ -20,7 +20,6 @@ import CockpitLeadMetrics from '@shared/cockpit/CockpitLeadMetrics';
 import { safeLeadId } from './utils/safeTypes';
 import CommandCenterHeader from './components/CommandCenterHeader';
 import CockpitMissionBar from '@shared/cockpit/CockpitMissionBar';
-import ZoneActivityHud from '@shared/cockpit/ZoneActivityHud';
 import AdminSitePopupHost from '@shared/popups/AdminSitePopupHost';
 import LeadsTableView from './components/views/LeadsTableView';
 import CockpitDossierDrawer from './components/dossier/CockpitDossierDrawer';
@@ -316,18 +315,6 @@ export default function CommandCenter() {
               onNewSearch={handleNewSearch} onStopSweep={handleStopSweep}
               onExportCsv={() => vault.exportCsv(`${query}_${city}_leads.csv`)} isMaster
               onPublishPage={() => openPublishContactsModal({ query, city, country, sessionId: activeSessionIdRef.current, leads: vault.filteredVendors })}
-            />
-
-            <ZoneActivityHud
-              activePoint={stream.activePoint}
-              sweepProgress={stream.sweepProgress}
-              scanning={stream.scanning}
-              totalLeads={vault.metrics.total}
-              totalPhones={vault.metrics.withPhone}
-              telemetry={stream.telemetry}
-              onResumeSweep={handleResumeSweep}
-              zonesCount={Number(stream.sweepProgress?.totalMandalsAcrossAll || stream.currentRun?.totalZones || 0)}
-              isMaster
             />
 
             <CockpitLeadMetrics metrics={vault.metrics} scanning={stream.scanning} progress={stream.sweepProgress} expanded={showLeadMetrics} onToggle={() => setShowLeadMetrics((value) => !value)} />
