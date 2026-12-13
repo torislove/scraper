@@ -14,7 +14,7 @@ const { startMasterSweep } = require('../master/masterOrchestrator');
 const { pushBatchesDirect } = require('../services/adminVaultSync');
 const { safeContentDispositionFilename } = require('../middleware/security');
 const { signJobToken } = require('../services/jobToken');
-const { sanitizePublicZones } = require('../services/leadSanitizer');
+const { sanitizePublicZones, sanitizePublicLeads } = require('../services/leadSanitizer');
 
 function viewerId(req) {
   return req.user?.id || req.user?.uid || null;
@@ -47,7 +47,7 @@ function registerFolderRoutes(app, orchestrator) {
     });
     if (!detail) return res.status(404).json({ ok: false, error: 'Folder not found' });
     if (!canAccess(req, detail.folder)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
-    res.json({ ok: true, ...detail });
+    res.json({ ok: true, ...detail, leads: sanitizePublicLeads(detail.leads || []) });
   });
 
   // Scoped CSV export (whole folder OR specific sub-category / ward / segment / run)
@@ -209,7 +209,8 @@ function registerFolderRoutes(app, orchestrator) {
         if (lastRunSid) searchUsage.linkSession(uid, resumeKey, lastRunSid);
         if (accepted?.sessionId) searchUsage.linkSession(uid, resumeKey, accepted.sessionId);
       }
-      res.json({ ...result, existingLeads: detail.leads || [], existingLeadsCount: (detail.leads || []).length });
+      const safeExisting = sanitizePublicLeads(detail.leads || []);
+      res.json({ ...result, existingLeads: safeExisting, existingLeadsCount: safeExisting.length });
     } catch (err) {
       if (reservation && !reservation.duplicate) searchUsage.release(uid, resumeKey);
       res.status(err.statusCode || 500).json({ ok: false, error: err.message });
@@ -278,12 +279,29 @@ function registerFolderRoutes(app, orchestrator) {
     res.json({ ok: true, session: { id: sid, vendors } });
   });
 
+  const isAdminReq = (req) => {
+    const actor = req.adminUser || req.user;
+    if (actor?.role === 'admin' || actor?.role === 'superadmin') return true;
+    try {
+      const hdr = String(req.headers?.authorization || '');
+      const token = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
+      if (token) {
+        const auth = require('../auth');
+        const verified = auth.verifyToken(token);
+        if (verified?.role === 'admin' || verified?.role === 'superadmin') {
+          req.adminUser = verified;
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  };
+
   // Admin: Organized All-Leads Vault Tree across EVERY Client, Master & Developer API scrape
   // Grouped cleanly: Country -> State -> District / County / City -> Category -> Folders
   app.get('/api/admin/vault/tree', (req, res) => {
-    const isAdmin = req.user?.role === 'admin' || req.user?.role === 'superadmin';
-    if (!isAdmin) return res.status(403).json({ ok: false, error: 'Admin access required.' });
-    const allFolders = folderStore.listFolders('admin', true);
+    if (!isAdminReq(req)) return res.status(403).json({ ok: false, error: 'Admin access required.' });
+    const allFolders = folderStore.listAllFoldersForAdmin ? folderStore.listAllFoldersForAdmin() : folderStore.listFolders('admin', true);
     const tree = {};
     let totalLeads = 0;
     for (const f of allFolders) {
@@ -314,6 +332,8 @@ function registerFolderRoutes(app, orchestrator) {
         id: f.id,
         ownerUserId: f.ownerUserId || 'default',
         edition: f.isMaster ? 'master' : 'client',
+        isMaster: Boolean(f.isMaster),
+        userArchived: Boolean(f.userArchived),
         scope: f.scope || 'city',
         totalLeads: leadCount,
         completedZones: Number(f.completedZones || 0),
@@ -327,9 +347,8 @@ function registerFolderRoutes(app, orchestrator) {
 
   // Admin: Sync all existing server folders & leads into the permanent Admin Vault
   app.post('/api/admin/vault/sync-all', (req, res) => {
-    const isAdmin = req.user?.role === 'admin' || req.user?.role === 'superadmin';
-    if (!isAdmin) return res.status(403).json({ ok: false, error: 'Admin access required.' });
-    const folders = folderStore.listFolders('admin', true);
+    if (!isAdminReq(req)) return res.status(403).json({ ok: false, error: 'Admin access required.' });
+    const folders = folderStore.listAllFoldersForAdmin ? folderStore.listAllFoldersForAdmin() : folderStore.listFolders('admin', true);
     let totalLeadsSynced = 0;
     for (const f of folders) {
       const detail = folderStore.getFolderDetail(f.id);
@@ -350,8 +369,7 @@ function registerFolderRoutes(app, orchestrator) {
 
   // Admin: On-demand cache-free streaming push directly from local store/SQLite to remote server & Admin Vault
   app.post('/api/admin/vault/push-remote', async (req, res) => {
-    const isAdmin = req.user?.role === 'admin' || req.user?.role === 'superadmin';
-    if (!isAdmin) return res.status(403).json({ ok: false, error: 'Admin access required.' });
+    if (!isAdminReq(req)) return res.status(403).json({ ok: false, error: 'Admin access required.' });
     const targetUrl = String(req.body?.targetUrl || process.env.ADMIN_VAULT_SYNC_URL || '').trim();
     const masterKey = String(req.body?.masterKey || process.env.MASTER_KEY || '').trim();
     const bearerToken = String(req.body?.token || '').trim();
@@ -376,8 +394,7 @@ function registerFolderRoutes(app, orchestrator) {
   // Admin: Push leads from any Vault folder organically into an active session, saved CRM, or custom webhook
   app.post('/api/admin/folders/:id/push', async (req, res) => {
     try {
-      const isAdmin = req.user?.role === 'admin' || req.user?.role === 'superadmin';
-      if (!isAdmin) return res.status(403).json({ ok: false, error: 'Admin access required.' });
+      if (!isAdminReq(req)) return res.status(403).json({ ok: false, error: 'Admin access required.' });
       const detail = folderStore.getFolderDetail(req.params.id);
       if (!detail) return res.status(404).json({ ok: false, error: 'Folder not found.' });
       const leads = Array.isArray(detail.leads) ? detail.leads : [];
