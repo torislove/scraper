@@ -161,9 +161,41 @@ async function reqJson(baseUrl, method, urlPath, body, headers = {}) {
       await resumedFetch.body?.cancel().catch(() => {});
     }
 
-    const { folderToSweepProgress } = await import('../shared/folders/resumeHelper.js');
+    const { folderToSweepProgress, canResumeFolderState } = await import('../shared/folders/resumeHelper.js');
     const prog = folderToSweepProgress({ id: 'f1', totalZones: 10, completedZones: 2, completedZoneIndices: [0, 3], status: 'stopped', sessionIds: ['s1'] }, 42);
     assert.deepStrictEqual(prog.completedZoneIndices, [0, 3]);
+    const staleProg = folderToSweepProgress({ id: 'f2', totalZones: 12, completedZones: 3, status: 'running', sessionIds: ['uram_old1'] }, 18);
+    assert.strictEqual(staleProg.status, 'stopped', 'Non-live stale running folder must normalize to stopped');
+    assert.deepStrictEqual(staleProg.completedZoneIndices, [0, 1, 2], 'Missing completedZoneIndices must seed from completedZones');
+    assert.strictEqual(canResumeFolderState(staleProg, 'f2', false), true, 'Stale incomplete folder must be resumable');
+
+    // Empty zonesSnapshot + completedZones>0 recovery via resume-plan + folderId stop-all
+    const folderStore = require('../server/src/folderStore');
+    const legacyFolder = folderStore.startFolder({
+      sessionId: 'uram_empty_snap',
+      query: 'Hospitals',
+      city: 'Agra',
+      country: 'IN',
+      totalZones: 5,
+      completedZones: 2,
+      zonesSnapshot: [],
+      ownerUserId: 'default'
+    });
+    const legacyResume = await reqJson(srvUrl, 'GET', `/api/folders/${encodeURIComponent(legacyFolder.id)}/resume-plan`);
+    assert.strictEqual(legacyResume.status, 200);
+    assert(Array.isArray(legacyResume.data.zonesSnapshot) && legacyResume.data.zonesSnapshot.length >= 5, 'resume-plan must auto-recover empty zonesSnapshot');
+    assert.deepStrictEqual(legacyResume.data.completedZoneIndices, [0, 1], 'resume-plan must seed completedZoneIndices from completedZones');
+
+    const fidStopRes = await reqJson(srvUrl, 'POST', '/api/scrape/jobs/stop-all', { folderId: legacyFolder.id });
+    assert.strictEqual(fidStopRes.status, 200);
+    assert.strictEqual(fidStopRes.data.status, 'stopped');
+
+    const { normalizeLead } = require('../server/src/engines/contract');
+    const normEntity = normalizeLead({ name: 'People&#39;s Heritage Hospital', city: 'Agra', country: 'IN', phone: '+919876543210' }, 'gmap_direct_rpc');
+    assert.strictEqual(normEntity.name, "People's Heritage Hospital", 'Numeric HTML entities must decode cleanly');
+
+    const { gmapBulkSemaphore } = require('../server/src/services/concurrency');
+    assert(gmapBulkSemaphore.stats().limit >= 6, `Local engine semaphore should scale cleanly, got ${gmapBulkSemaphore.stats().limit}`);
 
     const leResumeClear = await fetch(`${leUrl}/api/local-engine/resume-clear`, {
       method: 'POST',

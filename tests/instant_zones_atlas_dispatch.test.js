@@ -168,3 +168,41 @@ test('Localhost 6GB Ultra-Turbo RAM tier activates cleanly when LOCAL_TURBO_RAM=
   }
 });
 
+test('State & Client zone coverage: Sikkim, Goa, UP full districts, aliased Mysore, and sparse UAE emirates resolve complete zones', async () => {
+  const { prepareCategoryZoneDispatch } = require('../server/src/services/dispatchPlanner');
+
+  const sikkim = await prepareCategoryZoneDispatch({
+    query: 'Hospitals', location: 'Sikkim', country: 'IN', scope: 'state', isMaster: true
+  });
+  assert.equal(sikkim.ok, true);
+  assert.ok(sikkim.zones.length >= 150, `Expected Sikkim >=150 zones, got ${sikkim.zones.length}`);
+  assert.ok(sikkim.zones.some((z) => z.stage === 'mandals'), 'Sikkim must include Stage 3 mandals');
+  assert.ok(sikkim.zones.some((z) => z.stage === 'villages'), 'Sikkim must include Stage 4 villages/PINs');
+  assert.ok(sikkim.zones.slice(0, 15).some((z) => /gangtok/i.test(z.name)), 'Sikkim should prioritize capital Gangtok first');
+
+  const goa = await prepareCategoryZoneDispatch({
+    query: 'Hospitals', location: 'Goa', country: 'IN', scope: 'state', isMaster: true
+  });
+  assert.equal(goa.ok, true);
+  assert.ok(goa.zones.length >= 150, `Expected Goa >=150 zones, got ${goa.zones.length}`);
+  assert.ok(goa.zones.some((z) => z.stage === 'villages'), 'Goa must include Stage 4 villages/PINs');
+
+  const up = await prepareCategoryZoneDispatch({
+    query: 'Hospitals', location: 'Uttar Pradesh', country: 'IN', scope: 'state', isMaster: true
+  });
+  assert.equal(up.ok, true);
+  assert.ok(up.zones.length >= 3000, `Expected UP >=3000 zones across 75 districts, got ${up.zones.length}`);
+
+  const mysore = await prepareCategoryZoneDispatch({
+    query: 'Hospitals', location: 'Mysore', country: 'IN', scope: 'city', zoneMode: 'all'
+  });
+  assert.equal(mysore.ok, true);
+  assert.ok(mysore.zones.length >= 100, `Expected Mysore >=100 zones in all mode, got ${mysore.zones.length}`);
+
+  const auh = await prepareCategoryZoneDispatch({
+    query: 'Hospitals', location: 'Abu Dhabi', country: 'AE', scope: 'state', isMaster: true
+  });
+  assert.equal(auh.ok, true);
+  assert.ok(auh.zones.length >= 80, `Expected Abu Dhabi >=80 zones, got ${auh.zones.length}`);
+});
+

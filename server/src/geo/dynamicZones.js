@@ -25,7 +25,7 @@ const DB_DIR = process.env.STORAGE_ROOT
 const CACHE_FILE = process.env.STORAGE_ROOT
   ? path.resolve(process.env.STORAGE_ROOT, 'cache/geo_zones.json')
   : path.resolve(__dirname, '../../../cache/geo_zones.json');
-const GEO_CACHE_VERSION = 10;
+const GEO_CACHE_VERSION = 11;
 const MAX_CACHE_ENTRIES = 32;
 
 const memoryCache = new Map();
@@ -197,13 +197,15 @@ async function resolveDynamicCity(
   if (storedEntry && Array.isArray(storedEntry.allZones) && storedEntry.allZones.length > 0) {
     const storedCount = storedEntry.allZones.length;
     const p5Stored = storedCount < 55 ? (findPlaceCoords5(cleanCity, cc) || (baseCityName !== cleanCity ? findPlaceCoords5(baseCityName, cc) : null)) : null;
-    const isSparseStored = storedCount < 55 && (
+    const storedBoundsHeightKm = storedEntry.bounds ? Math.abs(storedEntry.bounds.maxLat - storedEntry.bounds.minLat) * 111 : 0;
+    const isTinyBounds = Boolean(storedBoundsHeightKm > 0 && storedBoundsHeightKm < 12 && storedCount <= 25);
+    const isSparseStored = isTinyBounds || (storedCount < 55 && (
       (p5Stored && Number(p5Stored.pop || 0) >= 100000) ||
       ((storedEntry.source === 'places5_atlas' || storedEntry.source === 'atlas') && storedCount <= 48) ||
       // Yield floor: any stored territory below the 20-zone coverage minimum is
       // stale (built before the sector-fill floor) and must rebuild fresh.
       storedCount < 20
-    );
+    ));
     const storedDistKm = validPin && storedEntry?.center
       ? Math.hypot((storedEntry.center.lat - validPin.lat) * 111, (storedEntry.center.lng - validPin.lng) * 111 * Math.cos((validPin.lat * Math.PI) / 180))
       : 0;
@@ -262,7 +264,7 @@ async function resolveDynamicCity(
       curatedBounds && (!boundary?.bounds || boundary.bounds.areaKm2 < curatedBounds.areaKm2 * 0.45)
     );
     const fallbackPop = Number(p5Meta?.pop || offlineFallbackHit?.pop || 0);
-    const fallbackDeg = fallbackPop >= 1000000 ? 0.22 : (fallbackPop >= 250000 ? 0.14 : 0.08);
+    const fallbackDeg = fallbackPop >= 1000000 ? 0.22 : (fallbackPop >= 500000 ? 0.18 : (fallbackPop >= 250000 ? 0.14 : 0.09));
     const fallbackKm = Math.round(fallbackDeg * 222);
     let bounds = useCuratedMetroBounds
       ? curatedBounds
@@ -275,8 +277,9 @@ async function resolveDynamicCity(
         widthKm: fallbackKm,
         areaKm2: fallbackKm * fallbackKm
       };
-    if (!useCuratedMetroBounds && fallbackPop >= 250000 && Number(bounds.areaKm2 || 0) < (fallbackPop >= 1000000 ? 450 : 180)) {
-      const minDeg = fallbackPop >= 1000000 ? 0.20 : 0.14;
+    const minAreaRequired = fallbackPop >= 1000000 ? 500 : (fallbackPop >= 500000 ? 450 : (fallbackPop >= 250000 ? 320 : 180));
+    if (!useCuratedMetroBounds && fallbackPop >= 100000 && Number(bounds.areaKm2 || 0) < minAreaRequired) {
+      const minDeg = fallbackPop >= 1000000 ? 0.20 : (fallbackPop >= 500000 ? 0.17 : (fallbackPop >= 250000 ? 0.14 : 0.09));
       bounds = {
         minLat: Math.min(bounds.minLat, center.lat - minDeg),
         maxLat: Math.max(bounds.maxLat, center.lat + minDeg),

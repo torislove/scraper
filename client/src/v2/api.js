@@ -233,8 +233,9 @@ export async function classifySearchLocation(q) {
   return data?.classification || null;
 }
 
-export async function stopAllScrapes(sessionId) {
-  const { data } = await client.post('/scrape/jobs/stop-all', sessionId ? { sessionId } : {});
+export async function stopAllScrapes(sessionId, folderId = '') {
+  const payload = { ...(sessionId ? { sessionId } : {}), ...(folderId ? { folderId } : {}) };
+  const { data } = await client.post('/scrape/jobs/stop-all', payload);
   return data;
 }
 

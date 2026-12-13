@@ -252,12 +252,12 @@ function registerUserRamRoutes(app) {
         }
       };
 
-      const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(24000)]);
+      const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(28000)]);
       const radiusM = Math.max(1200, Math.round((Number(zone.radiusKm) || 2.5) * 1000));
-      const bulkZoneQueries = rotateZoneQueries(queries, zoneIndex, 10);
-      const directZoneQueries = rotateZoneQueries(queries, zoneIndex, 8);
       const hardwareTier = String(b.hardwareTier || '');
       const isUltraHardware = hardwareTier === 'desktop_ultra';
+      const bulkZoneQueries = rotateZoneQueries(queries, zoneIndex, isUltraHardware ? 14 : 10);
+      const directZoneQueries = rotateZoneQueries(queries, zoneIndex, isUltraHardware ? 10 : 8);
       const tasks = [
         runGmapBulkZoneBatch({
           queries: bulkZoneQueries,
@@ -266,8 +266,8 @@ function registerUserRamRoutes(app) {
           countryCode: cc,
           radius: radiusM,
           depth: isUltraHardware ? 8 : 7,
-          concurrency: isUltraHardware ? 5 : 4,
-          timeoutMs: 19000,
+          concurrency: isUltraHardware ? 8 : 5,
+          timeoutMs: 24000,
           signal: zSignal,
           onLead: (r) => accept(r, 'gmapBulk')
         }).catch(() => []),
@@ -279,7 +279,7 @@ function registerUserRamRoutes(app) {
           radius: radiusM,
           maxPages: 4,
           secondaryMaxPages: 2,
-          concurrency: isUltraHardware ? 4 : 3,
+          concurrency: isUltraHardware ? 6 : 4,
           signal: zSignal,
           onLead: (r) => accept(r, 'gmapDirect')
         }).catch(() => []),

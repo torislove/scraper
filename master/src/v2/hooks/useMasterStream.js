@@ -89,9 +89,12 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
           } else if (activeSessionIdRef.current && mountedRef.current) {
             const selectedId = activeSessionIdRef.current;
             const saved = await getMasterJobStatus(selectedId);
-            if (saved?.ok && selectedId === activeSessionIdRef.current && selectedId !== terminalSessionIdRef.current && !startPendingRef.current && ['complete', 'completed', 'target_reached', 'stopped', 'error'].includes(String(saved.status || '').toLowerCase())) {
-              setSweepProgress((prev) => ({ ...prev, ...saved }));
-              finalizeIfTerminal(saved);
+            const savedStatus = String(saved?.status || '').toLowerCase();
+            const isOrphanedUram = selectedId.startsWith('uram_') && (savedStatus === 'running' || savedStatus === 'enriching');
+            if (saved?.ok && selectedId === activeSessionIdRef.current && selectedId !== terminalSessionIdRef.current && !startPendingRef.current && (isOrphanedUram || ['complete', 'completed', 'target_reached', 'stopped', 'error'].includes(savedStatus))) {
+              const normalized = isOrphanedUram ? { ...saved, status: 'stopped', interrupted: true } : saved;
+              setSweepProgress((prev) => ({ ...prev, ...normalized }));
+              finalizeIfTerminal(normalized);
             }
           }
         } catch (_) {}
@@ -367,16 +370,19 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
     }
   }, []);
 
-  const stopSweep = useCallback(async () => {
+  const stopSweep = useCallback(async (folderIdHint = '') => {
     if (stoppingRef.current) return;
     stoppingRef.current = true;
     setStopping(true);
     try {
       if (workerBridgeRef.current?.stopWorker?.()) {
+        startPendingRef.current = false;
         return { ok: true, status: 'stopped' };
       }
       const fallbackSid = activeSessionIdRef.current || currentRun?.sessionId || currentRun?.runId || currentRun?.id;
-      if (stopSessionWorkerDirect(fallbackSid, API_URL, getToken)) {
+      const fid = String(folderIdHint || sweepProgress?.folderId || currentRun?.folderId || '').trim();
+      if (stopSessionWorkerDirect(fallbackSid, API_URL, getToken, fid)) {
+        startPendingRef.current = false;
         return { ok: true, status: 'stopped' };
       }
       const pendingStart = startRequestRef.current;
@@ -393,16 +399,17 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
         activeSessionIdRef.current = String(sessionId);
         setActiveStreamSessionId(sessionId);
       }
-      if (!sessionId) throw new Error('This search has not registered yet. Try pausing again shortly.');
-      const result = await stopMasterSweepApi(sessionId);
+      if (!sessionId && !fid) throw new Error('This search has not registered yet. Try pausing again shortly.');
+      const result = await stopMasterSweepApi(sessionId, fid);
       if (result?.ok === false) throw new Error(result.error || 'The server could not stop this Master sweep.');
-      finalizeIfTerminal({ sessionId: sessionId || result?.sessionId, status: result?.status || 'stopped', serverConfirmed: true });
+      finalizeIfTerminal({ sessionId: sessionId || result?.sessionId, folderId: fid, status: result?.status || 'stopped', serverConfirmed: true });
       return result;
     } finally {
+      startPendingRef.current = false;
       stoppingRef.current = false;
       setStopping(false);
     }
-  }, [currentRun, finalizeIfTerminal]);
+  }, [currentRun, sweepProgress?.folderId, finalizeIfTerminal]);
 
   const syncFolderProgress = useCallback((patch = {}) => {
     selectedFolderRef.current = true;

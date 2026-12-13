@@ -91,9 +91,12 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
           } else if (activeSessionIdRef.current && mountedRef.current) {
             const selectedId = activeSessionIdRef.current;
             const saved = await getScrapeJobStatus(selectedId);
-            if (saved?.ok && selectedId === activeSessionIdRef.current && selectedId !== terminalSessionIdRef.current && !startPendingRef.current && ['complete', 'completed', 'target_reached', 'stopped', 'error'].includes(String(saved.status || '').toLowerCase())) {
-              setSweepProgress((prev) => ({ ...prev, ...saved }));
-              finalizeIfTerminal(saved);
+            const savedStatus = String(saved?.status || '').toLowerCase();
+            const isOrphanedUram = selectedId.startsWith('uram_') && (savedStatus === 'running' || savedStatus === 'enriching');
+            if (saved?.ok && selectedId === activeSessionIdRef.current && selectedId !== terminalSessionIdRef.current && !startPendingRef.current && (isOrphanedUram || ['complete', 'completed', 'target_reached', 'stopped', 'error'].includes(savedStatus))) {
+              const normalized = isOrphanedUram ? { ...saved, status: 'stopped', interrupted: true } : saved;
+              setSweepProgress((prev) => ({ ...prev, ...normalized }));
+              finalizeIfTerminal(normalized);
             }
           }
         } catch (_) {}
@@ -321,39 +324,22 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
         : `client:${generatedRequestId}`;
       if (isUserRamWorkerSupported()) {
         const bridge = ensureWorkerBridge();
-        const wRes = resumeFolderId
-          ? await bridge.resumeFolderWithWorker(resumeFolderId, { targetLeads })
-          : await bridge.startSweepWithWorker({
-              query, city, country, scope: isMaster ? 'district' : 'city', isMaster, zoneMode,
-              selectedZones, subcategories, targetLeads, idempotencyKey
-            });
-        return wRes;
+        const res = await bridge[resumeFolderId ? 'resumeFolderWithWorker' : 'startSweepWithWorker'](
+          resumeFolderId ? resumeFolderId : { query, city, country, scope: isMaster ? 'district' : 'city', isMaster, zoneMode, selectedZones, subcategories, targetLeads, idempotencyKey },
+          resumeFolderId ? { targetLeads } : undefined
+        );
+        return res;
       }
       const requestedSessionId = sessionId || resumeSessionId;
-      if (requestedSessionId) {
-        activeSessionIdRef.current = String(requestedSessionId);
-        setActiveStreamSessionId(requestedSessionId);
-      } else {
-        activeSessionIdRef.current = '';
-        setActiveStreamSessionId('');
-      }
+      activeSessionIdRef.current = requestedSessionId ? String(requestedSessionId) : '';
+      setActiveStreamSessionId(requestedSessionId || '');
       const startRequest = startAuto({
-        query,
-        city,
-        country,
-        strategy,
-        zoneMode,
+        query, city, country, strategy, zoneMode,
         selectedZones: Array.isArray(selectedZones) && selectedZones.length > 0 ? selectedZones : undefined,
         subcategories: Array.isArray(subcategories) && subcategories.length > 0 ? subcategories : undefined,
-        targetLeads: Number(targetLeads) > 0 ? Number(targetLeads) : 0,
-        fastSweep,
-        startZoneIndex: Number(startZoneIndex || 0),
-        name: sessionName || `${query} in ${city}`,
-        locationMeta,
-        sessionId,
-        resumeSessionId,
-        resumeFolderId,
-        idempotencyKey
+        targetLeads: Number(targetLeads) > 0 ? Number(targetLeads) : 0, fastSweep,
+        startZoneIndex: Number(startZoneIndex || 0), name: sessionName || `${query} in ${city}`,
+        locationMeta, sessionId, resumeSessionId, resumeFolderId, idempotencyKey
       });
       startRequestRef.current = startRequest;
       const res = await startRequest;
@@ -392,16 +378,19 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
   }, []);
 
   // Wait for startup to register the server-side session before requesting stop.
-  const stopSweep = useCallback(async () => {
+  const stopSweep = useCallback(async (folderIdHint = '') => {
     if (stoppingRef.current) return;
     stoppingRef.current = true;
     setStopping(true);
     try {
       if (workerBridgeRef.current?.stopWorker?.()) {
+        startPendingRef.current = false;
         return { ok: true, status: 'stopped' };
       }
       const fallbackSid = activeSessionIdRef.current || currentRun?.sessionId || currentRun?.runId || currentRun?.id;
-      if (stopSessionWorkerDirect(fallbackSid, API_URL, getToken)) {
+      const fid = String(folderIdHint || sweepProgress?.folderId || currentRun?.folderId || '').trim();
+      if (stopSessionWorkerDirect(fallbackSid, API_URL, getToken, fid)) {
+        startPendingRef.current = false;
         return { ok: true, status: 'stopped' };
       }
       const pendingStart = startRequestRef.current;
@@ -418,20 +407,21 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
         activeSessionIdRef.current = String(sessionId);
         setActiveStreamSessionId(sessionId);
       }
-      if (!sessionId) throw new Error('This search has not registered yet. Try pausing again shortly.');
-      const result = await stopAllScrapes(sessionId);
+      if (!sessionId && !fid) throw new Error('This search has not registered yet. Try pausing again shortly.');
+      const result = await stopAllScrapes(sessionId, fid);
       if (result?.ok === false) throw new Error(result.error || 'The server could not stop this sweep.');
-      if (String(sessionId) === activeSessionIdRef.current) {
+      if (!sessionId || String(sessionId) === activeSessionIdRef.current) {
         const resultStatus = result?.status || 'stopped';
         setSweepProgress((prev) => ({ ...prev, status: resultStatus }));
-        finalizeIfTerminal({ sessionId, status: resultStatus, serverConfirmed: true });
+        finalizeIfTerminal({ sessionId, folderId: fid, status: resultStatus, serverConfirmed: true });
       }
       return result;
     } finally {
+      startPendingRef.current = false;
       stoppingRef.current = false;
       setStopping(false);
     }
-  }, [currentRun, finalizeIfTerminal]);
+  }, [currentRun, sweepProgress?.folderId, finalizeIfTerminal]);
 
   const syncFolderProgress = useCallback((patch = {}) => {
     selectedFolderRef.current = true;

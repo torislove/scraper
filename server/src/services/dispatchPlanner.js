@@ -63,26 +63,31 @@ function padBounds(bounds, center, radiusKm = 14) {
 // country (e.g. Hocking County OH HQ -> Perth AU, Muskingum OH HQ -> a fixed
 // Oklahoma fallback point); those outliers must not drive sector expansion.
 function clusterAnchor(zones, declaredCenter, declaredBounds) {
-  const pts = zones
+  const rawPts = zones
     .filter((z) => z && Number.isFinite(z.lat) && Number.isFinite(z.lng))
-    .map((z) => ({ lat: z.lat, lng: z.lng }));
-  if (!pts.length) return null;
+    .map((z) => ({ lat: z.lat, lng: z.lng, isTown: z.stage === 'towns' || z.stage === 'mandals' }));
+  if (!rawPts.length) return null;
+  let pts = rawPts;
   let center = { lat: pts[0].lat, lng: pts[0].lng };
-  if (pts.length >= 2) {
+  if (pts.length === 2 && pts[0].isTown !== pts[1].isTown) {
+    // When a corrupt HQ tie-breaks with a verified Town/Mandal in a 2-point cluster, prefer the Town.
+    const townPt = pts.find((p) => p.isTown) || pts[0];
+    center = { lat: townPt.lat, lng: townPt.lng };
+  } else if (pts.length >= 2) {
     // Medoid anchor: the point minimizing total distance to all other points.
     // Robust to wrong-country HQ outliers (mean-centroid gets dragged toward
     // them, e.g. King County TX HQ at King NC would pull the whole cluster).
-    let best = { lat: pts[0].lat, lng: pts[0].lng };
+    let best = pts[0];
     let bestCost = Infinity;
     for (const cand of pts) {
       let cost = 0;
       for (const p of pts) cost += haversineKm(cand.lat, cand.lng, p.lat, p.lng);
       if (cost < bestCost) { bestCost = cost; best = cand; }
     }
-    center = best;
+    center = { lat: best.lat, lng: best.lng };
     // Drop outliers farther than CORRUPT_ZONE_KM from the medoid.
     const kept = pts.filter((p) => haversineKm(p.lat, p.lng, center.lat, center.lng) <= CORRUPT_ZONE_KM);
-    if (kept.length > 1) pts.length = 0, pts.push(...kept);
+    if (kept.length > 1) pts = kept;
   }
   if (declaredCenter && Number.isFinite(declaredCenter.lat) && Number.isFinite(declaredCenter.lng)) {
     const d = haversineKm(declaredCenter.lat, declaredCenter.lng, center.lat, center.lng);
@@ -104,26 +109,28 @@ function clusterAnchor(zones, declaredCenter, declaredBounds) {
   }
 }
 
-function withCoverageGuarantee(target) {
+function withCoverageGuarantee(target, zoneMode = 'smart') {
   const zones = Array.isArray(target.zones) ? target.zones : [];
   const isStateScope = target.scope === 'state';
+  const isCityScope = target.scope === 'city';
   const needsMinimum = zones.length < MIN_MASTER_ZONES;
-  // Fast O(1) exit for already-populated states or dense cities (>=140 zones)
+  const needsSparseStateFill = isStateScope && zones.length < 96;
+  // Fast O(1) exit for already-populated states/districts or dense cities (>=140 zones)
   // so O(N^2) medoid clustering never runs on 1,500-zone states.
-  if (!needsMinimum && (isStateScope || zones.length >= 140)) return target;
+  if (!needsMinimum && !needsSparseStateFill && (!isCityScope || zones.length >= 140)) return target;
   const anchor = clusterAnchor(zones, target.center, target.bounds);
   if (!anchor) return target;
 
   // Check if existing zones are already dense for the target's footprint.
-  // Sparse cities (e.g. Kolkata with 20-25 zones over ~480 sq km, or Agra with
-  // 47 zones over ~1700 sq km) get gap-filling sectors ONLY where no existing
-  // zone sits within 2.5 km, guaranteeing zero blind spots across all sovereign
-  // markets without duplicating dense cities like Hyderabad (506 zones).
-  const bounds = anchor.bounds || padBounds(null, anchor.center, 12);
+  // Sparse cities (e.g. Mysore, Guwahati, Bhubaneswar, Kolkata, Agra) and compact
+  // states/emirates (e.g. Fujairah, Ras Al Khaimah, Abu Dhabi) get gap-filling sectors
+  // ONLY where no existing zone sits within minGapKm, eliminating blind spots without
+  // duplicating dense cities like Hyderabad (506 zones).
+  const bounds = anchor.bounds || padBounds(null, anchor.center, isStateScope ? 28 : 14);
   if (!bounds) return target;
   const diagKm = haversineKm(bounds.minLat, bounds.minLng, bounds.maxLat, bounds.maxLng);
-  const needsCityGapFill = !isStateScope && diagKm >= 8 && diagKm <= 120 && zones.length < 140;
-  if (!needsMinimum && !needsCityGapFill) return target;
+  const needsCityGapFill = isCityScope && diagKm >= 6 && diagKm <= 120 && zones.length < 140;
+  if (!needsMinimum && !needsCityGapFill && !needsSparseStateFill) return target;
 
   const { allZones } = buildCityZonePlan({
     cityName: target.locationName || 'territory',
@@ -135,8 +142,10 @@ function withCoverageGuarantee(target) {
   });
   const have = new Set(zones.map((z) => String(z.name || '').toLowerCase()));
   const merged = [...zones];
-  const minGapKm = needsMinimum ? 0.5 : 2.6;
-  const maxMerged = needsMinimum ? 64 : 140;
+  const isAllCity = !isStateScope && String(zoneMode || '').toLowerCase() === 'all';
+  const tightCityFill = isAllCity && zones.length < 75 && diagKm <= 42;
+  const minGapKm = needsMinimum ? 0.5 : (needsSparseStateFill ? 2.6 : (tightCityFill ? 1.55 : 2.1));
+  const maxMerged = needsMinimum ? 64 : (needsSparseStateFill ? 96 : 140);
   const pushIfUncovered = (z) => {
     if (merged.length >= maxMerged) return false;
     if (!Number.isFinite(z.lat) || !Number.isFinite(z.lng)) return false;
@@ -152,21 +161,21 @@ function withCoverageGuarantee(target) {
   };
   for (const z of allZones) pushIfUncovered(z);
 
-  // Deterministic spatial gap-fill grid across the city's actual bounding box
-  // so sparse cities (like Kolkata or Agra) never leave >2.6 km blind spots.
-  if (needsCityGapFill && merged.length < maxMerged) {
-    const stepKm = 3.2;
+  // Deterministic spatial gap-fill grid across the territory's actual bounding box
+  // so sparse cities & small states/emirates never leave commercial blind spots.
+  if ((needsCityGapFill || needsSparseStateFill) && merged.length < maxMerged) {
+    const stepKm = needsSparseStateFill ? 3.8 : (tightCityFill ? 2.0 : 2.7);
     const dLat = stepKm / 111.0;
     const midLat = (bounds.minLat + bounds.maxLat) / 2;
     const dLng = stepKm / Math.max(25, 111.32 * Math.cos((midLat * Math.PI) / 180));
     let sectorNum = 1;
-    for (let lat = bounds.minLat + dLat * 0.5; lat <= bounds.maxLat && merged.length < maxMerged; lat += dLat) {
-      for (let lng = bounds.minLng + dLng * 0.5; lng <= bounds.maxLng && merged.length < maxMerged; lng += dLng) {
+    for (let lat = bounds.minLat + dLat * 0.4; lat <= bounds.maxLat && merged.length < maxMerged; lat += dLat) {
+      for (let lng = bounds.minLng + dLng * 0.4; lng <= bounds.maxLng && merged.length < maxMerged; lng += dLng) {
         if (pushIfUncovered({
-          name: `${target.locationName || 'City'} Grid Sector ${sectorNum}`,
+          name: `${target.locationName || 'Territory'} Grid Sector ${sectorNum}`,
           lat: Number(lat.toFixed(5)),
           lng: Number(lng.toFixed(5)),
-          radiusKm: 2.2,
+          radiusKm: needsSparseStateFill ? 4.5 : 2.0,
           stage: 'grid_fill'
         })) {
           sectorNum += 1;
@@ -230,7 +239,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
         zones: master.zones || [],
         cached: Boolean(master.cached),
         progressiveHydrating: Boolean(master.progressiveHydrating)
-      });
+      }, zoneMode);
     }
     if (normalizedScope === 'state' || normalizedScope === 'district') {
       // Fall back gracefully if auto wasn't used or suggest parent
@@ -276,7 +285,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
         zones: cityHit.allZones,
         cached: true,
         progressiveHydrating: false
-      });
+      }, zoneMode);
     }
     const stateHit = zoneTopologyStore.getTerritory({ scope: 'state', country: cc, name: cleanLoc });
     if (stateHit && stateHit.allZones?.length > 0) {
@@ -293,7 +302,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
         zones: stateHit.allZones,
         cached: true,
         progressiveHydrating: stateHit.source === 'wave0_instant'
-      });
+      }, zoneMode);
     }
     const masterCheck = await resolveMasterTerritoryAsync(cleanLoc, cc, { instantStateFast: true }).catch(() => null);
     // Zone-plan Step 2: country-aware level-2 keyword gate (district/mandal/tehsil/
@@ -314,7 +323,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
         zones: masterCheck.zones || [],
         cached: Boolean(masterCheck.cached),
         progressiveHydrating: Boolean(masterCheck.progressiveHydrating)
-      });
+      }, zoneMode);
     }
   }
 
@@ -332,7 +341,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
     zones: cityRes.zones || [],
     cached: Boolean(cityRes.resolutionMeta?.cached),
     progressiveHydrating: false
-  });
+  }, zoneMode);
 }
 
 async function prepareCategoryZoneDispatch({

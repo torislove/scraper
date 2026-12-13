@@ -56,7 +56,7 @@ from distiller import query_journal_duckdb, score_relevance_remote
 class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
-    request_queue_size = 32
+    request_queue_size = 128
 
     def handle_error(self, request, client_address):
         exc_type, exc_val, exc_tb = sys.exc_info()
@@ -75,8 +75,8 @@ _HTTP_LOCAL = threading.local()
 # and sub-categories. Capacity is now env-tunable and excess work QUEUES for a
 # bounded window instead of being dropped; a 503 is only returned when the
 # queue itself is saturated for longer than the timeout.
-_POST_SLOTS_COUNT = max(1, min(32, int(os.environ.get('TLS_POST_SLOTS', '16') or 16)))
-_POST_QUEUE_TIMEOUT = max(0.5, float(os.environ.get('TLS_POST_QUEUE_TIMEOUT', '20') or 20))
+_POST_SLOTS_COUNT = max(1, min(128, int(os.environ.get('TLS_POST_SLOTS', '64') or 64)))
+_POST_QUEUE_TIMEOUT = max(0.5, float(os.environ.get('TLS_POST_QUEUE_TIMEOUT', '25') or 25))
 _POST_SLOTS = threading.BoundedSemaphore(_POST_SLOTS_COUNT)
 _START_TIME = time.time()
 _POST_COUNTER = 0
@@ -789,7 +789,7 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
             try:
                 all_leads = []
                 seen = set()
-                max_bw = max(1, min(3, int(os.environ.get('TLS_BATCH_WORKERS', '2') or 2)))
+                max_bw = max(1, min(8, int(os.environ.get('TLS_BATCH_WORKERS', '6') or 6)))
                 workers = min(max_bw, len(queries))
                 with ThreadPoolExecutor(max_workers=workers) as pool:
                     for batch in pool.map(_run_gmap_item, list(enumerate(queries))):
@@ -843,8 +843,8 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
                 started = __import__('time').perf_counter()
                 all_leads = []
                 seen = set()
-                # 2 concurrent zones keep sidecar RAM low; each zone fans out internally
-                max_bw = max(1, min(2, len(raw_zones)))
+                # Run all zone queries concurrently (up to 8) so every subcategory finishes within zone budget
+                max_bw = max(1, min(8, len(raw_zones)))
                 with ThreadPoolExecutor(max_workers=max_bw) as pool:
                     for batch in pool.map(_run_zone, list(enumerate(raw_zones))):
                         for item in batch or []:
@@ -977,7 +977,7 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
             try:
                 merged = []
                 seen = set()
-                max_bw = max(1, min(3, int(os.environ.get('TLS_BATCH_WORKERS', '2') or 2)))
+                max_bw = max(1, min(8, int(os.environ.get('TLS_BATCH_WORKERS', '6') or 6)))
                 with ThreadPoolExecutor(max_workers=min(max_bw, len(jobs))) as pool:
                     for rows in pool.map(_run_dir_job, jobs[:10]):
                         for r in rows or []:

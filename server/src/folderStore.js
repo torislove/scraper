@@ -579,7 +579,7 @@ function listFolders(viewerUserId = null, isAdmin = false) {
     .filter((f) => canAccessFolder(f, uid, isAdmin))
     .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
     .map(summarizeFolder)
-    .filter((f) => f && (f.totalLeads > 0 || f.status === 'running'));
+    .filter((f) => f && (f.totalLeads > 0 || f.status === 'running' || (f.status === 'stopped' && Number(f.totalZones || 0) > 1)));
 }
 
 function listAllFoldersForAdmin() {

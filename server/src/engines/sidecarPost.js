@@ -18,7 +18,7 @@ const { localHttpAgent } = require('../services/concurrency');
 
 const SIDECAR_URL = new URL(process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003');
 const MAX_ATTEMPTS = Math.max(1, Math.min(6, Number(process.env.SIDECAR_POST_ATTEMPTS) || 4));
-const BACKOFF_MS = [400, 1200, 2600, 4000, 5000];
+const BACKOFF_MS = [80, 220, 500, 900];
 
 const stats = {
   requests: 0,

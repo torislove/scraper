@@ -57,8 +57,17 @@ function decodeHtmlEntities(raw = '') {
       .replace(/&amp;/gi, '&')
       .replace(/&#38;/gi, '&')
       .replace(/&#x26;/gi, '&')
-      .replace(/&#x27;|&#39;|&apos;/gi, "'")
-      .replace(/&quot;|&#34;/gi, '"')
+      .replace(/&#x27;|&#39;|&apos;|&rsquo;|&lsquo;/gi, "'")
+      .replace(/&quot;|&#34;|&ldquo;|&rdquo;/gi, '"')
+      .replace(/&ndash;|&mdash;/gi, '-')
+      .replace(/&#(\d+);/g, (_, n) => {
+        const cp = Number(n);
+        return cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : _;
+      })
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+        const cp = parseInt(hex, 16);
+        return cp >= 32 && cp <= 0x10ffff ? String.fromCodePoint(cp) : _;
+      })
       .replace(/&lt;/gi, '<')
       .replace(/&gt;/gi, '>')
       .replace(/&nbsp;/gi, ' ');

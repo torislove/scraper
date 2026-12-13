@@ -130,6 +130,48 @@ function resolveStateQualifier(token, preferredCountry = '') {
   return STATE_ABBR_DEFAULT[raw] || raw;
 }
 
+const CITY_ALIAS_GROUPS = [
+  ['mysore', 'mysuru'],
+  ['panaji', 'panjim', 'nova goa'],
+  ['bangalore', 'bengaluru'],
+  ['bombay', 'mumbai'],
+  ['calcutta', 'kolkata'],
+  ['madras', 'chennai'],
+  ['trivandrum', 'thiruvananthapuram'],
+  ['cochin', 'kochi'],
+  ['baroda', 'vadodara'],
+  ['benares', 'varanasi'],
+  ['allahabad', 'prayagraj'],
+  ['gurgaon', 'gurugram'],
+  ['visakhapatnam', 'vizag', 'waltair'],
+  ['mangalore', 'mangaluru'],
+  ['belgaum', 'belagavi'],
+  ['gulbarga', 'kalaburagi'],
+  ['hubli', 'hubballi'],
+  ['shimoga', 'shivamogga'],
+  ['pondicherry', 'puducherry'],
+  ['calicut', 'kozhikode'],
+  ['trichur', 'thrissur'],
+  ['alleppey', 'alappuzha'],
+  ['quilon', 'kollam'],
+  ['cuddapah', 'kadapa'],
+  ['gauhati', 'guwahati'],
+  ['nasik', 'nashik'],
+  ['poona', 'pune']
+];
+
+const CITY_ALIASES_MAP = new Map();
+for (const group of CITY_ALIAS_GROUPS) {
+  const keys = group.map((g) => foldGeoKey(g)).filter(Boolean);
+  for (const k of keys) CITY_ALIASES_MAP.set(k, keys);
+}
+
+function resolveCityAliases(str) {
+  const k = foldGeoKey(str);
+  if (!k) return [];
+  return CITY_ALIASES_MAP.get(k) || [k];
+}
+
 module.exports = {
   IN_STATES_LIST,
   IN_STATE_NAMES,
@@ -142,5 +184,6 @@ module.exports = {
   foldGeoKey,
   foldGeoWords,
   normalizeAdminNameKey,
-  resolveStateQualifier
+  resolveStateQualifier,
+  resolveCityAliases
 };

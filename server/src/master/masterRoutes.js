@@ -296,22 +296,28 @@ function registerMasterRoutes(app, orchestrator) {
 
   app.post('/api/master/scrape/stop', (req, res) => {
     const sid = String(req.body?.sessionId || req.query?.sessionId || '').trim();
+    const fidHint = String(req.body?.folderId || req.query?.folderId || '').trim();
+    const lookupKey = sid || fidHint;
     const { markSessionStopped } = require('../services/stoppedSessionGate');
     const abortedInFlight = sid ? markSessionStopped(sid) : 0;
-    const out = orchestrator.stopSweep(sid, {
-      ownerUserId: req.user?.id || req.user?.uid,
-      isAdmin: req.user?.role === 'admin' || req.user?.role === 'superadmin',
-      isMaster: true
-    });
-    if (out?.statusCode === 404 && sid) {
+    const out = sid
+      ? orchestrator.stopSweep(sid, {
+          ownerUserId: req.user?.id || req.user?.uid,
+          isAdmin: req.user?.role === 'admin' || req.user?.role === 'superadmin',
+          isMaster: true
+        })
+      : { statusCode: 404 };
+    if (out?.statusCode === 404 && lookupKey) {
       const folderStore = require('../folderStore');
-      const folder = folderStore.resolveFolder?.(sid);
+      const folder = folderStore.resolveFolder?.(sid) || folderStore.resolveFolder?.(fidHint);
       if (folder) {
-        folderStore.updateFolderProgress(sid, { status: 'stopped', stopReason: 'user_stopped' });
+        const targetSid = sid || (Array.isArray(folder.sessionIds) && folder.sessionIds[folder.sessionIds.length - 1]) || folder.id;
+        if (targetSid && targetSid !== sid) markSessionStopped(targetSid);
+        folderStore.updateFolderProgress(targetSid, { status: 'stopped', stopReason: 'user_stopped' });
         folderStore.scheduleSave?.(true);
       }
-      try { require('../services/leadEnricher').abortSessionEnrichment?.(sid); } catch (_) {}
-      return res.status(200).json({ ok: true, status: 'stopped', sessionId: sid, folderId: folder?.id || '', abortedInFlight });
+      try { require('../services/leadEnricher').abortSessionEnrichment?.(sid || folder?.id); } catch (_) {}
+      return res.status(200).json({ ok: true, status: 'stopped', sessionId: sid || folder?.id || '', folderId: folder?.id || fidHint, abortedInFlight });
     }
     res.status(out.statusCode || 200).json({ ...out, abortedInFlight });
   });

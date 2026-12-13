@@ -157,8 +157,10 @@ export default function FoldersVaultPage() {
                 const dateStr = f.createdAt ? new Date(f.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
                 const isSelected = previewFolder?.id === f.id;
                 const status = String(f.status || '').toLowerCase();
-                const statusLabel = { running: 'Running', enriching: 'Enriching', complete: 'Complete', completed: 'Complete', stopped: 'Paused', error: 'Interrupted', target_reached: 'Target reached' }[status] || 'Saved';
-                const canResume = ['stopped', 'error'].includes(status) && f.stopReason !== 'target_reached';
+                const statusLabel = { running: 'Paused · Resume', enriching: 'Enriching', complete: 'Complete', completed: 'Complete', stopped: 'Paused', error: 'Interrupted', target_reached: 'Target reached' }[status] || 'Saved';
+                const totalZ = Number(f.totalZones || 0);
+                const doneZ = Number(f.completedZones || 0);
+                const canResume = f.stopReason !== 'target_reached' && (['stopped', 'error', 'running', 'enriching'].includes(status) || (totalZ > 0 && doneZ < totalZ));
                 return (
                   <article
                     key={f.id}
@@ -241,8 +243,8 @@ export default function FoldersVaultPage() {
                       </div>
 
                       <div style={{ display: 'flex', gap: 5 }}>
-                        {canResume && <LiquidButton size="sm" variant="gold" icon={Play} onClick={() => navigate(`/command?folderId=${encodeURIComponent(f.id)}`)} style={{ height: 28, padding: '0 9px', fontSize: 11, borderRadius: 7 }}>
-                          Open to resume
+                        {canResume && <LiquidButton size="sm" variant="emerald" icon={Play} onClick={() => navigate(`/command?folderId=${encodeURIComponent(f.id)}&autoResume=1`)} style={{ height: 28, padding: '0 9px', fontSize: 11, borderRadius: 7 }}>
+                          Resume Sweep
                         </LiquidButton>}
                         <button
                           type="button"

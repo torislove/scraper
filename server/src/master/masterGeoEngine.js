@@ -26,7 +26,8 @@ const {
   getPlacesInBbox5,
   searchAdminInPlaces5
 } = require('../geo/places5Index');
-const { lookupIndiaPin, lookupIndiaPinPrefix, lookupIndiaAlphaMany, getDistrictSettlementsFromIndiaExtras } = require('../geo/indiaExtrasIndex');
+const { resolveCityAliases } = require('../geo/geoCanonical');
+const { lookupIndiaPin, lookupIndiaPinPrefix, lookupIndiaAlphaMany, getDistrictSettlementsFromIndiaExtras, getStateDistrictSettlementsMap } = require('../geo/indiaExtrasIndex');
 const { queryNearbyPlaces } = require('../geo/geonamesIndex');
 
 const CACHE_FILE = process.env.STORAGE_ROOT
@@ -52,7 +53,7 @@ const normKey = (v) => String(v || '')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase()
   .replace(/[(),]/g, ' ')
-  .replace(/\b(district|dist|zilla|county|parish|borough|shire|lga|region|landkreis|kreis|bezirk|departement|province|state|emirate)\b/g, ' ')
+  .replace(/\b(district|dist|zilla|county|parish|borough|shire|lga|region|municipality|council|township|unitary|landkreis|kreis|bezirk|departement|province|state|emirate)\b/g, ' ')
   .replace(/\s+/g, ' ')
   .trim();
 
@@ -738,11 +739,44 @@ async function buildDistrictPlan(districtMeta, cc, labels) {
 
 const _hydratingStates = new Set();
 
-function buildInstantStateWave0({ stateName, districtNames = [], cc = 'IN', labels = null } = {}) {
+function resolveStateDistrictNames(stateName, cc) {
+  const staticSt = findStaticState(stateName, cc);
+  const p5St = findAdminInPlaces5(stateName, cc);
+  const merged = [];
+  const seen = new Set();
+  const addDist = (d) => {
+    const cleanD = String(d || '').trim();
+    const k = normKey(cleanD);
+    if (!k || seen.has(k)) return;
+    seen.add(k);
+    merged.push(cleanD);
+  };
+  if (staticSt?.capitalDistrict) addDist(staticSt.capitalDistrict);
+  for (const d of (staticSt?.districts || [])) addDist(d);
+  for (const d of (p5St?.districts || [])) addDist(d);
+  if (merged.length === 0) addDist(`${stateName} Central`);
+  return merged;
+}
+
+async function buildInstantStateWave0({ stateName, districtNames = [], cc = 'IN', labels = null } = {}) {
   const effLabels = labels || getCountryAdminLabels(cc);
   const districtsOut = [];
   const allZones = [];
   const seenKeys = new Set();
+  const stateExtrasMap = cc === 'IN'
+    ? await getStateDistrictSettlementsMap(stateName, districtNames).catch(() => new Map())
+    : new Map();
+
+  const findExtrasForDistrict = (dName, hqCity) => {
+    for (const cand of [dName, hqCity].filter(Boolean)) {
+      const k = normKey(cand);
+      if (stateExtrasMap.has(k)) return stateExtrasMap.get(k);
+      for (const [ek, ev] of stateExtrasMap.entries()) {
+        if (k && ek && (ek.includes(k) || k.includes(ek))) return ev;
+      }
+    }
+    return { towns: [], mandals: [], villages: [] };
+  };
 
   const pushUniqueZone = (z, targetArr) => {
     const key = `${normKey(z.name)}|${Number(z.lat).toFixed(3)}|${Number(z.lng).toFixed(3)}`;
@@ -754,7 +788,7 @@ function buildInstantStateWave0({ stateName, districtNames = [], cc = 'IN', labe
 
   for (const dName of districtNames) {
     const staticDist = findStaticDistrict(dName, cc, { strict: false });
-    const hqCity = staticDist?.hq || dName.replace(/\b(District|County|Region|Emirate|Landkreis|Borough)\b/gi, '').trim() || dName;
+    const hqCity = staticDist?.hq || dName.replace(/\b(District|County|Region|Emirate|Municipality|Council|Landkreis|Borough)\b/gi, '').trim() || dName;
     const p5Center = staticDist?.center || findPlaceCoords5(stateName ? `${hqCity}, ${stateName}` : hqCity, cc) || findPlaceCoords5(dName, cc);
     const inPin = cc === 'IN' ? lookupIndiaPin(hqCity) : null;
     const center = p5Center?.lat
@@ -762,8 +796,12 @@ function buildInstantStateWave0({ stateName, districtNames = [], cc = 'IN', labe
       : (inPin?.lat ? { lat: Number(inPin.lat), lng: Number(inPin.lng) } : (COUNTRY_CENTROIDS[cc] || { lat: 20.5937, lng: 78.9629 }));
 
     const dZones = [];
-    // Include pre-stored HQ / hub city wards from SQLite or bundled Atlas (<1ms)
-    const cityHit = zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: hqCity });
+    // Include pre-stored HQ / hub city wards from SQLite or bundled Atlas (<1ms), checking historical aliases too
+    let cityHit = null;
+    for (const cName of [hqCity, ...resolveCityAliases(hqCity)]) {
+      cityHit = zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: cName });
+      if (cityHit?.allZones?.length) break;
+    }
     if (cityHit && Array.isArray(cityHit.allZones)) {
       for (const cz of cityHit.allZones) {
         pushUniqueZone({
@@ -796,11 +834,29 @@ function buildInstantStateWave0({ stateName, districtNames = [], cc = 'IN', labe
         priority: 1
       }, dZones);
     }
+    if (dZones.length < 5) {
+      const cosLat = Math.max(0.25, Math.cos((center.lat * Math.PI) / 180));
+      for (const [label, dLat, dLng] of [['North', 2.2 / 111, 0], ['South', -2.2 / 111, 0], ['East', 0, 2.2 / (111 * cosLat)], ['West', 0, -2.2 / (111 * cosLat)]]) {
+        pushUniqueZone({
+          name: `${hqCity} ${label} (${hqCity})`,
+          rawUnitName: `${hqCity} ${label}`,
+          lat: Number((center.lat + dLat).toFixed(5)),
+          lng: Number((center.lng + dLng).toFixed(5)),
+          radiusKm: 2.2,
+          stage: 'hq_wards',
+          stageLabel: effLabels.stageNames?.hq || 'Headquarters Wards',
+          districtName: dName,
+          stateName,
+          searchLocation: `${hqCity}, ${stateName}`,
+          priority: 1
+        }, dZones);
+      }
+    }
 
-    // Add offline towns & mandals from bundled packs + places5 without blocking on network
+    // Merge offline towns, mandals, and village/PIN settlements (<250ms total across the whole state)
     const townNames = Array.isArray(staticDist?.towns) ? staticDist.towns : [];
-    const p5Towns = getDistrictTownsFromPlaces5(dName, stateName, cc, center, 45) || [];
-    const extraIn = cc === 'IN' ? getDistrictSettlementsFromIndiaExtras(dName, stateName, center) : { towns: [], mandals: [] };
+    const p5Towns = getDistrictTownsFromPlaces5(dName, stateName, cc) || [];
+    const extraIn = findExtrasForDistrict(dName, hqCity);
     for (const t of [...townNames.map((n) => ({ name: n })), ...p5Towns, ...(extraIn?.towns || [])]) {
       const tName = typeof t === 'string' ? t : t.name;
       if (!tName) continue;
@@ -822,12 +878,21 @@ function buildInstantStateWave0({ stateName, districtNames = [], cc = 'IN', labe
         priority: 2
       }, dZones);
     }
-    for (const m of [...(staticDist?.mandals || []), ...(extraIn?.mandals || []).map((x) => x.name)].slice(0, 24)) {
-      const pt = findPlaceCoords5(stateName ? `${m}, ${stateName}` : m, cc);
+    const mandalTag = effLabels.level3.split('/')[0].trim();
+    const mandalCands = [
+      ...(staticDist?.mandals || []).map((n) => ({ name: n })),
+      ...(extraIn?.mandals || [])
+    ];
+    for (const m of mandalCands) {
+      const mName = typeof m === 'string' ? m : m.name;
+      if (!mName) continue;
+      const pt = (Number.isFinite(Number(m.lat)) && Number.isFinite(Number(m.lng)))
+        ? { lat: Number(m.lat), lng: Number(m.lng) }
+        : findPlaceCoords5(stateName ? `${mName}, ${stateName}` : mName, cc);
       if (!pt) continue;
       pushUniqueZone({
-        name: `${m} (${effLabels.level3.split('/')[0].trim()})`,
-        rawUnitName: m,
+        name: `${mName} (${mandalTag})`,
+        rawUnitName: mName,
         lat: Number(pt.lat),
         lng: Number(pt.lng),
         radiusKm: 6.0,
@@ -835,9 +900,36 @@ function buildInstantStateWave0({ stateName, districtNames = [], cc = 'IN', labe
         stageLabel: effLabels.stageNames?.mandals || effLabels.level3,
         districtName: dName,
         stateName,
-        searchLocation: `${m}, ${dName}, ${stateName}`,
+        searchLocation: `${mName}, ${dName}, ${stateName}`,
         priority: 3
       }, dZones);
+    }
+
+    // Stage 4: Rural catchments / PIN code hubs (compacted to prevent explosion while eliminating valley blind spots)
+    const rawDistrictVillages = [];
+    const distSeenVillages = new Set(dZones.map((z) => normKey(z.rawUnitName || z.name)));
+    for (const v of (extraIn?.villages || [])) {
+      const vk = normKey(v.name);
+      if (!vk || distSeenVillages.has(vk)) continue;
+      if (!Number.isFinite(Number(v.lat)) || !Number.isFinite(Number(v.lng))) continue;
+      distSeenVillages.add(vk);
+      rawDistrictVillages.push({
+        name: v.name,
+        rawUnitName: v.name,
+        lat: Number(v.lat),
+        lng: Number(v.lng),
+        radiusKm: 4.5,
+        stage: 'villages',
+        stageLabel: effLabels.stageNames?.villages || effLabels.level4 || 'Villages / Localities',
+        districtName: dName,
+        stateName,
+        searchLocation: `${v.name}, ${dName}, ${stateName}`,
+        priority: 4
+      });
+    }
+    const compactedDist = compactVillageCatchments([...dZones, ...rawDistrictVillages], 3.8);
+    for (const vz of compactedDist.zones) {
+      if (vz.stage === 'villages') pushUniqueZone(vz, dZones);
     }
 
     districtsOut.push({
@@ -848,7 +940,7 @@ function buildInstantStateWave0({ stateName, districtNames = [], cc = 'IN', labe
         hqWards: dZones.filter((z) => z.stage === 'hq_wards').length,
         towns: dZones.filter((z) => z.stage === 'towns').length,
         mandals: dZones.filter((z) => z.stage === 'mandals').length,
-        villages: 0,
+        villages: dZones.filter((z) => z.stage === 'villages').length,
         total: dZones.length
       },
       zones: dZones
@@ -877,7 +969,7 @@ function buildInstantStateWave0({ stateName, districtNames = [], cc = 'IN', labe
       hqWards: allZones.filter((z) => z.stage === 'hq_wards').length,
       towns: allZones.filter((z) => z.stage === 'towns').length,
       mandals: allZones.filter((z) => z.stage === 'mandals').length,
-      villages: 0,
+      villages: allZones.filter((z) => z.stage === 'villages').length,
       total: allZones.length
     },
     districts: districtsOut.map((d) => ({
@@ -1119,7 +1211,22 @@ async function resolveMasterTerritoryAsync(rawLocation, countryCode = 'IN', { ma
       return false;
     })()
   );
-  if (storedHit && !isSparseAtlasDistrict && Array.isArray(storedHit.allZones) && storedHit.allZones.length > 0) {
+  const expectedStateDists = validation.scope === 'state'
+    ? resolveStateDistrictNames(validation.stateName || validation.canonicalName, cc)
+    : [];
+  const isSparseAtlasState = Boolean(
+    storedHit &&
+    validation.scope === 'state' &&
+    (() => {
+      const total = Array.isArray(storedHit.allZones) ? storedHit.allZones.length : 0;
+      const vilCnt = Number(storedHit.counts?.villages || 0);
+      const mandCnt = Number(storedHit.counts?.mandals || 0);
+      if (cc === 'IN' && vilCnt === 0 && !/\bdelhi|chandigarh\b/i.test(validation.stateName || '') && total < Math.max(220, expectedStateDists.length * 65)) return true;
+      if (cc !== 'IN' && total < Math.max(100, expectedStateDists.length * 16)) return true;
+      return false;
+    })()
+  );
+  if (storedHit && !isSparseAtlasDistrict && !isSparseAtlasState && Array.isArray(storedHit.allZones) && storedHit.allZones.length > 0) {
     if (validation.scope !== 'state' || maxStateDistricts === 0 || (storedHit.districts?.length || 0) <= maxStateDistricts) {
       let baseZones = storedHit.allZones;
       if (cc === 'IN' && validation.scope === 'district') {
@@ -1200,19 +1307,10 @@ async function resolveMasterTerritoryAsync(rawLocation, countryCode = 'IN', { ma
       zones: distPlan.zones
     };
   } else {
-    const staticSt = findStaticState(validation.stateName, cc);
-    let districtNames = staticSt?.districts ? [...staticSt.districts] : [];
-    const cap = staticSt?.capitalDistrict;
-    if (cap) {
-      districtNames = [cap, ...districtNames.filter((d) => d.toLowerCase() !== cap.toLowerCase())];
-    }
-    if (districtNames.length === 0) {
-      const p5St = findAdminInPlaces5(validation.stateName, cc);
-      districtNames = p5St?.districts?.length ? p5St.districts : [`${validation.stateName} Central`];
-    }
+    const districtNames = resolveStateDistrictNames(validation.stateName, cc);
     const targetDistricts = maxStateDistricts > 0 ? districtNames.slice(0, maxStateDistricts) : districtNames;
-    if (instantStateFast !== false && targetDistricts.length > 3) {
-      const wave0 = buildInstantStateWave0({ stateName: validation.stateName, districtNames: targetDistricts, cc, labels });
+    if (instantStateFast !== false && targetDistricts.length >= 1) {
+      const wave0 = await buildInstantStateWave0({ stateName: validation.stateName, districtNames: targetDistricts, cc, labels });
       try {
         zoneTopologyStore.saveTerritory({
           scope: 'state',

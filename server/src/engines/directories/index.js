@@ -38,12 +38,8 @@ async function scrapeSovereignSingleZone({
   if (cc === 'IN') {
     const jdSubcats = Array.from(new Set([category, ...(subcategories || [])].filter(Boolean)));
     tasks.push(scrapeJustdialSingleZone({ category, city, district, zoneName, zone, zoneIndex, subcategories: jdSubcats, onLead, signal, ownerUserId, sessionSeenDocIds }).catch(() => null));
-    if (zoneIndex < 20 || zoneIndex % 2 === 0) {
-      tasks.push(scrapeSulekha({ category, city: fullLoc, maxPages: 2, onLead, signal }).catch(() => null));
-    }
-    if (zoneIndex < 24 || zoneIndex % 2 === 0) {
-      tasks.push(scrapeDeepWebSerp({ category, city: fullLoc, country: cc, maxPages: 1, onLead, signal }).catch(() => null));
-    }
+    tasks.push(scrapeSulekha({ category, city: fullLoc, maxPages: 2, onLead, signal }).catch(() => null));
+    tasks.push(scrapeDeepWebSerp({ category, city: fullLoc, country: cc, maxPages: 1, onLead, signal }).catch(() => null));
   } else if (cc === 'US' || cc === 'CA') {
     const queries = Array.from(new Set([category, ...(subcategories || [])].filter(Boolean))).slice(0, 4);
     for (const q of queries) {

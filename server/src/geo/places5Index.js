@@ -16,6 +16,7 @@ const {
   foldGeoWords,
   normalizeAdminNameKey,
   resolveStateQualifier,
+  resolveCityAliases,
   STATE_ABBR_BY_COUNTRY,
   STATE_ABBR_DEFAULT
 } = require('./geoCanonical');
@@ -126,7 +127,15 @@ function loadPlaces5() {
 function lookupPlaces5Exact(key, cc) {
   const { byCountry } = loadPlaces5();
   const code = String(cc || '').toUpperCase();
-  return byCountry.get(code)?.get(cleanAlphaNum(key)) || [];
+  const cMap = byCountry.get(code);
+  if (!cMap) return [];
+  const primary = cMap.get(cleanAlphaNum(key));
+  if (primary && primary.length > 0) return primary;
+  for (const alias of resolveCityAliases(key)) {
+    const hit = cMap.get(alias);
+    if (hit && hit.length > 0) return hit;
+  }
+  return [];
 }
 
 function lookupPlaces5Prefix(prefixKey, cc, limit = 8) {

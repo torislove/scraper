@@ -132,7 +132,7 @@ def _http_get(url, timeout=6):
                 if r.status_code == 200 and not (is_jd and len(r.text or "") < 500):
                     return r.text
                 if curl_status in (429, 503) and attempt < attempts - 1:
-                    time.sleep(0.35 * (attempt + 1) + random.uniform(0.1, 0.35))
+                    time.sleep(0.08 * (attempt + 1) + random.uniform(0.02, 0.08))
                     continue
             if primp is not None and not (is_jd and curl_status == 403):
                 p_client = _get_primp_client(imp, "windows")
@@ -391,7 +391,7 @@ def scrape_gmap_paginated(query, lat=None, lng=None, country="IN", max_pages=6, 
 
     # Dense Zone Expansion: parallel fetch offsets 20..N when zone is saturated
     deeper_offsets = [i * 20 for i in range(1, pages)]
-    with ThreadPoolExecutor(max_workers=min(4, len(deeper_offsets))) as pool:
+    with ThreadPoolExecutor(max_workers=min(6, len(deeper_offsets))) as pool:
         deep_res = list(pool.map(lambda off: _fetch_gmap_offset(query, lat, lng, country, off, radius_m), deeper_offsets))
     collect(deep_res)
 
@@ -401,7 +401,7 @@ def scrape_gmap_paginated(query, lat=None, lng=None, country="IN", max_pages=6, 
             center_cell = h3.latlng_to_cell(float(lat), float(lng), 7)
             ring = [c for c in h3.grid_ring(center_cell, 1) if c != center_cell][:6]
             sub_centers = [h3.cell_to_latlng(c) for c in ring]
-            with ThreadPoolExecutor(max_workers=min(3, len(sub_centers))) as pool:
+            with ThreadPoolExecutor(max_workers=min(6, len(sub_centers))) as pool:
                 sub_res = list(pool.map(lambda pt: _fetch_gmap_offset(query, pt[0], pt[1], country, 0, max(2500, int(radius_m // 2))), sub_centers))
             collect(sub_res)
         except Exception:
@@ -853,7 +853,7 @@ def scrape_gmap_zone_batch(zone_query, lat=None, lng=None, country="IN",
             ring = [c for c in h3.grid_ring(center_cell, 1) if c != center_cell][:6]
             sub_centers = [h3.cell_to_latlng(c) for c in ring]
             if sub_centers:
-                with ThreadPoolExecutor(max_workers=min(3, len(sub_centers))) as pool:
+                with ThreadPoolExecutor(max_workers=min(6, len(sub_centers))) as pool:
                     for batch in pool.map(
                         lambda pt: _fetch_gmap_offset(zone_query, pt[0], pt[1], cc, 0, max(2500, radius // 2)),
                         sub_centers

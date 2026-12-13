@@ -79,7 +79,7 @@ function registerFolderRoutes(app, orchestrator) {
   });
 
   // Exact 0-credit Resume Plan for User-RAM Web Worker Orchestrator (returns fresh HMAC jobToken + remainingZoneIndices)
-  app.get('/api/folders/:id/resume-plan', (req, res) => {
+  app.get('/api/folders/:id/resume-plan', async (req, res) => {
     try {
       const detail = folderStore.getFolderDetail(req.params.id);
       if (!detail?.folder) return res.status(404).json({ ok: false, error: 'Folder not found' });
@@ -87,8 +87,30 @@ function registerFolderRoutes(app, orchestrator) {
       const f = detail.folder;
       const uid = viewerId(req) || 'default';
       const lastRunSid = Array.isArray(f.sessionIds) && f.sessionIds.length ? f.sessionIds[f.sessionIds.length - 1] : f.id;
-      const totalZones = Math.max(Array.isArray(f.zonesSnapshot) ? f.zonesSnapshot.length : 0, Number(f.totalZones || 0));
+      let zonesSnapshot = Array.isArray(f.zonesSnapshot) ? f.zonesSnapshot : [];
+      if (zonesSnapshot.length === 0 && f.city) {
+        try {
+          const { prepareCategoryZoneDispatch } = require('../services/dispatchPlanner');
+          const resolved = await prepareCategoryZoneDispatch({
+            query: f.query || 'Businesses',
+            location: f.city,
+            country: f.country || 'IN',
+            scope: f.scope || (f.isMaster ? 'district' : 'auto'),
+            zoneMode: f.zoneMode || 'all',
+            isMaster: Boolean(f.isMaster)
+          });
+          if (Array.isArray(resolved?.zones) && resolved.zones.length > 0) {
+            zonesSnapshot = resolved.zones;
+            folderStore.updateFolderProgress(lastRunSid, { zonesSnapshot, totalZones: zonesSnapshot.length });
+          }
+        } catch (_) {}
+      }
+      const totalZones = Math.max(zonesSnapshot.length, Number(f.totalZones || 0));
       const completedSet = new Set(Array.isArray(f.completedZoneIndices) ? f.completedZoneIndices.map(Number).filter((n) => Number.isInteger(n) && n >= 0) : []);
+      if (completedSet.size === 0 && Number(f.completedZones || 0) > 0 && totalZones > 0) {
+        const capped = Math.min(totalZones, Math.max(0, Math.floor(Number(f.completedZones))));
+        for (let i = 0; i < capped; i += 1) completedSet.add(i);
+      }
       const completedZoneIndices = Array.from(completedSet).sort((a, b) => a - b);
       const remainingZoneIndices = [];
       for (let i = 0; i < totalZones; i += 1) {
@@ -128,7 +150,7 @@ function registerFolderRoutes(app, orchestrator) {
         isMaster: Boolean(f.isMaster),
         zoneMode: f.zoneMode || 'all',
         queriesToRun: f.subcategoriesPlanned?.length ? f.subcategoriesPlanned : [f.query],
-        zonesSnapshot: sanitizePublicZones(f.zonesSnapshot || []),
+        zonesSnapshot: sanitizePublicZones(zonesSnapshot),
         completedZoneIndices,
         remainingZoneIndices,
         totalZones,

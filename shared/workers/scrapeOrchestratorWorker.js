@@ -73,14 +73,14 @@ async function fetchJsonWithRetry(url, init, signal, maxRetries = 2) {
       const res = await fetch(url, { ...init, credentials: creds, signal });
       if (res.status === 429 || res.status === 503) {
         if (attempt === maxRetries) return res;
-        await sleep(800 * (attempt + 1) + Math.round(Math.random() * 500));
+        await sleep(150 * (attempt + 1) + Math.round(Math.random() * 100));
         attempt += 1;
         continue;
       }
       return res;
     } catch (err) {
       if (attempt === maxRetries || signal?.aborted) throw err;
-      await sleep(700 * (attempt + 1));
+      await sleep(150 * (attempt + 1));
       attempt += 1;
     }
   }
@@ -154,8 +154,8 @@ async function consumeZoneStream({ res, signal, onChunk }) {
   let batch = [];
   let lastFlush = Date.now();
   const flush = (force = false) => {
-    if (!batch.length || stopped || signal?.aborted) { batch.length = 0; return; }
-    if (force || batch.length >= 20 || Date.now() - lastFlush >= 150) {
+    if (!batch.length) return;
+    if (force || stopped || signal?.aborted || batch.length >= 20 || Date.now() - lastFlush >= 150) {
       onChunk(batch.splice(0, batch.length));
       lastFlush = Date.now();
     }
@@ -219,8 +219,8 @@ async function runOrchestration(cfg) {
   const localAvailable = localUrl ? await probeLocalEngine(localUrl) : false;
   const hwCap = Number(hw.lanes || cfg.maxLanes || 4);
   const policyCap = Number(cfg.policy?.maxLanes) || hwCap;
-  const localTarget = hw.isMobile ? 4 : Math.max(4, Math.min(8, Number(hw.cpuCores || 6)));
-  const maxLanes = localAvailable ? localTarget : Math.max(1, Math.min(6, Math.min(policyCap, hwCap)));
+  const localTarget = hw.isMobile ? 4 : Math.max(6, Math.min(12, Number(hw.cpuCores || 8)));
+  const maxLanes = localAvailable ? localTarget : Math.max(2, Math.min(8, Math.min(policyCap, hwCap)));
   const laneCount = Math.min(Math.max(1, pendingIndices.length), maxLanes);
   const targetLeads = Math.max(0, Number(cfg.targetLeads || 0));
 
@@ -248,11 +248,10 @@ async function runOrchestration(cfg) {
   let ingestChain = Promise.resolve();
   const enqueueIngest = (payload) => {
     ingestChain = ingestChain.then(async () => {
-      if (stopped || signal.aborted) return;
       try {
         await ingestBatch({
           apiBase, authToken, extraHeaders, jobToken: cfg.jobToken, sessionId: cfg.sessionId, folderId: cfg.folderId,
-          query: cfg.query, city: cfg.city, country: cfg.country, batchSize, signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+          query: cfg.query, city: cfg.city, country: cfg.country, batchSize, signal: AbortSignal.timeout(8000),
           ...payload
         });
         if (Array.isArray(payload.completedZoneIndices) && payload.completedZoneIndices.length > 0) {
@@ -320,8 +319,7 @@ async function runOrchestration(cfg) {
 
         let fetched = await fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, headers, payload: fetchPayload, signal });
         if (!fetched.res.ok && (fetched.res.status === 429 || fetched.res.status === 503 || fetched.res.status >= 500)) {
-          aimdDelayMs = Math.min(2500, aimdDelayMs + 450);
-          await sleep(750 + Math.round(Math.random() * 450));
+          await sleep(120 + Math.round(Math.random() * 120));
           fetched = await fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, headers, payload: fetchPayload, signal });
         }
 
@@ -334,7 +332,6 @@ async function runOrchestration(cfg) {
         if (!fetched.res.ok) {
           throw new Error(`Zone HTTP ${fetched.res.status}`);
         }
-        aimdDelayMs = Math.max(0, aimdDelayMs - 150);
 
         const zoneFresh = [];
         await consumeZoneStream({
@@ -343,7 +340,7 @@ async function runOrchestration(cfg) {
           onChunk: (chunkLeads) => {
             const accepted = [];
             for (const lead of chunkLeads) {
-              if (stopped || signal.aborted || targetReached) break;
+              if (targetReached) break;
               if (rememberKey(leadKey(lead))) {
                 accepted.push(lead);
                 zoneFresh.push(lead);
@@ -429,9 +426,7 @@ async function runOrchestration(cfg) {
   };
 
   await Promise.allSettled(Array.from({ length: laneCount }, (_, idx) => workerLoop(idx + 1)));
-  if (!stopped && !signal.aborted) {
-    await ingestChain;
-  }
+  await ingestChain.catch(() => {});
 
   const finalStatus = targetReached ? 'target_reached' : (stopped || signal.aborted ? 'stopped' : (doneSet.size >= zones.length ? 'complete' : 'stopped'));
   try {

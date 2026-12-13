@@ -60,24 +60,24 @@ function applyResourceProfile(profile = {}) {
   const effectiveGb = Number(profile.totalGb) || 1;
   const isCompact512 = effectiveGb <= 0.8;
   const isCompact = effectiveGb <= 1.2 || Boolean(profile.isThrottled);
-  const gmapCap = isCompact512 || profile.isThrottled
-    ? Math.max(1, Math.min(2, Number(profile.gmapDirectConcurrency) || 2))
-    : Math.max(2, Number(profile.gmapDirectConcurrency) || (isCompact ? 4 : 2));
-  gmapRpcSemaphore.setLimit(gmapCap);
   const isLocal10Gb = profile.tier === 'local_10gb_ultraturbo';
   const isLocalTurbo = isLocal10Gb || profile.tier === 'local_6gb_ultraturbo';
-  // Bulk zone engine: scale concurrency safely by hardware tier (1 on 512MB cloud,
-  // 3 on 2-4GB cloud, 6 on 6-8GB local turbo, 10 on 10GB local ultra).
+  const gmapCap = isCompact512 || profile.isThrottled
+    ? Math.max(1, Math.min(2, Number(profile.gmapDirectConcurrency) || 2))
+    : (isLocal10Gb ? 16 : (isLocalTurbo ? 12 : Math.max(4, Number(profile.gmapDirectConcurrency) || 4)));
+  gmapRpcSemaphore.setLimit(gmapCap);
+  // Bulk zone engine: scale concurrency cleanly by hardware tier (1 on 512MB cloud,
+  // 4 on 2-4GB cloud, 10 on 6-8GB local turbo, 16 on 10GB local ultra).
   const bulkLimit = isCompact512 || profile.isThrottled
     ? 1
-    : (isLocal10Gb ? 10 : (isLocalTurbo ? 6 : (isCompact ? 2 : 3)));
+    : (isLocal10Gb ? 16 : (isLocalTurbo ? 10 : (isCompact ? 2 : 4)));
   gmapBulkSemaphore.setLimit(bulkLimit);
-  rescueRpcSemaphore.setLimit(isCompact512 || profile.isThrottled ? 1 : Math.max(1, Number(profile.huntWorkers) || 2));
-  // Respect compact512 / throttled cgroup ceilings so Python sidecar and QLever cannot burst into OOM or timeouts
-  justdialSemaphore.setLimit(isCompact512 || profile.isThrottled ? 4 : (isCompact ? 8 : (isLocal10Gb ? 28 : (isLocalTurbo ? 18 : Math.max(10, Math.min(20, (Number(profile.directoryConcurrency) || 4) * 3))))));
-  serpSemaphore.setLimit(isCompact512 || profile.isThrottled ? 4 : (isCompact ? 8 : (isLocal10Gb ? 28 : (isLocalTurbo ? 18 : Math.max(10, Math.min(20, (Number(profile.directoryConcurrency) || 4) * 3))))));
-  tlsSemaphore.setLimit(isCompact512 || profile.isThrottled ? 6 : (isCompact ? 12 : (isLocal10Gb ? 40 : (isLocalTurbo ? 28 : Math.max(12, Math.min(28, (Number(profile.directoryConcurrency) || 4) * 4))))));
-  osmSemaphore.setLimit(isCompact512 || profile.isThrottled ? 2 : (isCompact ? 3 : (isLocal10Gb ? 16 : (isLocalTurbo ? 10 : Math.max(4, Math.min(8, Number(profile.directoryConcurrency) || 4))))));
+  rescueRpcSemaphore.setLimit(isCompact512 || profile.isThrottled ? 1 : Math.max(2, Number(profile.huntWorkers) || 4));
+  // Respect compact512 / throttled cgroup ceilings while giving local/desktop tiers full parallel lanes
+  justdialSemaphore.setLimit(isCompact512 || profile.isThrottled ? 4 : (isCompact ? 10 : (isLocal10Gb ? 28 : (isLocalTurbo ? 18 : Math.max(12, Math.min(24, (Number(profile.directoryConcurrency) || 4) * 3))))));
+  serpSemaphore.setLimit(isCompact512 || profile.isThrottled ? 4 : (isCompact ? 10 : (isLocal10Gb ? 28 : (isLocalTurbo ? 18 : Math.max(12, Math.min(24, (Number(profile.directoryConcurrency) || 4) * 3))))));
+  tlsSemaphore.setLimit(isCompact512 || profile.isThrottled ? 6 : (isCompact ? 14 : (isLocal10Gb ? 40 : (isLocalTurbo ? 28 : Math.max(16, Math.min(32, (Number(profile.directoryConcurrency) || 4) * 4))))));
+  osmSemaphore.setLimit(isCompact512 || profile.isThrottled ? 2 : (isCompact ? 4 : (isLocal10Gb ? 16 : (isLocalTurbo ? 12 : Math.max(6, Math.min(10, Number(profile.directoryConcurrency) || 6))))));
 }
 
 const localHttpAgent = new http.Agent({ keepAlive: true, maxSockets: 96, maxFreeSockets: 48 });

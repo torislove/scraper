@@ -924,23 +924,29 @@ app.post('/api/start', handleStartScrape);
 
 const handleStopScrape = (req, res) => {
   const sessionId = String(req.body?.sessionId || req.query?.sessionId || '').trim();
+  const folderIdHint = String(req.body?.folderId || req.query?.folderId || '').trim();
+  const lookupKey = sessionId || folderIdHint;
   const { markSessionStopped } = require('./src/services/stoppedSessionGate');
   const abortedInFlight = sessionId ? markSessionStopped(sessionId) : 0;
-  const result = orchestrator.stopSweep(sessionId, {
-    ownerUserId: requesterId(req),
-    isAdmin: hasAdminRole(req),
-    isMaster: String(req.body?.edition || req.headers['x-scraper-edition'] || 'client').toLowerCase() === 'master'
-  });
-  if (result?.statusCode === 404 && sessionId) {
+  const result = sessionId
+    ? orchestrator.stopSweep(sessionId, {
+        ownerUserId: requesterId(req),
+        isAdmin: hasAdminRole(req),
+        isMaster: String(req.body?.edition || req.headers['x-scraper-edition'] || 'client').toLowerCase() === 'master'
+      })
+    : { statusCode: 404 };
+  if (result?.statusCode === 404 && lookupKey) {
     const folderStore = require('./src/folderStore');
-    const folder = folderStore.resolveFolder?.(sessionId);
+    const folder = folderStore.resolveFolder?.(sessionId) || folderStore.resolveFolder?.(folderIdHint);
     if (folder) {
-      folderStore.updateFolderProgress(sessionId, { status: 'stopped', stopReason: 'user_stopped' });
+      const targetSid = sessionId || (Array.isArray(folder.sessionIds) && folder.sessionIds[folder.sessionIds.length - 1]) || folder.id;
+      if (targetSid && targetSid !== sessionId) markSessionStopped(targetSid);
+      folderStore.updateFolderProgress(targetSid, { status: 'stopped', stopReason: 'user_stopped' });
       folderStore.scheduleSave?.(true);
-      try { require('./src/services/leadEnricher').abortSessionEnrichment?.(sessionId); } catch (_) {}
-      return res.status(200).json({ ok: true, status: 'stopped', sessionId, folderId: folder.id || '', abortedInFlight });
+      try { require('./src/services/leadEnricher').abortSessionEnrichment?.(targetSid); } catch (_) {}
+      return res.status(200).json({ ok: true, status: 'stopped', sessionId: targetSid, folderId: folder.id || '', abortedInFlight });
     }
-    return res.status(200).json({ ok: true, status: 'stopped', sessionId, abortedInFlight });
+    return res.status(200).json({ ok: true, status: 'stopped', sessionId: lookupKey, abortedInFlight });
   }
   res.status(result.statusCode || 200).json({ ...result, abortedInFlight });
 };

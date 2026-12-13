@@ -63,9 +63,9 @@ function note(name, status) {
     if (g.ok > 2) g.minInterval = Math.max(g.floorInterval, g.minInterval * 0.97);
   } else if (status === 429 || status === 403 || status === 503) {
     g.fail += 1;
-    // Cap interval/cooldown so transient upstream limits recover quickly within the same sweep.
-    g.minInterval = Math.min(3500, g.minInterval * 2);
-    g.cooldownUntil = Date.now() + Math.min(g.cooldownMs * g.fail, 45 * 1000);
+    // Cap interval/cooldown so transient upstream limits recover quickly without stalling zones.
+    g.minInterval = Math.min(350, g.minInterval * 1.5);
+    g.cooldownUntil = Date.now() + Math.min(g.cooldownMs * g.fail, 8 * 1000);
   }
 }
 
@@ -126,11 +126,11 @@ async function once(url, { headers = {}, timeout = 15000, method = 'GET', body }
   return { status: res.status, body: text, ok: res.status >= 200 && res.status < 300 };
 }
 
-/** Direct fetch with two jittered retries. */
-async function direct(url, { headers = {}, timeout = 15000, laneName = 'direct', interval = 250 } = {}) {
+/** Direct fetch with fast jittered retries. */
+async function direct(url, { headers = {}, timeout = 15000, laneName = 'direct', interval = 35 } = {}) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      await pace(laneName, { minInterval: interval });
+      await pace(laneName, { minInterval: interval, cooldownMs: 8000, floorInterval: 20 });
       const r = await once(url, { headers, timeout });
       note(laneName, r.status);
       if (r.ok) { stats.direct.ok += 1; return { ok: true, ...r, lane: 'direct' }; }
@@ -139,15 +139,15 @@ async function direct(url, { headers = {}, timeout = 15000, laneName = 'direct',
     } catch (_) {
       if (attempt === 2) { stats.direct.fail += 1; return { ok: false, status: 0, body: '', lane: 'direct' }; }
     }
-    await sleep(400 + Math.random() * 600);
+    await sleep(80 + Math.random() * 120);
   }
   return { ok: false, status: 0, body: '', lane: 'direct' };
 }
 
 /** Sidecar POST /fetch (curl_cffi impersonation). */
-async function sidecar(url, { headers = {}, timeout = 25, impersonate = 'chrome124', laneName = 'sidecar', interval = 300 } = {}) {
+async function sidecar(url, { headers = {}, timeout = 25, impersonate = 'chrome124', laneName = 'sidecar', interval = 35 } = {}) {
   try {
-    await pace(laneName, { minInterval: interval, cooldownMs: 60000 });
+    await pace(laneName, { minInterval: interval, cooldownMs: 8000, floorInterval: 20 });
     const res = await fetch(`${SIDECAR()}/fetch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -173,23 +173,23 @@ async function sidecar(url, { headers = {}, timeout = 25, impersonate = 'chrome1
 }
 
 /** Paced translation-edge fetch, rotating languages, never throwing. */
-async function translate(url, { timeout = 60000, tries = 4, kind = 'html', maxCooldownWaitMs = 25000, signal } = {}) {
+async function translate(url, { timeout = 45000, tries = 4, kind = 'html', maxCooldownWaitMs = 6000, signal } = {}) {
   for (let i = 0; i < tries; i += 1) {
     if (signal?.aborted) return { ok: false, status: 0, body: '', lane: 'translate' };
     let lang = pickLanguage(i);
     if (!lang) {
       const waitMs = minTranslateCooldownMs();
       if (waitMs > 0 && waitMs <= maxCooldownWaitMs && !signal?.aborted) {
-        await sleep(waitMs + 250);
+        await sleep(waitMs + 100);
         lang = pickLanguage(i);
       }
       if (!lang) return { ok: false, status: 429, body: '', lane: 'translate', cooldownMs: waitMs };
     }
     const target = toTranslateUrl(url, lang);
     try {
-      // Global ceiling across all languages, then the per-language lane.
-      await pace('translate', { minInterval: 450, cooldownMs: 60000 });
-      await pace(`translate:${lang}`, { minInterval: kind === 'html' ? 2500 : 2200, cooldownMs: 90000 });
+      // Fast parallel-safe translation lane rotation.
+      await pace('translate', { minInterval: 60, cooldownMs: 8000, floorInterval: 30 });
+      await pace(`translate:${lang}`, { minInterval: kind === 'html' ? 220 : 180, cooldownMs: 10000, floorInterval: 80 });
       const r = await once(target, { headers: { Accept: kind === 'json' ? 'application/json' : 'text/html' }, timeout });
       note(`translate:${lang}`, r.status);
       pickLanguage.cursor = (LANGUAGES.indexOf(lang) + 1) % LANGUAGES.length;

@@ -198,7 +198,9 @@ const MASTER_ADMIN_PACK = {
       { name: 'Rajasthan', aliases: ['rj'], capitalDistrict: 'Jaipur District', districts: ['Jaipur District', 'Jodhpur District', 'Udaipur District', 'Kota District', 'Ajmer District'] },
       { name: 'Uttar Pradesh', aliases: ['up'], capitalDistrict: 'Lucknow District', districts: ['Lucknow District', 'Gautam Buddha Nagar District', 'Ghaziabad District', 'Kanpur Nagar District', 'Varanasi District', 'Agra District', 'Prayagraj District'] },
       { name: 'West Bengal', aliases: ['wb'], capitalDistrict: 'Kolkata District', districts: ['Kolkata District', 'North 24 Parganas District', 'South 24 Parganas District', 'Howrah District', 'Darjeeling District'] },
-      { name: 'Kerala', aliases: ['kl'], capitalDistrict: 'Ernakulam District', districts: ['Ernakulam District', 'Thiruvananthapuram District', 'Kozhikode District', 'Thrissur District', 'Kottayam District'] }
+      { name: 'Kerala', aliases: ['kl'], capitalDistrict: 'Ernakulam District', districts: ['Ernakulam District', 'Thiruvananthapuram District', 'Kozhikode District', 'Thrissur District', 'Kottayam District'] },
+      { name: 'Sikkim', aliases: ['sk'], capitalDistrict: 'Gangtok District', districts: ['Gangtok District', 'Namchi District', 'Pakyong District', 'Gyalshing District', 'Mangan District', 'Soreng District'] },
+      { name: 'Goa', aliases: ['ga'], capitalDistrict: 'North Goa District', districts: ['North Goa District', 'South Goa District'] }
     ],
     districts: {
       'alluri sitharama raju district': { state: 'Andhra Pradesh', hq: 'Paderu', aliases: ['alluri district', 'asr district'] },
@@ -292,6 +294,38 @@ const MASTER_ADMIN_PACK = {
         state: 'Tamil Nadu', hq: 'Chennai', center: { lat: 13.0827, lng: 80.2707 },
         towns: ['Ambattur', 'Sholinganallur', 'Tiruvottiyur', 'Alandur', 'Madhavaram'],
         mandals: ['Egmore', 'Mylapore', 'Guindy', 'Adyar', 'Velachery', 'Ambattur', 'Madhavaram', 'Perambur', 'Tondiarpet', 'Sholinganallur', 'Alandur', 'Aminjikarai']
+      },
+      'gangtok district': {
+        state: 'Sikkim', hq: 'Gangtok', aliases: ['east sikkim', 'east sikkim district'], center: { lat: 27.3257, lng: 88.6122 },
+        towns: ['Gangtok', 'Singtam', 'Rangpo', 'Tadong', 'Ranipool']
+      },
+      'namchi district': {
+        state: 'Sikkim', hq: 'Namchi', aliases: ['south sikkim', 'south sikkim district'], center: { lat: 27.1670, lng: 88.3639 },
+        towns: ['Namchi', 'Jorethang', 'Ravangla', 'Melli']
+      },
+      'gyalshing district': {
+        state: 'Sikkim', hq: 'Gyalshing', aliases: ['west sikkim', 'west sikkim district'], center: { lat: 27.2896, lng: 88.2537 },
+        towns: ['Gyalshing', 'Pelling', 'Yuksom', 'Dentam']
+      },
+      'mangan district': {
+        state: 'Sikkim', hq: 'Mangan', aliases: ['north sikkim', 'north sikkim district'], center: { lat: 27.5094, lng: 88.5322 },
+        towns: ['Mangan', 'Chungthang', 'Lachen', 'Lachung']
+      },
+      'pakyong district': {
+        state: 'Sikkim', hq: 'Pakyong', aliases: [], center: { lat: 27.2435, lng: 88.5916 },
+        towns: ['Pakyong', 'Rhenock', 'Rongli']
+      },
+      'soreng district': {
+        state: 'Sikkim', hq: 'Soreng', aliases: [], center: { lat: 27.1714, lng: 88.2016 },
+        towns: ['Soreng', 'Nayabazar', 'Chakung']
+      },
+      'north goa district': {
+        state: 'Goa', hq: 'Panaji', aliases: ['north goa'], center: { lat: 15.4909, lng: 73.8278 },
+        towns: ['Panaji', 'Mapusa', 'Calangute', 'Candolim', 'Porvorim', 'Bicholim', 'Pernem', 'Valpoi', 'Old Goa']
+      },
+      'south goa district': {
+        state: 'Goa', hq: 'Margao', aliases: ['south goa'], center: { lat: 15.2832, lng: 73.9862 },
+        towns: ['Margao', 'Vasco da Gama', 'Mormugao', 'Ponda', 'Curchorem', 'Canacona', 'Colva', 'Cuncolim']
       }
     }
   },
@@ -347,6 +381,9 @@ const MASTER_ADMIN_PACK = {
     ],
     districts: {
       'abu dhabi region': { state: 'Abu Dhabi', hq: 'Abu Dhabi', center: { lat: 24.4539, lng: 54.3773 }, towns: ['Al Ain', 'Mussafah', 'Khalifa City', 'Al Shahama', 'Bani Yas'], mandals: ['Al Reem Island', 'Al Maryah Island', 'Yas Island'] },
+      'abu dhabi municipality': { state: 'Abu Dhabi', hq: 'Abu Dhabi', center: { lat: 24.4539, lng: 54.3773 }, towns: ['Mussafah', 'Khalifa City', 'Al Shahama', 'Bani Yas', 'Mohammed Bin Zayed City'] },
+      'al ain region': { state: 'Abu Dhabi', hq: 'Al Ain', aliases: ['al ain municipality'], center: { lat: 24.2075, lng: 55.7447 }, towns: ['Al Ain', 'Al Yahar', 'Al Hili', 'Al Maqam', 'Sweihan'] },
+      'al dhafra region': { state: 'Abu Dhabi', hq: 'Madinat Zayed', aliases: ['al dhafra'], center: { lat: 23.6522, lng: 53.7056 }, towns: ['Madinat Zayed', 'Ruwais', 'Liwa', 'Ghayathi', 'Sila', 'Mirfa'] },
       'dubai emirate': { state: 'Dubai', hq: 'Dubai', center: { lat: 25.2048, lng: 55.2708 }, towns: ['Deira', 'Business Bay', 'Al Quoz', 'Jebel Ali', 'Marina'], mandals: ['Al Barsha', 'Bur Dubai', 'Jumeirah', 'Karama'] }
     }
   },

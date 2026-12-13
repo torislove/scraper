@@ -8,8 +8,9 @@ import { createUserRamOrchestrator } from './userRamOrchestrator';
 
 const activeBridgesBySession = new Map();
 
-export function stopSessionWorkerDirect(sessionId = '', apiUrl = '', getToken = null) {
+export function stopSessionWorkerDirect(sessionId = '', apiUrl = '', getToken = null, folderId = '') {
   const sid = String(sessionId || '').trim();
+  const fid = String(folderId || '').trim();
   let stoppedAny = false;
   if (sid && activeBridgesBySession.has(sid)) {
     stoppedAny = activeBridgesBySession.get(sid)?.stopWorker?.() || stoppedAny;
@@ -18,7 +19,7 @@ export function stopSessionWorkerDirect(sessionId = '', apiUrl = '', getToken = 
       if (bridge?.stopWorker?.()) stoppedAny = true;
     }
   }
-  if (sid && !stoppedAny) {
+  if ((sid || fid) && !stoppedAny) {
     const rawBase = String(apiUrl || '').replace(/\/api\/?$/, '').replace(/\/+$/, '');
     const base = rawBase || (typeof window !== 'undefined' ? window.location.origin : '');
     const token = (typeof getToken === 'function' ? getToken() : '') || resolveSessionAuthToken();
@@ -26,9 +27,9 @@ export function stopSessionWorkerDirect(sessionId = '', apiUrl = '', getToken = 
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify({ sessionId: sid })
+      body: JSON.stringify({ ...(sid ? { sessionId: sid } : {}), ...(fid ? { folderId: fid } : {}) })
     }).catch(() => {});
-    if (typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(String(window.location?.hostname || '').toLowerCase())) {
+    if (sid && typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(String(window.location?.hostname || '').toLowerCase())) {
       fetch('http://127.0.0.1:5055/api/local-engine/stop', {
         method: 'POST',
         credentials: 'omit',
@@ -247,6 +248,30 @@ export function createWorkerStreamBridge({
 
     const sid = data.sessionId || '';
     currentFolderId = data.folderId || '';
+    if (data.cancelled) {
+      stopIssued = true;
+      activeOrchestrator = null;
+      if (sid && activeSessionIdRef) activeSessionIdRef.current = sid;
+      if (data.folderId) {
+        setSweepProgress?.((prev) => ({
+          ...prev,
+          sessionId: sid || prev.sessionId || '',
+          folderId: data.folderId,
+          status: 'stopped',
+          zones: Array.isArray(data.zones) ? data.zones : prev.zones,
+          totalMandalsAcrossAll: Number(data.totalZones || prev.totalMandalsAcrossAll || 1)
+        }));
+      }
+      finalizeIfTerminal?.({
+        sessionId: sid,
+        folderId: data.folderId || '',
+        status: 'stopped',
+        overallCompletedMandals: 0,
+        totalMandalsAcrossAll: Number(data.totalZones || 1),
+        serverConfirmed: true
+      });
+      return { ...data, runId: sid };
+    }
     lastCompletedZones = 0;
     lastTotalZones = Number(data.totalZones || 1);
     if (sid) activeBridgesBySession.set(sid, bridgeApi);
@@ -276,6 +301,7 @@ export function createWorkerStreamBridge({
     queuedLeads = [];
     stopIssued = false;
     startedAtMs = Date.now();
+    currentFolderId = String(folderId || '');
     activeOrchestrator = buildOrchestrator();
 
     const data = await activeOrchestrator.resumePaidFolder(folderId, {
@@ -284,6 +310,20 @@ export function createWorkerStreamBridge({
 
     const sid = data.sessionId || '';
     currentFolderId = data.folderId || folderId || '';
+    if (data.cancelled) {
+      stopIssued = true;
+      activeOrchestrator = null;
+      if (sid && activeSessionIdRef) activeSessionIdRef.current = sid;
+      finalizeIfTerminal?.({
+        sessionId: sid,
+        folderId: currentFolderId,
+        status: 'stopped',
+        overallCompletedMandals: Array.isArray(data.completedZoneIndices) ? data.completedZoneIndices.length : 0,
+        totalMandalsAcrossAll: Number(data.totalZones || 1),
+        serverConfirmed: true
+      });
+      return { ...data, runId: sid };
+    }
     lastCompletedZones = Array.isArray(data.completedZoneIndices) ? data.completedZoneIndices.length : 0;
     lastTotalZones = Number(data.totalZones || 1);
     if (sid) activeBridgesBySession.set(sid, bridgeApi);
@@ -339,14 +379,14 @@ export function createWorkerStreamBridge({
       serverConfirmed: true
     });
 
-    if (sid) {
+    if (sid || fid) {
       fetch(`${base}/api/scrape/jobs/stop-all`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ sessionId: sid })
+        body: JSON.stringify({ ...(sid ? { sessionId: sid } : {}), ...(fid ? { folderId: fid } : {}) })
       }).catch(() => {});
-      if (typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(String(window.location?.hostname || '').toLowerCase())) {
+      if (sid && typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(String(window.location?.hostname || '').toLowerCase())) {
         fetch('http://127.0.0.1:5055/api/local-engine/stop', {
           method: 'POST',
           credentials: 'omit',

@@ -17,8 +17,8 @@ let _jdMobileBlockedUntil = 0;
 
 // All-area upgrade Step 3: randomized pacing (150-600ms) + exponential backoff
 // (1s/2s/4s, max 3 retries) on 429/5xx for every JustDial request.
-const JD_PACING_MIN_MS = 150;
-const JD_PACING_MAX_MS = 600;
+const JD_PACING_MIN_MS = 10;
+const JD_PACING_MAX_MS = 35;
 const JD_BACKOFF_MS = [1000, 2000, 4000];
 
 function jdJitterMs() {
@@ -43,7 +43,7 @@ function isJdMobileBlocked() {
   return Date.now() < _jdMobileBlockedUntil;
 }
 
-function markJdMobileBlocked(ms = 60 * 1000) {
+function markJdMobileBlocked(ms = 15 * 1000) {
   _jdMobileBlockedUntil = Date.now() + ms;
 }
 

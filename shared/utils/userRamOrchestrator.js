@@ -47,7 +47,19 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
   let pendingWalKeys = [];
   let latestHardware = null;
   let forceKillTimer = null;
+  let initAbortCtrl = null;
   let destroyed = false;
+  let cancelled = false;
+
+  const stopSessionServerSide = (sid, fid = '') => {
+    if (!sid && !fid) return;
+    fetch(`${base}/api/scrape/jobs/stop-all`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: authHeaders(),
+      body: JSON.stringify({ ...(sid ? { sessionId: sid } : {}), ...(fid ? { folderId: fid } : {}) })
+    }).catch(() => {});
+  };
 
   const authHeaders = () => ({
     'Content-Type': 'application/json',
@@ -139,35 +151,52 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
     zoneMode = 'all', subcategories = [], selectedZones, maxZones = 0,
     targetLeads = 0, idempotencyKey
   } = {}) {
+    cancelled = false;
+    initAbortCtrl = new AbortController();
     const devHeaders = getDeviceHeaders();
-    const res = await fetch(`${base}/api/scrape/job-init`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        ...authHeaders(),
-        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {})
-      },
-      body: JSON.stringify({
-        query,
-        location,
-        country,
-        scope,
-        isMaster,
-        zoneMode,
-        subcategories,
-        selectedZones: Array.isArray(selectedZones) && selectedZones.length > 0 ? selectedZones : undefined,
-        maxZones
-      })
-    });
+    let res;
+    try {
+      res = await fetch(`${base}/api/scrape/job-init`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          ...authHeaders(),
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {})
+        },
+        body: JSON.stringify({
+          query,
+          location,
+          country,
+          scope,
+          isMaster,
+          zoneMode,
+          subcategories,
+          selectedZones: Array.isArray(selectedZones) && selectedZones.length > 0 ? selectedZones : undefined,
+          maxZones
+        }),
+        signal: initAbortCtrl.signal
+      });
+    } catch (err) {
+      if (destroyed || cancelled || initAbortCtrl?.signal?.aborted) {
+        return { ok: true, cancelled: true, status: 'stopped', sessionId: '', folderId: '' };
+      }
+      throw err;
+    } finally {
+      initAbortCtrl = null;
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) {
+      if (destroyed || cancelled) return { ok: true, cancelled: true, status: 'stopped', sessionId: '', folderId: '' };
       const err = new Error(data.error || `Job init failed (HTTP ${res.status})`);
       err.statusCode = res.status;
       err.upgradeRequired = Boolean(data.upgradeRequired);
       err.upgradeReason = data.reason;
       throw err;
     }
-    if (destroyed) throw new Error('Sweep cancelled before launch.');
+    if (destroyed || cancelled) {
+      stopSessionServerSide(data.sessionId, data.folderId);
+      return { ...data, ok: true, cancelled: true, status: 'stopped' };
+    }
 
     activeFolderId = data.folderId || data.sessionId;
     activeSessionId = data.sessionId || '';
@@ -207,14 +236,28 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
   }
 
   async function resumePaidFolder(folderId, { targetLeads = 0 } = {}) {
+    cancelled = false;
+    initAbortCtrl = new AbortController();
     const devHeaders = getDeviceHeaders();
-    const res = await fetch(`${base}/api/folders/${encodeURIComponent(folderId)}/resume-plan`, {
-      method: 'GET',
-      credentials: 'include',
-      headers: authHeaders()
-    });
+    let res;
+    try {
+      res = await fetch(`${base}/api/folders/${encodeURIComponent(folderId)}/resume-plan`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: authHeaders(),
+        signal: initAbortCtrl.signal
+      });
+    } catch (err) {
+      if (destroyed || cancelled || initAbortCtrl?.signal?.aborted) {
+        return { ok: true, cancelled: true, status: 'stopped', sessionId: '', folderId };
+      }
+      throw err;
+    } finally {
+      initAbortCtrl = null;
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) {
+      if (destroyed || cancelled) return { ok: true, cancelled: true, status: 'stopped', sessionId: '', folderId };
       const err = new Error(data.error || `Resume plan failed (HTTP ${res.status})`);
       err.statusCode = res.status;
       throw err;
@@ -231,7 +274,7 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
 
     const cachedLocalLeads = await readVaultLeads(activeFolderId).catch(() => []);
     const restoredLeads = mergeLeadsUnique(data.existingLeads || [], cachedLocalLeads);
-    await flushUnsyncedWalForSession(activeSessionId, data);
+    void flushUnsyncedWalForSession(activeSessionId, data);
     if (allowLocal && activeSessionId) {
       await fetch('http://127.0.0.1:5055/api/local-engine/resume-clear', {
         method: 'POST',
@@ -241,7 +284,10 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
         signal: AbortSignal.timeout(1200)
       }).catch(() => {});
     }
-    if (destroyed) throw new Error('Resume cancelled before launch.');
+    if (destroyed || cancelled) {
+      stopSessionServerSide(data.sessionId, data.folderId || folderId);
+      return { ...data, ok: true, cancelled: true, status: 'stopped', existingLeads: restoredLeads, existingLeadsCount: restoredLeads.length };
+    }
 
     ensureWorker().postMessage({
       type: 'START',
@@ -288,17 +334,21 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
     resume: () => worker?.postMessage({ type: 'RESUME' }),
     stop: () => worker?.postMessage({ type: 'STOP' }),
     forceStop: () => {
+      cancelled = true;
+      try { initAbortCtrl?.abort(); } catch (_) {}
       try { worker?.postMessage({ type: 'STOP' }); } catch (_) {}
       if (forceKillTimer) clearTimeout(forceKillTimer);
       forceKillTimer = setTimeout(() => {
         forceKillTimer = null;
         try { worker?.terminate(); } catch (_) {}
         worker = null;
-      }, 200);
+      }, 4500);
     },
     clearWal: (fid) => clearVaultFolder(fid || activeFolderId),
     destroy: () => {
       destroyed = true;
+      cancelled = true;
+      try { initAbortCtrl?.abort(); } catch (_) {}
       if (forceKillTimer) {
         clearTimeout(forceKillTimer);
         forceKillTimer = null;

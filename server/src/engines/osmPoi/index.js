@@ -303,7 +303,7 @@ async function queryOsmWithMirrors(clauses, box, city, signal) {
         if (signal?.aborted) return [];
         _qleverFailures += 1;
         const alreadyCooling = Date.now() < _qleverCooldownUntil;
-        const cooldownMs = (err?.name === 'TypeError' || err?.name === 'TimeoutError') ? 45 * 1000 : 25 * 1000;
+        const cooldownMs = (err?.name === 'TypeError' || err?.name === 'TimeoutError') ? 15 * 1000 : 10 * 1000;
         _qleverCooldownUntil = Date.now() + cooldownMs;
         if (!alreadyCooling) {
           if (process.env.DEBUG_SCRAPER === '1') {

@@ -136,12 +136,13 @@ export async function startMasterSweepApi(payload = {}) {
   }
 }
 
-export async function stopMasterSweepApi(sessionId = '') {
+export async function stopMasterSweepApi(sessionId = '', folderId = '') {
+  const payload = { ...(sessionId ? { sessionId } : {}), ...(folderId ? { folderId } : {}) };
   try {
-    const { data } = await masterHttp.post('/master/scrape/stop', sessionId ? { sessionId } : {});
+    const { data } = await masterHttp.post('/master/scrape/stop', payload);
     return data;
   } catch (_) {
-    const { data } = await masterHttp.post('/scrape/jobs/stop-all', { ...(sessionId ? { sessionId } : {}), edition: 'master' });
+    const { data } = await masterHttp.post('/scrape/jobs/stop-all', { ...payload, edition: 'master' });
     return data;
   }
 }

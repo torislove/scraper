@@ -17,7 +17,7 @@ const { parseJustdialSsrPayload, buildJustdialSsrUrl, fetchJustdialDesktopSsrRow
 const { NCAT_CACHE, lookupNcatId, prewarmNcatIds } = require('./ncatLookup');
 
 const EMPTY_JD_CACHE = new Map(); // cacheKey -> expiresAt
-const EMPTY_JD_TTL_MS = 90 * 1000;
+const EMPTY_JD_TTL_MS = 30 * 1000;
 
 // Regional towns and AP 2022 reorganized districts mapped to JustDial hub city slugs
 const JD_PARENT_HUBS = {
@@ -377,9 +377,9 @@ async function scrapeJustdialTurbo({ category, city, district = '', subcategorie
 
 async function scrapeJustdialSingleZone({ category, city = '', district = '', zoneName = '', zone = null, zoneIndex = 0, subcategories = [], onLead, signal, ownerUserId = '', sessionSeenDocIds = null }) {
   if (signal?.aborted) return [];
-  const zoneBudgetSig = signal ? AbortSignal.any([signal, AbortSignal.timeout(11500)]) : AbortSignal.timeout(11500);
+  const zoneBudgetSig = signal ? AbortSignal.any([signal, AbortSignal.timeout(18000)]) : AbortSignal.timeout(18000);
   const baseKeywords = expandJdKeywords(category, subcategories);
-  const queries = Array.from(new Set([category, ...baseKeywords].map((s) => String(s || '').trim()).filter(Boolean))).slice(0, 6);
+  const queries = Array.from(new Set([category, ...baseKeywords].map((s) => String(s || '').trim()).filter(Boolean))).slice(0, 10);
   const hubs = resolveParentHubs(city, district);
   // Resolve only the primary category here; other categories use the same short zone budget.
 

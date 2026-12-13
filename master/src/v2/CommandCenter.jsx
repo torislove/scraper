@@ -15,7 +15,7 @@ import { useMasterZones } from './hooks/useMasterZones';
 import { useLeadsVault } from './hooks/useLeadsVault';
 import { useScrapedFolders } from '@shared/folders/useScrapedFolders';
 import ScrapedFoldersModal from '@shared/folders/ScrapedFoldersModal';
-import { applyLoadedFolderState, executeFolderResume } from '@shared/folders/resumeHelper';
+import { applyLoadedFolderState, canResumeFolderState, executeFolderResume, openFolderFromRoute, persistLastCockpitRun, restoreLastCockpitRun } from '@shared/folders/resumeHelper';
 import CockpitLeadMetrics from '@shared/cockpit/CockpitLeadMetrics';
 import { safeLeadId } from './utils/safeTypes';
 import CommandCenterHeader from './components/CommandCenterHeader';
@@ -26,7 +26,7 @@ import CockpitDossierDrawer from './components/dossier/CockpitDossierDrawer';
 import MissionCompleteDrawer from './components/popups/MissionCompleteDrawer';
 import { deepEnrichBatch } from './apiMaster';
 import { exportLeadsToVcf } from '../utils/whatsappCatalog';
-import { getSessions, deleteSession, deepEnrichVendor } from './api';
+import { getSessions, getScrapeJobs, deleteSession, deepEnrichVendor } from './api';
 import CockpitGuide from '@shared/cockpit/CockpitGuide';
 import PromoTopBar from '@shared/search/PromoTopBar';
 import PlanExhaustedBanner from '@shared/components/PlanExhaustedBanner';
@@ -66,6 +66,7 @@ export default function CommandCenter() {
   const activeFolderIdRef = useRef('');
   const pendingSweepResetRef = useRef(false);
   const autoStartRef = useRef(false);
+  const userLaunchedRef = useRef(false);
 
   const vault = useLeadsVault({ country });
   const scrapedFolders = useScrapedFolders();
@@ -76,27 +77,21 @@ export default function CommandCenter() {
   });
 
   const handleFilterChange = useCallback((key, val) => {
-    setFilterState((prev) => {
-      const next = { ...prev, [key]: val };
-      if (key === 'phoneOnly' && val) next.landlineOnly = false;
-      if (key === 'landlineOnly' && val) next.phoneOnly = false;
-      if (key === 'websiteOnly' && val) next.noWebsiteOnly = false;
-      if (key === 'noWebsiteOnly' && val) next.websiteOnly = false;
-      return next;
-    });
-    if (key === 'query') vault.setSearchQuery(val);
-    if (key === 'source') vault.setSourceFilter(val || 'all');
+    setFilterState((prev) => ({
+      ...prev,
+      [key]: val,
+      ...(key === 'phoneOnly' && val ? { landlineOnly: false } : {}),
+      ...(key === 'landlineOnly' && val ? { phoneOnly: false } : {}),
+      ...(key === 'websiteOnly' && val ? { noWebsiteOnly: false } : {}),
+      ...(key === 'noWebsiteOnly' && val ? { websiteOnly: false } : {})
+    }));
+    const fMap = { query: 'setSearchQuery', source: 'setSourceFilter', whatsAppOnly: 'setWhatsappOnly', dmOnly: 'setDecisionMakerOnly', emailOnly: 'setEmailOnly', deepOnly: 'setDeepOnly', minRating: 'setMinRating', sort: 'setSortOrder' };
+    if (fMap[key]) vault[fMap[key]](['query', 'source', 'minRating', 'sort'].includes(key) ? (val || (key === 'source' ? 'all' : key === 'sort' ? 'newest' : '')) : Boolean(val));
     if (key === 'phoneOnly') { vault.setMobileOnly(val); if (val) vault.setLandlineOnly(false); }
     if (key === 'landlineOnly') { vault.setLandlineOnly(val); if (val) vault.setMobileOnly(false); }
-    if (key === 'whatsAppOnly') vault.setWhatsappOnly(Boolean(val));
-    if (key === 'dmOnly') vault.setDecisionMakerOnly(Boolean(val));
     if (key === 'websiteOnly') { vault.setWebsiteOnly(val); if (val) vault.setNoWebsiteOnly(false); }
     if (key === 'noWebsiteOnly') { vault.setNoWebsiteOnly(val); if (val) vault.setWebsiteOnly(false); }
-    if (key === 'emailOnly') vault.setEmailOnly(Boolean(val));
-    if (key === 'deepOnly') vault.setDeepOnly(Boolean(val));
     if (key === 'primeOnly') { vault.setMobileOnly(val); vault.setMinRating(val ? 4 : 0); }
-    if (key === 'minRating') vault.setMinRating(val);
-    if (key === 'sort') vault.setSortOrder(val || 'newest');
   }, [vault]);
 
   const handleResetFilters = useCallback(() => {
@@ -137,6 +132,9 @@ export default function CommandCenter() {
     }, [vault]),
     onSweepFinished: useCallback(async (payload) => {
       scanningRef.current = false;
+      const sid = payload?.sessionId || activeSessionIdRef.current;
+      const fid = payload?.folderId || activeFolderIdRef.current;
+      persistLastCockpitRun({ sessionId: sid, folderId: fid });
       refreshSessions();
       scrapedFolders.refreshFolders();
       if (payload?.status === 'complete' || payload?.status === 'completed' || payload?.status === 'target_reached') {
@@ -149,17 +147,36 @@ export default function CommandCenter() {
   useEffect(() => {
     hasExecutedRef.current = hasExecutedSearch;
     scanningRef.current = stream.scanning;
-  }, [hasExecutedSearch, stream.scanning]);
+    const sid = String(stream.currentRun?.sessionId || stream.currentRun?.runId || '');
+    const fid = String(stream.currentRun?.folderId || stream.sweepProgress?.folderId || '');
+    if (stream.scanning && sid) {
+      activeSessionIdRef.current = sid;
+      if (fid) activeFolderIdRef.current = fid;
+      persistLastCockpitRun({ sessionId: sid, folderId: activeFolderIdRef.current });
+    }
+  }, [hasExecutedSearch, stream.scanning, stream.currentRun, stream.sweepProgress?.folderId]);
+
+  const restoredLastRef = useRef(false);
+  useEffect(() => {
+    if (restoredLastRef.current || userLaunchedRef.current || scanningRef.current || searchParams.has('folderId') || searchParams.has('resumeFolder') || searchParams.get('autoStart') === '1') {
+      restoredLastRef.current = true;
+      return;
+    }
+    restoredLastRef.current = true;
+    void restoreLastCockpitRun({
+      isMaster: true, shouldAbort: () => userLaunchedRef.current || scanningRef.current,
+      scrapedFolders, getScrapeJobs, getSessions, vault, stream, setQuery, setCity, setCountry,
+      resetAllFilters: handleResetFilters, activeSessionIdRef, activeFolderIdRef, setHasExecutedSearch, setActiveTab
+    }).catch(() => {});
+  }, [searchParams, scrapedFolders, vault, stream, handleResetFilters]);
 
   useEffect(() => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
-      if (query) next.set('q', query);
-      else next.delete('q');
-      if (city) next.set('city', city);
-      else next.delete('city');
-      if (country && country !== 'IN') next.set('country', country);
-      else next.delete('country');
+      if (hasExecutedRef.current || autoStartRef.current) next.delete('autoStart');
+      if (query) next.set('q', query); else next.delete('q');
+      if (city) next.set('city', city); else next.delete('city');
+      if (country && country !== 'IN') next.set('country', country); else next.delete('country');
       return next;
     }, { replace: true });
   }, [query, city, country, setSearchParams]);
@@ -180,6 +197,7 @@ export default function CommandCenter() {
       : masterZones.selectedZoneNames || undefined;
     setActiveSubcategories(subs);
     try {
+      userLaunchedRef.current = true;
       hasExecutedRef.current = true;
       scanningRef.current = true;
       const clientSid = `sweep_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -205,8 +223,14 @@ export default function CommandCenter() {
         sessionId: clientSid
       });
       if (started?.sessionId) activeSessionIdRef.current = started.sessionId;
-      activeFolderIdRef.current = started?.folderId || '';
+      if (started?.folderId) activeFolderIdRef.current = started.folderId;
+      persistLastCockpitRun({ sessionId: started?.sessionId || '', folderId: started?.folderId || '' });
       scrapedFolders.refreshFolders();
+      if (started?.cancelled) {
+        scanningRef.current = false;
+        toast('Master sweep paused.');
+        return;
+      }
       toast.success(`Master sweep started: ${qRun} across ${started?.cityName || locRun}.`);
     } catch (err) {
       pendingSweepResetRef.current = false;
@@ -220,7 +244,9 @@ export default function CommandCenter() {
     if (Date.now() < stopCooldownUntilRef.current) return;
     stopCooldownUntilRef.current = Date.now() + 900;
     try {
-      const result = await stream.stopSweep();
+      userLaunchedRef.current = true;
+      const fId = activeFolderIdRef.current || stream.sweepProgress?.folderId || scrapedFolders.activeSelection?.folderId || '';
+      const result = await stream.stopSweep(fId);
       if (result?.ok === false) throw new Error(result.error || 'The server did not stop the Master sweep.');
       scanningRef.current = false;
       scrapedFolders.refreshFolders();
@@ -262,6 +288,8 @@ export default function CommandCenter() {
   useEffect(() => {
     if (autoStartRef.current || searchParams.get('autoStart') !== '1') return;
     autoStartRef.current = true;
+    userLaunchedRef.current = true;
+    restoredLastRef.current = true;
     let pending = null;
     try {
       const raw = sessionStorage.getItem('lp_pending_launch');
@@ -274,12 +302,11 @@ export default function CommandCenter() {
     if (qUrl) setQuery(qUrl);
     if (cUrl) setCity(cUrl);
     if (ccUrl) setCountry(ccUrl);
+    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete('autoStart'); return next; }, { replace: true });
     if (qUrl && cUrl) {
-      handleStartSweep(pending?.subcategories, pending?.selectedZones, {
-        query: qUrl, city: cUrl, country: ccUrl, locationMeta: pending?.locationMeta
-      });
+      handleStartSweep(pending?.subcategories, pending?.selectedZones, { query: qUrl, city: cUrl, country: ccUrl, locationMeta: pending?.locationMeta });
     }
-  }, [searchParams, country, handleStartSweep]);
+  }, [searchParams, setSearchParams, country, handleStartSweep]);
 
   const handleLoadFolderScope = useCallback(async (folderId, scope = {}) => {
     const detail = await scrapedFolders.loadFolderScope(folderId, scope);
@@ -293,14 +320,15 @@ export default function CommandCenter() {
     const targetFolderId = searchParams.get('folderId') || searchParams.get('resumeFolder');
     if (!targetFolderId || autoFolderRef.current === targetFolderId) return;
     autoFolderRef.current = targetFolderId;
-    void handleLoadFolderScope(targetFolderId).catch(() => toast.error('Could not open this saved folder. Return to Folders to try again.'));
-  }, [searchParams, handleLoadFolderScope]);
+    userLaunchedRef.current = true;
+    const wantResume = searchParams.get('autoResume') === '1';
+    if (wantResume) { const clean = new URLSearchParams(searchParams); clean.delete('autoResume'); setSearchParams(clean, { replace: true }); }
+    void openFolderFromRoute({ folderId: targetFolderId, wantResume, scrapedFolders, setQuery, setCity, setCountry, resetAllFilters: handleResetFilters, vault, stream, activeSessionIdRef, activeFolderIdRef, setHasExecutedSearch, setActiveTab, isMaster: true })
+      .then((res) => { if (wantResume && res?.resumed?.ok && !res.resumed.cancelled) toast.success(`Resuming Master sweep (${res.resumed.existingLeadsCount || 0} leads restored, 0 extra credit).`); })
+      .catch(() => toast.error('Could not open this saved folder. Return to Folders to try again.'));
+  }, [searchParams, setSearchParams, scrapedFolders, handleResetFilters, vault, stream]);
 
-  const handleNewSearch = useCallback(() => {
-    navigate('/');
-  }, [navigate]);
-
-  const isHeroMode = false;
+  const canResumeNow = canResumeFolderState(stream.sweepProgress, activeFolderIdRef.current || scrapedFolders.activeSelection?.folderId || '', stream.scanning);
 
   return (
     <div className="lp-canvas-bg lp-cockpit-shell lp-cockpit--classic">
@@ -308,8 +336,8 @@ export default function CommandCenter() {
         navigate={navigate} activeTab={activeTab} setActiveTab={setActiveTab}
         effectiveRuns={scrapedFolders.folders.length ? scrapedFolders.folders : sessions}
         isEngineReady={stream.sseStatus === 'open'} sseStatus={stream.sseStatus}
-        isMaster={true} searchCountry={country} isHeroMode={isHeroMode}
-        onResetToHero={handleNewSearch}
+        isMaster={true} searchCountry={country} isHeroMode={false}
+        onResetToHero={() => navigate('/')}
         onOpenFolders={() => setIsFoldersModalOpen(true)} foldersCount={scrapedFolders.folders.length}
       />
 
@@ -323,9 +351,9 @@ export default function CommandCenter() {
             <CockpitMissionBar
               query={query} city={city} country={country}
               scanning={stream.scanning} stopping={stream.stopping}
-              canResume={!stream.scanning && Boolean(stream.sweepProgress?.folderId || activeFolderIdRef.current || scrapedFolders.activeSelection?.folderId)}
+              canResume={canResumeNow}
               targetLeads={targetLeads} onChangeTargetLeads={setTargetLeads}
-              onNewSearch={handleNewSearch} onStopSweep={handleStopSweep} onResumeSweep={handleResumeSweep}
+              onNewSearch={() => navigate('/')} onStopSweep={handleStopSweep} onResumeSweep={handleResumeSweep}
               onExportCsv={() => vault.exportCsv(`${query}_${city}_leads.csv`)} isMaster
               onPublishPage={() => openPublishContactsModal({ query, city, country, sessionId: activeSessionIdRef.current, leads: vault.filteredVendors })}
             />
@@ -405,7 +433,7 @@ export default function CommandCenter() {
             selectedZone={filterState.query}
             onSelectZone={(z) => handleFilterChange('query', z)}
             onStopSweep={handleStopSweep}
-            onResumeSweep={(stream.sweepProgress?.folderId || activeFolderIdRef.current || scrapedFolders.activeSelection?.folderId) ? handleResumeSweep : undefined}
+            onResumeSweep={canResumeNow ? handleResumeSweep : undefined}
             mobileOpen={mobileZonesOpen}
             onCloseMobile={() => setMobileZonesOpen(false)}
           />

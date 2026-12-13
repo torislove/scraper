@@ -116,7 +116,7 @@ async function fetchDdgSerpPage(query, signal = null) {
   if (signal?.aborted || (SERP_HOST_COOLDOWN.get('ddg') || 0) > Date.now()) return '';
   const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
   const html = await serpSemaphore.run(() => fetchWithRetry(url, 3800, signal));
-  if (!html) SERP_HOST_COOLDOWN.set('ddg', Date.now() + 45000);
+  if (!html) SERP_HOST_COOLDOWN.set('ddg', Date.now() + 8000);
   return html;
 }
 
@@ -124,7 +124,7 @@ async function fetchDdgLiteSerpPage(query, signal = null) {
   if (signal?.aborted || (SERP_HOST_COOLDOWN.get('ddglite') || 0) > Date.now()) return '';
   const url = `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`;
   const html = await serpSemaphore.run(() => fetchWithRetry(url, 3800, signal));
-  if (!html) SERP_HOST_COOLDOWN.set('ddglite', Date.now() + 45000);
+  if (!html) SERP_HOST_COOLDOWN.set('ddglite', Date.now() + 8000);
   return html;
 }
 
@@ -157,7 +157,7 @@ async function fetchStartpagePage(query, page = 0, signal = null) {
   if (signal?.aborted || (SERP_HOST_COOLDOWN.get('startpage') || 0) > Date.now()) return '';
   const url = `https://www.startpage.com/sp/search?query=${encodeURIComponent(query)}&page=${page + 1}`;
   const html = await serpSemaphore.run(() => fetchWithRetry(url, 3800, signal));
-  if (!html) SERP_HOST_COOLDOWN.set('startpage', Date.now() + 45000);
+  if (!html) SERP_HOST_COOLDOWN.set('startpage', Date.now() + 8000);
   return html;
 }
 
