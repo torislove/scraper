@@ -294,7 +294,7 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
       });
       if (isUserRamWorkerSupported()) {
         const bridge = ensureWorkerBridge();
-        const scope = locationMeta?.scope || (maxStateDistricts > 1 ? 'state' : 'district');
+        const scope = locationMeta?.scope || 'auto';
         const wRes = resumeFolderId
           ? await bridge.resumeFolderWithWorker(resumeFolderId, { targetLeads })
           : await bridge.startSweepWithWorker({

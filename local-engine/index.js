@@ -27,6 +27,7 @@ function createLocalEngineApp() {
     if (origin) {
       if (!allowed.test(origin)) return res.status(403).json({ ok: false, error: 'origin_not_allowed' });
       res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader('Vary', 'Origin');
     }
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');

@@ -223,7 +223,7 @@ app.use([
   '/api/scrape/start', '/api/sweep/start', '/api/scrape/omni', '/api/scrape/auto',
   '/api/scrape/jobs', '/api/auto', '/api/omni', '/api/start',
   '/api/scrape/stop', '/api/sweep/stop', '/api/stop', '/api/scrape/resume',
-  '/api/scrape/zone-plan', '/api/scrape/client-ingest',
+  '/api/scrape/job-init', '/api/scrape/zone-fetch', '/api/scrape/zone-plan', '/api/scrape/client-ingest',
   '/api/master/scrape',
   '/api/folders', '/api/shares', '/api/crm', '/api/workspace/api-keys', '/api/vendors', '/api/leads', '/api/export', '/api/sessions',
   '/api/deep-profile/vendor',

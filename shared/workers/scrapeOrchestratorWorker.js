@@ -84,6 +84,7 @@ async function probeLocalEngine(localEngineUrl) {
   if (!localEngineUrl) return false;
   try {
     const res = await fetch(`${localEngineUrl.replace(/\/+$/, '')}/health`, {
+      credentials: 'omit',
       signal: AbortSignal.timeout(500)
     });
     if (!res.ok) return false;
@@ -96,10 +97,11 @@ async function probeLocalEngine(localEngineUrl) {
 
 async function fetchJsonWithRetry(url, init, signal, maxRetries = 2) {
   let attempt = 0;
+  const creds = init?.credentials || 'include';
   while (attempt <= maxRetries) {
     if (signal?.aborted) throw new Error('Aborted');
     try {
-      const res = await fetch(url, { ...init, credentials: 'include', signal });
+      const res = await fetch(url, { ...init, credentials: creds, signal });
       if (res.status === 429 || res.status === 503) {
         if (attempt === maxRetries) return res;
         await sleep(800 * (attempt + 1) + Math.round(Math.random() * 500));
@@ -149,6 +151,7 @@ async function fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, 
     try {
       const localRes = await fetchJsonWithRetry(`${localUrl}/api/local-engine/zone-fetch`, {
         method: 'POST',
+        credentials: 'omit',
         headers: { 'Content-Type': 'application/json' },
         body
       }, signal, 1);

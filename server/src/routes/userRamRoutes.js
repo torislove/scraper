@@ -118,6 +118,7 @@ function registerUserRamRoutes(app) {
         scope,
         zoneMode,
         selectedZones: Array.isArray(b.selectedZones) ? b.selectedZones : undefined,
+        isMaster,
         maxZones: Math.max(0, Number(b.maxZones) || 0)
       });
 

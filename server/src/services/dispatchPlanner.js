@@ -208,13 +208,13 @@ function buildCategoryPlan(rawQuery, country = 'IN', explicitSubcategories = [])
   return { cleanQuery, specificity, queriesToRun: unique };
 }
 
-async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zoneMode = 'all' } = {}) {
+async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zoneMode = 'all', isMaster = false } = {}) {
   const cc = assertCountryEnabled(country || 'IN');
   const cleanLoc = String(location || '').trim();
   if (!cleanLoc) throw Object.assign(new Error('location is required'), { statusCode: 400 });
 
   const normalizedScope = String(scope || 'auto').toLowerCase();
-  if (normalizedScope === 'district' || normalizedScope === 'state') {
+  if (normalizedScope === 'district' || normalizedScope === 'state' || isMaster) {
     const master = await resolveMasterTerritoryAsync(cleanLoc, cc, { instantStateFast: true });
     if (master?.ok) {
       return withCoverageGuarantee({
@@ -342,6 +342,8 @@ async function prepareCategoryZoneDispatch({
   country = 'IN',
   scope = 'auto',
   zoneMode = 'all',
+  selectedZones = [],
+  isMaster: explicitMaster = false,
   maxZones = 0
 } = {}) {
   const t0 = Date.now();
@@ -351,8 +353,15 @@ async function prepareCategoryZoneDispatch({
   const cleanLoc = norm.location || String(location || '').trim();
   const cleanCatInput = norm.query || String(query || '').trim();
 
-  const target = await resolveTargetZones({ location: cleanLoc, country: cc, scope, zoneMode });
-  const zones = maxZones > 0 ? target.zones.slice(0, maxZones) : target.zones;
+  const target = await resolveTargetZones({ location: cleanLoc, country: cc, scope, zoneMode, isMaster: Boolean(explicitMaster) });
+  const baseZones = maxZones > 0 ? target.zones.slice(0, maxZones) : target.zones;
+  const selNames = Array.isArray(selectedZones) && selectedZones.length > 0
+    ? new Set(selectedZones.map((z) => String(typeof z === 'string' ? z : (z?.name || '')).trim().toLowerCase()).filter(Boolean))
+    : null;
+  const filteredZones = selNames && selNames.size > 0
+    ? baseZones.filter((z) => selNames.has(String(z?.name || '').trim().toLowerCase()))
+    : baseZones;
+  const zones = filteredZones.length > 0 ? filteredZones : baseZones;
   const catPlan = buildCategoryPlan(cleanCatInput, cc, subcategories);
 
   const profile = HardwareSafetyEngine.getProfile();
