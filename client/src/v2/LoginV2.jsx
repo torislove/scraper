@@ -16,7 +16,6 @@ import {
   loginWithFirebaseGoogle, loginWithGoogle, loginWithPassword, registerWithPassword, requestPasswordReset, useAuthSession
 } from './auth';
 import './login.css';
-import './hud/whiteOps.css';
 
 export default function LoginV2({ variant = 'client', initialMode = 'signin' }) {
   const isMaster = variant === 'master';
@@ -49,8 +48,8 @@ export default function LoginV2({ variant = 'client', initialMode = 'signin' }) 
   const [config, setConfig] = useState({
     googleEnabled: false,
     firebaseAuthEnabled: true,
-    freeTrialDays: 7,
-    paymentRequired: false,
+    freeTrialDays: 0,
+    paymentRequired: true,
     authRequired: AUTH_REQUIRED,
     allowSelfSignup: true
   });
@@ -237,7 +236,7 @@ export default function LoginV2({ variant = 'client', initialMode = 'signin' }) 
               {!isMaster && !config.paymentRequired && (
                 <div className="login-trial-badge">
                   <Sparkles size={12} />
-                  <span>{config.freeTrialDays || 7}-Day Free Launch Access · No Card or Payment Required</span>
+                  <span>Pay-Per-Scrape from ₹299 / $9 · Instant Server Save · Free Resume</span>
                 </div>
               )}
             </div>

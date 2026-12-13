@@ -31,6 +31,7 @@ import CockpitGuide from '@shared/cockpit/CockpitGuide';
 import PromoTopBar from '@shared/search/PromoTopBar';
 import PlanExhaustedBanner from '@shared/components/PlanExhaustedBanner';
 import MobileBottomNav from '@shared/mobile/MobileBottomNav';
+import ZonesSidePanel from '@shared/cockpit/ZonesSidePanel';
 import { openPublishContactsModal } from '@shared/ui/PublishContactsModal';
 import { fetchPostScrapeQuotaInfo } from '@shared/utils/quotaReminder';
 
@@ -54,6 +55,7 @@ export default function CommandCenter() {
   const [sessions, setSessions] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [isFoldersModalOpen, setIsFoldersModalOpen] = useState(false);
+  const [mobileZonesOpen, setMobileZonesOpen] = useState(false);
   const [activeSubcategories, setActiveSubcategories] = useState(undefined);
   const [upgradeMessage, setUpgradeMessage] = useState(null);
 
@@ -377,6 +379,24 @@ export default function CommandCenter() {
               </div>
             )}
         </div>
+        <aside className="lp-cockpit-right">
+          <ZonesSidePanel
+            isMaster
+            city={city}
+            zones={masterZones?.zones || []}
+            leads={vault.filteredVendors}
+            sweepProgress={stream.sweepProgress}
+            activePoint={stream.activePoint}
+            sseStatus={stream.sseStatus}
+            scanning={stream.scanning}
+            metrics={vault.metrics}
+            selectedZone={filterState.query}
+            onSelectZone={(z) => handleFilterChange('query', z)}
+            onStopSweep={handleStopSweep}
+            mobileOpen={mobileZonesOpen}
+            onCloseMobile={() => setMobileZonesOpen(false)}
+          />
+        </aside>
         </div>
       </main>
 
@@ -427,8 +447,8 @@ export default function CommandCenter() {
         onClose={() => setMissionCompleteRun(null)}
       />
       <MobileBottomNav
-        mode="cockpit" tone="light" activeTab={activeTab} leadsCount={vault.metrics.total}
-        onSelectTab={setActiveTab} onOpenFolders={() => setIsFoldersModalOpen(true)}
+        mode="cockpit" tone="pearl" activeTab={activeTab} leadsCount={vault.metrics.total} zonesCount={masterZones?.zones?.length || 0}
+        onSelectTab={setActiveTab} onOpenZones={() => setMobileZonesOpen(true)} onOpenFolders={() => setIsFoldersModalOpen(true)}
         onFocusSearch={() => navigate('/')}
       />
       <AdminSitePopupHost isMaster />

@@ -1,12 +1,11 @@
 import React from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FolderArchive, Share2, Webhook, Code2, Search, Gamepad2 } from 'lucide-react';
+import { LayoutDashboard, FolderArchive, Share2, Webhook, Code2, Search } from 'lucide-react';
 import HeroBrandLockup from './HeroBrandLockup';
 import '../design/workspacePolish.css';
 
 const QUICK_LINKS = [
   { to: '/command', label: 'Cockpit', icon: LayoutDashboard },
-  { to: '/hud', label: 'Tactical HUD', icon: Gamepad2 },
   { to: '/folders', label: 'Folders', icon: FolderArchive },
   { to: '/share', label: 'Share CSV', icon: Share2 },
   { to: '/crm', label: 'CRM', icon: Webhook },

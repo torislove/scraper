@@ -17,7 +17,7 @@ import CockpitGuide from '@shared/cockpit/CockpitGuide';
 import CockpitLeadMetrics from '@shared/cockpit/CockpitLeadMetrics';
 import LeadsTableView from './components/views/LeadsTableView';
 import SavedRunsPanel from './components/SavedRunsPanel';
-import CockpitTacticalRail from './hud/CockpitTacticalRail';
+import ZonesSidePanel from '@shared/cockpit/ZonesSidePanel';
 import CockpitDossierDrawer from './components/dossier/CockpitDossierDrawer';
 import MissionCompleteDrawer from './components/popups/MissionCompleteDrawer';
 import { exportLeadsToVcf } from '../utils/whatsappCatalog';
@@ -49,6 +49,7 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
   const [sessions, setSessions] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [isFoldersModalOpen, setIsFoldersModalOpen] = useState(false);
+  const [mobileZonesOpen, setMobileZonesOpen] = useState(false);
   const [showLeadMetrics, setShowLeadMetrics] = useState(false);
   const [upgradeState, setUpgradeState] = useState(null);
   const autoStartRef = useRef(false);
@@ -424,12 +425,21 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
             )}
         </div>
         <aside className="lp-cockpit-right">
-          <CockpitTacticalRail
+          <ZonesSidePanel
+            isMaster={Boolean(edition.isMaster)}
+            city={city}
+            zones={cityZones?.zones || []}
+            leads={vault.filteredVendors}
             sweepProgress={stream.sweepProgress}
             activePoint={stream.activePoint}
             sseStatus={stream.sseStatus}
             scanning={stream.scanning}
             metrics={vault.metrics}
+            selectedZone={filterState.query}
+            onSelectZone={(z) => handleFilterChange('query', z)}
+            onStopSweep={handleStopSweep}
+            mobileOpen={mobileZonesOpen}
+            onCloseMobile={() => setMobileZonesOpen(false)}
           />
         </aside>
         </div>
@@ -468,7 +478,7 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
       {missionCompleteRun && (
         <MissionCompleteDrawer isOpen={Boolean(missionCompleteRun)} completionType={missionCompleteRun.completionType} leadsCount={missionCompleteRun.leadsCount} mobilesCount={missionCompleteRun.mobilesCount} whatsappCount={vault.metrics.whatsapps} quotaInfo={missionCompleteRun.quotaInfo} onUpgradePlan={() => { setMissionCompleteRun(null); navigate('/pricing?upgrade=1'); }} onExportCsv={handleExportCsv} onOpenFolder={() => { setMissionCompleteRun(null); setIsFoldersModalOpen(true); }} onClose={() => setMissionCompleteRun(null)} />
       )}
-      <MobileBottomNav mode="cockpit" tone="light" activeTab={activeTab} leadsCount={vault.metrics.total} onSelectTab={setActiveTab} onOpenFolders={() => setIsFoldersModalOpen(true)} onFocusSearch={() => navigate('/')} />
+      <MobileBottomNav mode="cockpit" tone="pearl" activeTab={activeTab} leadsCount={vault.metrics.total} zonesCount={cityZones?.zones?.length || 0} onSelectTab={setActiveTab} onOpenZones={() => setMobileZonesOpen(true)} onOpenFolders={() => setIsFoldersModalOpen(true)} onFocusSearch={() => navigate('/')} />
       <AdminSitePopupHost isMaster={Boolean(edition.isMaster)} />
     </div>
   );

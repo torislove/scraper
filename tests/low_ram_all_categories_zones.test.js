@@ -221,7 +221,9 @@ test('Zero browser popups, safe hardware-scaled RAM caps, and animated RamGuidan
   assert.ok(workerSrc.includes('heapLimitMb') && workerSrc.includes('crashGuardActive') && workerSrc.includes('Math.min(8,'));
 
   const ramEngineSrc = fs.readFileSync(path.join(__dirname, '..', 'client', 'src', 'v2', 'utils', 'deviceRamEngine.js'), 'utf8');
-  assert.ok(ramEngineSrc.includes('/api/scrape/zone-plan') && ramEngineSrc.includes('/api/scrape/client-ingest'), 'User-RAM worker must drive the zone-plan & client-ingest endpoints');
+  const orchWorkerSrc = fs.readFileSync(path.join(__dirname, '..', 'shared', 'workers', 'scrapeOrchestratorWorker.js'), 'utf8');
+  assert.ok(ramEngineSrc.includes('/api/scrape/zone-plan') && orchWorkerSrc.includes('/api/scrape/client-ingest') && orchWorkerSrc.includes('/api/scrape/zone-fetch'), 'User-RAM worker must drive zone-plan, zone-fetch & client-ingest endpoints');
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'shared', 'cockpit', 'ZonesSidePanel.jsx')), 'ZonesSidePanel must exist');
   // Must not wire browser-extension APIs (gl.getExtension is WebGL, not an extension)
   assert.ok(!/chrome\.extension|browser\.runtime|x-scraper-extension|ExtensionGateway|extensionPolicy/i.test(ramEngineSrc), 'User-RAM worker must stay fully extension-free');
 });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Home, Search, Folder, LayoutDashboard, Sparkles, Tag, Terminal } from 'lucide-react';
+import { Home, Search, Folder, LayoutDashboard, MapPin, Tag } from 'lucide-react';
 import './mobileApp.css';
 
 /**
@@ -10,12 +10,14 @@ import './mobileApp.css';
  */
 export default function MobileBottomNav({
   mode = 'landing',
-  tone = 'dark',
+  tone = 'pearl',
   activeTab = 'leads',
   onSelectTab,
   onFocusSearch,
+  onOpenZones,
   onOpenFolders,
-  leadsCount = 0
+  leadsCount = 0,
+  zonesCount = 0
 }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -44,11 +46,15 @@ export default function MobileBottomNav({
         }
       },
       {
-        id: 'runs',
-        label: 'Runs',
-        icon: Terminal,
-        active: activeTab === 'runs' || activeTab === 'sessions',
-        onClick: () => onSelectTab?.('sessions')
+        id: 'zones',
+        label: 'Zones',
+        icon: MapPin,
+        active: false,
+        badge: zonesCount > 0 ? String(zonesCount) : '',
+        onClick: () => {
+          if (onOpenZones) onOpenZones();
+          else onSelectTab?.('sessions');
+        }
       },
       {
         id: 'folders',
@@ -122,7 +128,7 @@ export default function MobileBottomNav({
   ];
 
   return (
-    <nav className="mbn-bar mbn-bar--dark" aria-label="Mobile navigation">
+    <nav className="mbn-bar mbn-bar--pearl" aria-label="Mobile navigation">
       {landingItems.map((item) => {
         const Icon = item.icon;
         return (

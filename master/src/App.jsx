@@ -275,6 +275,7 @@ export default function App() {
           <Route path="/contacts" element={<ContactsPortalHome />} />
           <Route path="/open-csv" element={<CsvQuickViewerPage />} />
           <Route path="/command" element={<RequireAuth><CommandCenter /></RequireAuth>} />
+          <Route path="/hud" element={<Navigate to="/command" replace />} />
           <Route path="/folders" element={<RequireAuth><FoldersVaultPage /></RequireAuth>} />
           <Route path="/share" element={<RequireAuth><ShareHubPage /></RequireAuth>} />
           <Route path="/crm" element={<RequireAuth><CrmIntegrationsPage /></RequireAuth>} />

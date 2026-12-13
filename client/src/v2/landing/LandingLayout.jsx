@@ -4,7 +4,6 @@ import LandingNavbar from './LandingNavbar';
 import LegalFooter from '@shared/landing/LegalFooter';
 import AdminSitePopupHost from '@shared/popups/AdminSitePopupHost';
 import MobileBottomNav from '@shared/mobile/MobileBottomNav';
-import '../hud/whiteOps.css';
 
 export default function LandingLayout({ children }) {
   const location = useLocation();

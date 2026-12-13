@@ -220,8 +220,8 @@ export default function LandingValueSections({
         <section className="lv-cta" id="start">
           <h2>Your next customer is already public.</h2>
           <p>
-            Start with {freeTrialDays} days of launch access. Search a market, review the contacts,
-            and export before the trial ends.
+            Start with a 1-Scrape Pack (₹299 / $9) — unlimited leads inside,
+            instant server save, and free checkpointed resume across all zones.
           </p>
           <div className="lv-cta__actions">
             <LiquidButton variant="gold" size="lg" icon={ArrowRight} onClick={onOpenClient}>

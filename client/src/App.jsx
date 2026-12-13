@@ -23,8 +23,6 @@ const PricingPage = lazyRetry(() => import('@shared/pages/PricingPage'));
 const WhyUsPage = lazyRetry(() => import('@shared/pages/WhyUsPage'));
 const ApiDocsPage = lazyRetry(() => import('@shared/pages/DeveloperApiPortal'));
 const CommandCenter = lazyRetry(() => import('./v2/CommandCenter'));
-const TacticalHud = lazyRetry(() => import('./v2/hud/Hud'));
-const WhiteOpsPage = lazyRetry(() => import('./v2/hud/WhiteOpsPage'));
 const FoldersVaultPage = lazyRetry(() => import('@shared/pages/FoldersVaultPage'));
 const ShareHubPage = lazyRetry(() => import('@shared/pages/ShareHubPage'));
 const CrmIntegrationsPage = lazyRetry(() => import('@shared/pages/CRMStudio'));
@@ -51,7 +49,7 @@ const IS_CONTACTS_PORTAL = typeof window !== 'undefined' && (
 
 function GlobalPaletteHost() {
   const location = useLocation();
-  if (IS_CONTACTS_PORTAL || location.pathname === '/command' || location.pathname === '/hud' || location.pathname.startsWith('/l/') || location.pathname.startsWith('/s/') || location.pathname === '/contacts') return null;
+  if (IS_CONTACTS_PORTAL || location.pathname === '/command' || location.pathname.startsWith('/l/') || location.pathname.startsWith('/s/') || location.pathname === '/contacts') return null;
   return <CommandPalette />;
 }
 
@@ -277,8 +275,8 @@ export default function App() {
             <Route path="hardware" element={<Navigate to="/#how-it-works" replace />} />
             <Route path="story" element={<Navigate to="/#compliance" replace />} />
           </Route>
-          <Route path="/why-us" element={<WhiteOpsPage><WhyUsPage /></WhiteOpsPage>} />
-          <Route path="/pricing" element={<WhiteOpsPage><PricingPage /></WhiteOpsPage>} />
+          <Route path="/why-us" element={<WhyUsPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
           <Route path="/api-docs" element={<ApiDocsPage />} />
           <Route path="/api-docs/:section" element={<ApiDocsPage />} />
           <Route path="/s/:token" element={<PublicShareView />} />
@@ -286,7 +284,7 @@ export default function App() {
           <Route path="/contacts" element={<ContactsPortalHome />} />
           <Route path="/open-csv" element={<CsvQuickViewerPage />} />
           <Route path="/command" element={<RequireAuth><CommandCenter /></RequireAuth>} />
-          <Route path="/hud" element={<RequireAuth><TacticalHud /></RequireAuth>} />
+          <Route path="/hud" element={<Navigate to="/command" replace />} />
           <Route path="/folders" element={<RequireAuth><FoldersVaultPage /></RequireAuth>} />
           <Route path="/share" element={<RequireAuth><ShareHubPage /></RequireAuth>} />
           <Route path="/crm" element={<RequireAuth><CrmIntegrationsPage /></RequireAuth>} />
