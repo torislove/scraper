@@ -985,6 +985,7 @@ async function buildInstantStateWave0({ stateName, districtNames = [], cc = 'IN'
 }
 
 function scheduleBackgroundStateHydration(stateName, districtNames, cc, labels, fullCacheKey) {
+  if (process.env.GEO_LOCAL_ONLY === '1' || process.env.DISABLE_BG_STATE_HYDRATION === '1') return;
   const hKey = `${cc}:${slugLower(stateName)}`;
   if (_hydratingStates.has(hKey) || !Array.isArray(districtNames) || districtNames.length === 0) return;
   _hydratingStates.add(hKey);
