@@ -42,6 +42,7 @@ class LocalZoneRunner extends EventEmitter {
     });
 
     const { prepareCategoryZoneDispatch } = require('../server/src/services/dispatchPlanner');
+    const { runGmapBulkZoneBatch } = require('../server/src/engines/gmapBulk');
     const { scrapeDirectGoogleMapsBatch } = require('../server/src/engines/gmapDirect');
     const { scrapeSovereignSingleZone } = require('../server/src/engines/directories');
     const { scrapeSocialDorks } = require('../server/src/engines/socialDork');
@@ -56,7 +57,7 @@ class LocalZoneRunner extends EventEmitter {
     const abortController = new AbortController();
     const { signal } = abortController;
     const uplink = createLeadUplink({
-      serverUrl: targetServerUrl,
+      serverUrl: targetServerUrl || 'http://127.0.0.1:5002',
       masterKey,
       bearerToken,
       batchSize: 100,
@@ -119,6 +120,7 @@ class LocalZoneRunner extends EventEmitter {
       country: session.country,
       isMaster: dispatchPlan.scope === 'state' || dispatchPlan.scope === 'district',
       totalZones: dispatchPlan.totalZones,
+      zonesSnapshot: dispatchPlan.zones || [],
       ownerUserId
     }).catch(() => {});
 
@@ -135,16 +137,19 @@ class LocalZoneRunner extends EventEmitter {
       this.emit('event', { type: 'vendor', sessionId, vendor: lead });
     };
 
-    // Yield breaker: after 10 zones, an engine that has not produced a single
-    // lead is skipped for the rest of the sweep. Same leads, much shorter tail.
+    // Soft yield tracking: never permanently disable primary Maps engines
+    // (outer/rural zones can legitimately have 0 leads before dense urban zones).
+    // Only temporarily pause auxiliary engines and re-probe every 15 zones.
     const engineYield = {
+      gmapBulk: { zones: 0, leads: 0 },
       gmapDirect: { zones: 0, leads: 0 },
       directories: { zones: 0, leads: 0 },
       socialDorks: { zones: 0, leads: 0 }
     };
     const engineSkippedForYield = (engine) => {
+      if (engine === 'gmapBulk' || engine === 'gmapDirect') return false;
       const s = engineYield[engine];
-      return Boolean(s) && s.zones >= 10 && s.leads === 0;
+      return Boolean(s) && s.zones >= 12 && s.leads === 0 && (s.zones % 15 !== 0);
     };
 
     const packets = dispatchPlan.dispatchPackets || [];
@@ -163,7 +168,7 @@ class LocalZoneRunner extends EventEmitter {
         const idx = qPos++;
         const pkt = packets[idx];
         // Step 4.3 zero-lead cross-check: per-engine lead counts for this zone.
-        const engineLeads = { gmapDirect: 0, directories: 0, socialDorks: 0 };
+        const engineLeads = { gmapBulk: 0, gmapDirect: 0, directories: 0, socialDorks: 0 };
         const mkOnLead = (engine) => (r) => {
           engineLeads[engine] += 1;
           if (engineYield[engine]) engineYield[engine].leads += 1;
@@ -189,6 +194,25 @@ class LocalZoneRunner extends EventEmitter {
               (dispatchPlan.queriesToRun || []).map((q) => String(q || '').trim()).filter(Boolean)
             ));
           const taskDefs = [
+            {
+              engine: 'gmapBulk',
+              run: breaker.isSkipped('gmapBulk') ? null : async () => {
+                const bulkLeads = await runGmapBulkZoneBatch({
+                  queries: zoneQueries,
+                  zone: zObj,
+                  baseCity: session.location,
+                  countryCode: session.country,
+                  radius: Math.max(1200, Math.round((pkt.radiusKm || 2.5) * 1000)),
+                  depth: 6,
+                  concurrency: Math.min(8, profile.gmapDirectConcurrency || 6),
+                  timeoutMs: 25000,
+                  signal: zSignal
+                });
+                const emitBulk = mkOnLead('gmapBulk');
+                for (const bl of (Array.isArray(bulkLeads) ? bulkLeads : [])) emitBulk(bl);
+                return bulkLeads;
+              }
+            },
             {
               engine: 'gmapDirect',
               // Step 4.2: skip engines whose breaker is open (degraded) so a
@@ -288,6 +312,17 @@ class LocalZoneRunner extends EventEmitter {
           }
         }
         session.completedZones += 1;
+        // Flush leads + exact completedZoneIndex to server immediately after EVERY zone
+        // so leads are saved instantaneously and resuming never repeats finished zones.
+        await uplink.flush({
+          progress: {
+            sessionId,
+            status: signal.aborted ? 'stopped' : 'running',
+            completedZones: session.completedZones,
+            completedZoneIndex: Number.isFinite(Number(pkt.zoneIndex)) ? Number(pkt.zoneIndex) : idx,
+            totalZones: session.totalZones
+          }
+        }).catch(() => {});
         this.emit('event', {
           type: 'progress',
           sessionId,
@@ -390,7 +425,7 @@ class LocalZoneRunner extends EventEmitter {
 
     const sessionId = `jd_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const uplink = createLeadUplink({
-      serverUrl: targetServerUrl,
+      serverUrl: targetServerUrl || 'http://127.0.0.1:5002',
       masterKey,
       bearerToken,
       batchSize: 100,

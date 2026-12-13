@@ -21,7 +21,10 @@ function createLeadUplink({
     .replace(/\/+$/, '');
   const mKey = String(masterKey || process.env.MASTER_KEY || '').trim();
   const token = String(bearerToken || '').trim();
-  const enabled = Boolean(cleanUrl && (mKey || token) && typeof fetchImpl === 'function');
+  const isLoopbackTarget = /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/|$)/i.test(cleanUrl);
+  const enabled = Boolean(cleanUrl && (mKey || token || isLoopbackTarget) && typeof fetchImpl === 'function');
+  const flushThreshold = Math.max(1, Math.min(batchSize, 15));
+  let debounceTimer = null;
 
   const queue = [];
   const seenKeys = new Set();
@@ -99,8 +102,15 @@ function createLeadUplink({
     if (!enabled) return false;
     queue.push(lead);
     emitStats();
-    if (queue.length >= batchSize && !flushing && Date.now() >= retryAt) {
+    if (queue.length >= flushThreshold && !flushing && Date.now() >= retryAt) {
+      if (debounceTimer) { clearTimeout(debounceTimer); debounceTimer = null; }
       flush({ maxBatches: 1 }).catch(() => {});
+    } else if (!debounceTimer && !flushing && Date.now() >= retryAt) {
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        if (queue.length > 0 && !flushing) flush({ maxBatches: 1 }).catch(() => {});
+      }, 2000);
+      if (typeof debounceTimer.unref === 'function') debounceTimer.unref();
     }
     return true;
   }
@@ -126,6 +136,7 @@ function createLeadUplink({
   }
 
   async function flush({ progress = null, maxBatches = 0 } = {}) {
+    if (debounceTimer) { clearTimeout(debounceTimer); debounceTimer = null; }
     if (!enabled) return { ok: true, skipped: true, uploaded: 0 };
     while (flushing) {
       if (maxBatches > 0 && !progress) return flushing;

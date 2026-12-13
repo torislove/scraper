@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const auth = require('../auth');
 const store = require('../store');
 const folderStore = require('../folderStore');
+const sse = require('../sse');
 const searchUsage = require('../services/searchUsage');
 const { assertCountryEnabled } = require('../countryRegistry');
 
@@ -99,10 +100,12 @@ function registerLocalUplinkRoutes(app) {
         country: cc,
         totalZones: Math.max(1, Number(b.totalZones || 1)),
         completedZones: 0,
+        zonesSnapshot: Array.isArray(b.zonesSnapshot) ? b.zonesSnapshot : undefined,
         isMaster: Boolean(b.isMaster),
         scope: b.isMaster ? 'district' : 'city',
         ownerUserId: ownerId
       });
+      folderStore.scheduleSave?.(true);
       res.json({ ok: true, sessionId: sid, folderId: folder?.id || '' });
     } catch (err) {
       res.status(err.statusCode || 400).json({ ok: false, error: err.message });
@@ -134,15 +137,21 @@ function registerLocalUplinkRoutes(app) {
       if (items.length > 0) {
         const bulk = store.saveVendorsBulk(items, fallbackSid, { ownerUserId: ownerId });
         ingested = Number(bulk?.ingested) || 0;
+        for (const lead of items) {
+          sse.broadcastVendor(lead, fallbackSid, { ownerUserId: ownerId });
+        }
       }
 
       if (prog && prog.sessionId) {
         folderStore.updateFolderProgress(prog.sessionId, {
           completedZones: Number.isFinite(Number(prog.completedZones)) ? Number(prog.completedZones) : undefined,
+          completedZoneIndex: Number.isFinite(Number(prog.completedZoneIndex)) ? Number(prog.completedZoneIndex) : undefined,
           totalZones: Number.isFinite(Number(prog.totalZones)) ? Number(prog.totalZones) : undefined,
           status: prog.status || undefined
         });
       }
+      folderStore.scheduleSave?.(true);
+      if (typeof store.flushAdminVaultSync === 'function') store.flushAdminVaultSync().catch(() => {});
 
       res.json({ ok: true, ingested, received: items.length, maxBatch: MAX_LEADS_PER_BATCH, sessionId: fallbackSid });
     } catch (err) {
