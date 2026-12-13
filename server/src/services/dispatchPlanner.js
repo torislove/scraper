@@ -362,15 +362,18 @@ async function prepareCategoryZoneDispatch({
   const queries = catPlan.queriesToRun.length > 0 ? catPlan.queriesToRun : (cleanCatInput ? [cleanCatInput] : ['Businesses']);
 
   const compactContainer = effectiveGb <= 1.2;
+  const fullPerZone = !compactContainer || hasExplicit;
   const packets = zones.map((z, idx) => {
     // On localhost / non-compact RAM profiles, EVERY zone receives 100% of
     // categories & subcategories so no zone ever misses a subcategory.
     // On 512 MB cloud containers, rotate an 8-query window for RAM safety.
-    const offset = queries.length > 1 ? (idx % queries.length) : 0;
-    const rotated = offset === 0 ? queries : [...queries.slice(offset), ...queries.slice(0, offset)];
-    const zoneQueries = (!compactContainer || hasExplicit)
-      ? queries
-      : rotated.slice(0, MAX_QUERIES_PER_ZONE);
+    let zoneQueries = queries;
+    if (!fullPerZone && queries.length > MAX_QUERIES_PER_ZONE) {
+      const offset = idx % queries.length;
+      zoneQueries = offset === 0
+        ? queries.slice(0, MAX_QUERIES_PER_ZONE)
+        : [...queries.slice(offset), ...queries.slice(0, offset)].slice(0, MAX_QUERIES_PER_ZONE);
+    }
     const plan = buildZoneExecutionPlan({
       zonesCount: zones.length,
       zoneIndex: idx,

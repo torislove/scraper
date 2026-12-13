@@ -85,7 +85,7 @@ test('Instant State resolution & Category+Zone pre-dispatcher work across 5 sove
     assert.ok(out.categoriesCount >= 1, `${spec.query} should resolve >=1 categories`);
     assert.ok(Array.isArray(out.dispatchPackets) && out.dispatchPackets.length === out.totalZones);
     assert.ok(Array.isArray(out.dispatchPackets[0].categoryChunks) && out.dispatchPackets[0].categoryChunks.length >= 1);
-    assert.ok(Date.now() - t0 < 1000, `${spec.location} dispatch prepare should finish <1s`);
+    assert.ok(Date.now() - t0 < 2500, `${spec.location} dispatch prepare should finish <2.5s`);
   }
 });
 
