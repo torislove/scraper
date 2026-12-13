@@ -216,8 +216,6 @@ jobs:
           node tests/all_india_geo_and_pincode.test.js
           node tests/troy_multicity_on_prep_and_landing.test.js
           node scripts/verify/taxonomy_audit.cjs
-          node scripts/package-extension.cjs
-          node tests/extension_policy_stealth.test.js
           node tests/share_crm_api_v1.test.js
           node tests/strict_pricing_quota.test.js
           node tests/pricing_promos_5countries_admin.test.js

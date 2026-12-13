@@ -17,7 +17,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-COPY extension/ ./extension/
 COPY server/package*.json ./server/
 
 WORKDIR /app/server
