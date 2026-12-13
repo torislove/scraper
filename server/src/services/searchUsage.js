@@ -108,7 +108,16 @@ const PAID_PLAN_SPECS = {
   pack_1_scrape: { scrapes: 1, durationMs: 0 },
   pack_5_scrapes: { scrapes: 5, durationMs: 0 },
   pack_20_scrapes: { scrapes: 20, durationMs: 0 },
-  pack_100_scrapes: { scrapes: 100, durationMs: 0 }
+  pack_100_scrapes: { scrapes: 100, durationMs: 0 },
+  api_builder: { scrapes: 50, durationMs: 30 * 86400_000, annualEligible: true },
+  api_scale: { scrapes: 150, durationMs: 30 * 86400_000, annualEligible: true },
+  api_enterprise: { scrapes: 620, durationMs: 30 * 86400_000, annualEligible: true },
+  api_pack_25: { scrapes: 25, durationMs: 365 * 86400_000 },
+  api_pack_100: { scrapes: 100, durationMs: 365 * 86400_000 },
+  api_client_day: { scrapes: 5, durationMs: 24 * 3600_000 },
+  api_client_week: { scrapes: 30, durationMs: 7 * 86400_000 },
+  api_master_day: { scrapes: 1, durationMs: 24 * 3600_000 },
+  api_master_week: { scrapes: 5, durationMs: 7 * 86400_000 }
 };
 
 function getStarterFreeLimits() {
@@ -180,8 +189,8 @@ function reserve(user, { edition = 'client', idempotencyKey = '', deviceMeta = n
     }
 
     if (trial && plan !== 'starter') {
-      throw Object.assign(new Error(lane === 'master' ? 'Master execution requires an Enterprise plan.' : 'This plan is not active for Client searches.'), {
-        statusCode: 403, reason: 'upgrade_required', upgradeRequired: true
+      throw Object.assign(new Error('A paid scrape pack or plan is required to run scrapes. Start with a 1-Scrape Pack or subscription.'), {
+        statusCode: 402, reason: 'payment_required', upgradeRequired: true
       });
     }
 
@@ -201,15 +210,18 @@ function reserve(user, { edition = 'client', idempotencyKey = '', deviceMeta = n
       const rawRem = Number(row?.[field]);
       remaining = Number.isFinite(rawRem) ? Math.max(0, Math.floor(rawRem)) : 0;
       if (remaining <= 0) {
+        const zeroFreeMode = (lane === 'master' ? freeLimits.master : freeLimits.client) === 0;
         const reason = user.deviceTrialBlocked
           ? 'device_trial_exhausted'
-          : (lane === 'master' ? 'master_samples_exhausted' : 'client_searches_exhausted');
+          : (zeroFreeMode ? 'payment_required' : (lane === 'master' ? 'master_samples_exhausted' : 'client_searches_exhausted'));
         const msg = user.deviceTrialBlocked
           ? 'Free trial already used on this computer (one free trial account per system). Go with a paid plan to continue.'
-          : (lane === 'master'
-            ? `Your ${freeLimits.master} free Master scrape(s) are used. Upgrade or apply a promo code to continue.`
-            : `Your ${freeLimits.client} free Client city scrapes are used. Upgrade or apply a promo code to continue.`);
-        throw Object.assign(new Error(msg), { statusCode: 403, reason, upgradeRequired: true });
+          : zeroFreeMode
+            ? 'Payment required: purchase a 1-Scrape Pack, Time Pass, or Subscription to run scrapes.'
+            : (lane === 'master'
+              ? `Your ${freeLimits.master} free Master scrape(s) are used. Upgrade or apply a promo code to continue.`
+              : `Your ${freeLimits.client} free Client city scrapes are used. Upgrade or apply a promo code to continue.`);
+        throw Object.assign(new Error(msg), { statusCode: zeroFreeMode ? 402 : 403, reason, upgradeRequired: true });
       }
       db.prepare(`UPDATE search_allowances SET ${field}=?, updated_at=? WHERE user_id=?`).run(remaining - 1, now, userId);
       try {
@@ -439,17 +451,22 @@ function grantBonusScrapes(userId, { clientScrapes = 0, masterScrapes = 0 } = {}
   return db.prepare('SELECT * FROM search_allowances WHERE user_id=?').get(cleanId);
 }
 
-function activatePaidPlan(userId, planId) {
+const ANNUAL_ELIGIBLE_PLANS = new Set(['pro', 'enterprise', 'premium_server', 'api_builder', 'api_scale', 'api_enterprise']);
+
+function activatePaidPlan(userId, planId, { billingCycle = 'monthly' } = {}) {
   const cleanId = String(userId || '').trim();
   const cleanPlan = String(planId || '').toLowerCase().trim();
   const spec = PAID_PLAN_SPECS[cleanPlan];
   if (!cleanId || !spec) return null;
   const now = new Date().toISOString();
-  const expiresAt = spec.durationMs > 0 ? new Date(Date.now() + spec.durationMs).toISOString() : '';
+  const isAnnual = String(billingCycle || '').toLowerCase() === 'annual' && ANNUAL_ELIGIBLE_PLANS.has(cleanPlan);
+  const grantedScrapes = isAnnual ? (spec.scrapes * 12) : spec.scrapes;
+  const durationMs = isAnnual ? (365 * 86400_000) : spec.durationMs;
+  const expiresAt = durationMs > 0 ? new Date(Date.now() + durationMs).toISOString() : '';
   const existing = db.prepare('SELECT * FROM plan_quotas WHERE user_id=?').get(cleanId);
-  const nextScrapes = (!existing || existing.plan_id !== cleanPlan || spec.durationMs > 0)
-    ? spec.scrapes
-    : (Number(existing.remaining_scrapes || 0) + spec.scrapes);
+  const isPayPerScrape = durationMs === 0;
+  const prevRem = Math.max(0, Number(existing?.remaining_scrapes || 0));
+  const nextScrapes = isPayPerScrape ? (prevRem + grantedScrapes) : grantedScrapes;
   db.prepare(`INSERT INTO plan_quotas(user_id, plan_id, remaining_scrapes, expires_at, updated_at)
     VALUES (?, ?, ?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET plan_id=excluded.plan_id, remaining_scrapes=excluded.remaining_scrapes, expires_at=excluded.expires_at, updated_at=excluded.updated_at`)

@@ -76,7 +76,7 @@ export const TERMS_SECTIONS = [
     id: 'quotas-payments',
     heading: '6. Quotas, Fair Use, Subscriptions & Third-Party Payment Gateways',
     paragraphs: [
-      'Free Starter accounts receive strictly metered trial quotas (5 Client city scrapes + 1 Master scrape). Creating duplicate accounts, spoofing device fingerprints, or sharing credentials to bypass quotas results in permanent suspension.',
+      'All scrape runs require an active paid scrape pack (starting with the 1-Scrape Pack), time pass, subscription, or Developer API pass. Resuming an already-paid incomplete job from its uncompleted zones costs zero extra credits. Creating duplicate accounts or sharing credentials to bypass quotas results in permanent suspension.',
       'All paid subscriptions, time passes, scrape packs, and API plans are processed strictly through PCI-DSS compliant third-party gateways (Razorpay for India INR/UPI/Cards; Stripe for US/GB/AU/AE/Global). Scraper never stores credit card numbers, CVVs, or UPI PINs. Paid tiers activate solely upon cryptographic server-side signature/webhook verification. See our Refund & Cancellation Policy (/refund-policy) for billing and cancellation terms.'
     ]
   },

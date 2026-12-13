@@ -11,8 +11,7 @@ import SeoHead from '../seo/SeoHead';
 const MARKET_NAMES = { IN: 'India', US: 'United States', GB: 'United Kingdom', AU: 'Australia', AE: 'UAE' };
 
 const FALLBACK_PLANS = [
-  { id: 'starter', name: 'Free Starter', priceKey: null, cadence: '5 Client + 1 Master free', scrapesLabel: '5 Client + 1 Master scrape', ramLanes: 4, points: ['5 free Client city scrapes (unlimited leads)', '1 free Master District/County scrape included', 'No 15-day time expiry · Promo codes supported'] },
-  { id: 'pro', name: 'Pro Growth', priceKey: 'proMonthly', cadence: '/ month', scrapesLabel: '40 Full Scrapes / mo', popular: true, ramLanes: 10, points: ['40 full city scrapes (never per lead)', 'Client + Master unlocked simultaneously', 'Email + Phone + WhatsApp + 10 lanes'] },
+  { id: 'pro', name: 'Pro Growth', priceKey: 'proMonthly', cadence: '/ month', scrapesLabel: '40 Full Scrapes / mo', popular: true, ramLanes: 10, points: ['40 full city scrapes (never per lead)', 'Client + Master unlocked simultaneously', 'Email + Phone + WhatsApp + 10 User-RAM lanes'] },
   { id: 'enterprise', name: 'Enterprise Master', priceKey: 'enterpriseMonthly', cadence: '/ month', scrapesLabel: '150 Full Scrapes / mo', ramLanes: 16, points: ['150 full city/state scrapes (unlimited leads)', 'Client + Master (5 Sovereign Countries)', 'Developer API v1 + 16 User-RAM lanes'] },
   { id: 'premium_server', name: 'Premium Server Access', priceKey: 'premiumServerMonthly', cadence: '/ month', scrapesLabel: '500 Full Scrapes / mo', ramLanes: 24, points: ['500 scrapes/mo — dedicated server RAM', 'Dedicated Server RAM · Client + Master', 'Priority multi-engine + 120 req/min API v1'] }
 ];
@@ -88,6 +87,7 @@ export default function PricingPage() {
       return;
     }
     const promo = activePromoForCc?.code || '';
+    const billingCycle = annualBilling ? 'annual' : 'monthly';
     try {
       setCheckoutPlanId(planId);
       if (country === 'IN') {
@@ -96,7 +96,7 @@ export default function PricingPage() {
           cache: 'no-store',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${parsed.token}` },
-          body: JSON.stringify({ planId, country, promoCode: promo })
+          body: JSON.stringify({ planId, country, promoCode: promo, billingCycle })
         });
         const ord = await ordRes.json();
         if (!ordRes.ok || !ord.orderId) throw new Error(ord.error || 'Could not initialize Razorpay checkout.');
@@ -140,7 +140,7 @@ export default function PricingPage() {
         cache: 'no-store',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${parsed.token}` },
-        body: JSON.stringify({ planId, country, promoCode: promo })
+        body: JSON.stringify({ planId, country, promoCode: promo, billingCycle })
       });
       const st = await stRes.json();
       if (!stRes.ok || !st.url) throw new Error(st.error || 'Could not initialize Stripe checkout.');

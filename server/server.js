@@ -551,14 +551,14 @@ app.post('/api/auth/select-plan', requireAuth, (req, res) => {
     if (req.user?.isLocalDev) {
       return res.json({ ok: true, success: true, user: { ...req.user, planSelected: true } });
     }
-    const cleanPlan = String(req.body?.planId || 'starter').toLowerCase().trim();
-    if (cleanPlan !== 'starter' && searchUsage.isStrictQuotaActive()) {
-      auth.selectPlanForUser(req.user.id, cleanPlan);
+    const cleanPlan = String(req.body?.planId || 'pack_1_scrape').toLowerCase().trim();
+    const isAdminUser = req.user?.role === 'admin' || req.user?.role === 'superadmin';
+    if (!isAdminUser && searchUsage.isStrictQuotaActive()) {
       return res.status(402).json({
         ok: false,
         success: false,
         paymentRequired: true,
-        message: 'Paid plans require verified checkout through Razorpay or Stripe.'
+        message: 'All scrape plans require verified checkout through Razorpay or Stripe.'
       });
     }
     const updated = auth.selectPlanForUser(req.user.id, cleanPlan);

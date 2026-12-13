@@ -6,19 +6,35 @@
  */
 
 const STARTER_TRIAL_DAYS = 0;
-const STARTER_CLIENT_SEARCHES = 5;
-const STARTER_MASTER_SAMPLES = 1;
+const STARTER_CLIENT_SEARCHES = 0;
+const STARTER_MASTER_SAMPLES = 0;
 const STARTER_MASTER_MAX_LEADS = 0;
 const STARTER_MASTER_MAX_DISTRICTS = 3;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const MASTER_ENTITLEMENT_PLANS = new Set([
+  'pack_1_scrape',
+  'pack_5_scrapes',
+  'pack_20_scrapes',
+  'pack_100_scrapes',
   'hourly',
+  'pass_1h',
   'sprint_5h',
+  'pass_5h',
   'weekly',
+  'pass_1w',
   'pro',
   'enterprise',
-  'premium_server'
+  'premium_server',
+  'api_builder',
+  'api_scale',
+  'api_enterprise',
+  'api_pack_25',
+  'api_pack_100',
+  'api_client_day',
+  'api_client_week',
+  'api_master_day',
+  'api_master_week'
 ]);
 
 function normalizePlan(user) {
@@ -29,12 +45,26 @@ function isAdmin(user) {
   return user?.role === 'admin' || user?.role === 'superadmin';
 }
 
+function getConfiguredFreeQuota() {
+  try {
+    const siteConfigStore = require('./siteConfigStore');
+    const fq = siteConfigStore.getSiteConfig()?.pricing?.freeQuota;
+    return {
+      client: Math.max(0, Math.floor(Number(fq?.clientScrapes ?? STARTER_CLIENT_SEARCHES))),
+      master: Math.max(0, Math.floor(Number(fq?.masterScrapes ?? STARTER_MASTER_SAMPLES)))
+    };
+  } catch (_) {
+    return { client: STARTER_CLIENT_SEARCHES, master: STARTER_MASTER_SAMPLES };
+  }
+}
+
 function starterTrialFields(now = Date.now()) {
+  const fq = getConfiguredFreeQuota();
   return {
     trialStartedAt: new Date(now).toISOString(),
     trialExpiresAt: new Date(now + STARTER_TRIAL_DAYS * MS_PER_DAY).toISOString(),
-    clientSearchesRemaining: STARTER_CLIENT_SEARCHES,
-    masterSampleSearchesRemaining: STARTER_MASTER_SAMPLES
+    clientSearchesRemaining: fq.client,
+    masterSampleSearchesRemaining: fq.master
   };
 }
 
@@ -58,10 +88,11 @@ function isStarterActive(user) {
 
 function clientSearchAllowed(user) {
   if (!user || isAdmin(user)) return { allowed: true, sample: false };
-  if (normalizePlan(user) !== 'starter') return { allowed: true, sample: false };
+  const plan = normalizePlan(user);
+  if (MASTER_ENTITLEMENT_PLANS.has(plan)) return { allowed: true, sample: false };
   const remaining = Number(user.clientSearchesRemaining);
   const safeRemaining = Number.isFinite(remaining) ? remaining : STARTER_CLIENT_SEARCHES;
-  if (safeRemaining <= 0) return { allowed: false, reason: 'client_searches_exhausted', sample: true };
+  if (safeRemaining <= 0) return { allowed: false, reason: 'payment_required', upgradeRequired: true, sample: false };
   return { allowed: true, sample: true, remaining: safeRemaining };
 }
 
@@ -76,13 +107,10 @@ function masterExecutionAllowed(user) {
   if (!user) return { allowed: false, reason: 'unauthenticated', sample: false };
   if (isAdmin(user)) return { allowed: true, sample: false };
   if (MASTER_ENTITLEMENT_PLANS.has(normalizePlan(user))) return { allowed: true, sample: false };
-  if (normalizePlan(user) === 'starter') {
-    const remaining = Number(user.masterSampleSearchesRemaining);
-    const safeRemaining = Number.isFinite(remaining) ? remaining : STARTER_MASTER_SAMPLES;
-    if (safeRemaining <= 0) return { allowed: false, reason: 'master_samples_exhausted', sample: true };
-    return { allowed: true, sample: true, remaining: safeRemaining };
-  }
-  return { allowed: false, reason: 'upgrade_required', sample: false };
+  const remaining = Number(user.masterSampleSearchesRemaining);
+  const safeRemaining = Number.isFinite(remaining) ? remaining : STARTER_MASTER_SAMPLES;
+  if (safeRemaining > 0) return { allowed: true, sample: true, remaining: safeRemaining };
+  return { allowed: false, reason: 'payment_required', upgradeRequired: true, sample: false };
 }
 
 function consumeMasterSample(user) {

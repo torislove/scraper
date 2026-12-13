@@ -33,6 +33,7 @@ db.exec(`
     currency TEXT NOT NULL,
     amount_minor INTEGER NOT NULL,
     promo_code TEXT DEFAULT '',
+    billing_cycle TEXT DEFAULT 'monthly',
     status TEXT NOT NULL,
     payment_id TEXT DEFAULT '',
     created_at TEXT NOT NULL,
@@ -40,6 +41,7 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_payment_orders_user ON payment_orders(user_id);
 `);
+try { db.exec("ALTER TABLE payment_orders ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'"); } catch (_) {}
 
 function findPlanCatalogEntry(planId) {
   const cleanId = String(planId || '').trim().toLowerCase();
@@ -49,14 +51,18 @@ function findPlanCatalogEntry(planId) {
     ...(Array.isArray(pricing.plans) ? pricing.plans : []),
     ...(Array.isArray(pricing.timePasses) ? pricing.timePasses : []),
     ...(Array.isArray(pricing.payPerScrapePacks) ? pricing.payPerScrapePacks : []),
-    ...(Array.isArray(pricing.apiPlans) ? pricing.apiPlans : [])
+    ...(Array.isArray(pricing.apiPlans) ? pricing.apiPlans : []),
+    ...(Array.isArray(pricing.apiCreditPacks) ? pricing.apiCreditPacks : [])
   ];
   return pools.find((p) => String(p?.id || '').trim().toLowerCase() === cleanId) || null;
 }
 
-function resolvePlanOrderAmount(planId, country = 'IN', promoCode = '') {
+const ANNUAL_SUBSCRIPTION_IDS = new Set(['pro', 'enterprise', 'premium_server', 'api_builder', 'api_scale', 'api_enterprise']);
+
+function resolvePlanOrderAmount(planId, country = 'IN', promoCode = '', billingCycle = 'monthly') {
   const cleanId = String(planId || '').trim().toLowerCase();
   const cc = String(country || 'IN').toUpperCase().trim();
+  const cycle = String(billingCycle || 'monthly').toLowerCase() === 'annual' && ANNUAL_SUBSCRIPTION_IDS.has(cleanId) ? 'annual' : 'monthly';
   const devOverrides = siteConfigStore.getSiteConfig()?.pricing?.developerApiPricing || null;
   const devCatalog = getDeveloperApiPlans(cc, devOverrides);
   const devPlan = (devCatalog.plans || []).find((p) => p.id === cleanId);
@@ -67,6 +73,7 @@ function resolvePlanOrderAmount(planId, country = 'IN', promoCode = '') {
       planName: devPlan.name,
       country: devCatalog.country,
       currency: devCatalog.currency,
+      billingCycle: 'one_time',
       amountMajor: baseAmount,
       amountMinor: Math.max(100, Math.round(baseAmount * 100)),
       promoCode: devCatalog.activeOffer?.code || ''
@@ -82,7 +89,7 @@ function resolvePlanOrderAmount(planId, country = 'IN', promoCode = '') {
   if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
     throw Object.assign(new Error(`Pricing not configured for ${planId} in ${cc}.`), { statusCode: 400 });
   }
-  let baseAmount = numericPrice;
+  let baseAmount = cycle === 'annual' ? Math.round(numericPrice * 12 * 0.8) : numericPrice;
   const currency = String((typeof rawPrice === 'object' && rawPrice?.currency) || provider.currency || 'INR').toUpperCase();
   let appliedPromo = '';
   const cleanPromo = String(promoCode || '').trim().toUpperCase();
@@ -105,6 +112,7 @@ function resolvePlanOrderAmount(planId, country = 'IN', promoCode = '') {
     planName: String(plan.name || plan.id),
     country: cc,
     currency,
+    billingCycle: cycle,
     amountMajor: baseAmount,
     amountMinor: Math.max(100, Math.round(baseAmount * 100)),
     promoCode: appliedPromo
@@ -142,7 +150,7 @@ function verifyStripeSignature(rawBody, sigHeader, secret) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-function activatePaidPlanForUser(userId, planId, orderId = '', paymentId = '') {
+function activatePaidPlanForUser(userId, planId, orderId = '', paymentId = '', billingCycle = 'monthly') {
   const cleanUserId = String(userId || '').trim();
   const cleanPlanId = String(planId || '').trim().toLowerCase();
   if (!cleanUserId || !cleanPlanId) return null;
@@ -166,7 +174,7 @@ function activatePaidPlanForUser(userId, planId, orderId = '', paymentId = '') {
     }
     return userRec || { id: cleanUserId, plan: cleanPlanId };
   }
-  const quotaState = searchUsage.activatePaidPlan(cleanUserId, cleanPlanId);
+  const quotaState = searchUsage.activatePaidPlan(cleanUserId, cleanPlanId, { billingCycle });
   const updated = auth.updateUser(cleanUserId, {
     plan: cleanPlanId,
     planSelected: true,
@@ -203,8 +211,8 @@ function registerPaymentRoutes(app, { requireAuth } = {}) {
       if (!rzpKey || !rzpSecret) {
         return res.status(503).json({ ok: false, error: 'Razorpay gateway is not configured on this server (missing RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET).' });
       }
-      const { planId, country = 'IN', promoCode = '' } = req.body || {};
-      const quote = resolvePlanOrderAmount(planId, country, promoCode);
+      const { planId, country = 'IN', promoCode = '', billingCycle = 'monthly' } = req.body || {};
+      const quote = resolvePlanOrderAmount(planId, country, promoCode, billingCycle);
       const authHeader = `Basic ${Buffer.from(`${rzpKey}:${rzpSecret}`).toString('base64')}`;
       const rzpResp = await fetch('https://api.razorpay.com/v1/orders', {
         method: 'POST',
@@ -223,9 +231,9 @@ function registerPaymentRoutes(app, { requireAuth } = {}) {
       }
       const now = new Date().toISOString();
       db.prepare(`INSERT OR REPLACE INTO payment_orders
-        (order_id, gateway, user_id, plan_id, country, currency, amount_minor, promo_code, status, payment_id, created_at, updated_at)
-        VALUES (?, 'razorpay', ?, ?, ?, ?, ?, ?, 'created', '', ?, ?)`)
-        .run(order.id, req.user.id, quote.planId, quote.country, quote.currency, quote.amountMinor, quote.promoCode, now, now);
+        (order_id, gateway, user_id, plan_id, country, currency, amount_minor, promo_code, billing_cycle, status, payment_id, created_at, updated_at)
+        VALUES (?, 'razorpay', ?, ?, ?, ?, ?, ?, ?, 'created', '', ?, ?)`)
+        .run(order.id, req.user.id, quote.planId, quote.country, quote.currency, quote.amountMinor, quote.promoCode, quote.billingCycle || 'monthly', now, now);
       return res.json({
         ok: true,
         gateway: 'razorpay',
@@ -256,7 +264,7 @@ function registerPaymentRoutes(app, { requireAuth } = {}) {
     if (order.status !== 'created') {
       return res.status(409).json({ ok: false, error: 'This payment order is no longer available for verification.' });
     }
-    const updated = activatePaidPlanForUser(order.user_id, order.plan_id, order.order_id, razorpay_payment_id);
+    const updated = activatePaidPlanForUser(order.user_id, order.plan_id, order.order_id, razorpay_payment_id, order.billing_cycle || 'monthly');
     return res.json({ ok: true, verified: true, user: updated });
   });
 
@@ -270,7 +278,7 @@ function registerPaymentRoutes(app, { requireAuth } = {}) {
       const entity = ev.payload?.payment?.entity || {};
       const order = entity.order_id ? db.prepare('SELECT * FROM payment_orders WHERE order_id=?').get(String(entity.order_id)) : null;
       if (order && order.status !== 'paid') {
-        activatePaidPlanForUser(order.user_id, order.plan_id, order.order_id, entity.id || '');
+        activatePaidPlanForUser(order.user_id, order.plan_id, order.order_id, entity.id || '', order.billing_cycle || 'monthly');
       }
     }
     return res.json({ ok: true });
@@ -282,8 +290,8 @@ function registerPaymentRoutes(app, { requireAuth } = {}) {
       if (!stripeSecret) {
         return res.status(503).json({ ok: false, error: 'Stripe gateway is not configured on this server (missing STRIPE_SECRET_KEY).' });
       }
-      const { planId, country = 'US', promoCode = '', successUrl = '', cancelUrl = '' } = req.body || {};
-      const quote = resolvePlanOrderAmount(planId, country, promoCode);
+      const { planId, country = 'US', promoCode = '', billingCycle = 'monthly', successUrl = '', cancelUrl = '' } = req.body || {};
+      const quote = resolvePlanOrderAmount(planId, country, promoCode, billingCycle);
       const origin = String(req.headers.origin || 'https://scraper.co.in').replace(/\/+$/, '');
       const params = new URLSearchParams({
         mode: 'payment',
@@ -312,9 +320,9 @@ function registerPaymentRoutes(app, { requireAuth } = {}) {
       }
       const now = new Date().toISOString();
       db.prepare(`INSERT OR REPLACE INTO payment_orders
-        (order_id, gateway, user_id, plan_id, country, currency, amount_minor, promo_code, status, payment_id, created_at, updated_at)
-        VALUES (?, 'stripe', ?, ?, ?, ?, ?, ?, 'created', '', ?, ?)`)
-        .run(session.id, req.user.id, quote.planId, quote.country, quote.currency, quote.amountMinor, quote.promoCode, now, now);
+        (order_id, gateway, user_id, plan_id, country, currency, amount_minor, promo_code, billing_cycle, status, payment_id, created_at, updated_at)
+        VALUES (?, 'stripe', ?, ?, ?, ?, ?, ?, ?, 'created', '', ?, ?)`)
+        .run(session.id, req.user.id, quote.planId, quote.country, quote.currency, quote.amountMinor, quote.promoCode, quote.billingCycle || 'monthly', now, now);
       return res.json({ ok: true, gateway: 'stripe', sessionId: session.id, url: session.url, amount: quote.amountMinor, currency: quote.currency });
     } catch (err) {
       return res.status(err.statusCode || 500).json({ ok: false, error: err.message });
@@ -333,7 +341,7 @@ function registerPaymentRoutes(app, { requireAuth } = {}) {
       const paid = sess.payment_status === 'paid' ||
         (Number(order?.amount_minor) === 0 && sess.payment_status === 'no_payment_required');
       if (order && paid && order.status === 'created') {
-        activatePaidPlanForUser(order.user_id, order.plan_id, sess.id, sess.payment_intent || '');
+        activatePaidPlanForUser(order.user_id, order.plan_id, sess.id, sess.payment_intent || '', order.billing_cycle || 'monthly');
       }
     }
     return res.json({ ok: true });

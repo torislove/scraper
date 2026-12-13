@@ -23,8 +23,8 @@ export function extractSweepErrorInfo(err, fallback = 'Failed to start sweep.') 
     message = data.message || 'Your session expired. Please sign in again to continue.';
   } else if (status === 502 || status === 503 || status === 504) {
     message = 'Backend service is momentarily busy or restarting. Please retry in a few seconds.';
-  } else if (!data.error && !data.message && status === 403) {
-    message = 'Your free trial quota is exhausted. Upgrade to a plan or apply a promo code to continue.';
+  } else if (!data.error && !data.message && (status === 402 || status === 403)) {
+    message = 'Purchase a 1-Scrape Pack, Time Pass, or Subscription to run scrapes.';
   }
   return { status, reason, upgradeRequired, isSessionExpired, message };
 }
@@ -66,8 +66,8 @@ export default function PlanExhaustedBanner({ message, reason, onDismiss, isMast
         <div>
           <div style={{ fontSize: 13, fontWeight: 800, color: '#78350f' }}>
             {isDeviceLocked
-              ? 'Free trial already claimed on this system'
-              : `Free trial exhausted · ${isMaster ? 'Master Fleet' : 'Client Scraper'}`}
+              ? 'Paid scrape pack required on this system'
+              : `Scrape credits required · ${isMaster ? 'Master Fleet' : 'Client Scraper'}`}
           </div>
           <div style={{ fontSize: 12, fontWeight: 600, color: '#9a3412', marginTop: 2 }}>
             {message}

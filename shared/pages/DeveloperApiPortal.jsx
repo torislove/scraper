@@ -337,8 +337,8 @@ export default function DeveloperApiPortal() {
               edition={edition}
               origin={origin}
               onSelectPlan={(plan, country) => {
-                toast.success(`Selected ${plan.name} (${plan.formattedPrice}) for ${country}.`);
-                go('request-key');
+                toast.success(`Opening checkout for ${plan.name} (${plan.formattedPrice}) · ${country}`);
+                navigate(`/pricing?tab=api&plan=${encodeURIComponent(plan.id)}&country=${encodeURIComponent(country)}`);
               }}
             />
           </>

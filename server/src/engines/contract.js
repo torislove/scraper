@@ -23,13 +23,13 @@ function generateLeadId(lead) {
 
 function buildFallbackMapsLink(raw, name, locality, city) {
   const explicit = String(raw.mapsLink || raw.googleMapsUrl || raw.link || '').trim();
-  if (explicit) return explicit;
+  if (explicit) return explicit.replace(/%26amp%3B/gi, '%26').replace(/&amp;/gi, '&');
   if (raw.place_id || raw.placeId) {
     return `https://www.google.com/maps/place/?q=place_id:${raw.place_id || raw.placeId}`;
   }
   const lat = Number(raw.lat ?? raw.latitude);
   const lng = Number(raw.lng ?? raw.longitude);
-  const label = [name, locality, city].filter(Boolean).join(', ');
+  const label = [decodeHtmlEntities(name), decodeHtmlEntities(locality), decodeHtmlEntities(city)].filter(Boolean).join(', ');
   if (label) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(label)}`;
   }
@@ -37,6 +37,13 @@ function buildFallbackMapsLink(raw, name, locality, city) {
     return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
   }
   return '';
+}
+
+const BARE_ADDRESS_TOKEN_RE = /^(?:\d+[a-z]?|cross|road|rd\.?|main|colony|lane|street|st\.?|ave\.?|avenue|block|sector|phase|plot|floor|shop|no\.?)$/i;
+function sanitizeZoneToken(val = '') {
+  const clean = decodeHtmlEntities(val);
+  if (!clean || clean.length < 2 || BARE_ADDRESS_TOKEN_RE.test(clean)) return '';
+  return clean;
 }
 
 function decodeHtmlEntities(raw = '') {
@@ -65,10 +72,10 @@ function normalizeLead(raw = {}, source = 'unknown') {
   const cleanName = decodeHtmlEntities(raw.name || raw.title || '');
   const cleanAddress = decodeHtmlEntities(raw.address || '');
   const parsedAddr = parseAddress(cleanAddress, cc, raw.city || '');
-  const authenticLocality = String(parsedAddr.area || raw.locality || raw.area || '').trim();
-  const cleanLocality = authenticLocality || String(raw.locality || raw.area || '').trim();
-  const cleanCity = String(parsedAddr.city || raw.city || '').trim();
-  const searchZone = String(raw.searchZone || '').trim();
+  const authenticLocality = sanitizeZoneToken(parsedAddr.area || raw.locality || raw.area || '');
+  const cleanLocality = authenticLocality || sanitizeZoneToken(raw.locality || raw.area || '');
+  const cleanCity = decodeHtmlEntities(parsedAddr.city || raw.city || '');
+  const searchZone = sanitizeZoneToken(raw.searchZone || '');
   const effectiveZone = authenticLocality || searchZone || cleanCity;
   const mapsUrl = buildFallbackMapsLink(raw, cleanName, authenticLocality || searchZone, cleanCity);
 

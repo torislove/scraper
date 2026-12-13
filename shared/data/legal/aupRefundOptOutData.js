@@ -46,7 +46,7 @@ export const REFUND_SECTIONS = [
     id: 'free-trial-first',
     heading: '1. Try Free Before You Pay (5 Client + 1 Master Scrape)',
     paragraphs: [
-      'Scraper provides every eligible new workspace with a Free Starter allowance (5 full Client city scrapes + 1 full Master district/county scrape) with zero credit card required. Please evaluate data coverage, speed, and export formats in your target country (IN, US, GB, AU, or AE) using your free scrapes before purchasing any paid plan.'
+      'Scraper offers a low-cost 1-Scrape Starter Pack (never expires, includes free checkpointed resume) so you can evaluate full data coverage, speed, and export formats in your target country (IN, US, GB, AU, or AE) before purchasing larger packs or subscriptions.'
     ]
   },
   {

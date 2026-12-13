@@ -58,8 +58,8 @@ export default function PricingSection() {
         <p className="lv-sub">
           Transparent local pricing for India, the US, the UK, Australia and the UAE.
           {paidComingSoon
-            ? ' Start immediately with 5 free Client scrapes + 1 free Master scrape — all paid plans are marked Coming Soon.'
-            : ' Start with 5 free Client scrapes + 1 free Master scrape. Paid plans activate strictly after verified Razorpay or Stripe checkout.'}
+            ? ' Paid plans are being enabled shortly.'
+            : ' Start with a 1-Scrape Pack (₹299 / $9) or choose a Pass, Subscription, or Developer API plan. Instant activation via Razorpay or Stripe.'}
         </p>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 16 }} aria-label="Supported markets">
           {MARKET_CODES.map((code) => <FlagSphere key={code} code={code} size={22} />)}

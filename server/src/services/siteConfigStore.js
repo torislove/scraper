@@ -47,33 +47,9 @@ function buildDefaultConfig() {
           active: true,
           usedCount: 0,
           redeemedBy: []
-        },
-        {
-          id: 'prm_boost1',
-          code: 'BOOST1',
-          headline: '+1 Bonus Client City Scrape Free',
-          country: 'ALL',
-          discountPct: 10,
-          bonusClientScrapes: 1,
-          bonusMasterScrapes: 0,
-          expiresAt: '',
-          active: true,
-          usedCount: 0,
-          redeemedBy: []
         }
       ],
       plans: [
-        {
-          id: 'starter',
-          name: 'Free Starter',
-          cadence: 'Upgrade to activate scrapes',
-          blurb: 'Paid-only mode active — choose a Client/Master plan or Developer API Day/Week pass',
-          active: false,
-          popular: false,
-          scrapesLabel: '0 free scrapes (paid plans only)',
-          points: ['Choose a Client or Master plan to start scraping', 'Apply an Admin promo code for instant discounts'],
-          prices: { IN: 0, US: 0, GB: 0, AU: 0, AE: 0 }
-        },
         {
           id: 'pro',
           name: 'Pro Growth',
@@ -153,7 +129,7 @@ function buildDefaultConfig() {
           badge: 'TRY 1 FULL SCRAPE',
           blurb: '1 complete city/territory scrape — unlimited leads inside, never expires',
           points: ['1 full city/territory scrape (all zones & subcategories)', 'Client + Master unlocked · Free checkpointed resume', 'Phone + Email + WhatsApp + CSV/CRM export · Never expires'],
-          prices: { IN: 299, US: 7, GB: 6, AU: 11, AE: 25 }
+          prices: { IN: 299, US: 9, GB: 7, AU: 14, AE: 33 }
         },
         {
           id: 'pack_5_scrapes',
@@ -216,6 +192,29 @@ function buildDefaultConfig() {
           badge: 'ENTERPRISE API',
           prices: { IN: 39999, US: 499, GB: 399, AU: 749, AE: 1849 }
         }
+      ],
+      apiCreditPacks: [
+        {
+          id: 'api_pack_25',
+          name: 'API 25-Scrape Pack',
+          cadence: '12 months',
+          scrapes: 25,
+          rateLimitPerMin: 60,
+          concurrentJobs: 3,
+          badge: '12-MONTH PACK',
+          prices: { IN: 2499, US: 39, GB: 31, AU: 59, AE: 145 }
+        },
+        {
+          id: 'api_pack_100',
+          name: 'API 100-Scrape Pack',
+          cadence: '12 months',
+          scrapes: 100,
+          rateLimitPerMin: 120,
+          concurrentJobs: 8,
+          badge: 'BEST API PACK',
+          popular: true,
+          prices: { IN: 7999, US: 119, GB: 95, AU: 179, AE: 439 }
+        }
       ]
     },
     apiProgram: {
@@ -236,7 +235,7 @@ function mergeWithDefaults(parsed) {
   if (!parsed || typeof parsed !== 'object') return def;
   const isV5 = Number(parsed.pricing?.pricingVersion || 0) >= 5;
   let plans = isV5 && Array.isArray(parsed.pricing?.plans) && parsed.pricing.plans.length
-    ? [...parsed.pricing.plans]
+    ? parsed.pricing.plans.filter((p) => String(p?.id || '').toLowerCase() !== 'starter')
     : [...def.pricing.plans];
   const defaultPremium = def.pricing.plans.find((p) => p.id === 'premium_server');
   if (defaultPremium && !plans.some((p) => p.id === 'premium_server')) {
@@ -246,11 +245,21 @@ function mergeWithDefaults(parsed) {
     ? parsed.pricing.timePasses
     : def.pricing.timePasses;
   const payPerScrapePacks = isV5 && Array.isArray(parsed.pricing?.payPerScrapePacks) && parsed.pricing.payPerScrapePacks.length
-    ? parsed.pricing.payPerScrapePacks
-    : def.pricing.payPerScrapePacks;
+    ? [...parsed.pricing.payPerScrapePacks]
+    : [...def.pricing.payPerScrapePacks];
+  const defaultPack1 = def.pricing.payPerScrapePacks.find((p) => p.id === 'pack_1_scrape');
+  if (defaultPack1 && !payPerScrapePacks.some((p) => p.id === 'pack_1_scrape')) {
+    payPerScrapePacks.unshift(defaultPack1);
+  }
   const apiPlans = isV5 && Array.isArray(parsed.pricing?.apiPlans) && parsed.pricing.apiPlans.length
     ? parsed.pricing.apiPlans
     : def.pricing.apiPlans;
+  const apiCreditPacks = isV5 && Array.isArray(parsed.pricing?.apiCreditPacks) && parsed.pricing.apiCreditPacks.length
+    ? parsed.pricing.apiCreditPacks
+    : def.pricing.apiCreditPacks;
+  const developerApiPricing = (parsed.pricing?.developerApiPricing && typeof parsed.pricing.developerApiPricing === 'object')
+    ? parsed.pricing.developerApiPricing
+    : undefined;
   const promoCodes = Array.isArray(parsed.pricing?.promoCodes) && parsed.pricing.promoCodes.length
     ? parsed.pricing.promoCodes
     : def.pricing.promoCodes;
@@ -263,16 +272,18 @@ function mergeWithDefaults(parsed) {
   return {
     popups,
     pricing: {
-      pricingVersion: 5,
+      pricingVersion: 6,
       strictQuotaMode: parsed.pricing?.strictQuotaMode !== undefined ? Boolean(parsed.pricing.strictQuotaMode) : true,
-      paidPlansComingSoon: parsed.pricing?.paidPlansComingSoon !== undefined ? Boolean(parsed.pricing.paidPlansComingSoon) : true,
+      paidPlansComingSoon: parsed.pricing?.paidPlansComingSoon !== undefined ? Boolean(parsed.pricing.paidPlansComingSoon) : false,
       freeQuota,
       offerBanner: { ...def.pricing.offerBanner, ...(parsed.pricing?.offerBanner || {}) },
       promoCodes,
       plans,
       timePasses,
       payPerScrapePacks,
-      apiPlans
+      apiPlans,
+      apiCreditPacks,
+      ...(developerApiPricing ? { developerApiPricing } : {})
     },
     apiProgram: {
       enabled: parsed.apiProgram?.enabled !== false,

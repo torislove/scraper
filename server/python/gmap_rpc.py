@@ -5,6 +5,7 @@ Uses curl_cffi Chrome impersonation + ThreadPoolExecutor with zero Chromium brow
 """
 
 import base64
+import html as _html
 import json
 import math
 import os
@@ -71,6 +72,18 @@ COUNTRY_DEFAULT_COORDS = {
 
 
 _TLS_LOCAL = threading.local()
+
+
+def _clean_text(val):
+    s = str(val or "").strip()
+    if not s:
+        return ""
+    for _ in range(3):
+        prev = s
+        s = _html.unescape(s).replace("%26amp%3B", "&")
+        if s == prev:
+            break
+    return re.sub(r"\s+", " ", s).strip()
 
 
 def _get_session(impersonate="chrome"):
@@ -308,12 +321,12 @@ def _parse_gmap_items(raw_text, country="IN", default_category=""):
         logo = f"https://www.google.com/s2/favicons?domain={domain}&sz=128" if domain else photo
 
         places.append({
-            "name": name,
+            "name": _clean_text(name),
             "phone": primary_phone,
             "phones": phones,
             "website": website,
-            "address": address,
-            "locality": locality,
+            "address": _clean_text(address),
+            "locality": _clean_text(locality),
             "lat": lat,
             "lng": lng,
             "rating": rating,
