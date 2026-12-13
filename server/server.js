@@ -1896,6 +1896,34 @@ app.use((err, req, res, next) => {
   return res.status(status).json({ ok: false, success: false, error: err.message || 'Server error' });
 });
 
+// Global graceful shutdown flush (runs on Railway/Docker SIGTERM even when NO_AUTOSPAWN_SIDECAR=1)
+let _gracefulFlushDone = false;
+function flushDurableStateSync() {
+  if (_gracefulFlushDone) return;
+  _gracefulFlushDone = true;
+  try {
+    for (const sess of orchestrator.activeSessions.values()) {
+      if (sess?.status === 'running') {
+        sess.status = 'stopped';
+        sess.stopReason = 'server_restarted';
+        folderStore.updateFolderProgress(sess.id, {
+          completedZones: sess.completedSteps,
+          completedZoneIndices: Array.isArray(sess.completedZoneIndices) ? sess.completedZoneIndices : undefined,
+          status: 'stopped',
+          stopReason: 'server_restarted',
+          totalZones: sess.totalSteps
+        });
+      }
+    }
+    folderStore.scheduleSave(true);
+    if (typeof store.flushAndClose === 'function') store.flushAndClose();
+  } catch (_) {}
+}
+process.once('SIGTERM', flushDurableStateSync);
+process.once('SIGINT', flushDurableStateSync);
+if (process.platform === 'win32') process.once('SIGBREAK', flushDurableStateSync);
+process.once('beforeExit', flushDurableStateSync);
+
 // Auto-resume interrupted active sweeps on localhost restarts so scrapes continue seamlessly
 async function autoResumeInterruptedOnBoot() {
   if (process.env.AUTO_RESUME_ON_RESTART === '0' || process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV === 'production') return;

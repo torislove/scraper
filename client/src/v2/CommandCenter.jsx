@@ -438,6 +438,10 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
             selectedZone={filterState.query}
             onSelectZone={(z) => handleFilterChange('query', z)}
             onStopSweep={handleStopSweep}
+            onResumeSweep={activeFolderIdRef.current ? async () => {
+              const r = await executeFolderResume({ folderId: activeFolderIdRef.current, scrapedFolders, setQuery, setCity, setCountry, resetAllFilters: handleResetFilters, vault, stream, activeSessionIdRef, activeFolderIdRef, setHasExecutedSearch, setActiveTab });
+              if (r?.ok) toast.success(`Resuming remaining zones (${r.existingLeadsCount || 0} leads restored, 0 extra credit).`);
+            } : undefined}
             mobileOpen={mobileZonesOpen}
             onCloseMobile={() => setMobileZonesOpen(false)}
           />

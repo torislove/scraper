@@ -51,16 +51,40 @@ async function startMasterSweep({
     ? existingFolder.zonesSnapshot
     : null;
 
-  const territory = await resolveMasterTerritoryAsync(cleanLocation, cc, { maxStateDistricts });
-  if (!territory.ok) {
-    const err = new Error(territory.error || 'Master Fleet accepts only District or State names.');
-    err.statusCode = 400;
-    err.code = territory.code || 'INVALID_MASTER_LOCATION';
-    err.suggestions = territory.suggestions || [];
-    throw err;
+  let territory = null;
+  let effectiveZones = savedZones;
+  if (savedZones) {
+    // Instant 0ms Master resume: hydrate directly from persisted zonesSnapshot without slow re-resolution.
+    const lats = savedZones.map((z) => Number(z?.lat)).filter(Number.isFinite);
+    const lngs = savedZones.map((z) => Number(z?.lng)).filter(Number.isFinite);
+    const pad = 0.12;
+    const snapBounds = lats.length && lngs.length
+      ? { minLat: Math.min(...lats) - pad, maxLat: Math.max(...lats) + pad, minLng: Math.min(...lngs) - pad, maxLng: Math.max(...lngs) + pad }
+      : null;
+    territory = {
+      ok: true,
+      scope: existingFolder?.scope || 'district',
+      locationName: existingFolder?.city || cleanLocation,
+      stateName: '',
+      hqCity: existingFolder?.city || cleanLocation,
+      center: lats.length && lngs.length ? { lat: (Math.min(...lats) + Math.max(...lats)) / 2, lng: (Math.min(...lngs) + Math.max(...lngs)) / 2 } : null,
+      bounds: snapBounds,
+      zones: savedZones,
+      counts: { total: savedZones.length },
+      districts: [],
+      labels: null
+    };
+  } else {
+    territory = await resolveMasterTerritoryAsync(cleanLocation, cc, { maxStateDistricts });
+    if (!territory.ok) {
+      const err = new Error(territory.error || 'Master Fleet accepts only District or State names.');
+      err.statusCode = 400;
+      err.code = territory.code || 'INVALID_MASTER_LOCATION';
+      err.suggestions = territory.suggestions || [];
+      throw err;
+    }
+    effectiveZones = territory.zones;
   }
-
-  const effectiveZones = savedZones || territory.zones;
   const geoOverride = {
     isMaster: true,
     scope: territory.scope,

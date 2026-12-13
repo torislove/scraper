@@ -199,11 +199,26 @@ class PolyglotOrchestrator {
 
     let geoData = geoOverride;
     if (!geoData) {
-      // Always resolve the full city zone graph (or reuse saved zonesSnapshot when resuming).
-      geoData = await resolveZonesAsync(cleanLocation, ccRequested, { zoneMode: existingFolder?.zoneMode || zoneMode, locationMeta });
       if (isResuming && Array.isArray(existingFolder?.zonesSnapshot) && existingFolder.zonesSnapshot.length > 0) {
-        geoData = { ...geoData, zones: existingFolder.zonesSnapshot, totalAllPlaces: existingFolder.zonesSnapshot.length };
+        // Instant 0ms resume: reuse persisted zonesSnapshot directly without slow external re-geocoding.
+        const snap = existingFolder.zonesSnapshot;
+        const lats = snap.map((z) => Number(z?.lat)).filter(Number.isFinite);
+        const lngs = snap.map((z) => Number(z?.lng)).filter(Number.isFinite);
+        const pad = 0.08;
+        const snapBounds = lats.length && lngs.length
+          ? { minLat: Math.min(...lats) - pad, maxLat: Math.max(...lats) + pad, minLng: Math.min(...lngs) - pad, maxLng: Math.max(...lngs) + pad }
+          : null;
+        geoData = {
+          cityName: existingFolder.city || cleanLocation,
+          country: existingFolder.country || ccRequested,
+          mode: existingFolder.zoneMode || zoneMode,
+          scope: existingFolder.scope || (isMasterSweep ? 'district' : 'city'),
+          bounds: snapBounds,
+          zones: snap,
+          totalAllPlaces: snap.length
+        };
       } else {
+        geoData = await resolveZonesAsync(cleanLocation, ccRequested, { zoneMode: existingFolder?.zoneMode || zoneMode, locationMeta });
         const pinLat = Number(locationMeta?.lat);
         const pinLng = Number(locationMeta?.lng);
         if (Number.isFinite(pinLat) && Number.isFinite(pinLng) && Array.isArray(geoData.zones) && geoData.zones.length > 1) {

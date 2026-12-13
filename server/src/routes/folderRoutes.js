@@ -216,6 +216,27 @@ function registerFolderRoutes(app, orchestrator) {
     }
   });
 
+  // Restore a client-side IndexedDB checkpoint after an ephemeral cloud deploy so zero zones/leads are lost
+  app.post('/api/folders/restore-snapshot', (req, res) => {
+    try {
+      const uid = viewerId(req) || 'default';
+      if (!req.user) return res.status(401).json({ ok: false, error: 'Authentication required.' });
+      const b = req.body || {};
+      const { folder, sessionId } = folderStore.restoreFolderSnapshot(b, uid);
+      const incomingLeads = Array.isArray(b.leads) ? b.leads.slice(0, 2000) : [];
+      let restoredLeads = 0;
+      if (incomingLeads.length > 0) {
+        const stamped = incomingLeads.map((l) => ({ ...l, ownerUserId: uid, sessionId }));
+        const bulk = store.saveVendorsBulk(stamped, sessionId, { ownerUserId: uid });
+        restoredLeads = Number(bulk?.ingested || 0);
+      }
+      folderStore.scheduleSave(true);
+      res.json({ ok: true, folderId: folder?.id || '', sessionId, restoredLeads, totalZones: folder?.totalZones || 0, completedZoneIndices: folder?.completedZoneIndices || [] });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ ok: false, error: err.message });
+    }
+  });
+
   // Delete a Root Folder, abort any active sweep session, and hide its stored leads from Cockpit
   app.delete('/api/folders/:id', (req, res) => {
     const detail = folderStore.getFolderDetail(req.params.id);

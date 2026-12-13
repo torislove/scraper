@@ -18,6 +18,40 @@ const DB_DIR = process.env.STORAGE_ROOT
   ? path.resolve(process.env.STORAGE_ROOT, SANDBOX_SLUG || 'default', 'db')
   : path.resolve(__dirname, '../db');
 const FOLDERS_FILE = path.join(DB_DIR, 'scrape_folders.json');
+const FOLDERS_SQLITE = path.join(DB_DIR, 'folders_state.sqlite');
+let BetterSqlite3 = null;
+try { BetterSqlite3 = require('better-sqlite3'); } catch (_) {}
+let folderDb = null;
+let stmtUpsertFolder = null;
+let stmtAllFolders = null;
+
+function ensureFolderDb() {
+  if (folderDb) return folderDb;
+  if (!BetterSqlite3) return null;
+  try {
+    if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
+    folderDb = new BetterSqlite3(FOLDERS_SQLITE);
+    folderDb.pragma('journal_mode = WAL');
+    folderDb.pragma('synchronous = NORMAL');
+    folderDb.pragma('busy_timeout = 3000');
+    folderDb.exec(`
+      CREATE TABLE IF NOT EXISTS folders_state (
+        folder_id TEXT PRIMARY KEY,
+        data_json TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+    `);
+    stmtUpsertFolder = folderDb.prepare(`
+      INSERT INTO folders_state (folder_id, data_json, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(folder_id) DO UPDATE SET data_json=excluded.data_json, updated_at=excluded.updated_at
+    `);
+    stmtAllFolders = folderDb.prepare('SELECT data_json FROM folders_state ORDER BY updated_at DESC');
+    return folderDb;
+  } catch (_) {
+    return null;
+  }
+}
 
 const foldersMap = new Map();       // canonical folderId -> folder record
 const sessionToFolder = new Map();  // sessionId -> canonical folderId
@@ -67,6 +101,15 @@ function flushToDisk() {
     fs.writeFileSync(tmp, JSON.stringify({ version: 2, folders: list }, null, 2), 'utf8');
     fs.renameSync(tmp, FOLDERS_FILE);
     tmp = '';
+    const db = ensureFolderDb();
+    if (db && stmtUpsertFolder) {
+      const tx = db.transaction((items) => {
+        for (const item of items) {
+          if (item?.id) stmtUpsertFolder.run(String(item.id), JSON.stringify(item), Number(item.updatedAt || Date.now()));
+        }
+      });
+      tx(list);
+    }
   } catch (_) {
   } finally {
     if (tmp) {
@@ -252,9 +295,23 @@ function initFolderStore() {
         }
       }
     } catch (_) { }
+    const loadedRecords = [];
     if (fs.existsSync(FOLDERS_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(FOLDERS_FILE, 'utf8'));
-      const list = Array.isArray(parsed?.folders) ? parsed.folders : [];
+      try {
+        const parsed = JSON.parse(fs.readFileSync(FOLDERS_FILE, 'utf8'));
+        if (Array.isArray(parsed?.folders)) loadedRecords.push(...parsed.folders);
+      } catch (_) {}
+    }
+    const db = ensureFolderDb();
+    if (db && stmtAllFolders) {
+      try {
+        for (const row of stmtAllFolders.all()) {
+          try { loadedRecords.push(JSON.parse(row.data_json)); } catch (_) {}
+        }
+      } catch (_) {}
+    }
+    if (loadedRecords.length > 0) {
+      const list = loadedRecords;
       for (const f of list) {
         if (!f || !f.query) continue;
         // Keep run-scoped folder ids stable across restarts; only legacy records
@@ -432,18 +489,23 @@ function buildTreeBuckets(folder, leads, { subcategory = '', sublocation = '', s
 
 function getFilteredFolderLeads(folder) {
   const raw = store.getVendorsBySessionIds(folder?.sessionIds || []);
-  if (!raw.length || !folder?.query) return raw;
-  try {
-    const { classifyQuery, passesUniversalPurityGate } = require('./taxonomy/classifier');
-    const spec = classifyQuery(folder.query, folder.country || 'IN');
-    if (!spec) return raw;
-    // On read/resume of existing folders, strip cross-domain medical/unsafe/rejected contamination
-    // while keeping strictFilterRe lenient ONLY if name/category wasn't contaminated, so legacy synthetic rows stay safe.
-    const readSpec = { ...spec, strictFilterRe: null };
-    return raw.filter((l) => passesUniversalPurityGate({ ...l, query: folder.query }, readSpec));
-  } catch (_) {
-    return raw;
+  if (!raw.length) return raw;
+  let rejectRe = null;
+  if (folder?.query) {
+    try {
+      const { classifyQuery } = require('./taxonomy/classifier');
+      const spec = classifyQuery(folder.query, folder.country || 'IN');
+      if (spec?.rejectRe instanceof RegExp) rejectRe = spec.rejectRe;
+    } catch (_) {}
   }
+  return raw.filter((l) => {
+    if (!l || (!l.name && !l.title)) return false;
+    if (rejectRe) {
+      const hay = `${l.name || l.title || ''} ${l.category || ''} ${l.matchedSubcategory || ''}`;
+      if (rejectRe.test(hay)) return false;
+    }
+    return true;
+  });
 }
 
 function summarizeFolder(folder) {
@@ -642,10 +704,43 @@ function firstUncompletedZoneIndex(folder) {
   return Math.min(Math.max(0, Number(folder?.completedZones || 0)), Math.max(0, total - 1));
 }
 
+function restoreFolderSnapshot(payload = {}, ownerUserId = 'default') {
+  const f = payload?.folder || payload || {};
+  const fid = String(f.folderId || f.id || '').trim();
+  const query = cleanLabel(f.query, 'Leads');
+  const city = cleanLabel(f.city, 'Target City');
+  const country = String(f.country || 'IN').toUpperCase();
+  const sid = String(f.sessionId || (Array.isArray(f.sessionIds) && f.sessionIds[0]) || `restored_${Date.now().toString(36)}`).trim();
+  const zonesSnap = Array.isArray(f.zonesSnapshot) ? f.zonesSnapshot : (Array.isArray(f.zones) ? f.zones : []);
+  const doneIndices = Array.isArray(f.completedZoneIndices)
+    ? f.completedZoneIndices.map(Number).filter((n) => Number.isInteger(n) && n >= 0)
+    : [];
+  const restored = startFolder({
+    folderId: fid.startsWith('fld_') ? fid : makeCanonicalFolderId(query, city, country, ownerUserId, sid),
+    sessionId: sid,
+    query,
+    city,
+    country,
+    totalZones: Math.max(1, Number(f.totalZones || zonesSnap.length || 1)),
+    completedZones: Math.max(doneIndices.length, Number(f.completedZones || 0)),
+    completedZoneIndices: doneIndices,
+    zonesSnapshot: zonesSnap,
+    zoneMode: f.zoneMode || 'all',
+    subcategoriesPlanned: Array.isArray(f.subcategoriesPlanned) ? f.subcategoriesPlanned : [query],
+    isMaster: Boolean(f.isMaster),
+    scope: f.scope || (f.isMaster ? 'district' : 'city'),
+    ownerUserId: String(ownerUserId || 'default'),
+    status: doneIndices.length >= Math.max(1, zonesSnap.length) ? 'complete' : 'stopped'
+  });
+  scheduleSave(true);
+  return { folder: restored, sessionId: sid };
+}
+
 initFolderStore();
 
 module.exports = {
   startFolder,
+  restoreFolderSnapshot,
   updateFolderProgress,
   firstUncompletedZoneIndex,
   listRestartInterruptedFolders,

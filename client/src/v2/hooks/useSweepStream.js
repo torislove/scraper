@@ -392,13 +392,15 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
     const sid = res?.sessionId || res?.runId || '';
     if (!sid) return;
     lastDoneKeyRef.current = '';
+    terminalSessionIdRef.current = '';
+    selectedFolderRef.current = false;
     setCurrentRun(res);
     setStopping(false);
     setScanning(true);
     setActivePoint(null);
     activeSessionIdRef.current = String(sid);
     setActiveStreamSessionId(sid);
-    const doneCount = Number(res.completedZones ?? 0);
+    const doneCount = Number(res.completedZones ?? (Array.isArray(res.completedZoneIndices) ? res.completedZoneIndices.length : 0));
     setSweepProgress((prev) => ({
       ...prev,
       sessionId: sid,
@@ -407,8 +409,9 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
       interrupted: false,
       overallCompletedMandals: doneCount,
       totalMandalsAcrossAll: Number(res.totalZones || prev.totalMandalsAcrossAll || 1),
+      completedZoneIndices: Array.isArray(res.completedZoneIndices) ? res.completedZoneIndices : prev.completedZoneIndices,
       vendorsFound: Number(res.existingLeadsCount ?? prev.vendorsFound ?? 0),
-      zones: Array.isArray(res.zones) ? res.zones : prev.zones,
+      zones: Array.isArray(res.zones) && res.zones.length ? res.zones : prev.zones,
       currentZone: res.zones?.[Math.min((res.zones?.length || 1) - 1, doneCount)]?.name || prev.currentZone || ''
     }));
     try { streamRef.current?.reconnect(); } catch (_) { /* ignore */ }

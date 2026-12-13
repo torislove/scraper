@@ -6,7 +6,8 @@ import {
   resumeScrapedFolder,
   deleteScrapedFolder
 } from '../utils/foldersGeoApi';
-import { getAuthToken } from '../utils/apiConfig';
+import { API_URL, getAuthToken } from '../utils/apiConfig';
+import { listJobCheckpoints, readVaultLeads, saveJobCheckpoint, spillLeadsToVault } from '../utils/idbLeadVault';
 import { getAutoOpenGoogleSheets, launchCsvInGoogleSheets, parseCsvMatrix } from '../utils/googleSheetsLauncher';
 import { getLeadDisplayTaxonomy } from '../data/leadDisplayTaxonomy.js';
 
@@ -48,7 +49,31 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
   const refreshFolders = useCallback(async () => {
     try {
       setLoading(true);
-      const list = await getScrapedFolders();
+      let list = await getScrapedFolders();
+      if (Array.isArray(list) && list.length > 0) {
+        // Mirror active folders into browser IndexedDB for zero-loss post-deploy survival
+        for (const f of list.slice(0, 30)) {
+          if (f?.id) void saveJobCheckpoint(f.id, f);
+        }
+      } else {
+        // Ephemeral deploy recovery: re-hydrate saved folders & leads from IndexedDB back to server
+        const localCheckpoints = await listJobCheckpoints();
+        const token = getAuthToken();
+        if (localCheckpoints.length > 0 && token) {
+          for (const cp of localCheckpoints.slice(0, 15)) {
+            try {
+              const savedLeads = await readVaultLeads(cp.folderId || cp.id);
+              await fetch(`${API_URL}/folders/restore-snapshot`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ folder: cp, leads: savedLeads.slice(0, 2000) })
+              });
+            } catch (_) {}
+          }
+          list = await getScrapedFolders().catch(() => []);
+        }
+      }
       setFolders(list);
       setLoadError('');
     } catch (error) {
@@ -78,6 +103,8 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
   const loadFolderScope = useCallback(async (folderId, { subcategory = '', sublocation = '', segment = '', runSessionId = '' } = {}) => {
     const detail = await getFolderLeads(folderId, { subcategory, sublocation, segment, runSessionId });
     if (detail?.ok) {
+      if (detail.folder?.id) void saveJobCheckpoint(detail.folder.id, detail.folder);
+      if (Array.isArray(detail.leads) && detail.leads.length > 0) void spillLeadsToVault(folderId, detail.leads);
       setActiveSelection({
         folderId,
         folderTitle: detail.folder?.title || 'Scraped Folder',

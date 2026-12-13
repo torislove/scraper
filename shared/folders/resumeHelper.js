@@ -81,23 +81,7 @@ export async function executeFolderResume({
   setHasExecutedSearch,
   setActiveTab
 }) {
-  const detail = await scrapedFolders?.loadFolderScope?.(folderId, {});
-  if (detail?.folder) {
-    applyLoadedFolderState({
-      detail,
-      setQuery,
-      setCity,
-      setCountry,
-      resetAllFilters,
-      vault,
-      stream,
-      activeSessionIdRef,
-      activeFolderIdRef,
-      setHasExecutedSearch,
-      setActiveTab
-    });
-  }
-
+  // Single-hop instant resume: trigger POST /api/folders/:id/resume immediately (returns existingLeads + zones + live sessionId)
   const res = await scrapedFolders?.resumeFolder?.(folderId);
   if (!res?.ok) return res;
 
@@ -105,6 +89,8 @@ export async function executeFolderResume({
   if ((res.cityName || res.city) && typeof setCity === 'function') setCity(res.cityName || res.city);
   if (res.country && typeof setCountry === 'function') setCountry(res.country);
 
+  if (typeof resetAllFilters === 'function') resetAllFilters();
+  vault?.resetFilters?.();
   if (Array.isArray(res.existingLeads) && res.existingLeads.length > 0) {
     vault?.replaceLeads?.(res.existingLeads);
   }

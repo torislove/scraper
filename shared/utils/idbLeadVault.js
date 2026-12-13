@@ -188,3 +188,19 @@ export async function readJobCheckpoint(folderId) {
     return null;
   }
 }
+
+export async function listJobCheckpoints() {
+  try {
+    const db = await openVaultDb();
+    const items = await new Promise((resolve) => {
+      const tx = db.transaction(CHECKPOINT_STORE, 'readonly');
+      const req = tx.objectStore(CHECKPOINT_STORE).getAll();
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => resolve([]);
+    });
+    db.close();
+    return items;
+  } catch (_) {
+    return [];
+  }
+}
