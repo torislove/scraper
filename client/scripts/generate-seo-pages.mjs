@@ -46,7 +46,7 @@ const generatedEntries = [];
 
 generatedEntries.push(await writeStaticPage('/', {
   title: 'Scraper — Made in India B2B Lead Extraction & Hyperlocal Map Scraper (IN, US, GB, AU, AE)',
-  description: 'Proudly Made in India (~80 MB Zero-Chromium engine, 40x lighter than headless Chrome). Full zone, ward, town, mandal & village lead extraction across India, US, UK, Australia & UAE. 5 free Client + 1 free Master scrape with free resumes.',
+  description: 'Zero-Chromium ~80 MB User-RAM engine (40x lighter than headless Chrome). Full zone, ward, town, mandal & district lead extraction across India, US, UK, Australia & UAE. Pay-per-scrape from ₹299 / $9 with free checkpoint resumes.',
   content: '',
   priority: '1.0',
   changefreq: 'daily'
