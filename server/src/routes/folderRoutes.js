@@ -13,6 +13,8 @@ const crmService = require('../services/crmService');
 const { startMasterSweep } = require('../master/masterOrchestrator');
 const { pushBatchesDirect } = require('../services/adminVaultSync');
 const { safeContentDispositionFilename } = require('../middleware/security');
+const { signJobToken } = require('../services/jobToken');
+const { sanitizePublicZones } = require('../services/leadSanitizer');
 
 function viewerId(req) {
   return req.user?.id || req.user?.uid || null;
@@ -72,6 +74,65 @@ function registerFolderRoutes(app, orchestrator) {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${slug}_leads.csv"`);
     res.send('\ufeff' + csv);
+  });
+
+  // Exact 0-credit Resume Plan for User-RAM Web Worker Orchestrator (returns fresh HMAC jobToken + remainingZoneIndices)
+  app.get('/api/folders/:id/resume-plan', (req, res) => {
+    try {
+      const detail = folderStore.getFolderDetail(req.params.id);
+      if (!detail?.folder) return res.status(404).json({ ok: false, error: 'Folder not found' });
+      if (!canAccess(req, detail.folder)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
+      const f = detail.folder;
+      const uid = viewerId(req) || 'default';
+      const lastRunSid = Array.isArray(f.sessionIds) && f.sessionIds.length ? f.sessionIds[f.sessionIds.length - 1] : f.id;
+      const totalZones = Math.max(Array.isArray(f.zonesSnapshot) ? f.zonesSnapshot.length : 0, Number(f.totalZones || 0));
+      const completedSet = new Set(Array.isArray(f.completedZoneIndices) ? f.completedZoneIndices.map(Number).filter((n) => Number.isInteger(n) && n >= 0) : []);
+      const completedZoneIndices = Array.from(completedSet).sort((a, b) => a - b);
+      const remainingZoneIndices = [];
+      for (let i = 0; i < totalZones; i += 1) {
+        if (!completedSet.has(i)) remainingZoneIndices.push(i);
+      }
+      if (req.user && !req.user.isLocalDev) {
+        searchUsage.reserveResume(req.user, {
+          edition: f.isMaster ? 'master' : 'client',
+          idempotencyKey: `${f.isMaster ? 'master' : 'client'}-resume-plan:${f.id}:${completedZoneIndices.length}`,
+          sourceSessionId: lastRunSid,
+          sourceFolder: f,
+          isSessionLive: false
+        });
+      }
+      const jobToken = signJobToken({
+        userId: uid,
+        sessionId: lastRunSid,
+        folderId: f.id,
+        query: f.query,
+        city: f.city,
+        country: f.country,
+        scope: f.scope || (f.isMaster ? 'district' : 'city'),
+        isMaster: Boolean(f.isMaster)
+      });
+      res.json({
+        ok: true,
+        folderId: f.id,
+        sessionId: lastRunSid,
+        jobToken,
+        query: f.query,
+        city: f.city,
+        country: f.country,
+        scope: f.scope || (f.isMaster ? 'district' : 'city'),
+        isMaster: Boolean(f.isMaster),
+        zoneMode: f.zoneMode || 'all',
+        queriesToRun: f.subcategoriesPlanned?.length ? f.subcategoriesPlanned : [f.query],
+        zonesSnapshot: sanitizePublicZones(f.zonesSnapshot || []),
+        completedZoneIndices,
+        remainingZoneIndices,
+        totalZones,
+        existingLeadsCount: Array.isArray(detail.leads) ? detail.leads.length : 0,
+        freeResume: true
+      });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ ok: false, error: err.message });
+    }
   });
 
   // Resume a paused/interrupted/stopped folder from its uncompleted zones into the SAME folder (0 extra scrape credits)

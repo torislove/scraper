@@ -2,28 +2,37 @@
 
 /**
  * server/src/routes/userRamRoutes.js
- * User-RAM worker endpoints: server-bounded zone telemetry plans and
- * live lead ingest from the user's own device RAM (no browser extension,
- * no third-party engine — every request is served by first-party code).
- *
- * Lane ceilings are derived per-plan from id-keyed RAM-lane defaults with
- * optional Admin overrides (`plan.ramLanes`), never from hardcoded quotas.
+ * Thin, stateless User-RAM API gateway (<250 MB cloud RAM):
+ *   - POST /api/scrape/job-init      (auth + paid quota -> HMAC jobToken + zonesSnapshot)
+ *   - POST /api/scrape/zone-fetch    (stateless single-zone engine gateway, zero server job RAM)
+ *   - POST /api/scrape/client-ingest (<=100 leads/batch, 413 on overflow, instant SQLite + FolderStore + SSE)
+ *   - GET  /api/scrape/zone-plan     (bounded zone telemetry plan)
  */
 
 const geo = require('../geo');
 const store = require('../store');
+const folderStore = require('../folderStore');
 const sse = require('../sse');
+const searchUsage = require('../services/searchUsage');
 const { assertCountryEnabled } = require('../countryRegistry');
 const { normalizeScrapeIntent } = require('../services/queryNormalizer');
+const { prepareCategoryZoneDispatch } = require('../services/dispatchPlanner');
 const { classifyQuery, passesUniversalPurityGate } = require('../taxonomy/classifier');
 const { normalizeLead } = require('../engines/contract');
-const { sanitizePublicZones } = require('../services/leadSanitizer');
+const { sanitizePublicLead, sanitizePublicZones } = require('../services/leadSanitizer');
+const { signJobToken, verifyJobToken } = require('../services/jobToken');
 const siteConfigStore = require('../services/siteConfigStore');
 
-// Id-keyed built-in RAM-lane defaults (kept in sync with shared PricingPage).
+const { runGmapBulkZoneBatch } = require('../engines/gmapBulk');
+const { scrapeDirectGoogleMapsBatch } = require('../engines/gmapDirect');
+const { scrapeSovereignSingleZone } = require('../engines/directories');
+const { scrapeSocialDorks } = require('../engines/socialDork');
+const { scrapeSovereignRegistries } = require('../engines/registries');
+
 const PLAN_RAM_LANES = { starter: 4, pro: 10, enterprise: 16, premium_server: 24 };
 const DEFAULT_RAM_LANES = 4;
 const POLICY_VERSION = '2026.12-user-ram';
+const MAX_INGEST_BATCH = 100;
 
 function resolvePlanLanes(user) {
   const planId = String(user?.plan || '').trim().toLowerCase();
@@ -35,9 +44,7 @@ function resolvePlanLanes(user) {
     if (Number.isFinite(override) && override > 0) {
       lanes = Math.max(1, Math.min(32, Math.round(override)));
     }
-  } catch (_) {
-    // Store unavailable: built-in id-keyed default stands.
-  }
+  } catch (_) {}
   return lanes;
 }
 
@@ -53,8 +60,246 @@ function buildWorkerPolicy(req, edition) {
   };
 }
 
+function requireUserAccount(req) {
+  const uid = String(req.user?.id || req.user?.uid || '').trim();
+  const allowDev = Boolean(req.user?.isLocalDev && process.env.ENFORCE_LOCAL_QUOTA === '0');
+  if ((!uid || uid === 'default' || req.user?.isLocalDev) && !allowDev) {
+    return { ok: false, statusCode: 401, error: 'Authentication required.' };
+  }
+  return { ok: true, uid: uid || 'local-dev' };
+}
+
 function registerUserRamRoutes(app) {
-  // User-RAM Zone Plan: bounded zone telemetry for the device RAM worker.
+  // 1. Job Init: reserves 1 paid scrape credit, resolves all zones, creates folder, returns signed jobToken.
+  app.post('/api/scrape/job-init', async (req, res) => {
+    let reservation = null;
+    let idempotencyKey = '';
+    let uid = '';
+    try {
+      const authCheck = requireUserAccount(req);
+      if (!authCheck.ok) return res.status(authCheck.statusCode).json({ ok: false, error: authCheck.error });
+      uid = authCheck.uid;
+
+      const b = req.body || {};
+      const rawQuery = String(b.query || b.category || '').trim();
+      const rawLoc = String(b.location || b.city || '').trim();
+      if (!rawQuery || !rawLoc) {
+        return res.status(400).json({ ok: false, error: 'Both "query" and "location" (or "city") are required.' });
+      }
+
+      const reqCc = assertCountryEnabled(b.country || 'IN');
+      const scope = String(b.scope || (b.isMaster ? 'district' : 'auto')).toLowerCase();
+      const isMaster = Boolean(b.isMaster || scope === 'district' || scope === 'state');
+      const edition = isMaster ? 'master' : 'client';
+      const zoneMode = String(b.zoneMode || 'all').toLowerCase() === 'smart' ? 'smart' : 'all';
+
+      idempotencyKey = String(req.headers['idempotency-key'] || b.idempotencyKey || `uram_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`).trim();
+      if (req.user && !req.user.isLocalDev) {
+        reservation = searchUsage.reserve(req.user, {
+          edition,
+          idempotencyKey,
+          deviceMeta: {
+            deviceId: req.headers['x-device-id'] || b.deviceId,
+            systemSig: req.headers['x-system-sig'] || b.systemSig,
+            phone: req.user.phone || req.headers['x-phone'] || b.phone,
+            ip: req.ip,
+            userAgent: req.headers['user-agent']
+          }
+        });
+        idempotencyKey = reservation.idempotencyKey || idempotencyKey;
+      }
+
+      const plan = await prepareCategoryZoneDispatch({
+        query: rawQuery,
+        subcategories: Array.isArray(b.subcategories) ? b.subcategories : [],
+        location: rawLoc,
+        country: reqCc,
+        scope,
+        zoneMode,
+        maxZones: Math.max(0, Number(b.maxZones) || 0)
+      });
+
+      const sessionId = `uram_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      const folder = folderStore.startFolder({
+        sessionId,
+        query: plan.query || rawQuery,
+        city: plan.locationName || rawLoc,
+        country: plan.country || reqCc,
+        totalZones: plan.totalZones,
+        completedZones: 0,
+        zonesSnapshot: plan.zones || [],
+        zoneMode,
+        subcategoriesPlanned: plan.queriesToRun || [],
+        isMaster: Boolean(isMaster || plan.scope === 'district' || plan.scope === 'state'),
+        scope: plan.scope || (isMaster ? 'district' : 'city'),
+        ownerUserId: uid
+      });
+      folderStore.scheduleSave?.(true);
+
+      if (reservation) {
+        searchUsage.complete(uid, idempotencyKey, { sessionId, folderId: folder?.id || '' });
+      }
+
+      const jobToken = signJobToken({
+        userId: uid,
+        sessionId,
+        folderId: folder?.id || '',
+        query: plan.query || rawQuery,
+        city: plan.locationName || rawLoc,
+        country: plan.country || reqCc,
+        scope: plan.scope || (isMaster ? 'district' : 'city'),
+        isMaster: Boolean(isMaster || plan.scope === 'district' || plan.scope === 'state')
+      });
+
+      res.status(201).json({
+        ok: true,
+        sessionId,
+        folderId: folder?.id || '',
+        jobToken,
+        query: plan.query || rawQuery,
+        cityName: plan.locationName || rawLoc,
+        country: plan.country || reqCc,
+        scope: plan.scope || (isMaster ? 'district' : 'city'),
+        isMaster: Boolean(isMaster || plan.scope === 'district' || plan.scope === 'state'),
+        totalZones: plan.totalZones,
+        completedZoneIndices: [],
+        queriesToRun: plan.queriesToRun || [plan.query || rawQuery],
+        zones: sanitizePublicZones(plan.zones || []),
+        policy: buildWorkerPolicy(req, edition)
+      });
+    } catch (err) {
+      if (reservation && !reservation.duplicate && uid && idempotencyKey) {
+        try { searchUsage.release(uid, idempotencyKey); } catch (_) {}
+      }
+      res.status(err.statusCode || 400).json({
+        ok: false,
+        error: err.message,
+        reason: err.reason || undefined,
+        upgradeRequired: Boolean(err.upgradeRequired)
+      });
+    }
+  });
+
+  // 2. Stateless Single-Zone Fetch Gateway (zero job state held in server RAM).
+  app.post('/api/scrape/zone-fetch', async (req, res) => {
+    try {
+      const authCheck = requireUserAccount(req);
+      if (!authCheck.ok) return res.status(authCheck.statusCode).json({ ok: false, error: authCheck.error });
+
+      const b = req.body || {};
+      const tokenCheck = verifyJobToken(b.jobToken, {
+        expectedUserId: authCheck.uid,
+        expectedSessionId: String(b.sessionId || '')
+      });
+      if (!tokenCheck.ok) {
+        return res.status(403).json({ ok: false, error: tokenCheck.error });
+      }
+
+      const { claims } = tokenCheck;
+      const zoneIndex = Math.max(0, Number(b.zoneIndex) || 0);
+      const zone = b.zone && typeof b.zone === 'object' ? b.zone : { name: claims.city };
+      const cc = assertCountryEnabled(b.country || claims.cc || 'IN');
+      const city = String(b.city || claims.city || '').trim();
+      const queries = Array.isArray(b.queries) && b.queries.length > 0
+        ? b.queries.map((q) => String(q || '').trim()).filter(Boolean).slice(0, 30)
+        : [claims.q || 'Businesses'];
+
+      const specificity = classifyQuery(claims.q || queries[0], cc);
+      const collected = [];
+      const seen = new Set();
+      const engineStats = { gmapBulk: 0, gmapDirect: 0, directories: 0, socialDorks: 0, registries: 0 };
+
+      const accept = (raw, engineKey) => {
+        if (!raw || (!raw.name && !raw.title)) return;
+        const norm = normalizeLead({
+          ...raw,
+          country: raw.country || cc,
+          city: raw.city || city,
+          zone: raw.zone || zone.name || city,
+          query: claims.q || queries[0]
+        }, engineKey);
+        if (!passesUniversalPurityGate(norm, specificity)) return;
+        const key = norm.id || `${String(norm.name).toLowerCase()}::${norm.mobilePhone || norm.phone || ''}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        engineStats[engineKey] = (engineStats[engineKey] || 0) + 1;
+        collected.push(sanitizePublicLead(norm));
+      };
+
+      const zSignal = AbortSignal.timeout(24000);
+      const radiusM = Math.max(1200, Math.round((Number(zone.radiusKm) || 2.5) * 1000));
+      const tasks = [
+        runGmapBulkZoneBatch({
+          queries: queries.slice(0, 10),
+          zone,
+          baseCity: city,
+          countryCode: cc,
+          radius: radiusM,
+          depth: 5,
+          concurrency: 4,
+          timeoutMs: 18000,
+          signal: zSignal,
+          onLead: (r) => accept(r, 'gmapBulk')
+        }).catch(() => []),
+        scrapeDirectGoogleMapsBatch({
+          queries: queries.slice(0, 8),
+          zone,
+          baseCity: city,
+          countryCode: cc,
+          radius: radiusM,
+          maxPages: 3,
+          secondaryMaxPages: 2,
+          concurrency: 3,
+          signal: zSignal,
+          onLead: (r) => accept(r, 'gmapDirect')
+        }).catch(() => []),
+        scrapeSovereignSingleZone({
+          country: cc,
+          ownerUserId: authCheck.uid,
+          category: queries[0],
+          city,
+          zoneName: zone.name || city,
+          zone,
+          zoneIndex,
+          intentType: specificity.intentType || 'service',
+          subcategories: queries,
+          signal: zSignal,
+          onLead: (r) => accept(r, 'directories')
+        }).catch(() => []),
+        scrapeSocialDorks({
+          category: queries[zoneIndex % queries.length],
+          location: `${zone.name || city}, ${city}`,
+          countryCode: cc,
+          maxPages: 1,
+          signal: zSignal,
+          onLead: (r) => accept(r, 'socialDorks')
+        }).catch(() => [])
+      ];
+
+      if (zoneIndex === 0) {
+        tasks.push(
+          scrapeSovereignRegistries({
+            category: claims.q || queries[0],
+            subcategories: queries,
+            city,
+            zones: [zone],
+            countryCode: cc,
+            maxResults: 100,
+            deep: false,
+            signal: zSignal,
+            onLead: (r) => accept(r, 'registries')
+          }).catch(() => [])
+        );
+      }
+
+      await Promise.allSettled(tasks);
+      res.json({ ok: true, zoneIndex, count: collected.length, leads: collected, engineStats });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ ok: false, error: err.message });
+    }
+  });
+
+  // 3. User-RAM Zone Plan: bounded zone telemetry for the device RAM worker.
   app.get('/api/scrape/zone-plan', async (req, res) => {
     try {
       const edition = String(req.query.edition || req.headers['x-scraper-edition'] || 'client').toLowerCase() === 'master'
@@ -86,35 +331,83 @@ function registerUserRamRoutes(app) {
     }
   });
 
-  // User-RAM Client Ingest: deduplicates & saves device-RAM extracted leads live.
+  // 4. User-RAM Client Ingest: strictly <=100 leads/batch (413 on overflow), instant SQLite + FolderStore + SSE.
   app.post('/api/scrape/client-ingest', (req, res) => {
     try {
-      const items = Array.isArray(req.body?.leads) ? req.body.leads.slice(0, 400) : [];
-      const query = String(req.body?.query || 'Businesses').trim();
-      const city = String(req.body?.city || '').trim();
-      const cc = assertCountryEnabled(req.body?.country || 'IN');
-      const sid = String(req.body?.sessionId || `ram_${Date.now().toString(36)}`).trim();
-      const ownerUserId = String(req.user?.id || req.user?.uid || '').trim();
-      const allowDev = Boolean(req.user?.isLocalDev && process.env.ENFORCE_LOCAL_QUOTA === '0');
-      if ((!ownerUserId || ownerUserId === 'default' || req.user?.isLocalDev) && !allowDev) {
-        return res.status(401).json({ ok: false, error: 'Authentication required for lead ingest.' });
+      const authCheck = requireUserAccount(req);
+      if (!authCheck.ok) return res.status(authCheck.statusCode).json({ ok: false, error: authCheck.error });
+      const ownerUserId = authCheck.uid;
+
+      const b = req.body || {};
+      const rawItems = Array.isArray(b.leads) ? b.leads : [];
+      if (rawItems.length > MAX_INGEST_BATCH) {
+        return res.status(413).json({
+          ok: false,
+          error: 'batch_too_large',
+          message: `Send at most ${MAX_INGEST_BATCH} leads per request (received ${rawItems.length}).`,
+          maxBatch: MAX_INGEST_BATCH,
+          received: rawItems.length,
+          retryable: true
+        });
       }
+
+      let sid = String(b.sessionId || `ram_${Date.now().toString(36)}`).trim();
+      let query = String(b.query || 'Businesses').trim();
+      let city = String(b.city || '').trim();
+      let cc = assertCountryEnabled(b.country || 'IN');
+
+      if (b.jobToken) {
+        const tokenCheck = verifyJobToken(b.jobToken, { expectedUserId: ownerUserId });
+        if (!tokenCheck.ok) return res.status(403).json({ ok: false, error: tokenCheck.error });
+        sid = tokenCheck.claims.sid || sid;
+        query = tokenCheck.claims.q || query;
+        city = tokenCheck.claims.city || city;
+        cc = assertCountryEnabled(tokenCheck.claims.cc || cc);
+      }
+
       const specificity = classifyQuery(query, cc);
-      let ingested = 0;
-      for (const raw of items) {
+      const ready = [];
+      for (const raw of rawItems) {
         if (!raw || (!raw.name && !raw.title)) continue;
-        const norm = normalizeLead({ ...raw, country: raw.country || cc, city: raw.city || city, query }, raw.source || 'user_ram_worker');
+        const norm = normalizeLead({ ...raw, country: raw.country || cc, city: raw.city || city, query }, 'user_ram_worker');
         if (!passesUniversalPurityGate(norm, specificity)) continue;
         norm.ownerUserId = ownerUserId;
         norm.businessModel = specificity.businessModelLabel || norm.businessModel || 'Service';
         norm.intentType = specificity.intentType || 'service';
-        const saved = store.saveVendor(norm, sid);
-        if (saved?.lead && (saved.isNewForSession || saved.enriched)) {
-          sse.broadcastVendor(saved.lead, sid, { ownerUserId });
-          ingested += 1;
+        ready.push(norm);
+      }
+
+      let ingested = 0;
+      if (ready.length > 0) {
+        const bulk = store.saveVendorsBulk(ready, sid, { ownerUserId });
+        ingested = Number(bulk?.ingested) || 0;
+        for (const lead of ready) {
+          sse.broadcastVendor(lead, sid, { ownerUserId });
         }
       }
-      res.json({ ok: true, ingested, sessionId: sid });
+
+      const completedIndices = Array.isArray(b.completedZoneIndices)
+        ? b.completedZoneIndices.map(Number).filter((n) => Number.isInteger(n) && n >= 0)
+        : [];
+      let updatedFolder = null;
+      if (completedIndices.length > 0 || b.status) {
+        updatedFolder = folderStore.updateFolderProgress(sid, {
+          completedZoneIndices: completedIndices.length > 0 ? completedIndices : undefined,
+          status: b.status || undefined
+        });
+      }
+      folderStore.scheduleSave?.(true);
+      if (typeof store.flushAdminVaultSync === 'function') store.flushAdminVaultSync().catch(() => {});
+
+      res.json({
+        ok: true,
+        ingested,
+        received: rawItems.length,
+        sessionId: sid,
+        completedZoneIndices: Array.isArray(updatedFolder?.completedZoneIndices)
+          ? updatedFolder.completedZoneIndices
+          : completedIndices
+      });
     } catch (err) {
       res.status(err.statusCode || 400).json({ ok: false, error: err.message });
     }

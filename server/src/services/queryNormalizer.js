@@ -8,6 +8,7 @@
  */
 
 const { KNOWN_CITIES } = require('../geo');
+const { decodeHtmlEntities } = require('../engines/contract');
 
 const WORD_TYPOS = {
   hosptial: 'hospitals', hosptials: 'hospitals', hospitl: 'hospitals', hospitls: 'hospitals',
@@ -332,6 +333,10 @@ function normalizeScrapeIntent(input, locFallback = '', ccFallback = 'IN') {
     country = String(input.country || ccFallback || 'IN').toUpperCase();
   }
 
+  // Decode HTML entities & double-encoded ampersands (e.g. "&amp;", "%26amp%3B") before normalization
+  qRaw = decodeHtmlEntities(qRaw);
+  locRaw = decodeHtmlEntities(locRaw);
+
   // Strip natural-language prefixes & trailing intent/directive tokens
   const directives = {};
   qRaw = qRaw
@@ -528,7 +533,7 @@ const ROLE_ONLY_TERMS_RE = /^(?:commission\s*agents?|dealers?|distributors?|merc
 const ROLE_SUFFIX_RE = /\b(wholesalers?|dealers?|distributors?|merchants?|traders?|suppliers?|manufacturers?|producers?|exporters?|importers?|commission\s*agents?|brokers?|agencies?|agents?|stores?|shops?|showrooms?|services?|contractors?|firms?|companies?|mills?|factories?|works?|industries?|centers?|centres?|specialists?|consultants?|providers?|ginning|pressing)\b/i;
 
 function expandCompoundSearchPhrases(rawQuery = '') {
-  const clean = String(rawQuery || '').replace(/\s+/g, ' ').trim();
+  const clean = decodeHtmlEntities(String(rawQuery || '')).replace(/\s+/g, ' ').trim();
   if (!clean) return [];
   const clauses = clean.split(/\s*(?:&|\/|\band\b|,)\s*/i).map((c) => c.trim()).filter(Boolean);
   if (clauses.length <= 1) return [clean];

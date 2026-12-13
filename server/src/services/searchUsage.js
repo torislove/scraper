@@ -105,6 +105,7 @@ const PAID_PLAN_SPECS = {
   pro: { scrapes: 40, durationMs: 30 * 86400_000 },
   enterprise: { scrapes: 150, durationMs: 30 * 86400_000 },
   premium_server: { scrapes: 500, durationMs: 30 * 86400_000 },
+  pack_1_scrape: { scrapes: 1, durationMs: 0 },
   pack_5_scrapes: { scrapes: 5, durationMs: 0 },
   pack_20_scrapes: { scrapes: 20, durationMs: 0 },
   pack_100_scrapes: { scrapes: 100, durationMs: 0 }

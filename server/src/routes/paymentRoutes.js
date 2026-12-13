@@ -73,6 +73,9 @@ function resolvePlanOrderAmount(planId, country = 'IN', promoCode = '') {
     };
   }
   const plan = findPlanCatalogEntry(planId);
+  if (!plan) {
+    throw Object.assign(new Error(`Unknown or non-billable plan: ${planId}`), { statusCode: 400 });
+  }
   const provider = getPaymentProviderForCountry(cc);
   const rawPrice = plan.prices?.[cc] ?? plan.prices?.IN ?? plan.prices?.US ?? Object.values(plan.prices || {})[0];
   const numericPrice = typeof rawPrice === 'object' && rawPrice !== null ? Number(rawPrice.amount) : Number(rawPrice);

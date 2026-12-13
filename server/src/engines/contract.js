@@ -39,10 +39,32 @@ function buildFallbackMapsLink(raw, name, locality, city) {
   return '';
 }
 
+function decodeHtmlEntities(raw = '') {
+  let s = String(raw == null ? '' : raw);
+  if (!s) return '';
+  for (let i = 0; i < 3; i += 1) {
+    const prev = s;
+    s = s
+      .replace(/%26amp%3B/gi, '&')
+      .replace(/%26/gi, '&')
+      .replace(/&amp;/gi, '&')
+      .replace(/&#38;/gi, '&')
+      .replace(/&#x26;/gi, '&')
+      .replace(/&#x27;|&#39;|&apos;/gi, "'")
+      .replace(/&quot;|&#34;/gi, '"')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&nbsp;/gi, ' ');
+    if (s === prev) break;
+  }
+  return s.replace(/\s+/g, ' ').trim();
+}
+
 function normalizeLead(raw = {}, source = 'unknown') {
   const cc = String(raw.country || raw.countryCode || 'IN').toUpperCase().trim();
-  const cleanName = String(raw.name || raw.title || '').trim();
-  const parsedAddr = parseAddress(raw.address || '', cc, raw.city || '');
+  const cleanName = decodeHtmlEntities(raw.name || raw.title || '');
+  const cleanAddress = decodeHtmlEntities(raw.address || '');
+  const parsedAddr = parseAddress(cleanAddress, cc, raw.city || '');
   const authenticLocality = String(parsedAddr.area || raw.locality || raw.area || '').trim();
   const cleanLocality = authenticLocality || String(raw.locality || raw.area || '').trim();
   const cleanCity = String(parsedAddr.city || raw.city || '').trim();
@@ -122,23 +144,23 @@ function normalizeLead(raw = {}, source = 'unknown') {
     youtubeSubscribers: raw.youtubeSubscribers || '',
     linkedinFollowers: raw.linkedinFollowers || '',
     socialMediaCount: Number(raw.socialMediaCount || 0),
-    address: String(raw.address || '').trim(),
-    area: String(authenticLocality || parsedAddr.area || raw.area || '').trim(),
-    locality: authenticLocality || cleanLocality,
+    address: cleanAddress,
+    area: decodeHtmlEntities(authenticLocality || parsedAddr.area || raw.area || ''),
+    locality: decodeHtmlEntities(authenticLocality || cleanLocality),
     searchZone,
-    zone: effectiveZone,
+    zone: decodeHtmlEntities(effectiveZone),
     mandal: String(raw.mandal || '').trim(),
-    city: cleanCity,
-    district: String(raw.district || '').trim(),
-    state: String(raw.state || parsedAddr.state || '').trim(),
+    city: decodeHtmlEntities(cleanCity),
+    district: decodeHtmlEntities(raw.district || ''),
+    state: decodeHtmlEntities(raw.state || parsedAddr.state || ''),
     country: cc,
     pincode: String(raw.pincode || raw.postalCode || parsedAddr.postalCode || '').trim(),
     postalCode: String(raw.postalCode || raw.pincode || parsedAddr.postalCode || '').trim(),
     lat: Number.isFinite(Number(raw.lat ?? raw.latitude)) ? Number(raw.lat ?? raw.latitude) : null,
     lng: Number.isFinite(Number(raw.lng ?? raw.longitude)) ? Number(raw.lng ?? raw.longitude) : null,
-    category: String(raw.category || '').trim(),
-    subcategory: String(raw.subcategory || '').trim(),
-    matchedSubcategory: String(raw.matchedSubcategory || raw.subcategory || '').trim(),
+    category: decodeHtmlEntities(raw.category || ''),
+    subcategory: decodeHtmlEntities(raw.subcategory || ''),
+    matchedSubcategory: decodeHtmlEntities(raw.matchedSubcategory || raw.subcategory || ''),
     kind: String(raw.kind || '').trim(),
     categoryFamily: String(raw.categoryFamily || '').trim(),
     sourceKind: String(raw.sourceKind || '').trim(),
@@ -321,6 +343,7 @@ function computeQualityScore(lead) {
 }
 
 module.exports = {
+  decodeHtmlEntities,
   generateLeadId,
   normalizeLead,
   computeQualityScore

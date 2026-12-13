@@ -147,6 +147,15 @@ function buildDefaultConfig() {
       ],
       payPerScrapePacks: [
         {
+          id: 'pack_1_scrape',
+          name: '1 Scrape Starter Pack',
+          scrapes: 1,
+          badge: 'TRY 1 FULL SCRAPE',
+          blurb: '1 complete city/territory scrape — unlimited leads inside, never expires',
+          points: ['1 full city/territory scrape (all zones & subcategories)', 'Client + Master unlocked · Free checkpointed resume', 'Phone + Email + WhatsApp + CSV/CRM export · Never expires'],
+          prices: { IN: 299, US: 7, GB: 6, AU: 11, AE: 25 }
+        },
+        {
           id: 'pack_5_scrapes',
           name: '5 Scrapes Pack',
           scrapes: 5,

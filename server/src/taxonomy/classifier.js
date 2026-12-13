@@ -722,14 +722,17 @@ function buildCustomDomainFilters(lower = '') {
     .filter(Boolean);
 
   const domainTokens = [];
+  const allTokens = [];
   for (const clause of clauses) {
     const normalizedClause = clause.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const rawWords = normalizedClause.split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, '')).filter(Boolean);
     for (const w of rawWords) {
       if (w.length < 3 && !/^(?:ca|it|ac|ev|tv|hr|ai|pr|dj)$/i.test(w)) continue;
+      allTokens.push(w);
       if (!ENTITY_TERM_RE.test(w)) domainTokens.push(w);
     }
   }
+  const effectiveTokens = domainTokens.length > 0 ? domainTokens : allTokens;
 
   const toStem = (w) => {
     if (w.length === 2) return `\\b${w}\\b`;
@@ -737,7 +740,7 @@ function buildCustomDomainFilters(lower = '') {
     return (stripped.length >= 3 ? stripped : w).slice(0, 6).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   };
 
-  const uniqueTokens = Array.from(new Set(domainTokens));
+  const uniqueTokens = Array.from(new Set(effectiveTokens));
   const qualifierTokens = uniqueTokens.filter((w) => !CONTAINER_NOUN_TOKENS.has(w));
   const containerTokens = uniqueTokens.filter((w) => CONTAINER_NOUN_TOKENS.has(w));
   const hasModifiedContainer = clauses.length === 1 && qualifierTokens.length >= 1 && containerTokens.length >= 1;
