@@ -1079,8 +1079,9 @@ class PolyglotOrchestrator {
             }
             if (signal.aborted && !session.targetReached) break;
 
-            // Automatic tail retry (1 pass) if a zone timed out with 0 leads before finalizing
-            if (zoneTimedOut && zoneLeadsHarvested === 0 && (zoneRetryCounts.get(zIdx) || 0) < 1) {
+            // Automatic tail retry (1 pass) if a zone hit its deadline: partial zones are re-run
+            // (store dedupes, so already-saved leads are never duplicated) instead of being marked done.
+            if (zoneTimedOut && (zoneRetryCounts.get(zIdx) || 0) < 1) {
               zoneRetryCounts.set(zIdx, 1);
               pendingZoneIndices.push(zIdx);
               continue;
@@ -1160,9 +1161,10 @@ class PolyglotOrchestrator {
                 zoneRetryCounts.set(zIdx, 1);
                 pendingZoneIndices.push(zIdx);
               } else if (!signal.aborted) {
-                completedZoneSet.add(zIdx);
-                completedZonesCount = completedZoneSet.size;
-                session.completedSteps = completedZonesCount;
+                // Failed twice: do NOT mark complete. Leaving it out of completedZoneSet keeps the
+                // folder 'stopped/partial' so Resume re-runs this zone instead of silently losing it.
+                session.failedZoneIndices = Array.from(new Set([...(session.failedZoneIndices || []), zIdx]));
+                dropCounts.error += 1;
               }
             } finally {
               inFlightWorkers = Math.max(0, inFlightWorkers - 1);
@@ -1181,7 +1183,7 @@ class PolyglotOrchestrator {
           let wave0Timer;
           await Promise.race([
             wave0Promise,
-            new Promise((r) => { wave0Timer = setTimeout(r, isTargetStop ? 1500 : 5000); })
+            new Promise((r) => { wave0Timer = setTimeout(r, isTargetStop ? 1500 : 25000); })
           ]);
           clearTimeout(wave0Timer);
           if (!isTargetStop) {
@@ -1193,7 +1195,7 @@ class PolyglotOrchestrator {
               message: 'Zones complete. Finalizing contact enrichment...'
             }, sessionId, sseAudience);
           }
-          await drainSessionEnrichment(sessionId, isTargetStop ? 1500 : 2500);
+          await drainSessionEnrichment(sessionId, isTargetStop ? 1500 : 8000);
         }
 
         const wasUserStopped = signal.aborted && !isTargetStop;
