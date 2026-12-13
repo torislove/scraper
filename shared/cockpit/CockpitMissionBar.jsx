@@ -103,6 +103,7 @@ export default function CockpitMissionBar({
 
           {scanning ? (
             <LiquidButton
+              key="mission-stop-btn"
               variant="danger"
               size="sm"
               icon={Square}
@@ -113,8 +114,9 @@ export default function CockpitMissionBar({
             >
               {stopping ? 'Stopping…' : 'Stop Sweep'}
             </LiquidButton>
-          ) : (canResume && typeof onResumeSweep === 'function') ? (
+          ) : (canResume && !stopping && typeof onResumeSweep === 'function') ? (
             <LiquidButton
+              key="mission-resume-btn"
               variant="emerald"
               size="sm"
               icon={Play}

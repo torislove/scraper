@@ -46,6 +46,8 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
   let activeSessionId = '';
   let pendingWalKeys = [];
   let latestHardware = null;
+  let forceKillTimer = null;
+  let destroyed = false;
 
   const authHeaders = () => ({
     'Content-Type': 'application/json',
@@ -79,6 +81,10 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
         const syncedBatch = pendingWalKeys.splice(0, pendingWalKeys.length);
         markWalSynced(syncedBatch).catch(() => {});
       } else if (msg.type === 'COMPLETE') {
+        if (forceKillTimer) {
+          clearTimeout(forceKillTimer);
+          forceKillTimer = null;
+        }
         const fid = msg.folderId || activeFolderId;
         if (fid) {
           saveJobCheckpoint(fid, {
@@ -161,6 +167,7 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
       err.upgradeReason = data.reason;
       throw err;
     }
+    if (destroyed) throw new Error('Sweep cancelled before launch.');
 
     activeFolderId = data.folderId || data.sessionId;
     activeSessionId = data.sessionId || '';
@@ -225,6 +232,16 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
     const cachedLocalLeads = await readVaultLeads(activeFolderId).catch(() => []);
     const restoredLeads = mergeLeadsUnique(data.existingLeads || [], cachedLocalLeads);
     await flushUnsyncedWalForSession(activeSessionId, data);
+    if (allowLocal && activeSessionId) {
+      await fetch('http://127.0.0.1:5055/api/local-engine/resume-clear', {
+        method: 'POST',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: activeSessionId }),
+        signal: AbortSignal.timeout(1200)
+      }).catch(() => {});
+    }
+    if (destroyed) throw new Error('Resume cancelled before launch.');
 
     ensureWorker().postMessage({
       type: 'START',
@@ -270,8 +287,22 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
     pause: () => worker?.postMessage({ type: 'PAUSE' }),
     resume: () => worker?.postMessage({ type: 'RESUME' }),
     stop: () => worker?.postMessage({ type: 'STOP' }),
+    forceStop: () => {
+      try { worker?.postMessage({ type: 'STOP' }); } catch (_) {}
+      if (forceKillTimer) clearTimeout(forceKillTimer);
+      forceKillTimer = setTimeout(() => {
+        forceKillTimer = null;
+        try { worker?.terminate(); } catch (_) {}
+        worker = null;
+      }, 200);
+    },
     clearWal: (fid) => clearVaultFolder(fid || activeFolderId),
     destroy: () => {
+      destroyed = true;
+      if (forceKillTimer) {
+        clearTimeout(forceKillTimer);
+        forceKillTimer = null;
+      }
       try { worker?.terminate(); } catch (_) {}
       worker = null;
     }

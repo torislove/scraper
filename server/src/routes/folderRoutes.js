@@ -14,6 +14,7 @@ const { startMasterSweep } = require('../master/masterOrchestrator');
 const { pushBatchesDirect } = require('../services/adminVaultSync');
 const { safeContentDispositionFilename } = require('../middleware/security');
 const { signJobToken } = require('../services/jobToken');
+const { clearStoppedSession } = require('../services/stoppedSessionGate');
 const { buildWorkerPolicy } = require('./userRamRoutes');
 const { sanitizePublicZones, sanitizePublicLeads } = require('../services/leadSanitizer');
 
@@ -102,6 +103,9 @@ function registerFolderRoutes(app, orchestrator) {
           isSessionLive: false
         });
       }
+      clearStoppedSession(lastRunSid);
+      folderStore.updateFolderProgress(lastRunSid, { status: 'running', stopReason: '' });
+      folderStore.scheduleSave?.(true);
       const jobToken = signJobToken({
         userId: uid,
         sessionId: lastRunSid,

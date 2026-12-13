@@ -86,18 +86,19 @@ export function resolveUserHardwareProfile({
 
   let rawLanes;
   if (localEngineAvailable) {
-    if (tier === 'mobile_low') rawLanes = 4;
-    else if (tier === 'mobile_pro') rawLanes = 8;
-    else if (tier === 'desktop_std') rawLanes = clamp(Math.max(8, cpuCores * 2), 8, 16);
-    else rawLanes = clamp(Math.max(16, cpuCores * 2), 16, 28);
+    // Bound HTTP/1.1 concurrent zone bursts cleanly so :5003 sidecar and browser sockets never saturate.
+    if (tier === 'mobile_low') rawLanes = 3;
+    else if (tier === 'mobile_pro') rawLanes = 4;
+    else if (tier === 'desktop_std') rawLanes = clamp(cpuCores, 4, 6);
+    else rawLanes = clamp(cpuCores, 6, 8);
   } else if (tier === 'mobile_low') {
-    rawLanes = saveData ? 2 : 3;
+    rawLanes = saveData ? 2 : 2;
   } else if (tier === 'mobile_pro') {
-    rawLanes = clamp(Math.min(6, cpuCores), 3, 6);
+    rawLanes = clamp(Math.min(4, cpuCores), 3, 4);
   } else if (tier === 'desktop_std') {
-    rawLanes = clamp(cpuCores, 4, 10);
+    rawLanes = clamp(cpuCores, 4, 6);
   } else {
-    rawLanes = clamp(Math.floor(cpuCores * 1.5), 6, 16);
+    rawLanes = clamp(cpuCores, 5, 6);
   }
 
   const lanes = localEngineAvailable ? rawLanes : Math.min(planCap, rawLanes);

@@ -61,6 +61,7 @@ export default function CommandCenter() {
 
   const hasExecutedRef = useRef(hasExecutedSearch);
   const scanningRef = useRef(false);
+  const stopCooldownUntilRef = useRef(0);
   const activeSessionIdRef = useRef('');
   const activeFolderIdRef = useRef('');
   const pendingSweepResetRef = useRef(false);
@@ -216,6 +217,8 @@ export default function CommandCenter() {
   }, [query, city, country, targetLeads, masterZones, stream, vault, scrapedFolders, searchParams, setSearchParams]);
 
   const handleStopSweep = useCallback(async () => {
+    if (Date.now() < stopCooldownUntilRef.current) return;
+    stopCooldownUntilRef.current = Date.now() + 900;
     try {
       const result = await stream.stopSweep();
       if (result?.ok === false) throw new Error(result.error || 'The server did not stop the Master sweep.');
@@ -228,9 +231,16 @@ export default function CommandCenter() {
   }, [stream, scrapedFolders]);
 
   const handleResumeSweep = useCallback(async () => {
+    if (Date.now() < stopCooldownUntilRef.current) return;
+    stopCooldownUntilRef.current = Date.now() + 900;
     try {
-      const fId = activeFolderIdRef.current;
+      const fId = activeFolderIdRef.current
+        || stream.sweepProgress?.folderId
+        || stream.currentRun?.folderId
+        || scrapedFolders.activeSelection?.folderId
+        || '';
       if (fId) {
+        activeFolderIdRef.current = fId;
         const r = await executeFolderResume({ folderId: fId, scrapedFolders, setQuery, setCity, setCountry, resetAllFilters: handleResetFilters, vault, stream, activeSessionIdRef, activeFolderIdRef, setHasExecutedSearch, setActiveTab });
         if (r?.ok) { toast.success('Resuming Master sweep at 0 extra cost…'); return; }
       }

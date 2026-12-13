@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Activity, CheckCircle2, Clock, Cpu, MapPin, Pause, Play, RotateCcw, Search, ShieldCheck, X } from 'lucide-react';
 import LiquidButton from '../ui/LiquidButton';
+import { resolveUserHardwareProfile } from '../utils/hardwareProfile';
 import './zonesSidePanel.css';
 
 const STATUS_FILTERS = [
@@ -26,7 +27,7 @@ function countLeadsPerZone(leads = []) {
   return counts;
 }
 
-function normalizeZoneList(zones = [], sweepProgress = null, activePoint = null, leads = []) {
+function normalizeZoneList(zones = [], sweepProgress = null, activePoint = null, leads = [], scanning = false) {
   const leadCounts = countLeadsPerZone(leads);
   const doneIndices = Array.isArray(sweepProgress?.completedZoneIndices) && sweepProgress.completedZoneIndices.length > 0
     ? sweepProgress.completedZoneIndices
@@ -68,7 +69,7 @@ function normalizeZoneList(zones = [], sweepProgress = null, activePoint = null,
     const name = String(typeof z === 'string' ? z : (z?.name || z?.label || `Zone ${idx + 1}`)).trim();
     const low = name.toLowerCase();
     const worker = activeByIdx.get(idx) || activeByName.get(low) || null;
-    const isActive = Boolean(worker || (activeName && low === activeName));
+    const isActive = Boolean(scanning) && Boolean(worker || (activeName && low === activeName));
     const isDone = !isActive && (doneSet.size > 0 ? doneSet.has(idx) : idx < doneCount);
     const status = isActive ? 'active' : isDone ? 'done' : 'pending';
     const leadsCount = Math.max(
@@ -108,8 +109,8 @@ function ZonesSidePanelInner({
   const [statusFilter, setStatusFilter] = useState('all');
 
   const items = useMemo(
-    () => normalizeZoneList(zones, sweepProgress, activePoint, leads),
-    [zones, sweepProgress, activePoint, leads]
+    () => normalizeZoneList(zones, sweepProgress, activePoint, leads, scanning),
+    [zones, sweepProgress, activePoint, leads, scanning]
   );
 
   const counts = useMemo(() => {
@@ -130,7 +131,9 @@ function ZonesSidePanelInner({
   const total = Math.max(items.length, Number(sweepProgress?.totalMandalsAcrossAll ?? activePoint?.totalZones ?? sweepProgress?.total ?? 0));
   const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
   const uplinkOnline = sseStatus === 'open';
-  const cores = typeof navigator !== 'undefined' ? (navigator.hardwareConcurrency || 4) : 4;
+  const hw = useMemo(() => sweepProgress?.hardwareProfile || resolveUserHardwareProfile({ localEngineAvailable: false }), [sweepProgress?.hardwareProfile]);
+  const activeLanes = scanning && activeItems.length > 0 ? activeItems.length : (hw?.lanes || 4);
+  const gpuTag = hw?.gpu?.tier === 'high_discrete' ? 'GPU Turbo' : (hw?.gpu?.tier === 'low_software' ? 'CPU Safe' : 'GPU Boost');
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -200,11 +203,11 @@ function ZonesSidePanelInner({
             {scanning ? activeHeadline : (total > 0 ? 'All scraped leads auto-saved' : 'Start a search to load zones')}
           </span>
           {scanning && onStopSweep ? (
-            <LiquidButton variant="danger" size="sm" icon={Pause} onClick={onStopSweep} disabled={stopping}>
+            <LiquidButton key="stop-btn" variant="danger" size="sm" icon={Pause} onClick={onStopSweep} disabled={stopping}>
               {stopping ? 'Stopping…' : 'Stop'}
             </LiquidButton>
-          ) : (!scanning && onResumeSweep && (total === 0 || done < total)) ? (
-            <LiquidButton variant="emerald" size="sm" icon={Play} onClick={onResumeSweep}>
+          ) : (!scanning && !stopping && onResumeSweep && (total === 0 || done < total)) ? (
+            <LiquidButton key="resume-btn" variant="emerald" size="sm" icon={Play} onClick={onResumeSweep}>
               Resume
             </LiquidButton>
           ) : null}
@@ -340,8 +343,8 @@ function ZonesSidePanelInner({
           </div>
         </div>
         <div className="mt-2.5 pt-2 border-t border-slate-200/80 flex items-center justify-between text-[10.5px] text-slate-600">
-          <span className="inline-flex items-center gap-1 font-semibold">
-            <Cpu size={12} className="text-sky-600" /> User-RAM · {cores} threads
+          <span className="inline-flex items-center gap-1 font-semibold" title={`${hw?.cpuCores || 4} CPU cores · ${hw?.ramGb || 8}GB RAM · ${hw?.gpu?.renderer || gpuTag}`}>
+            <Cpu size={12} className="text-sky-600" /> User-RAM · {activeLanes} lanes · {hw?.ramGb || 8}GB · {gpuTag}
           </span>
           <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
             <ShieldCheck size={12} /> Instant Save

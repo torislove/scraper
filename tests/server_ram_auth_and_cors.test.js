@@ -19,6 +19,7 @@ const TMP_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'scraper-real-dispatch-')
 process.env.STORAGE_ROOT = TMP_ROOT;
 process.env.NODE_ENV = 'development';
 process.env.JWT_SECRET = 'test-real-server-dispatch-secret-32b';
+process.env.DISABLE_BACKGROUND_ENRICHER = '1';
 delete process.env.ENFORCE_LOCAL_QUOTA;
 delete process.env.ENFORCE_LOCAL_AUTH;
 
@@ -106,6 +107,109 @@ async function reqJson(baseUrl, method, urlPath, body, headers = {}) {
     assert.strictEqual(resumePlan.data.freeResume, true);
     assert(resumePlan.data.existingLeadsCount >= 1);
     assert(Array.isArray(resumePlan.data.existingLeads) && resumePlan.data.existingLeads.length >= 1);
+
+    // 6. Stop /api/scrape/jobs/stop-all on uram_* User-RAM session returns 200 and blocks late zone-fetch (409 session_stopped)
+    const stopRes = await reqJson(srvUrl, 'POST', '/api/scrape/jobs/stop-all', { sessionId: initAll.data.sessionId });
+    assert.strictEqual(stopRes.status, 200, `Expected 200 on stop-all for uram_* session, got ${stopRes.status}`);
+    assert.strictEqual(stopRes.data.status, 'stopped');
+
+    const blockedZoneFetch = await reqJson(srvUrl, 'POST', '/api/scrape/zone-fetch', {
+      jobToken: initAll.data.jobToken,
+      sessionId: initAll.data.sessionId,
+      zoneIndex: 1,
+      zone: { name: 'Tajganj', lat: 27.16, lng: 78.04, radiusKm: 1.5 },
+      queries: ['Hospitals'],
+      city: 'Agra',
+      country: 'IN'
+    });
+    assert.strictEqual(blockedZoneFetch.status, 409, `Expected 409 for stopped session zone-fetch, got ${blockedZoneFetch.status}`);
+    assert.strictEqual(blockedZoneFetch.data.error, 'session_stopped');
+
+    const leStopRes = await fetch(`${leUrl}/api/local-engine/stop`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+      body: JSON.stringify({ sessionId: initAll.data.sessionId })
+    });
+    assert.strictEqual(leStopRes.status, 200);
+    const blockedLeFetch = await fetch(`${leUrl}/api/local-engine/zone-fetch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+      body: JSON.stringify({ sessionId: initAll.data.sessionId, zoneIndex: 1, zone: { name: 'Tajganj', lat: 27.16, lng: 78.04, radiusKm: 1.5 }, queries: ['Hospitals'], city: 'Agra', country: 'IN' })
+    });
+    assert.strictEqual(blockedLeFetch.status, 409, `Expected 409 from local-engine on stopped session, got ${blockedLeFetch.status}`);
+
+    // Resume-plan clears stopped gate & preserves completedZoneIndices + existing leads at 0 credits
+    const resumeAfterStop = await reqJson(srvUrl, 'GET', `/api/folders/${encodeURIComponent(initAll.data.folderId)}/resume-plan`);
+    assert.strictEqual(resumeAfterStop.status, 200);
+    assert.deepStrictEqual(resumeAfterStop.data.completedZoneIndices, [0]);
+    const resumedFetch = await fetch(`${srvUrl}/api/scrape/zone-fetch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jobToken: resumeAfterStop.data.jobToken,
+        sessionId: resumeAfterStop.data.sessionId,
+        zoneIndex: 1,
+        zone: { name: 'Tajganj', lat: 27.16, lng: 78.04, radiusKm: 1.5 },
+        queries: ['Hospitals'],
+        city: 'Agra',
+        country: 'IN'
+      }),
+      signal: AbortSignal.timeout(4000)
+    }).catch(() => null);
+    if (resumedFetch) {
+      assert.notStrictEqual(resumedFetch.status, 409, 'Resumed session should clear 409 stop gate');
+      await resumedFetch.body?.cancel().catch(() => {});
+    }
+
+    const { folderToSweepProgress } = await import('../shared/folders/resumeHelper.js');
+    const prog = folderToSweepProgress({ id: 'f1', totalZones: 10, completedZones: 2, completedZoneIndices: [0, 3], status: 'stopped', sessionIds: ['s1'] }, 42);
+    assert.deepStrictEqual(prog.completedZoneIndices, [0, 3]);
+
+    const leResumeClear = await fetch(`${leUrl}/api/local-engine/resume-clear`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+      body: JSON.stringify({ sessionId: initAll.data.sessionId })
+    });
+    assert.strictEqual(leResumeClear.status, 200);
+    const resumedLeFetch = await fetch(`${leUrl}/api/local-engine/zone-fetch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5173' },
+      body: JSON.stringify({ sessionId: initAll.data.sessionId, zoneIndex: 1, zone: { name: 'Tajganj', lat: 27.16, lng: 78.04, radiusKm: 1.5 }, queries: ['Hospitals'], city: 'Agra', country: 'IN' }),
+      signal: AbortSignal.timeout(4000)
+    }).catch(() => null);
+    if (resumedLeFetch) {
+      assert.notStrictEqual(resumedLeFetch.status, 409, 'local-engine resume-clear must unblock subsequent zone-fetch');
+      await resumedLeFetch.body?.cancel().catch(() => {});
+    }
+
+    // Master stop on uram_* returns 200 (never 404) and triggers session_stopped gate
+    const masterStopRes = await reqJson(srvUrl, 'POST', '/api/master/scrape/stop', { sessionId: initAll.data.sessionId });
+    assert.strictEqual(masterStopRes.status, 200, `Expected 200 on /api/master/scrape/stop, got ${masterStopRes.status}`);
+    assert.strictEqual(masterStopRes.data.status, 'stopped');
+
+    // 7. Verified job-init across all 5 sovereign countries (IN, US, GB, AU, AE)
+    for (const [cc, city] of [['IN', 'Hyderabad'], ['US', 'Austin'], ['GB', 'Manchester'], ['AU', 'Sydney'], ['AE', 'Dubai']]) {
+      const mRes = await reqJson(srvUrl, 'POST', '/api/scrape/job-init', {
+        query: 'Hospitals',
+        location: city,
+        country: cc,
+        scope: 'city'
+      });
+      assert.strictEqual(mRes.status, 201, `Expected 201 for ${cc}/${city}, got ${mRes.status}`);
+      assert(mRes.data.totalZones >= 5, `Expected >= 5 zones for ${cc}/${city}, got ${mRes.data.totalZones}`);
+    }
+
+    // 8. NDJSON streaming header check on local-engine zone-fetch?stream=1
+    const ndRes = await fetch(`${leUrl}/api/local-engine/zone-fetch?stream=1`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson', Origin: 'http://localhost:5173' },
+      body: JSON.stringify({ zoneIndex: 0, zone: { name: 'Test Zone', lat: 17.38, lng: 78.48, radiusKm: 1.5 }, queries: ['Hospitals'], city: 'Hyderabad', country: 'IN' }),
+      signal: AbortSignal.timeout(4000)
+    }).catch(() => null);
+    if (ndRes) {
+      assert(String(ndRes.headers.get('content-type') || '').includes('ndjson'), 'Expected application/x-ndjson stream header');
+      await ndRes.body?.cancel().catch(() => {});
+    }
 
     console.log('PASS: tests/server_ram_auth_and_cors.test.js');
   } finally {

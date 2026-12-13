@@ -5,6 +5,8 @@
  * exact set-based resume, and off-thread CSV/vCard generation in the user's RAM.
  */
 
+import { buildCsv, buildVcf } from './exportFormats.js';
+
 const SEEN_DEFAULT = 50000;
 const INGEST_BATCH_MAX = 100;
 
@@ -14,6 +16,7 @@ let stopped = false;
 let activeSeenMax = SEEN_DEFAULT;
 let abortController = null;
 const seenKeys = new Set();
+const activeReaders = new Set();
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -45,54 +48,20 @@ function rememberKey(key) {
   return true;
 }
 
-function cleanCsvCell(v) {
-  let s = String(v == null ? '' : v);
-  if (/^[=+\-@\t\r]/.test(s) && !/^\+\d[\d\s\-()]{6,}$/.test(s.trim())) s = `'${s}`;
-  return `"${s.replace(/"/g, '""')}"`;
-}
-
-function buildCsv(leads = []) {
-  const cols = ['Business Name', 'Category', 'Mobile', 'Phone', 'Email', 'Website', 'Zone', 'Address', 'City', 'State', 'Country'];
-  const rows = [cols.map(cleanCsvCell).join(',')];
-  for (const l of leads) {
-    if (!l || !l.name) continue;
-    rows.push([
-      l.name, l.matchedSubcategory || l.category, l.mobilePhone || '', l.phone || '',
-      l.email || '', l.website || '', l.zone || '', l.address || '', l.city || '', l.state || '', l.country || ''
-    ].map(cleanCsvCell).join(','));
-  }
-  return rows.join('\r\n');
-}
-
-function buildVcf(leads = []) {
-  return leads
-    .filter((l) => l && l.name && (l.mobilePhone || l.phone))
-    .map((l) => [
-      'BEGIN:VCARD',
-      'VERSION:3.0',
-      `FN:${String(l.name).replace(/[\r\n]/g, ' ')}`,
-      `ORG:${String(l.category || 'Business').replace(/[\r\n]/g, ' ')}`,
-      `TEL;TYPE=CELL:${String(l.mobilePhone || l.phone)}`,
-      l.email ? `EMAIL:${String(l.email)}` : '',
-      l.address ? `ADR:;;${String(l.address).replace(/[\r\n;]/g, ' ')}` : '',
-      'END:VCARD'
-    ].filter(Boolean).join('\r\n'))
-    .join('\r\n');
-}
-
 async function probeLocalEngine(localEngineUrl) {
   if (!localEngineUrl) return false;
-  try {
-    const res = await fetch(`${localEngineUrl.replace(/\/+$/, '')}/health`, {
-      credentials: 'omit',
-      signal: AbortSignal.timeout(500)
-    });
-    if (!res.ok) return false;
-    const data = await res.json();
-    return Boolean(data?.ok);
-  } catch (_) {
-    return false;
+  const cleanUrl = `${localEngineUrl.replace(/\/+$/, '')}/health`;
+  for (let i = 0; i < 2; i += 1) {
+    try {
+      const res = await fetch(cleanUrl, { credentials: 'omit', signal: AbortSignal.timeout(2500) });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data?.ok) return true;
+      }
+    } catch (_) {}
+    if (i === 0) await sleep(150);
   }
+  return false;
 }
 
 async function fetchJsonWithRetry(url, init, signal, maxRetries = 2) {
@@ -149,21 +118,73 @@ async function fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, 
   const body = JSON.stringify(payload);
   if (localAvailable && localUrl) {
     try {
-      const localRes = await fetchJsonWithRetry(`${localUrl}/api/local-engine/zone-fetch`, {
+      const localRes = await fetchJsonWithRetry(`${localUrl}/api/local-engine/zone-fetch?stream=1`, {
         method: 'POST',
         credentials: 'omit',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
         body
       }, signal, 1);
-      if (localRes.ok) return { res: localRes, via: 'local_engine' };
-    } catch (_) { /* fall back seamlessly to server gateway */ }
+      if (localRes.ok || (localRes.status >= 400 && localRes.status < 500)) {
+        return { res: localRes, via: 'local_engine' };
+      }
+    } catch (err) {
+      if (signal?.aborted) throw err;
+    }
   }
-  const srvRes = await fetchJsonWithRetry(`${apiBase}/api/scrape/zone-fetch`, {
+  const srvRes = await fetchJsonWithRetry(`${apiBase}/api/scrape/zone-fetch?stream=1`, {
     method: 'POST',
-    headers,
+    headers: { ...headers, Accept: 'application/x-ndjson' },
     body
   }, signal, 2);
   return { res: srvRes, via: 'server_thin_gateway' };
+}
+
+async function consumeZoneStream({ res, signal, onChunk }) {
+  const ctype = String(res.headers?.get?.('content-type') || '').toLowerCase();
+  if (!ctype.includes('ndjson') || !res.body?.getReader) {
+    const data = await res.json().catch(() => ({}));
+    const leads = Array.isArray(data.leads) ? data.leads : [];
+    if (leads.length) onChunk(leads);
+    return;
+  }
+  const reader = res.body.getReader();
+  activeReaders.add(reader);
+  const decoder = new TextDecoder();
+  let buf = '';
+  let batch = [];
+  let lastFlush = Date.now();
+  const flush = (force = false) => {
+    if (!batch.length || stopped || signal?.aborted) { batch.length = 0; return; }
+    if (force || batch.length >= 20 || Date.now() - lastFlush >= 150) {
+      onChunk(batch.splice(0, batch.length));
+      lastFlush = Date.now();
+    }
+  };
+  const onAbort = () => { try { reader.cancel().catch(() => {}); } catch (_) {} };
+  signal?.addEventListener?.('abort', onAbort, { once: true });
+  try {
+    while (!stopped && !signal?.aborted) {
+      const { value, done } = await reader.read();
+      if (done || stopped || signal?.aborted) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop() || '';
+      for (const rawLine of lines) {
+        if (stopped || signal?.aborted) break;
+        const line = rawLine.trim();
+        if (!line) continue;
+        try { const obj = JSON.parse(line); if (obj?.type === 'lead' && obj.lead) { batch.push(obj.lead); flush(false); } } catch (_) {}
+      }
+    }
+    if (!stopped && !signal?.aborted && buf.trim()) {
+      try { const obj = JSON.parse(buf.trim()); if (obj?.type === 'lead' && obj.lead) batch.push(obj.lead); } catch (_) {}
+    }
+    flush(true);
+  } finally {
+    signal?.removeEventListener?.('abort', onAbort);
+    activeReaders.delete(reader);
+    try { reader.cancel().catch(() => {}); } catch (_) {}
+  }
 }
 
 async function runOrchestration(cfg) {
@@ -198,7 +219,8 @@ async function runOrchestration(cfg) {
   const localAvailable = localUrl ? await probeLocalEngine(localUrl) : false;
   const hwCap = Number(hw.lanes || cfg.maxLanes || 4);
   const policyCap = Number(cfg.policy?.maxLanes) || hwCap;
-  const maxLanes = localAvailable ? Math.max(1, Math.min(28, hwCap)) : Math.max(1, Math.min(policyCap, hwCap));
+  const localTarget = hw.isMobile ? 4 : Math.max(4, Math.min(8, Number(hw.cpuCores || 6)));
+  const maxLanes = localAvailable ? localTarget : Math.max(1, Math.min(6, Math.min(policyCap, hwCap)));
   const laneCount = Math.min(Math.max(1, pendingIndices.length), maxLanes);
   const targetLeads = Math.max(0, Number(cfg.targetLeads || 0));
 
@@ -226,10 +248,11 @@ async function runOrchestration(cfg) {
   let ingestChain = Promise.resolve();
   const enqueueIngest = (payload) => {
     ingestChain = ingestChain.then(async () => {
+      if (stopped || signal.aborted) return;
       try {
         await ingestBatch({
           apiBase, authToken, extraHeaders, jobToken: cfg.jobToken, sessionId: cfg.sessionId, folderId: cfg.folderId,
-          query: cfg.query, city: cfg.city, country: cfg.country, batchSize, signal: AbortSignal.timeout(12000),
+          query: cfg.query, city: cfg.city, country: cfg.country, batchSize, signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
           ...payload
         });
         if (Array.isArray(payload.completedZoneIndices) && payload.completedZoneIndices.length > 0) {
@@ -302,33 +325,70 @@ async function runOrchestration(cfg) {
           fetched = await fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, headers, payload: fetchPayload, signal });
         }
 
+        if (fetched.res.status === 409) {
+          stopped = true;
+          try { abortController?.abort(); } catch (_) {}
+          activeWorkersMap.delete(workerId);
+          break;
+        }
         if (!fetched.res.ok) {
           throw new Error(`Zone HTTP ${fetched.res.status}`);
         }
         aimdDelayMs = Math.max(0, aimdDelayMs - 150);
 
-        const data = await fetched.res.json().catch(() => ({}));
-        const rawLeads = Array.isArray(data.leads) ? data.leads : [];
-        const freshLeads = [];
-        for (const lead of rawLeads) {
-          if (rememberKey(leadKey(lead))) {
-            freshLeads.push(lead);
-            if (targetLeads > 0 && (totalSaved + freshLeads.length) >= targetLeads) {
-              targetReached = true;
-              break;
+        const zoneFresh = [];
+        await consumeZoneStream({
+          res: fetched.res,
+          signal,
+          onChunk: (chunkLeads) => {
+            const accepted = [];
+            for (const lead of chunkLeads) {
+              if (stopped || signal.aborted || targetReached) break;
+              if (rememberKey(leadKey(lead))) {
+                accepted.push(lead);
+                zoneFresh.push(lead);
+                if (targetLeads > 0 && (totalSaved + zoneFresh.length) >= targetLeads) {
+                  targetReached = true;
+                  break;
+                }
+              }
+            }
+            if (accepted.length > 0) {
+              totalSaved += accepted.length;
+              sessionHarvested += accepted.length;
+              const wEntry = activeWorkersMap.get(workerId);
+              if (wEntry) wEntry.leadsInZone = zoneFresh.length;
+              enqueueIngest({ leads: accepted, completedZoneIndices: [], status: 'running' });
+              self.postMessage({
+                type: 'ZONE_PARTIAL',
+                sessionId: cfg.sessionId,
+                folderId: cfg.folderId,
+                zoneIndex: zIdx,
+                zoneName: zone.name,
+                leads: accepted,
+                activeWorkers: Array.from(activeWorkersMap.values()),
+                completedZones: doneSet.size,
+                totalZones: zones.length,
+                totalSaved,
+                sessionHarvested,
+                uiFlushMs: Number(hw.uiFlushMs || 100),
+                via: fetched.via
+              });
             }
           }
-        }
+        });
 
+        if (stopped || signal.aborted) {
+          activeWorkersMap.delete(workerId);
+          break;
+        }
         doneSet.add(zIdx);
-        totalSaved += freshLeads.length;
-        sessionHarvested += freshLeads.length;
         const completedArr = Array.from(doneSet).sort((a, b) => a - b);
-        recentZones.push({ zoneIndex: zIdx, name: zone.name || `Zone ${zIdx + 1}`, leads: freshLeads.length, via: fetched.via });
+        recentZones.push({ zoneIndex: zIdx, name: zone.name || `Zone ${zIdx + 1}`, leads: zoneFresh.length, via: fetched.via });
         activeWorkersMap.delete(workerId);
 
         enqueueIngest({
-          leads: freshLeads,
+          leads: [],
           completedZoneIndices: [zIdx],
           status: targetReached ? 'target_reached' : (completedArr.length >= zones.length ? 'complete' : 'running')
         });
@@ -339,7 +399,8 @@ async function runOrchestration(cfg) {
           folderId: cfg.folderId,
           zoneIndex: zIdx,
           zoneName: zone.name,
-          leads: freshLeads,
+          leads: zoneFresh,
+          alreadyEmittedLeads: true,
           activeWorkers: Array.from(activeWorkersMap.values()),
           recentZones: recentZones.slice(-12),
           completedZones: completedArr.length,
@@ -368,14 +429,20 @@ async function runOrchestration(cfg) {
   };
 
   await Promise.allSettled(Array.from({ length: laneCount }, (_, idx) => workerLoop(idx + 1)));
-  await ingestChain;
+  if (!stopped && !signal.aborted) {
+    await ingestChain;
+  }
 
   const finalStatus = targetReached ? 'target_reached' : (stopped || signal.aborted ? 'stopped' : (doneSet.size >= zones.length ? 'complete' : 'stopped'));
-  await enqueueIngest({
-    leads: [],
-    completedZoneIndices: Array.from(doneSet).sort((a, b) => a - b),
-    status: finalStatus
-  });
+  try {
+    await ingestBatch({
+      apiBase, authToken, extraHeaders, jobToken: cfg.jobToken, sessionId: cfg.sessionId, folderId: cfg.folderId,
+      query: cfg.query, city: cfg.city, country: cfg.country, batchSize, signal: AbortSignal.timeout(3000),
+      leads: [],
+      completedZoneIndices: Array.from(doneSet).sort((a, b) => a - b),
+      status: finalStatus
+    });
+  } catch (_) {}
 
   running = false;
   self.postMessage({
@@ -408,6 +475,10 @@ self.onmessage = (ev) => {
     stopped = true;
     paused = false;
     try { abortController?.abort(); } catch (_) {}
+    for (const reader of activeReaders) {
+      try { reader.cancel().catch(() => {}); } catch (_) {}
+    }
+    activeReaders.clear();
   } else if (msg.type === 'BUILD_CSV') {
     self.postMessage({ type: 'CSV_READY', jobId: msg.jobId, csv: buildCsv(msg.leads || []) });
   } else if (msg.type === 'BUILD_VCARD') {

@@ -295,12 +295,25 @@ function registerMasterRoutes(app, orchestrator) {
   });
 
   app.post('/api/master/scrape/stop', (req, res) => {
-    const out = orchestrator.stopSweep(req.body?.sessionId, {
+    const sid = String(req.body?.sessionId || req.query?.sessionId || '').trim();
+    const { markSessionStopped } = require('../services/stoppedSessionGate');
+    const abortedInFlight = sid ? markSessionStopped(sid) : 0;
+    const out = orchestrator.stopSweep(sid, {
       ownerUserId: req.user?.id || req.user?.uid,
       isAdmin: req.user?.role === 'admin' || req.user?.role === 'superadmin',
       isMaster: true
     });
-    res.status(out.statusCode || 200).json(out);
+    if (out?.statusCode === 404 && sid) {
+      const folderStore = require('../folderStore');
+      const folder = folderStore.resolveFolder?.(sid);
+      if (folder) {
+        folderStore.updateFolderProgress(sid, { status: 'stopped', stopReason: 'user_stopped' });
+        folderStore.scheduleSave?.(true);
+      }
+      try { require('../services/leadEnricher').abortSessionEnrichment?.(sid); } catch (_) {}
+      return res.status(200).json({ ok: true, status: 'stopped', sessionId: sid, folderId: folder?.id || '', abortedInFlight });
+    }
+    res.status(out.statusCode || 200).json({ ...out, abortedInFlight });
   });
 }
 

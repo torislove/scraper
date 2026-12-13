@@ -923,13 +923,26 @@ app.post('/api/omni', handleStartScrape);
 app.post('/api/start', handleStartScrape);
 
 const handleStopScrape = (req, res) => {
-  const sessionId = req.body?.sessionId || req.query?.sessionId;
+  const sessionId = String(req.body?.sessionId || req.query?.sessionId || '').trim();
+  const { markSessionStopped } = require('./src/services/stoppedSessionGate');
+  const abortedInFlight = sessionId ? markSessionStopped(sessionId) : 0;
   const result = orchestrator.stopSweep(sessionId, {
     ownerUserId: requesterId(req),
     isAdmin: hasAdminRole(req),
     isMaster: String(req.body?.edition || req.headers['x-scraper-edition'] || 'client').toLowerCase() === 'master'
   });
-  res.status(result.statusCode || 200).json(result);
+  if (result?.statusCode === 404 && sessionId) {
+    const folderStore = require('./src/folderStore');
+    const folder = folderStore.resolveFolder?.(sessionId);
+    if (folder) {
+      folderStore.updateFolderProgress(sessionId, { status: 'stopped', stopReason: 'user_stopped' });
+      folderStore.scheduleSave?.(true);
+      try { require('./src/services/leadEnricher').abortSessionEnrichment?.(sessionId); } catch (_) {}
+      return res.status(200).json({ ok: true, status: 'stopped', sessionId, folderId: folder.id || '', abortedInFlight });
+    }
+    return res.status(200).json({ ok: true, status: 'stopped', sessionId, abortedInFlight });
+  }
+  res.status(result.statusCode || 200).json({ ...result, abortedInFlight });
 };
 
 app.post('/api/scrape/jobs/stop-all', handleStopScrape);

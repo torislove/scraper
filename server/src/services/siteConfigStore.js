@@ -266,7 +266,8 @@ function mergeWithDefaults(parsed) {
   const isV7 = Number(parsed.pricing?.pricingVersion || 0) >= 7;
   const rawFreeClient = Number(parsed.pricing?.freeQuota?.clientScrapes);
   const rawFreeMaster = Number(parsed.pricing?.freeQuota?.masterScrapes);
-  const freeQuota = (!isV7 && rawFreeClient === 0 && rawFreeMaster === 0)
+  const isLegacyUnmigrated = !isV7 && ((rawFreeClient === 0 && rawFreeMaster === 0) || (rawFreeClient === 5 && rawFreeMaster === 1));
+  const freeQuota = isLegacyUnmigrated
     ? { ...def.pricing.freeQuota }
     : {
         clientScrapes: Math.max(0, Number(parsed.pricing?.freeQuota?.clientScrapes ?? def.pricing.freeQuota.clientScrapes)),

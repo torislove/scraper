@@ -249,7 +249,7 @@ async function main() {
   const localTurboEnv = totalRamGb >= 7.5
     ? { LOCAL_TURBO_RAM: '1', LOCAL_TURBO_HEAP_MB: String(safeHeapMb) }
     : {};
-  const serverHeapMb = 192;
+  const serverHeapMb = 320;
   console.log(`[dev.js] Starting Backend Engine on http://localhost:5002 (V8 Heap Cap: ${serverHeapMb}MB) ...`);
   startNode('server', path.join(root, 'server'), ['--expose-gc', `--max-old-space-size=${serverHeapMb}`, 'index.js'], true, 5002, { NO_AUTOSPAWN_SIDECAR: '1', MEMORY_LIMIT_MB: '300' });
 

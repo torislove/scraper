@@ -21,13 +21,16 @@ const { classifyQuery, passesUniversalPurityGate } = require('../taxonomy/classi
 const { normalizeLead } = require('../engines/contract');
 const { sanitizePublicLead, sanitizePublicZones } = require('../services/leadSanitizer');
 const { signJobToken, verifyJobToken } = require('../services/jobToken');
+const { isSessionStopped, trackZoneController, clearStoppedSession } = require('../services/stoppedSessionGate');
 const siteConfigStore = require('../services/siteConfigStore');
 
 const { runGmapBulkZoneBatch } = require('../engines/gmapBulk');
 const { scrapeDirectGoogleMapsBatch } = require('../engines/gmapDirect');
-const { scrapeSovereignSingleZone } = require('../engines/directories');
+const { scrapeSovereignSingleZone, scrapeSovereignDirectory } = require('../engines/directories');
+const { scrapeJustdialTurbo } = require('../engines/justdial');
 const { scrapeSocialDorks } = require('../engines/socialDork');
 const { scrapeSovereignRegistries } = require('../engines/registries');
+const { queueLeadEnrichment } = require('../services/leadEnricher');
 
 const PLAN_RAM_LANES = { starter: 4, pro: 10, enterprise: 16, premium_server: 24 };
 const DEFAULT_RAM_LANES = 4;
@@ -183,8 +186,12 @@ function registerUserRamRoutes(app) {
     }
   });
 
-  // 2. Stateless Single-Zone Fetch Gateway (zero job state held in server RAM).
+  // 2. Stateless Single-Zone Fetch Gateway (zero job state held in server RAM; streams NDJSON when ?stream=1).
   app.post('/api/scrape/zone-fetch', async (req, res) => {
+    const reqCtrl = new AbortController();
+    res.on('close', () => { if (!res.writableEnded) reqCtrl.abort(); });
+    const wantStream = req.query?.stream === '1' || String(req.headers?.accept || '').includes('application/x-ndjson');
+    let untrackCtrl = () => {};
     try {
       const authCheck = requireUserAccount(req);
       if (!authCheck.ok) return res.status(authCheck.statusCode).json({ ok: false, error: authCheck.error });
@@ -199,6 +206,11 @@ function registerUserRamRoutes(app) {
       }
 
       const { claims } = tokenCheck;
+      const zoneSid = String(claims.sid || b.sessionId || '').trim();
+      if (zoneSid && isSessionStopped(zoneSid)) {
+        return res.status(409).json({ ok: false, error: 'session_stopped' });
+      }
+      untrackCtrl = trackZoneController(zoneSid, reqCtrl);
       const zoneIndex = Math.max(0, Number(b.zoneIndex) || 0);
       const zone = b.zone && typeof b.zone === 'object' ? b.zone : { name: claims.city };
       const cc = assertCountryEnabled(b.country || claims.cc || 'IN');
@@ -210,10 +222,17 @@ function registerUserRamRoutes(app) {
       const specificity = classifyQuery(claims.q || queries[0], cc);
       const collected = [];
       const seen = new Set();
-      const engineStats = { gmapBulk: 0, gmapDirect: 0, directories: 0, socialDorks: 0, registries: 0 };
+      const engineStats = { gmapBulk: 0, gmapDirect: 0, directories: 0, justdialTurbo: 0, socialDorks: 0, registries: 0 };
+
+      if (wantStream) {
+        res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('X-Accel-Buffering', 'no');
+        res.flushHeaders?.();
+      }
 
       const accept = (raw, engineKey) => {
-        if (!raw || (!raw.name && !raw.title)) return;
+        if (!raw || (!raw.name && !raw.title) || reqCtrl.signal.aborted) return;
         const norm = normalizeLead({
           ...raw,
           country: raw.country || cc,
@@ -226,10 +245,14 @@ function registerUserRamRoutes(app) {
         if (seen.has(key)) return;
         seen.add(key);
         engineStats[engineKey] = (engineStats[engineKey] || 0) + 1;
-        collected.push(sanitizePublicLead(norm));
+        const pub = sanitizePublicLead(norm);
+        collected.push(pub);
+        if (wantStream && !res.writableEnded) {
+          res.write(`${JSON.stringify({ type: 'lead', lead: pub })}\n`);
+        }
       };
 
-      const zSignal = AbortSignal.timeout(24000);
+      const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(24000)]);
       const radiusM = Math.max(1200, Math.round((Number(zone.radiusKm) || 2.5) * 1000));
       const bulkZoneQueries = rotateZoneQueries(queries, zoneIndex, 10);
       const directZoneQueries = rotateZoneQueries(queries, zoneIndex, 8);
@@ -284,14 +307,38 @@ function registerUserRamRoutes(app) {
       ];
 
       if (zoneIndex === 0 || Boolean(b.isFirstBatchZone)) {
+        if (cc === 'IN') {
+          tasks.push(
+            scrapeJustdialTurbo({
+              category: claims.q || queries[0],
+              subcategories: queries,
+              city,
+              zones: [zone],
+              maxPages: 2,
+              signal: zSignal,
+              onLead: (r) => accept(r, 'justdialTurbo')
+            }).catch(() => [])
+          );
+        }
         tasks.push(
+          scrapeSovereignDirectory({
+            country: cc,
+            ownerUserId: authCheck.uid,
+            category: claims.q || queries[0],
+            subcategories: queries,
+            city,
+            zones: [zone],
+            intentType: specificity.intentType || 'service',
+            signal: zSignal,
+            onLead: (r) => accept(r, 'directories')
+          }).catch(() => []),
           scrapeSovereignRegistries({
             category: claims.q || queries[0],
             subcategories: queries,
             city,
             zones: [zone],
             countryCode: cc,
-            maxResults: 100,
+            maxResults: 120,
             deep: false,
             signal: zSignal,
             onLead: (r) => accept(r, 'registries')
@@ -300,9 +347,25 @@ function registerUserRamRoutes(app) {
       }
 
       await Promise.allSettled(tasks);
-      res.json({ ok: true, zoneIndex, count: collected.length, leads: collected, engineStats });
+      if (wantStream) {
+        if (!res.writableEnded) {
+          res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: collected.length, engineStats })}\n`);
+          res.end();
+        }
+      } else {
+        res.json({ ok: true, zoneIndex, count: collected.length, leads: collected, engineStats });
+      }
     } catch (err) {
-      res.status(err.statusCode || 400).json({ ok: false, error: err.message });
+      if (wantStream) {
+        if (!res.writableEnded) {
+          res.write(`${JSON.stringify({ type: 'error', error: err.message })}\n`);
+          res.end();
+        }
+      } else {
+        res.status(err.statusCode || 400).json({ ok: false, error: err.message });
+      }
+    } finally {
+      untrackCtrl();
     }
   });
 
@@ -397,6 +460,10 @@ function registerUserRamRoutes(app) {
         ingested = Number(bulk?.ingested) || 0;
         for (const lead of ready) {
           sse.broadcastVendor(lead, sid, { ownerUserId });
+          if (process.env.DISABLE_BACKGROUND_ENRICHER !== '1') {
+            const storedLead = lead.id ? (store.getVendorById?.(lead.id) || store.vendors?.get?.(lead.id)) : null;
+            queueLeadEnrichment(storedLead || lead, sid, cc);
+          }
         }
       }
 

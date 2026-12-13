@@ -6,6 +6,40 @@
 
 import { createUserRamOrchestrator } from './userRamOrchestrator';
 
+const activeBridgesBySession = new Map();
+
+export function stopSessionWorkerDirect(sessionId = '', apiUrl = '', getToken = null) {
+  const sid = String(sessionId || '').trim();
+  let stoppedAny = false;
+  if (sid && activeBridgesBySession.has(sid)) {
+    stoppedAny = activeBridgesBySession.get(sid)?.stopWorker?.() || stoppedAny;
+  } else if (!sid && activeBridgesBySession.size > 0) {
+    for (const bridge of Array.from(activeBridgesBySession.values())) {
+      if (bridge?.stopWorker?.()) stoppedAny = true;
+    }
+  }
+  if (sid && !stoppedAny) {
+    const rawBase = String(apiUrl || '').replace(/\/api\/?$/, '').replace(/\/+$/, '');
+    const base = rawBase || (typeof window !== 'undefined' ? window.location.origin : '');
+    const token = (typeof getToken === 'function' ? getToken() : '') || resolveSessionAuthToken();
+    fetch(`${base}/api/scrape/jobs/stop-all`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ sessionId: sid })
+    }).catch(() => {});
+    if (typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(String(window.location?.hostname || '').toLowerCase())) {
+      fetch('http://127.0.0.1:5055/api/local-engine/stop', {
+        method: 'POST',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: sid })
+      }).catch(() => {});
+    }
+  }
+  return stoppedAny;
+}
+
 export function isUserRamWorkerSupported() {
   return typeof window !== 'undefined' && typeof Worker !== 'undefined';
 }
@@ -39,7 +73,19 @@ export function createWorkerStreamBridge({
   let activeOrchestrator = null;
   let startedAtMs = 0;
   let leadFlushTimer = null;
+  let lastFolderRefreshMs = 0;
+  let currentFolderId = '';
+  let lastCompletedZones = 0;
+  let lastTotalZones = 1;
+  let stopIssued = false;
   let queuedLeads = [];
+
+  const maybeRefreshFolders = (force = false) => {
+    const now = Date.now();
+    if (!force && now - lastFolderRefreshMs < 3000) return;
+    lastFolderRefreshMs = now;
+    try { window.dispatchEvent(new Event('scraper:folders-refresh')); } catch (_) {}
+  };
 
   const flushLeadQueue = (sid) => {
     if (leadFlushTimer) {
@@ -64,8 +110,11 @@ export function createWorkerStreamBridge({
       onEvent: (msg) => {
         if (!mountedRef?.current || !msg) return;
         const sid = String(msg.sessionId || activeSessionIdRef?.current || '');
+        if (stopIssued && msg.type !== 'COMPLETE' && msg.type !== 'ERROR') return;
         if (msg.type === 'STARTED') {
           startedAtMs = Date.now();
+          lastCompletedZones = Number(msg.completedZones || 0);
+          lastTotalZones = Number(msg.totalZones || 1);
           setSweepProgress?.((prev) => ({
             ...prev,
             sessionId: sid,
@@ -89,8 +138,8 @@ export function createWorkerStreamBridge({
           };
           setActivePoint?.(pt);
           callbacksRef?.current?.onActivePoint?.(pt);
-        } else if (msg.type === 'ZONE_DONE') {
-          if (Array.isArray(msg.leads) && msg.leads.length > 0) {
+        } else if (msg.type === 'ZONE_PARTIAL' || msg.type === 'ZONE_DONE') {
+          if (Array.isArray(msg.leads) && msg.leads.length > 0 && !msg.alreadyEmittedLeads) {
             queuedLeads.push(...msg.leads);
             const flushDelay = Math.max(60, Math.min(250, msg.uiFlushMs || uiDelay));
             if (!leadFlushTimer) {
@@ -112,20 +161,24 @@ export function createWorkerStreamBridge({
           };
           setActivePoint?.(pt);
           callbacksRef?.current?.onActivePoint?.(pt);
-          setSweepProgress?.((prev) => ({
+          setSweepProgress?.((prev) => {
+            lastCompletedZones = Number(msg.completedZones ?? prev.overallCompletedMandals ?? lastCompletedZones);
+            lastTotalZones = Number(msg.totalZones || prev.totalMandalsAcrossAll || lastTotalZones || 1);
+            return {
             ...prev,
             sessionId: sid,
             folderId: msg.folderId || prev.folderId || '',
             status: 'running',
-            overallCompletedMandals: Number(msg.completedZones || 0),
-            totalMandalsAcrossAll: Number(msg.totalZones || prev.totalZones || 1),
+            overallCompletedMandals: lastCompletedZones,
+            totalMandalsAcrossAll: lastTotalZones,
             completedZoneIndices: Array.isArray(msg.completedZoneIndices) ? msg.completedZoneIndices : prev.completedZoneIndices,
             vendorsFound: Number(msg.totalSaved ?? prev.vendorsFound ?? 0),
             currentZone: w0?.name || msg.zoneName || prev.currentZone || '',
             recentZones: msg.recentZones || prev.recentZones || [],
             speed: `${rate}/min`
-          }));
-          try { window.dispatchEvent(new Event('scraper:folders-refresh')); } catch (_) {}
+          };
+          });
+          if (msg.type === 'ZONE_DONE') maybeRefreshFolders(false);
         } else if (msg.type === 'ZONE_ERROR') {
           const w0 = msg.activeWorkers?.[0];
           setActivePoint?.((prev) => ({
@@ -155,12 +208,15 @@ export function createWorkerStreamBridge({
             totalMandalsAcrossAll: Number(msg.totalZones || 1),
             serverConfirmed: true
           });
+          maybeRefreshFolders(true);
+          if (sid) activeBridgesBySession.delete(sid);
           activeOrchestrator = null;
           setStopping?.(false);
         } else if (msg.type === 'ERROR') {
           flushLeadQueue(sid);
           setScanning?.(false);
           setStopping?.(false);
+          if (sid) activeBridgesBySession.delete(sid);
           activeOrchestrator = null;
         }
       }
@@ -169,7 +225,9 @@ export function createWorkerStreamBridge({
 
   async function startSweepWithWorker(opts = {}) {
     activeOrchestrator?.destroy?.();
+    if (leadFlushTimer) { clearTimeout(leadFlushTimer); leadFlushTimer = null; }
     queuedLeads = [];
+    stopIssued = false;
     startedAtMs = Date.now();
     activeOrchestrator = buildOrchestrator();
 
@@ -188,6 +246,10 @@ export function createWorkerStreamBridge({
     });
 
     const sid = data.sessionId || '';
+    currentFolderId = data.folderId || '';
+    lastCompletedZones = 0;
+    lastTotalZones = Number(data.totalZones || 1);
+    if (sid) activeBridgesBySession.set(sid, bridgeApi);
     if (activeSessionIdRef) activeSessionIdRef.current = sid;
     if (terminalSessionIdRef) terminalSessionIdRef.current = '';
     setCurrentRun?.({ ...data, runId: sid });
@@ -210,7 +272,9 @@ export function createWorkerStreamBridge({
 
   async function resumeFolderWithWorker(folderId, opts = {}) {
     activeOrchestrator?.destroy?.();
+    if (leadFlushTimer) { clearTimeout(leadFlushTimer); leadFlushTimer = null; }
     queuedLeads = [];
+    stopIssued = false;
     startedAtMs = Date.now();
     activeOrchestrator = buildOrchestrator();
 
@@ -219,6 +283,10 @@ export function createWorkerStreamBridge({
     });
 
     const sid = data.sessionId || '';
+    currentFolderId = data.folderId || folderId || '';
+    lastCompletedZones = Array.isArray(data.completedZoneIndices) ? data.completedZoneIndices.length : 0;
+    lastTotalZones = Number(data.totalZones || 1);
+    if (sid) activeBridgesBySession.set(sid, bridgeApi);
     if (activeSessionIdRef) activeSessionIdRef.current = sid;
     if (terminalSessionIdRef) terminalSessionIdRef.current = '';
     setCurrentRun?.({ ...data, runId: sid });
@@ -242,23 +310,72 @@ export function createWorkerStreamBridge({
 
   function stopWorker() {
     if (!activeOrchestrator) return false;
-    activeOrchestrator.stop();
+    stopIssued = true;
+    const orch = activeOrchestrator;
+    activeOrchestrator = null;
+    if (leadFlushTimer) {
+      clearTimeout(leadFlushTimer);
+      leadFlushTimer = null;
+    }
+    queuedLeads = [];
+    if (typeof orch.forceStop === 'function') orch.forceStop();
+    else orch.stop?.();
+
+    const rawBase = String(apiUrl || '').replace(/\/api\/?$/, '').replace(/\/+$/, '');
+    const base = rawBase || (typeof window !== 'undefined' ? window.location.origin : '');
+    const token = (typeof getToken === 'function' ? getToken() : '') || resolveSessionAuthToken();
+    const sid = String(activeSessionIdRef?.current || '');
+    const fid = String(currentFolderId || '');
+    if (sid) activeBridgesBySession.delete(sid);
+
+    setActivePoint?.((prev) => (prev ? { ...prev, activeWorkers: [], stage: 'Paused' } : null));
+    setSweepProgress?.((prev) => ({ ...prev, status: 'stopped' }));
+    finalizeIfTerminal?.({
+      sessionId: sid,
+      folderId: fid,
+      status: 'stopped',
+      overallCompletedMandals: lastCompletedZones,
+      totalMandalsAcrossAll: lastTotalZones,
+      serverConfirmed: true
+    });
+
+    if (sid) {
+      fetch(`${base}/api/scrape/jobs/stop-all`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ sessionId: sid })
+      }).catch(() => {});
+      if (typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(String(window.location?.hostname || '').toLowerCase())) {
+        fetch('http://127.0.0.1:5055/api/local-engine/stop', {
+          method: 'POST',
+          credentials: 'omit',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: sid })
+        }).catch(() => {});
+      }
+    }
     return true;
   }
 
   function destroy() {
     if (leadFlushTimer) clearTimeout(leadFlushTimer);
     queuedLeads = [];
+    const sid = String(activeSessionIdRef?.current || '');
+    if (sid && activeBridgesBySession.get(sid) === bridgeApi) {
+      activeBridgesBySession.delete(sid);
+    }
     activeOrchestrator?.destroy?.();
     activeOrchestrator = null;
   }
 
-  return {
+  const bridgeApi = {
     hasActiveWorker: () => Boolean(activeOrchestrator),
     startSweepWithWorker,
     resumeFolderWithWorker,
     stopWorker,
     destroy
   };
+  return bridgeApi;
 }
 

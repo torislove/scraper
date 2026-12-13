@@ -25,6 +25,7 @@ export function folderToSweepProgress(folder = {}, leadsCount = 0) {
     interrupted: Boolean(folder?.interrupted || status === 'stopped' || status === 'error'),
     overallCompletedMandals: completed,
     totalMandalsAcrossAll: total,
+    completedZoneIndices: Array.isArray(folder?.completedZoneIndices) ? folder.completedZoneIndices : [],
     vendorsFound: Number(leadsCount || folder?.totalLeads || 0),
     percent: isActuallyComplete ? 100 : Math.min(99, Math.round((completed / total) * 100)),
     zones,

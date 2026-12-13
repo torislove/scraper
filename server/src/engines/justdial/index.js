@@ -377,7 +377,7 @@ async function scrapeJustdialTurbo({ category, city, district = '', subcategorie
 
 async function scrapeJustdialSingleZone({ category, city = '', district = '', zoneName = '', zone = null, zoneIndex = 0, subcategories = [], onLead, signal, ownerUserId = '', sessionSeenDocIds = null }) {
   if (signal?.aborted) return [];
-  const zoneBudgetSig = signal ? AbortSignal.any([signal, AbortSignal.timeout(8500)]) : AbortSignal.timeout(8500);
+  const zoneBudgetSig = signal ? AbortSignal.any([signal, AbortSignal.timeout(11500)]) : AbortSignal.timeout(11500);
   const baseKeywords = expandJdKeywords(category, subcategories);
   const queries = Array.from(new Set([category, ...baseKeywords].map((s) => String(s || '').trim()).filter(Boolean))).slice(0, 6);
   const hubs = resolveParentHubs(city, district);

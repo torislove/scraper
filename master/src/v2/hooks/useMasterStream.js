@@ -8,7 +8,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { createLiveStream } from '../liveStream';
 import { API_URL } from '../../apiConfig';
 import { getToken } from '../auth';
-import { createWorkerStreamBridge, isUserRamWorkerSupported } from '@shared/utils/userRamStreamBridge';
+import { createWorkerStreamBridge, isUserRamWorkerSupported, stopSessionWorkerDirect } from '@shared/utils/userRamStreamBridge';
 import { streamUrl, fallbackStreamUrl, getHealth, getScrapeJobs, getVendors, setActiveStreamSessionId, getActiveStreamSessionId } from '../api';
 import { getMasterJobStatus, startMasterSweepApi, stopMasterSweepApi } from '../apiMaster';
 
@@ -201,11 +201,19 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
     return () => {
       mountedRef.current = false;
       clearInterval(healthTimer);
-      workerBridgeRef.current?.destroy?.();
-      workerBridgeRef.current = null;
       stream.stop();
     };
   }, [checkServerHealth, finalizeIfTerminal, reconcileSessionLeads]);
+
+  useEffect(() => () => {
+    const bridge = workerBridgeRef.current;
+    setTimeout(() => {
+      if (!mountedRef.current) {
+        bridge?.destroy?.();
+        if (workerBridgeRef.current === bridge) workerBridgeRef.current = null;
+      }
+    }, 0);
+  }, []);
 
   useEffect(() => {
     if (!scanning) return undefined;
@@ -365,6 +373,10 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
     setStopping(true);
     try {
       if (workerBridgeRef.current?.stopWorker?.()) {
+        return { ok: true, status: 'stopped' };
+      }
+      const fallbackSid = activeSessionIdRef.current || currentRun?.sessionId || currentRun?.runId || currentRun?.id;
+      if (stopSessionWorkerDirect(fallbackSid, API_URL, getToken)) {
         return { ok: true, status: 'stopped' };
       }
       const pendingStart = startRequestRef.current;

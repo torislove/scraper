@@ -215,8 +215,18 @@ function createLocalEngineApp() {
   });
 
   app.post('/api/local-engine/zone-fetch', async (req, res) => {
+    const reqCtrl = new AbortController();
+    res.on('close', () => { if (!res.writableEnded) reqCtrl.abort(); });
+    const wantStream = req.query?.stream === '1' || String(req.headers?.accept || '').includes('application/x-ndjson');
+    const { isSessionStopped, trackZoneController } = require('../server/src/services/stoppedSessionGate');
+    let untrackCtrl = () => {};
     try {
       const b = req.body || {};
+      const sid = String(b.sessionId || '').trim();
+      if (sid && isSessionStopped(sid)) {
+        return res.status(409).json({ ok: false, error: 'session_stopped' });
+      }
+      untrackCtrl = trackZoneController(sid, reqCtrl);
       const zone = b.zone && typeof b.zone === 'object' ? b.zone : null;
       if (!zone) return res.status(400).json({ ok: false, error: 'zone object is required.' });
       const cc = String(b.country || 'IN').toUpperCase();
@@ -226,46 +236,97 @@ function createLocalEngineApp() {
       const { rotateZoneQueries } = require('../server/src/services/queryNormalizer');
       const { runGmapBulkZoneBatch } = require('../server/src/engines/gmapBulk');
       const { scrapeDirectGoogleMapsBatch } = require('../server/src/engines/gmapDirect');
-      const { scrapeSovereignSingleZone } = require('../server/src/engines/directories');
+      const { scrapeSovereignSingleZone, scrapeSovereignDirectory } = require('../server/src/engines/directories');
+      const { scrapeJustdialTurbo } = require('../server/src/engines/justdial');
       const { scrapeSocialDorks } = require('../server/src/engines/socialDork');
       const { scrapeSovereignRegistries } = require('../server/src/engines/registries');
+      const { classifyQuery, passesUniversalPurityGate } = require('../server/src/taxonomy/classifier');
       const { normalizeLead } = require('../server/src/engines/contract');
       const { sanitizePublicLead } = require('../server/src/services/leadSanitizer');
-      const zSignal = AbortSignal.timeout(22000);
+      const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(22000)]);
+      const specificity = classifyQuery(b.query || queries[0], cc);
       const seen = new Set();
       const leads = [];
+      const engineStats = { gmapBulk: 0, gmapDirect: 0, directories: 0, justdialTurbo: 0, socialDorks: 0, registries: 0 };
+      if (wantStream) {
+        res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('X-Accel-Buffering', 'no');
+        res.flushHeaders?.();
+      }
       const accept = (raw, src) => {
-        if (!raw || (!raw.name && !raw.title)) return;
-        const norm = normalizeLead({ ...raw, country: raw.country || cc, city: raw.city || city, zone: raw.zone || zone.name || city, query: queries[0] }, src);
+        if (!raw || (!raw.name && !raw.title) || reqCtrl.signal.aborted) return;
+        const norm = normalizeLead({ ...raw, country: raw.country || cc, city: raw.city || city, zone: raw.zone || zone.name || city, query: b.query || queries[0] }, src);
+        if (!passesUniversalPurityGate(norm, specificity)) return;
         const key = norm.placeId || norm.mobilePhone || `${norm.name.toLowerCase()}|${(norm.city || '').toLowerCase()}`;
         if (!key || seen.has(key)) return;
         seen.add(key);
-        leads.push(sanitizePublicLead(norm));
+        engineStats[src] = (engineStats[src] || 0) + 1;
+        const pub = sanitizePublicLead(norm);
+        leads.push(pub);
+        if (wantStream && !res.writableEnded) {
+          res.write(`${JSON.stringify({ type: 'lead', lead: pub })}\n`);
+        }
       };
       const radiusM = Math.max(1200, Math.round((Number(zone.radiusKm) || 2.5) * 1000));
       const bulkQueries = rotateZoneQueries(queries, zoneIndex, 10);
       const directQueries = rotateZoneQueries(queries, zoneIndex, 8);
       const tasks = [
-        runGmapBulkZoneBatch({ queries: bulkQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, depth: 6, concurrency: 6, timeoutMs: 18000, signal: zSignal, onLead: (r) => accept(r, 'gmapBulk') }).catch(() => []),
-        scrapeDirectGoogleMapsBatch({ queries: directQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, maxPages: 3, secondaryMaxPages: 2, concurrency: 4, signal: zSignal, onLead: (r) => accept(r, 'gmapDirect') }).catch(() => []),
-        scrapeSovereignSingleZone({ country: cc, category: queries[0], city, zoneName: zone.name || city, zone, zoneIndex, subcategories: queries, signal: zSignal, onLead: (r) => accept(r, 'directories') }).catch(() => []),
+        runGmapBulkZoneBatch({ queries: bulkQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, depth: 7, concurrency: 6, timeoutMs: 18000, signal: zSignal, onLead: (r) => accept(r, 'gmapBulk') }).catch(() => []),
+        scrapeDirectGoogleMapsBatch({ queries: directQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, maxPages: 4, secondaryMaxPages: 2, concurrency: 4, signal: zSignal, onLead: (r) => accept(r, 'gmapDirect') }).catch(() => []),
+        scrapeSovereignSingleZone({ country: cc, category: queries[0], city, zoneName: zone.name || city, zone, zoneIndex, intentType: specificity.intentType || 'service', subcategories: queries, signal: zSignal, onLead: (r) => accept(r, 'directories') }).catch(() => []),
         scrapeSocialDorks({ category: queries[zoneIndex % queries.length], location: `${zone.name || city}, ${city}`, countryCode: cc, maxPages: 1, signal: zSignal, onLead: (r) => accept(r, 'socialDorks') }).catch(() => [])
       ];
       if (zoneIndex === 0 || Boolean(b.isFirstBatchZone)) {
+        if (cc === 'IN') {
+          tasks.push(
+            scrapeJustdialTurbo({ category: queries[0], subcategories: queries, city, zones: [zone], maxPages: 2, signal: zSignal, onLead: (r) => accept(r, 'justdialTurbo') }).catch(() => [])
+          );
+        }
         tasks.push(
-          scrapeSovereignRegistries({ category: queries[0], subcategories: queries, city, zones: [zone], countryCode: cc, maxResults: 100, deep: false, signal: zSignal, onLead: (r) => accept(r, 'registries') }).catch(() => [])
+          scrapeSovereignDirectory({ country: cc, category: queries[0], subcategories: queries, city, zones: [zone], intentType: specificity.intentType || 'service', signal: zSignal, onLead: (r) => accept(r, 'directories') }).catch(() => []),
+          scrapeSovereignRegistries({ category: queries[0], subcategories: queries, city, zones: [zone], countryCode: cc, maxResults: 120, deep: false, signal: zSignal, onLead: (r) => accept(r, 'registries') }).catch(() => [])
         );
       }
       await Promise.allSettled(tasks);
-      res.json({ ok: true, zoneIndex, count: leads.length, leads });
+      if (wantStream) {
+        if (!res.writableEnded) {
+          res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: leads.length, engineStats })}\n`);
+          res.end();
+        }
+      } else {
+        res.json({ ok: true, zoneIndex, count: leads.length, leads, engineStats });
+      }
     } catch (err) {
-      res.status(400).json({ ok: false, error: err.message });
+      if (wantStream) {
+        if (!res.writableEnded) {
+          res.write(`${JSON.stringify({ type: 'error', error: err.message })}\n`);
+          res.end();
+        }
+      } else {
+        res.status(400).json({ ok: false, error: err.message });
+      }
+    } finally {
+      untrackCtrl();
     }
   });
 
   app.post('/api/local-engine/stop', (req, res) => {
-    const out = runner.stopSweep(req.body?.sessionId || '');
-    res.status(out.ok ? 200 : 404).json(out);
+    const sid = String(req.body?.sessionId || req.query?.sessionId || '').trim();
+    const { markSessionStopped } = require('../server/src/services/stoppedSessionGate');
+    const abortedInFlight = sid ? markSessionStopped(sid) : 0;
+    const out = runner.stopSweep(sid);
+    if (!out.ok && sid) {
+      return res.status(200).json({ ok: true, status: 'stopped', sessionId: sid, abortedInFlight });
+    }
+    res.status(out.ok ? 200 : 404).json({ ...out, abortedInFlight });
+  });
+
+  app.post('/api/local-engine/resume-clear', (req, res) => {
+    const sid = String(req.body?.sessionId || req.query?.sessionId || '').trim();
+    const { clearStoppedSession } = require('../server/src/services/stoppedSessionGate');
+    if (sid) clearStoppedSession(sid);
+    res.json({ ok: true, sessionId: sid });
   });
 
   app.get('/api/local-engine/status/:sessionId', (req, res) => {

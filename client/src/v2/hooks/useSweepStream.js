@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { createLiveStream } from '../liveStream';
 import { API_URL } from '../../apiConfig';
 import { getToken } from '../auth';
-import { createWorkerStreamBridge, isUserRamWorkerSupported } from '@shared/utils/userRamStreamBridge';
+import { createWorkerStreamBridge, isUserRamWorkerSupported, stopSessionWorkerDirect } from '@shared/utils/userRamStreamBridge';
 import { streamUrl, fallbackStreamUrl, getHealth, getScrapeJobs, getScrapeJobStatus, getVendors, startAuto, stopAllScrapes, setActiveStreamSessionId, getActiveStreamSessionId } from '../api';
 
 /**
@@ -214,11 +214,19 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
     return () => {
       mountedRef.current = false;
       clearInterval(healthTimer);
-      workerBridgeRef.current?.destroy?.();
-      workerBridgeRef.current = null;
       stream.stop();
     };
   }, [checkServerHealth, finalizeIfTerminal, reconcileSessionLeads]);
+
+  useEffect(() => () => {
+    const bridge = workerBridgeRef.current;
+    setTimeout(() => {
+      if (!mountedRef.current) {
+        bridge?.destroy?.();
+        if (workerBridgeRef.current === bridge) workerBridgeRef.current = null;
+      }
+    }, 0);
+  }, []);
 
   // Authoritative 2s status reconciliation poll while scanning so zone progress & auto-stop never stall on missed SSE
   useEffect(() => {
@@ -390,6 +398,10 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
     setStopping(true);
     try {
       if (workerBridgeRef.current?.stopWorker?.()) {
+        return { ok: true, status: 'stopped' };
+      }
+      const fallbackSid = activeSessionIdRef.current || currentRun?.sessionId || currentRun?.runId || currentRun?.id;
+      if (stopSessionWorkerDirect(fallbackSid, API_URL, getToken)) {
         return { ok: true, status: 'stopped' };
       }
       const pendingStart = startRequestRef.current;
