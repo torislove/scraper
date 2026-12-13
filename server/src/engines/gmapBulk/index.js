@@ -27,8 +27,12 @@ function postSidecarJson(pathName, payload, timeoutMs = DEFAULT_CHUNK_TIMEOUT_MS
 }
 
 function buildZoneQuery(cleanQ, safeZoneName, safeBaseCity) {
-  const hasCity = !safeBaseCity || safeZoneName.toLowerCase().includes(safeBaseCity.toLowerCase());
-  return hasCity ? `${cleanQ} in ${safeZoneName}` : `${cleanQ} in ${safeZoneName}, ${safeBaseCity}`;
+  if (!safeZoneName) return `${cleanQ} in ${safeBaseCity}`;
+  const zLow = safeZoneName.toLowerCase().trim();
+  const bLow = String(safeBaseCity || '').toLowerCase().trim();
+  if (!bLow || zLow.includes(bLow)) return `${cleanQ} in ${safeZoneName}`;
+  if (bLow === zLow || bLow.startsWith(`${zLow},`)) return `${cleanQ} in ${safeBaseCity}`;
+  return `${cleanQ} in ${safeZoneName}, ${safeBaseCity}`;
 }
 
 function normalizeQueryEntry(q) {
@@ -96,7 +100,7 @@ async function runGmapBulkZoneBatch({
     for (const raw of rawLeads) {
       if (signal?.aborted) break;
       const qIdx = Number(raw._queryIndex) || 0;
-      const matchedQuery = entries[qIdx]?.q || entries[0].q;
+      const matchedQuery = entries[i + qIdx]?.q || entries[qIdx]?.q || entries[0].q;
       const lead = classifyAndBuildGmapLead(raw, zone, safeBaseCity, cc, matchedQuery, 'gmap_bulk_rpc');
       if (!lead) continue;
       lead.matchedSubcategory = matchedQuery;
@@ -131,6 +135,7 @@ module.exports = {
   runGmapBulkSingleZone,
   runGmapBulkZoneBatch,
   isGmapBulkAvailable,
+  buildZoneQuery,
   postSidecarJson,
   getGmapBulkStats: getSidecarPostStats
 };

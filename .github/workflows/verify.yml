@@ -240,6 +240,7 @@ jobs:
           node tests/user_ram_thin_server_paid.test.js
           node tests/instant_resume_and_deploy_persistence.test.js
           node tests/api_free_trial_promo_razorpay_readiness.test.js
+          node tests/taxonomy_all_umbrellas_master_gmap.test.js
 
       - name: Optional Desktop syntax check
         run: |

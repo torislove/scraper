@@ -628,11 +628,29 @@ function disambiguateEntity(raw = '') {
   };
 }
 
+function rotateZoneQueries(queries = [], zoneIndex = 0, cap = 9) {
+  const list = Array.isArray(queries) ? queries.map((q) => String(q || '').trim()).filter(Boolean) : [];
+  const limit = Math.max(1, Number(cap) || list.length || 1);
+  if (list.length <= limit) return list;
+  const idx = Math.max(0, Number(zoneIndex) || 0);
+  if (idx === 0 || list.length <= 1) return list.slice(0, limit);
+  const head = list[0];
+  const tail = list.slice(1);
+  const windowSize = Math.max(0, limit - 1);
+  const start = (idx * Math.max(1, windowSize)) % tail.length;
+  const rotated = [];
+  for (let k = 0; k < Math.min(windowSize, tail.length); k++) {
+    rotated.push(tail[(start + k) % tail.length]);
+  }
+  return [head, ...rotated];
+}
+
 module.exports = {
   normalizeCategory,
   normalizeLocation,
   normalizeScrapeIntent,
   expandCompoundSearchPhrases,
+  rotateZoneQueries,
   damerauLevenshtein,
   disambiguateEntity
 };

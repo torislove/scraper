@@ -166,7 +166,7 @@ function buildDefaultConfig() {
           name: 'API Builder (Client)',
           cadence: '/ month',
           scrapes: 50,
-          rateLimitPerMin: 30,
+          rateLimitPerMin: 600,
           concurrentJobs: 3,
           badge: 'CLIENT API',
           prices: { IN: 4999, US: 69, GB: 55, AU: 105, AE: 249 }
@@ -176,7 +176,7 @@ function buildDefaultConfig() {
           name: 'API Scale (Client + Master)',
           cadence: '/ month',
           scrapes: 150,
-          rateLimitPerMin: 90,
+          rateLimitPerMin: 1200,
           concurrentJobs: 8,
           badge: 'POPULAR',
           popular: true,
@@ -187,7 +187,7 @@ function buildDefaultConfig() {
           name: 'API Enterprise Fleet',
           cadence: '/ month',
           scrapes: 620,
-          rateLimitPerMin: 240,
+          rateLimitPerMin: 2400,
           concurrentJobs: 20,
           badge: 'ENTERPRISE API',
           prices: { IN: 39999, US: 499, GB: 399, AU: 749, AE: 1849 }
@@ -199,7 +199,7 @@ function buildDefaultConfig() {
           name: 'API 25-Scrape Pack',
           cadence: '12 months',
           scrapes: 25,
-          rateLimitPerMin: 60,
+          rateLimitPerMin: 600,
           concurrentJobs: 3,
           badge: '12-MONTH PACK',
           prices: { IN: 2499, US: 39, GB: 31, AU: 59, AE: 145 }
@@ -209,7 +209,7 @@ function buildDefaultConfig() {
           name: 'API 100-Scrape Pack',
           cadence: '12 months',
           scrapes: 100,
-          rateLimitPerMin: 120,
+          rateLimitPerMin: 1200,
           concurrentJobs: 8,
           badge: 'BEST API PACK',
           popular: true,
@@ -631,7 +631,7 @@ function createApiKey({
   editionScope = 'both',
   requestId = '',
   createdBy = 'admin',
-  rateLimitPerMin = 30,
+  rateLimitPerMin = 600,
   apiTier = '',
   scrapeCredits = null,
   billingWindow = '',
@@ -676,7 +676,7 @@ function createApiKey({
     scrapesUsed: 0,
     keyPrefix: rawSecret.slice(0, 16),
     keyHash: sha256(rawSecret),
-    rateLimitPerMin: Math.max(5, Math.min(600, Number(rateLimitPerMin) || 30)),
+    rateLimitPerMin: Math.max(5, Math.min(5000, Number(rateLimitPerMin) || 600)),
     active: true,
     usageCount: 0,
     createdAt: new Date().toISOString(),
@@ -775,7 +775,7 @@ function approveApiInterest({ requestId, apiPlanId = '', rateLimitPerMin, editio
   item.approvedApiPlanId = plan.id;
   item.approvedApiPlanName = plan.name;
   item.approvedScrapeCredits = Math.max(0, Math.floor(Number(plan.scrapes) || 0));
-  item.approvedRateLimitPerMin = Math.max(5, Math.min(600, Number(inferredLimit) || 30));
+  item.approvedRateLimitPerMin = Math.max(5, Math.min(5000, Number(inferredLimit) || 600));
   item.approvedAt = new Date().toISOString();
   item.rejectedAt = '';
   persistToDisk();
@@ -892,7 +892,7 @@ function verifyApiKey(rawKey) {
   win.count += 1;
   keyRateWindows.set(record.id, win);
 
-  const limit = Math.max(1, Number(record.rateLimitPerMin) || 30);
+  const limit = Math.max(1, Number(record.rateLimitPerMin) || 600);
   const rateLimitRemaining = Math.max(0, limit - win.count);
   const rateLimitResetAt = Math.ceil(win.resetAt / 1000);
   if (win.count > limit) {

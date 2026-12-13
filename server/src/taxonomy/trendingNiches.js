@@ -584,7 +584,7 @@ const TRENDING_5_COUNTRY_NICHES = [
     categoryFamily: 'construction',
     label: 'Carpenters, Joiners & Cabinet Makers',
     intentType: 'service',
-    strictFilterRe: /\b(carpenter|carpentry|chippie|joiner|joinery|cabinet\s*mak|woodwork|bespoke\s*kitchen|wardrobe\s*mak|decking|timber\s*frame|furniture\s*repair)\b/i,
+    strictFilterRe: /\b(carpenters?|carpentry|chippies?|chippy|joiners?|joinery|cabinet\s*mak|woodwork|bespoke\s*kitchen|wardrobe\s*mak|decking|timber\s*frame|furniture\s*repair)\b/i,
     rejectRe: /\b(fish\s*and\s*chip|chippy\s*takeaway|hospital|clinic|lawyer|salon|supermarket)\b/i,
     synonyms: {
       IN: ['Residential Carpenters & Woodworkers', 'Custom Wardrobe & Kitchen Carpenters', 'Teak Door & Window Frame Makers'],

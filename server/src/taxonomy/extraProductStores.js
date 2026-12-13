@@ -6,7 +6,7 @@
  * Every family enforces plural-aware domain tokens and strict category separation.
  */
 
-const COMMON_STORE_NOISE_CAT = 'shopping\\s*malls?|hypermarkets?|department\\s*stores?|general\\s*stores?|kirana|convenience\\s*stores?|grocery\\s*stores?|supermarkets?|repair\\s*shops?|service\\s*cent(?:er|re)s?|training\\s*(?:institutes?|schools?|cent(?:er|re)s?)|educational\\s*institutions?|hospitals?|clinics?|dentists?|dental\\s*clinics?|pharmacies|chemists?|wholesalers?|distributors?|schools?|colleges?';
+const COMMON_STORE_NOISE_CAT = 'shopping\\s*malls?|hypermarkets?|department\\s*stores?|general\\s*stores?|kirana|convenience\\s*stores?|grocery\\s*stores?|supermarkets?|repair\\s*shops?|service\\s*cent(?:er|re)s?|training\\s*(?:institutes?|schools?|cent(?:er|re)s?)|educational\\s*institutions?|hospitals?|clinics?(?!\\s*supply)|dentists?|dental\\s*clinics?|pharmacies|chemists?|wholesalers?|distributors?|schools?|colleges?';
 
 const EXTRA_PRODUCT_STORES = [
   {

@@ -17,7 +17,7 @@ const http = require('http');
 const { localHttpAgent } = require('../services/concurrency');
 
 const SIDECAR_URL = new URL(process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003');
-const MAX_ATTEMPTS = Math.max(1, Math.min(6, Number(process.env.SIDECAR_POST_ATTEMPTS) || 3));
+const MAX_ATTEMPTS = Math.max(1, Math.min(6, Number(process.env.SIDECAR_POST_ATTEMPTS) || 4));
 const BACKOFF_MS = [400, 1200, 2600, 4000, 5000];
 
 const stats = {
@@ -46,9 +46,9 @@ function sleep(ms, signal) {
 }
 
 function isBusyPayload(statusCode, body) {
-  if (statusCode === 503) return true;
+  if (statusCode === 503 || statusCode === 429) return true;
   const err = String(body?.error || '').toLowerCase();
-  return err.includes('busy') || err.includes('retry shortly');
+  return err.includes('busy') || err.includes('retry shortly') || err.includes('rate limit');
 }
 
 function postOnce(pathName, payload, timeoutMs, signal) {

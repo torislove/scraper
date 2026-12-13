@@ -43,7 +43,7 @@ function isJdMobileBlocked() {
   return Date.now() < _jdMobileBlockedUntil;
 }
 
-function markJdMobileBlocked(ms = 5 * 60 * 1000) {
+function markJdMobileBlocked(ms = 60 * 1000) {
   _jdMobileBlockedUntil = Date.now() + ms;
 }
 

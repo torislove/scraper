@@ -370,7 +370,7 @@ const UMBRELLA_REGISTRY = [
     label: 'Catering Services & Food Caterers',
     matchRe: /^(?:cater(?:ing|ers?)|food\s*catering)$/i,
     strictFilterRe: /(cater|caterer|catering|biryani\s*cater|buffet\s*service|live\s*counter|wedding\s*food)/i,
-    rejectRe: /(event\s*hall|banquet|tent\s*house|mandap|photographer)/i,
+    rejectRe: /(event\s*hall|banquet\s*hall|tent\s*house|mandap|photographer)/i,
     subcategoriesByCountry: CATERING_SUBS_BY_COUNTRY
   },
   {

@@ -92,7 +92,7 @@ async function ddgSearchHtml(url) {
     if (!html || !html.includes('result__a')) {
       html = await directFetchSocialHtml(url, 4000);
     }
-    if (!html || !html.includes('result__a')) ddgBlockedUntil = Date.now() + 90 * 1000;
+    if (!html || !html.includes('result__a')) ddgBlockedUntil = Date.now() + 25 * 1000;
     return html || '';
   })().finally(() => { ddgProbe = null; });
   return ddgProbe;

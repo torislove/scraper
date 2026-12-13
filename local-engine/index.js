@@ -220,8 +220,9 @@ function createLocalEngineApp() {
       if (!zone) return res.status(400).json({ ok: false, error: 'zone object is required.' });
       const cc = String(b.country || 'IN').toUpperCase();
       const city = String(b.city || zone.city || zone.name || '').trim();
-      const queries = Array.isArray(b.queries) && b.queries.length ? b.queries.slice(0, 12) : [String(b.query || 'Businesses')];
+      const queries = Array.isArray(b.queries) && b.queries.length ? b.queries.slice(0, 30) : [String(b.query || 'Businesses')];
       const zoneIndex = Number.isInteger(Number(b.zoneIndex)) ? Number(b.zoneIndex) : 0;
+      const { rotateZoneQueries } = require('../server/src/services/queryNormalizer');
       const { runGmapBulkZoneBatch } = require('../server/src/engines/gmapBulk');
       const { scrapeDirectGoogleMapsBatch } = require('../server/src/engines/gmapDirect');
       const { scrapeSovereignSingleZone } = require('../server/src/engines/directories');
@@ -239,9 +240,11 @@ function createLocalEngineApp() {
         leads.push(sanitizePublicLead(norm));
       };
       const radiusM = Math.max(1200, Math.round((Number(zone.radiusKm) || 2.5) * 1000));
+      const bulkQueries = rotateZoneQueries(queries, zoneIndex, 10);
+      const directQueries = rotateZoneQueries(queries, zoneIndex, 8);
       await Promise.allSettled([
-        runGmapBulkZoneBatch({ queries: queries.slice(0, 10), zone, baseCity: city, countryCode: cc, radius: radiusM, depth: 5, concurrency: 6, timeoutMs: 18000, signal: zSignal, onLead: (r) => accept(r, 'gmapBulk') }).catch(() => []),
-        scrapeDirectGoogleMapsBatch({ queries: queries.slice(0, 8), zone, baseCity: city, countryCode: cc, radius: radiusM, maxPages: 3, secondaryMaxPages: 2, concurrency: 4, signal: zSignal, onLead: (r) => accept(r, 'gmapDirect') }).catch(() => []),
+        runGmapBulkZoneBatch({ queries: bulkQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, depth: 5, concurrency: 6, timeoutMs: 18000, signal: zSignal, onLead: (r) => accept(r, 'gmapBulk') }).catch(() => []),
+        scrapeDirectGoogleMapsBatch({ queries: directQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, maxPages: 3, secondaryMaxPages: 2, concurrency: 4, signal: zSignal, onLead: (r) => accept(r, 'gmapDirect') }).catch(() => []),
         scrapeSovereignSingleZone({ country: cc, category: queries[0], city, zoneName: zone.name || city, zone, zoneIndex, subcategories: queries, signal: zSignal, onLead: (r) => accept(r, 'directories') }).catch(() => [])
       ]);
       res.json({ ok: true, zoneIndex, count: leads.length, leads });

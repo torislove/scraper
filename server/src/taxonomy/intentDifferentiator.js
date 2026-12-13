@@ -247,11 +247,11 @@ const PRODUCT_TO_STORE_REGISTRY = [
   },
   {
     key: 'medical_pharma_products',
-    matchRe: /\b(medicines?|pharmaceuticals?|surgical\s*equipments?|wheelchairs?|hearing\s*aids?|medical\s*devices?|medical\s*suppl(?:y|ies))\b/i,
+    matchRe: /\b(medicines?|pharmaceuticals?|surgical\s*(?:equipments?|(?:[&a-z\s]{0,18})?suppl(?:y|ies))|wheelchairs?|hearing\s*aids?|medical\s*devices?|medical\s*suppl(?:y|ies))\b/i,
     label: 'Pharmacies, Surgical Supply & Medical Stores',
-    strictFilterRe: /\b(pharmac(?:y|ies)|chemists?|drugstores?|apothek\w*|surgicals?|medical\s*(?:stores?|shops?|suppl\w*)|wheelchairs?|hearing\s*aids?|apollo\s*pharmacy|medplus|cvs|walgreens|boots|chemist\s*warehouse)\b/i,
+    strictFilterRe: /\b(pharmac(?:y|ies)|chemists?|drugstores?|apothek\w*|surgicals?|surgical\s*(?:[&a-z\s]{0,18})?suppl\w*|medicines?|herbal\s*medicines?|medical\s*(?:stores?|shops?|suppl\w*)|wheelchairs?|hearing\s*aids?|apollo\s*pharmacy|medplus|cvs|walgreens|boots|chemist\s*warehouse)\b/i,
     rejectCategoryRe: NON_MALL_STORE_NOISE_CAT_RE,
-    rejectRe: /\b(computer|laptop|mobile\s*phone|smartphone|appliance|furniture|grocery|supermarket|shopping\s*mall|clothing|shoe|jewel|tyre|auto\s*part|hardware|paint|tile|hospital|clinic|dentist|eye\s*hospital|veterinar|repair\s*shop)\b/i,
+    rejectRe: /\b(computer|laptop|mobile\s*phone|smartphone|appliance|furniture|grocery|supermarket|shopping\s*mall|clothing|shoe|jewel|tyre|auto\s*part|hardware|paint|tile|hospital|clinic(?!\s*supply)|dentist|eye\s*hospital|veterinar|repair\s*shop)\b/i,
     byCountry: {
       IN: ['Medical Stores & Chemists', '24/7 Pharmacies', 'Surgical & Hospital Supply Stores', 'Hearing Aid & Mobility Stores'],
       US: ['Retail Pharmacies & Drugstores', 'Medical Supply & Mobility Stores', 'Hearing Aid Centers'],
@@ -292,6 +292,7 @@ function detectIntentAndProduct(rawQuery = '', countryCode = 'IN') {
   const serviceIntentWord = /\b(repairs?|services?|installation|installers?|maintenance|contractors?|mechanics?|technicians?|fitters?|cleaners?|layers?|polishers?|washing|plumbers?|electricians?|operators?|instructors?|sweeps?|artists?)\b/i.test(lower);
 
   for (const prod of PRODUCT_TO_STORE_REGISTRY) {
+    if (prod.key === 'medical_pharma_products' && EXPLICIT_HEALTHCARE_RE.test(lower) && !storeQualified) continue;
     if (prod.matchRe.test(lower) && (!EXPLICIT_SERVICE_RE.test(lower) || (storeQualified && !serviceIntentWord))) {
       const countrySubs = getLocalizedStoreSubs(prod, cc);
       const allCountryLeaves = Object.values(prod.byCountry || {}).flat().map((s) => String(s || '').toLowerCase());

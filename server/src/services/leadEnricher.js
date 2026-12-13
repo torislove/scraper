@@ -660,28 +660,28 @@ function getQueueLimits(profOverride = null) {
   const gb = Number(prof.totalGb) || 1;
   if (gb <= 1.2 || prof.isThrottled) {
     return {
-      maxWeb: 350,
-      maxZeroPhone: 250,
-      maxUpgradePhone: 120,
+      maxWeb: 400,
+      maxZeroPhone: 300,
+      maxUpgradePhone: 150,
       maxSocial: 150,
-      socialDeferZeroThreshold: 35
+      socialDeferZeroThreshold: 40
     };
   }
   if (gb <= 2.5) {
     return {
-      maxWeb: 900,
-      maxZeroPhone: 450,
-      maxUpgradePhone: 250,
-      maxSocial: 350,
-      socialDeferZeroThreshold: 150
+      maxWeb: 1800,
+      maxZeroPhone: 1200,
+      maxUpgradePhone: 600,
+      maxSocial: 700,
+      socialDeferZeroThreshold: 200
     };
   }
   return {
-    maxWeb: 2500,
-    maxZeroPhone: 800,
-    maxUpgradePhone: 500,
-    maxSocial: 1200,
-    socialDeferZeroThreshold: 350
+    maxWeb: 6000,
+    maxZeroPhone: 3000,
+    maxUpgradePhone: 1500,
+    maxSocial: 3000,
+    socialDeferZeroThreshold: 500
   };
 }
 

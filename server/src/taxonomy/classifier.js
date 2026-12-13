@@ -19,6 +19,9 @@ const { isUnsafeLeadOrUrl } = require('./safetyFilter');
 
 const UNIVERSAL_NOISE_CATEGORY_RE = /\b(furniture\s*(?:maker|manufacturer|store|shop)|supermarket|grocery\s*store|kirana|atm\b|petrol\s*pump|gas\s*station|temple|church|mosque|bus\s*stop|auto\s*stand|metro\s*station|railway\s*station|jewelry\s*store|jeweller|clothing\s*store|apparel|shoe\s*store|hardware\s*(?:store|shop)|toy\s*store|canteen|cafeteria|apartment\s*building|housing\s*society|residential\s*society|training\s*cent(?:er|re)|corporate\s*office|publisher|warehouse|paint\s*store|tile\s*store|mirror\s*shop|electronics\s*store|home\s*goods\s*store|building\s*materials?\s*store|electric\s*motor\s*store|electrical\s*(?:supply\s*)?(?:store|shop)|public\s*bathroom|public\s*toilet|restroom|book\s*(?:store|shop)|stationery|sporting\s*goods|seed\s*(?:store|shop)|agricultural|auto\s*parts|car\s*wash|saw\s*mill|timber|computer\s*(?:store|shop)|mobile\s*phone\s*shop|appliance\s*store|bakery|salon|beauty\s*parlou?r)\b/i;
 const PRIMARY_STRUCTURED_SOURCES = new Set(['gmap_bulk_rpc', 'gmap_direct_rpc', 'justdial_turbo', 'justdial_tls', 'yellowpages_tls', 'openstreetmap_poi']);
+const isStructuredSourceLead = (lead) => Boolean(
+  lead && (PRIMARY_STRUCTURED_SOURCES.has(lead.source) || (lead.source === 'user_ram_worker' && (lead.placeId || lead.mapsLink)))
+);
 const CONTAINER_CATEGORY_RE = /^(?:hospital|private\s*hospital|medical\s*cent(?:er|re)|medical\s*clinic|clinic|clinics|doctor|doctors|polyclinic|healthcare|health\s*cent(?:er|re))$/i;
 const HEALTHCARE_FAMILY_SET = new Set([
   'healthcare', 'dental', 'eye', 'ortho', 'ent', 'cardiology', 'oncology', 'dermatology',
@@ -106,6 +109,7 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
     specificity?.sector === 'medical'
     || specificity?.intentType === 'healthcare'
     || specificity?.key === 'medical_pharma_products'
+    || specificity?.key === 'optical_eyewear_products'
     || HEALTHCARE_FAMILY_SET.has(specificity?.categoryFamily)
     || HEALTHCARE_FAMILY_SET.has(specificity?.key)
     || /\b(hospital|clinic|doctor|dental|dentist|eye\s*care|diagnostic|pathology|pharma|medical|medic|healthcare|health\s*care|ayurved|homeo|physio|vet|veterinary|lab|imaging|scan)\b/i.test(String(specificity?.label || lead.query || ''))
@@ -209,7 +213,7 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
       const medicalPair = new Set(['hospitals', 'clinics', 'dental']);
       if (medicalPair.has(specificity.key) && medicalPair.has(u.key)) {
         // Preserve Hospital/Clinic/Dental overlap ONLY on medical/healthcare searches when container categories match
-        if (PRIMARY_STRUCTURED_SOURCES.has(lead.source) && CONTAINER_CATEGORY_RE.test(rawCat)) continue;
+        if (isStructuredSourceLead(lead) && CONTAINER_CATEGORY_RE.test(rawCat)) continue;
         continue;
       }
       const isRetailOrB2bCategory = u.key === 'retail' || u.key === 'wholesale' || u.key === 'manufacturing';
@@ -224,7 +228,7 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
   // For structured primary scrapers returning container categories ("Hospital", "Clinic", "Doctor"),
   // preserve generic Hospital/Clinic leads ONLY on broad Hospitals/Clinics umbrella searches (never Dental or specialty niches).
   const isHealthcareSearch = specificity?.key === 'hospitals' || specificity?.key === 'clinics';
-  if (isHealthcareSearch && PRIMARY_STRUCTURED_SOURCES.has(lead.source) && CONTAINER_CATEGORY_RE.test(rawCat)) {
+  if (isHealthcareSearch && isStructuredSourceLead(lead) && CONTAINER_CATEGORY_RE.test(rawCat)) {
     return true;
   }
 
@@ -248,7 +252,7 @@ const PARTICULAR_NICHE_REGISTRY = [
   // ── 1b. Specific Dental Sub-Niches (e.g. 'dental clinic', 'orthodontist', 'root canal') ──
   {
     key: 'dental_niche',
-    patterns: [/\b(dental\s*(?:clinic|hospital|surgery|practice|implant\w*)|orthodont\w*|endodont\w*|root\s*canal|oral\s*surgery|prosthodont\w*|zahnarztpraxis|zahnimplantat\w*|cabinet\s*dentaire|implants?\s*dentaires?)\b/i],
+    patterns: [/\b(dental\s*(?:clinic|hospital|surgery|practice|implant\w*|specialists?|doctors?|cent(?:er|re)s?)|pediatric\s*(?:&[^a-z]+)?\s*(?:family\s+)?dent\w*|orthodont\w*|endodont\w*|root\s*canal|oral\s*surgery|prosthodont\w*|zahnarztpraxis|zahnimplantat\w*|cabinet\s*dentaire|implants?\s*dentaires?)\b/i],
     categoryFamily: 'dental',
     label: 'Dental Specialty',
     strictFilterRe: /(dental|dentist|orthodont|endodont|teeth|tooth|dental\s*implant|periodont|prosthodont|oral\s*care|oral\s*surgery|dento|zahn|chirurgien\s*dentiste|cabinet\s*dentaire)/i,

@@ -9,8 +9,10 @@ import html as _html
 import json
 import math
 import os
+import random
 import re
 import threading
+import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
@@ -117,8 +119,10 @@ def _get_primp_client(impersonate="chrome", impersonate_os="windows"):
 
 def _http_get(url, timeout=6):
     is_jd = "justdial.com" in str(url).lower()
-    for attempt in range(2 if is_jd else 1):
-        imp = "chrome124" if attempt > 0 else "chrome"
+    profiles = ("chrome", "chrome124", "chrome110")
+    attempts = 3 if not is_jd else 2
+    for attempt in range(attempts):
+        imp = profiles[attempt % len(profiles)]
         curl_status = 0
         try:
             if curl_requests is not None:
@@ -127,13 +131,17 @@ def _http_get(url, timeout=6):
                 curl_status = r.status_code
                 if r.status_code == 200 and not (is_jd and len(r.text or "") < 500):
                     return r.text
+                if curl_status in (429, 503) and attempt < attempts - 1:
+                    time.sleep(0.35 * (attempt + 1) + random.uniform(0.1, 0.35))
+                    continue
             if primp is not None and not (is_jd and curl_status == 403):
                 p_client = _get_primp_client(imp, "windows")
                 r2 = p_client.get(url, timeout=timeout)
                 if r2.status_code == 200 and not (is_jd and len(r2.text or "") < 500):
                     return r2.text
         except Exception:
-            pass
+            if attempt < attempts - 1:
+                time.sleep(0.25 + random.uniform(0.05, 0.2))
     return ""
 
 

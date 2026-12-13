@@ -63,10 +63,9 @@ function note(name, status) {
     if (g.ok > 2) g.minInterval = Math.max(g.floorInterval, g.minInterval * 0.97);
   } else if (status === 429 || status === 403 || status === 503) {
     g.fail += 1;
-    // Every offence doubles the gap before cooldown, so the lane self-limits.
-    g.minInterval = Math.min(8000, g.minInterval * 2);
-    // First offence is short, repeat offenders back off harder.
-    g.cooldownUntil = Date.now() + Math.min(g.cooldownMs * g.fail, 15 * 60 * 1000);
+    // Cap interval/cooldown so transient upstream limits recover quickly within the same sweep.
+    g.minInterval = Math.min(3500, g.minInterval * 2);
+    g.cooldownUntil = Date.now() + Math.min(g.cooldownMs * g.fail, 45 * 1000);
   }
 }
 

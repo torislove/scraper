@@ -152,9 +152,9 @@ class LocalZoneRunner extends EventEmitter {
       socialDorks: { zones: 0, leads: 0 }
     };
     const engineSkippedForYield = (engine) => {
-      if (engine === 'gmapBulk' || engine === 'gmapDirect') return false;
+      if (engine === 'gmapBulk' || engine === 'gmapDirect' || engine === 'directories') return false;
       const s = engineYield[engine];
-      return Boolean(s) && s.zones >= 12 && s.leads === 0 && (s.zones % 15 !== 0);
+      return Boolean(s) && s.zones >= 12 && s.leads === 0 && (s.zones % 5 !== 0);
     };
 
     const allPackets = dispatchPlan.dispatchPackets || [];

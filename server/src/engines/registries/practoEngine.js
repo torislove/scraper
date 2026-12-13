@@ -103,7 +103,7 @@ function noteResult(status, blocked) {
   if (blocked) {
     breaker.consecutiveBlocks += 1;
     breaker.blocks += 1;
-    if (breaker.consecutiveBlocks >= 2) breaker.blockedUntil = Date.now() + 10 * 60 * 1000;
+    if (breaker.consecutiveBlocks >= 2) breaker.blockedUntil = Date.now() + 45 * 1000;
   } else if (status >= 200 && status < 400) {
     breaker.consecutiveBlocks = 0;
     breaker.blockedUntil = 0;
@@ -570,7 +570,7 @@ async function discoverViaSerp({ city, category, specialtySlug, pages = 5, signa
     }
     if (found > 0) break;
   }
-  if (found === 0) serpCooldownUntil = Date.now() + 5 * 60 * 1000;
+  if (found === 0) serpCooldownUntil = Date.now() + 45 * 1000;
   return found;
 }
 

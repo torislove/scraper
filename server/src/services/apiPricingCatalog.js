@@ -95,28 +95,28 @@ function getDeveloperApiPlans(countryCode = 'IN', adminOverrides = null) {
     activeOffer: globalOffer ? { label: globalOffer.label || '', code: globalOffer.code || '', discountPercent: Number(globalOffer.discountPercent || 0) } : null,
     adminControlled: true,
     plans: [
-      mkPlan('api_client_day', 'client', 'day', 24, 'Client API · Day Pass', '', rate.clientDay, 5, 60, 'City-level · All 3 Client APIs', [
+      mkPlan('api_client_day', 'client', 'day', 24, 'Client API · Day Pass', '', rate.clientDay, 5, 600, 'City-level · All 3 Client APIs', [
         '5 full city scrapes / day (1 active at a time · free resume)',
         'Unlimited Taxonomies & Zones API lookups',
-        '60 requests / min · Live SSE stream + CSV/JSON/vCard',
+        '600 requests / min · Live SSE stream + CSV/JSON/vCard',
         'Universal CRM sync & HMAC-SHA256 webhooks'
       ]),
-      mkPlan('api_client_week', 'client', 'week', 168, 'Client API · Week Pass', 'Popular', rate.clientWeek, 30, 90, 'City-level · All 3 Client APIs', [
+      mkPlan('api_client_week', 'client', 'week', 168, 'Client API · Week Pass', 'Popular', rate.clientWeek, 30, 1200, 'City-level · All 3 Client APIs', [
         '30 full city scrapes / week (1 active at a time · free resume)',
         'Unlimited Taxonomies & Zones API lookups',
-        '90 requests / min · Live SSE stream + CSV/JSON/vCard',
+        '1,200 requests / min · Live SSE stream + CSV/JSON/vCard',
         'Universal CRM auto-sync & HMAC-SHA256 webhooks'
       ]),
-      mkPlan('api_master_day', 'master', 'day', 24, 'Master API · Day Pass', '', rate.masterDay, 1, 120, 'District, County, Emirate & State · All 3 Master APIs', [
+      mkPlan('api_master_day', 'master', 'day', 24, 'Master API · Day Pass', '', rate.masterDay, 1, 1200, 'District, County, Emirate & State · All 3 Master APIs', [
         '1 full District/State scrape / day (1 active at a time · free resume)',
         'Unlimited Master Taxonomies & Territories/Zones API',
-        '120 requests / min · Multi-city checkpointed resume',
+        '1,200 requests / min · Multi-city checkpointed resume',
         'Priority CRM sync, bulk exports & HMAC webhooks'
       ]),
-      mkPlan('api_master_week', 'master', 'week', 168, 'Master API · Week Pass', 'Best Value', rate.masterWeek, 5, 180, 'District, County, Emirate & State · All 3 Master APIs', [
+      mkPlan('api_master_week', 'master', 'week', 168, 'Master API · Week Pass', 'Best Value', rate.masterWeek, 5, 2400, 'District, County, Emirate & State · All 3 Master APIs', [
         '5 full District/State scrapes / week (1 active at a time · free resume)',
         'Unlimited Master Taxonomies & Territories/Zones API',
-        '180 requests / min · Multi-city checkpointed resume',
+        '2,400 requests / min · Multi-city checkpointed resume',
         'Priority CRM auto-sync, bulk exports & HMAC webhooks'
       ])
     ]

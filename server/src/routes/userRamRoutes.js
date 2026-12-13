@@ -15,7 +15,7 @@ const folderStore = require('../folderStore');
 const sse = require('../sse');
 const searchUsage = require('../services/searchUsage');
 const { assertCountryEnabled } = require('../countryRegistry');
-const { normalizeScrapeIntent } = require('../services/queryNormalizer');
+const { normalizeScrapeIntent, rotateZoneQueries } = require('../services/queryNormalizer');
 const { prepareCategoryZoneDispatch } = require('../services/dispatchPlanner');
 const { classifyQuery, passesUniversalPurityGate } = require('../taxonomy/classifier');
 const { normalizeLead } = require('../engines/contract');
@@ -228,9 +228,11 @@ function registerUserRamRoutes(app) {
 
       const zSignal = AbortSignal.timeout(24000);
       const radiusM = Math.max(1200, Math.round((Number(zone.radiusKm) || 2.5) * 1000));
+      const bulkZoneQueries = rotateZoneQueries(queries, zoneIndex, 10);
+      const directZoneQueries = rotateZoneQueries(queries, zoneIndex, 8);
       const tasks = [
         runGmapBulkZoneBatch({
-          queries: queries.slice(0, 10),
+          queries: bulkZoneQueries,
           zone,
           baseCity: city,
           countryCode: cc,
@@ -242,7 +244,7 @@ function registerUserRamRoutes(app) {
           onLead: (r) => accept(r, 'gmapBulk')
         }).catch(() => []),
         scrapeDirectGoogleMapsBatch({
-          queries: queries.slice(0, 8),
+          queries: directZoneQueries,
           zone,
           baseCity: city,
           countryCode: cc,

@@ -56,7 +56,7 @@ from distiller import query_journal_duckdb, score_relevance_remote
 class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
-    request_queue_size = 16
+    request_queue_size = 32
 
     def handle_error(self, request, client_address):
         exc_type, exc_val, exc_tb = sys.exc_info()
@@ -75,7 +75,7 @@ _HTTP_LOCAL = threading.local()
 # and sub-categories. Capacity is now env-tunable and excess work QUEUES for a
 # bounded window instead of being dropped; a 503 is only returned when the
 # queue itself is saturated for longer than the timeout.
-_POST_SLOTS_COUNT = max(1, min(32, int(os.environ.get('TLS_POST_SLOTS', '8') or 8)))
+_POST_SLOTS_COUNT = max(1, min(32, int(os.environ.get('TLS_POST_SLOTS', '16') or 16)))
 _POST_QUEUE_TIMEOUT = max(0.5, float(os.environ.get('TLS_POST_QUEUE_TIMEOUT', '20') or 20))
 _POST_SLOTS = threading.BoundedSemaphore(_POST_SLOTS_COUNT)
 _START_TIME = time.time()

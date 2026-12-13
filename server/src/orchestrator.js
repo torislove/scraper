@@ -11,7 +11,7 @@
 const { resolveZonesAsync, isWithinCityBounds } = require('./geo');
 const { getSubvectorsForQuery } = require('./taxonomy');
 const { classifyQuery, passesUniversalPurityGate } = require('./taxonomy/classifier');
-const { expandCompoundSearchPhrases, normalizeScrapeIntent, disambiguateEntity } = require('./services/queryNormalizer');
+const { expandCompoundSearchPhrases, normalizeScrapeIntent, rotateZoneQueries, disambiguateEntity } = require('./services/queryNormalizer');
 const { runGmapBulkZoneBatch } = require('./engines/gmapBulk');
 const { scrapeDirectGoogleMapsBatch } = require('./engines/gmapDirect');
 const { getSidecarPostStats } = require('./engines/sidecarPost');
@@ -1313,14 +1313,15 @@ function buildZoneExecutionPlan({
   else maxTier1 = compactContainer ? 3 : 8;
 
   // Preserve 100% category & subcategory coverage in EVERY zone on non-compact
-  // (localhost) profiles; keep 512MB cloud containers bounded at 9 queries.
+  // (localhost) profiles; on 512MB cloud containers keep each zone <= 9 queries
+  // while rotating subcategories by zoneIndex so #10+ still execute across the city.
   const chunkSize = isVillageZone ? (compactContainer ? 2 : 3) : (compactContainer && isDenseUrbanGrid ? 2 : (Number(effectiveGb || 1) >= 12 ? 6 : 4));
-  const fullList = compactContainer ? list.slice(0, 9) : list;
+  const fullList = compactContainer ? rotateZoneQueries(list, zoneIndex, 9) : list;
   const categoryChunks = [];
   for (let i = 0; i < fullList.length; i += chunkSize) {
     categoryChunks.push(fullList.slice(i, i + chunkSize));
   }
-  const tier1Queries = list.slice(0, maxTier1);
+  const tier1Queries = rotateZoneQueries(list, zoneIndex, maxTier1);
   const tier2Queries = (!isVillageZone && !isDenseUrbanGrid && (zoneIndex === 0 || zoneIndex === 4)) ? list.slice(3, 5) : [];
   const gmapZoneQueries = fullList.length > 0 ? fullList : tier1Queries;
 

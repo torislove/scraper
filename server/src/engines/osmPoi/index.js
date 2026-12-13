@@ -206,7 +206,7 @@ SELECT DISTINCT ?name ?tagVal ?phone ?cphone ?cmobile ?website ?cwebsite ?email 
   const localOnly = process.env.GEO_LOCAL_ONLY === '1' || process.env.GEO_EXTERNAL_DISABLED === '1';
   const qleverUrl = geoConfig().qlever || (!qleverExplicitOff && !localOnly ? 'https://qlever.cs.uni-freiburg.de/api/osm-planet' : '');
   if (!qleverUrl) throw new Error('QLever disabled (QLEVER_URL=off)');
-  const timeoutSig = AbortSignal.timeout(5500);
+  const timeoutSig = AbortSignal.timeout(3200);
   const res = await fetch(qleverUrl + '?query=' + encodeURIComponent(sparql), {
     headers: { Accept: 'application/sparql-results+json', 'User-Agent': geoUserAgent() },
     signal: signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig
@@ -303,7 +303,7 @@ async function queryOsmWithMirrors(clauses, box, city, signal) {
         if (signal?.aborted) return [];
         _qleverFailures += 1;
         const alreadyCooling = Date.now() < _qleverCooldownUntil;
-        const cooldownMs = (err?.name === 'TypeError' || err?.name === 'TimeoutError') ? 5 * 60 * 1000 : 60 * 1000;
+        const cooldownMs = (err?.name === 'TypeError' || err?.name === 'TimeoutError') ? 45 * 1000 : 25 * 1000;
         _qleverCooldownUntil = Date.now() + cooldownMs;
         if (!alreadyCooling) {
           if (process.env.DEBUG_SCRAPER === '1') {

@@ -74,6 +74,17 @@ function classifyAndBuildGmapLead(raw, zone, baseCity, countryCode, matchedCateg
   }, source);
 }
 
+function buildDirectZoneQuery(cleanQ, zoneName, baseCity) {
+  const z = String(zoneName || '').trim();
+  const b = String(baseCity || '').trim();
+  if (!z) return `${cleanQ} in ${b}`;
+  const zLow = z.toLowerCase();
+  const bLow = b.toLowerCase();
+  if (!bLow || zLow.includes(bLow)) return `${cleanQ} in ${z}`;
+  if (bLow === zLow || bLow.startsWith(`${zLow},`)) return `${cleanQ} in ${b}`;
+  return `${cleanQ} in ${z}, ${b}`;
+}
+
 async function scrapeDirectGoogleMapsBatch({
   queries = [],
   zone,
@@ -88,7 +99,6 @@ async function scrapeDirectGoogleMapsBatch({
 }) {
   if (signal?.aborted || !queries.length || !(await isTlsSidecarHealthy())) return [];
   const cc = String(countryCode || 'IN').toUpperCase();
-  const hasCity = zone?.name?.toLowerCase().includes(String(baseCity || '').toLowerCase());
   const seen = new Set();
   const results = [];
 
@@ -114,11 +124,7 @@ async function scrapeDirectGoogleMapsBatch({
   // then completed with only its first chunk's leads.
   const runChunk = async (batch, offset) => {
     if (signal?.aborted) return;
-    const fullQueries = batch.map((cleanQ) => (
-      zone?.name
-        ? (hasCity ? `${cleanQ} in ${zone.name}` : `${cleanQ} in ${zone.name}, ${baseCity}`)
-        : `${cleanQ} in ${baseCity}`
-    ));
+    const fullQueries = batch.map((cleanQ) => buildDirectZoneQuery(cleanQ, zone?.name, baseCity));
 
     if (batch.length > 1) {
       const batchRes = await gmapRpcSemaphore.run(() => {
@@ -180,5 +186,6 @@ module.exports = {
   scrapeDirectGoogleMapsBatch,
   lookupPlaceInGoogleMaps,
   classifyAndBuildGmapLead,
+  buildDirectZoneQuery,
   getGmapDirectStats: getSidecarPostStats
 };
