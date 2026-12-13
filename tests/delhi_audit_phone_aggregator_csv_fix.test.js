@@ -114,13 +114,13 @@ async function testCsvFormulaErrorFixAndGeoOutlier() {
   const { matrixToCsv, matrixToTsv, sanitizeCsvFormulaCell } = await import('../shared/utils/sheetHtmlBuilder.js');
   const { isWithinCityBounds } = require('../server/src/geo');
 
-  // Verify Google Sheets #ERROR! fix on leading +91 numbers
-  assert.strictEqual(sanitizeCsvFormulaCell('+91 79709 02389'), "'+91 79709 02389");
+  // Verify verified E.164 phone numbers stay clean without leading apostrophe, while formulas remain escaped
+  assert.strictEqual(sanitizeCsvFormulaCell('+91 79709 02389'), '+91 79709 02389');
   assert.strictEqual(sanitizeCsvFormulaCell('=CMD()'), "'=CMD()");
   const csv = matrixToCsv([['Primary Mobile', 'Business Name'], ['+91 79709 02389', 'Dohful']]);
-  assert.ok(csv.includes(`"'+91 79709 02389"`), `Expected CSV to neutralize leading +, got: ${csv}`);
+  assert.ok(csv.includes('"+91 79709 02389"'), `Expected CSV to preserve verified E.164 phone cleanly, got: ${csv}`);
   const tsv = matrixToTsv([['Primary Mobile'], ['+91 79709 02389']]);
-  assert.ok(tsv.includes("'+91 79709 02389"));
+  assert.ok(tsv.includes('+91 79709 02389') && !tsv.includes("'+91 79709 02389"));
 
   // Verify cross-state Vijayawada 520002 is rejected inside Delhi even without resolvedGeo.state
   assert.strictEqual(

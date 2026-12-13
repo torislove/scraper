@@ -241,6 +241,7 @@ jobs:
           node tests/instant_resume_and_deploy_persistence.test.js
           node tests/api_free_trial_promo_razorpay_readiness.test.js
           node tests/taxonomy_all_umbrellas_master_gmap.test.js
+          node tests/five_country_geo_clipping_dedupe_csv.test.js
 
       - name: Optional Desktop syntax check
         run: |

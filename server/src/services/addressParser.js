@@ -243,10 +243,18 @@ function parseAddress(rawAddress = '', countryCode = 'IN', fallbackCity = '') {
     if (/\b(?:london\s+colony|greater\s+london)\b/i.test(out.city)) out.city = 'London';
     if (!out.city && /\blondon\b/i.test(addr)) out.city = 'London';
     if (!out.city && fallbackCity) out.city = /\blondon\s+colony\b/i.test(fallbackCity) ? 'London' : fallbackCity;
-    if (/\bscotland\b/i.test(addr)) out.state = 'Scotland';
-    else if (/\bwales\b/i.test(addr)) out.state = 'Wales';
-    else if (/\blondon\b/i.test(addr) || /^london$/i.test(out.city)) out.state = 'Greater London';
-    else out.state = 'England';
+    const ukPcCompact = String(out.postalCode || '').toUpperCase().replace(/\s+/g, '');
+    if (/\bscotland\b/i.test(addr) || /\b(edinburgh|glasgow|aberdeen|dundee|inverness|stirling)\b/i.test(addr) || /^(AB|DD|DG|EH|FK|G\d|HS|IV|KA|KW|KY|ML|PA|PH|TD|ZE)/.test(ukPcCompact)) {
+      out.state = 'Scotland';
+    } else if (/\bwales\b/i.test(addr) || /\b(cardiff|swansea|newport|wrexham)\b/i.test(addr) || /^(CF|LD|LL|NP|SA)/.test(ukPcCompact)) {
+      out.state = 'Wales';
+    } else if (/\bnorthern\s+ireland\b/i.test(addr) || /\b(belfast|derry|lisburn|newry)\b/i.test(addr) || /^BT/.test(ukPcCompact)) {
+      out.state = 'Northern Ireland';
+    } else if (/\blondon\b/i.test(addr) || /^london$/i.test(out.city)) {
+      out.state = 'Greater London';
+    } else {
+      out.state = 'England';
+    }
     return out;
   }
 

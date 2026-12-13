@@ -24,15 +24,24 @@ function getSecret() {
 
 function signJobToken(payload = {}, ttlMs = DEFAULT_TTL_MS) {
   const now = Date.now();
+  const rawBounds = payload.b || payload.bounds;
+  const compactBounds = Array.isArray(rawBounds) && rawBounds.length === 4
+    ? rawBounds.map((n) => Math.round(Number(n) * 10000) / 10000)
+    : (rawBounds && Number.isFinite(Number(rawBounds.minLat)) && Number.isFinite(Number(rawBounds.maxLat))
+      && Number.isFinite(Number(rawBounds.minLng)) && Number.isFinite(Number(rawBounds.maxLng))
+      ? [rawBounds.minLat, rawBounds.maxLat, rawBounds.minLng, rawBounds.maxLng].map((n) => Math.round(Number(n) * 10000) / 10000)
+      : null);
   const body = {
     uid: String(payload.userId || payload.uid || '').trim(),
     sid: String(payload.sessionId || payload.sid || '').trim(),
     fid: String(payload.folderId || payload.fid || '').trim(),
     q: String(payload.query || payload.q || '').trim().slice(0, 120),
     city: String(payload.city || '').trim().slice(0, 100),
+    st: String(payload.stateName || payload.targetState || payload.st || '').trim().slice(0, 80),
     cc: String(payload.country || payload.cc || 'IN').toUpperCase().slice(0, 4),
     scope: String(payload.scope || 'city').toLowerCase(),
     m: Boolean(payload.isMaster || payload.m),
+    ...(compactBounds ? { b: compactBounds } : {}),
     iat: now,
     exp: now + Math.max(60_000, Number(ttlMs) || DEFAULT_TTL_MS)
   };

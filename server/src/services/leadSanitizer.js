@@ -45,6 +45,15 @@ function sanitizeCsvCell(value) {
   return raw;
 }
 
+function scrubEngineTokens(text = '') {
+  return String(text || '')
+    .replace(/\b(practo|justdial|sulekha|lybrate|indiamart|yellowpages|nppes|qlever)\b/gi, '')
+    .replace(/\s*\(\s*\)\s*/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s\-|,]+|[\s\-|,]+$/g, '')
+    .trim();
+}
+
 /**
  * Strip all internal scraping source names, provenance IDs, and directory URLs
  * from a lead object before returning it externally.
@@ -54,6 +63,11 @@ function sanitizePublicLead(raw) {
   const clean = { ...raw };
   for (const field of INTERNAL_FIELDS) {
     if (field in clean) delete clean[field];
+  }
+  for (const tf of ['name', 'category', 'subcategory', 'matchedSubcategory', 'businessModel', 'address']) {
+    if (clean[tf] && /\b(practo|justdial|sulekha|lybrate|indiamart|yellowpages|nppes|qlever)\b/i.test(String(clean[tf]))) {
+      clean[tf] = scrubEngineTokens(clean[tf]);
+    }
   }
   if (clean.profileUrl && isInternalUrl(clean.profileUrl)) {
     delete clean.profileUrl;

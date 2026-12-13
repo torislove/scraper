@@ -24,6 +24,7 @@ function sleep(ms) {
 
 function leadKey(l) {
   if (!l) return '';
+  if (l.placeId) return `pid:${l.placeId}`;
   const mob = String(l.mobilePhone || l.phone || '').replace(/\D/g, '').slice(-10);
   const slugName = String(l.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   if (mob.length >= 10) {
@@ -32,7 +33,11 @@ function leadKey(l) {
     }
     return `m:${mob}`;
   }
-  return `n:${slugName}|${String(l.zone || l.city || '').toLowerCase().trim()}`;
+  const lat = Number(l.lat), lng = Number(l.lng);
+  if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0) && slugName) {
+    return `geo:${slugName}|${Math.round(lat * 20)}_${Math.round(lng * 20)}`;
+  }
+  return `n:${slugName}|${String(l.state || l.city || '').toLowerCase().trim()}`;
 }
 
 function rememberKey(key) {
@@ -310,9 +315,12 @@ async function runOrchestration(cfg) {
           isFirstBatchZone: batchCursor === 0,
           hardwareTier: hw.tier || 'desktop_std',
           zone,
+          query: cfg.query,
           queries: cfg.queries || [cfg.query],
           country: cfg.country,
           city: cfg.city,
+          stateName: cfg.stateName || zone.stateName || '',
+          bounds: cfg.bounds || null,
           scope: cfg.scope,
           isMaster: Boolean(cfg.isMaster)
         };

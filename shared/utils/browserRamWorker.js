@@ -7,6 +7,7 @@
 const WORKER_SCRIPT = `
 function cleanCsvCell(v) {
   var s = String(v == null ? '' : v);
+  if (/^\\+\\d[\\d\\s\\-()]{6,22}$/.test(s.trim())) return '"' + s.replace(/"/g, '""') + '"';
   if (/^[=+\\-@\\t\\r]/.test(s)) s = "'" + s;
   return '"' + s.replace(/"/g, '""') + '"';
 }

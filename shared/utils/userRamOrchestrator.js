@@ -28,7 +28,7 @@ function mergeLeadsUnique(serverLeads = [], localLeads = []) {
   const pushItem = (item) => {
     if (!item || (!item.name && !item.title)) return;
     const mob = String(item.mobilePhone || item.phone || '').replace(/\D/g, '').slice(-10);
-    const key = item.id || (mob.length >= 10 ? `m:${mob}` : `n:${String(item.name).toLowerCase()}|${String(item.zone || item.city || '').toLowerCase()}`);
+    const key = item.id || (mob.length >= 10 ? `m:${mob}` : `n:${String(item.name).toLowerCase()}|${String(item.state || item.city || '').toLowerCase()}`);
     if (seen.has(key)) return;
     seen.add(key);
     out.push(item);
@@ -221,6 +221,8 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
         query: data.query,
         queries: data.queriesToRun || [data.query],
         city: data.cityName,
+        stateName: data.stateName || '',
+        bounds: data.bounds || null,
         country: data.country,
         scope: data.scope,
         isMaster: Boolean(data.isMaster),
@@ -303,6 +305,8 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
         query: data.query,
         queries: data.queriesToRun || [data.query],
         city: data.city,
+        stateName: data.stateName || '',
+        bounds: data.bounds || null,
         country: data.country,
         scope: data.scope,
         isMaster: Boolean(data.isMaster),

@@ -226,15 +226,17 @@ async function reqJson(baseUrl, method, urlPath, body) {
       assert(Array.isArray(resumeRes.data.existingLeads) && resumeRes.data.existingLeads.length >= 1, 'resume-plan must return existingLeads for instant UI/worker restoration');
       assert(resumeRes.data.policy && Number(resumeRes.data.policy.maxLanes) >= 1, 'resume-plan must include worker lane policy');
 
-      // 4h. CSV export deduplicates only and NEVER drops leads based on pincode prefix mismatch
+      // 4h. CSV export keeps valid cross-district pincodes in target state, clips foreign-state leaks, and deduplicates mobiles
       const store = require('../server/src/store');
       const mixedPinCsv = store.buildCsvForLeads([
-        { name: 'Hospital One', city: 'Agra', pincode: '282002', mobilePhone: '+91 9811111111', isMobile: true },
-        { name: 'Hospital Two', city: 'Anantapur', pincode: '518001', mobilePhone: '+91 9822222222', isMobile: true },
-        { name: 'Hospital One Dup', city: 'Agra', pincode: '282002', mobilePhone: '+91 9811111111', isMobile: true }
-      ], { targetDistrict: 'Anantapur', targetState: 'Andhra Pradesh' });
-      assert(mixedPinCsv.includes('Hospital One') && mixedPinCsv.includes('Hospital Two'), 'CSV must keep all leads regardless of pincode prefix');
+        { name: 'Hospital One', city: 'Anantapur', state: 'Andhra Pradesh', pincode: '515001', mobilePhone: '+91 9811111111', isMobile: true },
+        { name: 'Hospital Two', city: 'Kurnool', state: 'Andhra Pradesh', pincode: '518001', mobilePhone: '+91 9822222222', isMobile: true },
+        { name: 'Hospital One Dup', city: 'Anantapur', state: 'Andhra Pradesh', pincode: '515001', mobilePhone: '+91 9811111111', isMobile: true },
+        { name: 'Hospital Leak Agra', city: 'Agra', state: 'Uttar Pradesh', pincode: '282002', mobilePhone: '+91 9833333333', isMobile: true }
+      ], { targetDistrict: 'Anantapur', targetState: 'Andhra Pradesh', country: 'IN' });
+      assert(mixedPinCsv.includes('Hospital One') && mixedPinCsv.includes('Hospital Two'), 'CSV must keep all valid cross-district state leads');
       assert(!mixedPinCsv.includes('Hospital One Dup'), 'CSV must deduplicate duplicate mobile leads');
+      assert(!mixedPinCsv.includes('Hospital Leak Agra'), 'CSV must clip out-of-state Agra leak');
 
       console.log('PASS: tests/user_ram_thin_server_paid.test.js');
     } finally {

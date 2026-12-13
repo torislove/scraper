@@ -649,7 +649,7 @@ function abortSessionEnrichment(sessionId) {
 function getWorkerLimits() {
   const prof = HardwareSafetyEngine.getProfile();
   return {
-    maxWeb: Math.max(1, Math.min(18, Number(prof.webEnrichWorkers) || 1)),
+    maxWeb: prof.isThrottled ? 2 : Math.max(6, Math.min(20, Number(prof.webEnrichWorkers) || 6)),
     maxRescue: Math.max(1, Math.min(10, Number(prof.huntWorkers) || 1)),
     maxSocial: prof.isThrottled ? 1 : Math.max(1, Math.min(4, Number(prof.huntWorkers) || 1))
   };
@@ -669,19 +669,19 @@ function getQueueLimits(profOverride = null) {
   }
   if (gb <= 2.5) {
     return {
-      maxWeb: 1800,
-      maxZeroPhone: 1200,
-      maxUpgradePhone: 600,
-      maxSocial: 700,
-      socialDeferZeroThreshold: 200
+      maxWeb: 3000,
+      maxZeroPhone: 1500,
+      maxUpgradePhone: 800,
+      maxSocial: 1000,
+      socialDeferZeroThreshold: 250
     };
   }
   return {
-    maxWeb: 6000,
-    maxZeroPhone: 3000,
-    maxUpgradePhone: 1500,
-    maxSocial: 3000,
-    socialDeferZeroThreshold: 500
+    maxWeb: 10000,
+    maxZeroPhone: 4000,
+    maxUpgradePhone: 2000,
+    maxSocial: 4000,
+    socialDeferZeroThreshold: 600
   };
 }
 
@@ -879,6 +879,35 @@ async function enrichBatchLeads(ids = [], sessionId = null) {
   return { ok: true, queued: queuedWeb + queuedHunt, queuedWeb, queuedHunt, stats: getEnricherStats() };
 }
 
+async function drainWebsiteBatchForExport(leads = [], country = 'IN', maxLeads = 24, timeoutMs = 3200) {
+  if (!Array.isArray(leads) || leads.length === 0) return 0;
+  const targets = leads
+    .filter((l) => l && l.website && !isSharedDirectoryHost(l.website) && !l.email && !(Array.isArray(l.emails) && l.emails.length > 0))
+    .slice(0, maxLeads);
+  if (targets.length === 0) return 0;
+  let updatedCount = 0;
+  let idx = 0;
+  const deadline = Date.now() + Math.max(500, Number(timeoutMs) || 3200);
+  const runWorker = async () => {
+    while (idx < targets.length && Date.now() < deadline) {
+      const lead = targets[idx++];
+      if (!lead) continue;
+      try {
+        const changed = await Promise.race([
+          extractDeepBusinessContacts(lead, country || lead.country || 'IN'),
+          new Promise((r) => setTimeout(() => r(false), Math.max(250, deadline - Date.now())))
+        ]);
+        if (changed) {
+          updatedCount += 1;
+          store.saveVendor?.(lead, lead.sessionId);
+        }
+      } catch (_) {}
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(8, targets.length) }, () => runWorker()));
+  return updatedCount;
+}
+
 module.exports = {
   enrichVendor,
   huntOnlineDossier,
@@ -888,6 +917,7 @@ module.exports = {
   queueLeadEnrichment,
   drainPhoneRescue,
   drainSessionEnrichment,
+  drainWebsiteBatchForExport,
   abortSessionEnrichment,
   enrichBatchLeads,
   getEnricherStats,

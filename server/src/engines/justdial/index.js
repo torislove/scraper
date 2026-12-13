@@ -74,6 +74,67 @@ function resolveParentHubs(city, district = '') {
   return hubs.slice(0, 3);
 }
 
+const IN_STATE_JD_HUBS = {
+  sikkim: ['Gangtok', 'Namchi', 'Geyzing'],
+  goa: ['Panaji', 'Margao', 'Mapusa'],
+  tripura: ['Agartala'],
+  manipur: ['Imphal'],
+  meghalaya: ['Shillong'],
+  mizoram: ['Aizawl'],
+  nagaland: ['Dimapur', 'Kohima'],
+  'arunachal pradesh': ['Itanagar', 'Naharlagun'],
+  himachal: ['Shimla', 'Dharamshala', 'Solan'],
+  'himachal pradesh': ['Shimla', 'Dharamshala', 'Solan'],
+  uttarakhand: ['Dehradun', 'Haridwar', 'Haldwani'],
+  kerala: ['Kochi', 'Thiruvananthapuram', 'Kozhikode'],
+  telangana: ['Hyderabad', 'Warangal', 'Nizamabad'],
+  'andhra pradesh': ['Visakhapatnam', 'Vijayawada', 'Tirupati'],
+  karnataka: ['Bengaluru', 'Mysuru', 'Mangaluru'],
+  'tamil nadu': ['Chennai', 'Coimbatore', 'Madurai'],
+  maharashtra: ['Mumbai', 'Pune', 'Nagpur'],
+  gujarat: ['Ahmedabad', 'Surat', 'Vadodara'],
+  rajasthan: ['Jaipur', 'Jodhpur', 'Udaipur'],
+  'west bengal': ['Kolkata', 'Siliguri', 'Durgapur'],
+  assam: ['Guwahati', 'Silchar', 'Dibrugarh'],
+  odisha: ['Bhubaneswar', 'Cuttack', 'Rourkela'],
+  punjab: ['Ludhiana', 'Chandigarh', 'Amritsar'],
+  haryana: ['Gurugram', 'Faridabad', 'Panipat'],
+  bihar: ['Patna', 'Gaya', 'Muzaffarpur'],
+  jharkhand: ['Ranchi', 'Jamshedpur', 'Dhanbad'],
+  chhattisgarh: ['Raipur', 'Bilaspur', 'Durg'],
+  'madhya pradesh': ['Indore', 'Bhopal', 'Jabalpur'],
+  'uttar pradesh': ['Lucknow', 'Noida', 'Agra'],
+  'jammu and kashmir': ['Srinagar', 'Jammu'],
+  ladakh: ['Leh']
+};
+
+function resolveJustdialCities({ city = '', stateName = '', zones = [] } = {}) {
+  const cLower = String(city || '').trim().toLowerCase();
+  const sLower = String(stateName || '').trim().toLowerCase();
+  const mapped = IN_STATE_JD_HUBS[cLower] || IN_STATE_JD_HUBS[sLower];
+  const out = [];
+  const push = (val) => {
+    const clean = String(val || '').split(',')[0].replace(/\s+district$/i, '').trim();
+    if (!clean) return;
+    if (IN_STATE_JD_HUBS[clean.toLowerCase()]) return;
+    if (!out.some((x) => x.toLowerCase() === clean.toLowerCase())) out.push(clean);
+  };
+  if (Array.isArray(zones)) {
+    for (const z of zones) {
+      if (out.length >= 4) break;
+      const sl = String(z?.searchLocation || '').trim();
+      if (sl) push(sl);
+      if (z?.districtName) push(z.districtName);
+    }
+  }
+  if (mapped) {
+    for (const m of mapped) push(m);
+  } else {
+    push(city);
+  }
+  return out.length ? out.slice(0, 4) : (city ? [city] : []);
+}
+
 const JD_KEYWORD_MODIFIERS = [
   [/\bpaint|enamel|distemper|waterproof|wall\s*putty/i, [
     'Paint Dealers', 'Paint Dealers-Asian Paints', 'Paint Dealers-Berger',
@@ -147,7 +208,7 @@ function extractAllJdPhones(row) {
   return { primary, mobile, landline, waLink, allPhones };
 }
 
-function parseJustdialRow(row, city, category) {
+function parseJustdialRow(row, city, category, opts = {}) {
   if (!Array.isArray(row) || row.length < 16) return null;
   const name = String(row[1] || '').trim();
   if (!name || name.length < 3 || /^(results|sponsored|top results)$/i.test(name)) return null;
@@ -158,7 +219,29 @@ function parseJustdialRow(row, city, category) {
   const pinMatch = (address + ' ' + area).match(/\b([1-9]\d{5})\b/);
   const pincode = pinMatch ? pinMatch[1] : '';
 
+  const photoUrl = (typeof row[19] === 'string' && row[19].startsWith('http') ? row[19] : '')
+    || (typeof row[18] === 'string' && row[18].startsWith('http') ? row[18] : '')
+    || (row[51]?.thumbnail && typeof row[51].thumbnail === 'string' ? row[51].thumbnail : '') || '';
+  const compCityMatch = photoUrl.toLowerCase().match(/\/comp\/([a-z]+)\//);
+  const cityLow = String(city || '').trim().toLowerCase();
+  const stateLow = String(opts.stateName || '').trim().toLowerCase();
+  if (compCityMatch) {
+    const slug = compCityMatch[1];
+    const isExpectedMetro = cityLow.includes(slug) || stateLow.includes(slug) || area.toLowerCase().includes(slug);
+    const knownWrongMetros = new Set([
+      'mumbai', 'delhi', 'bangalore', 'bengaluru', 'hyderabad', 'chennai', 'kolkata',
+      'pune', 'ahmedabad', 'jaipur', 'surat', 'lucknow', 'kanpur', 'nagpur',
+      'siliguri', 'darjeeling', 'kalimpong', 'jalpaiguri', 'guwahati', 'patna', 'bhubaneswar', 'indore', 'bhopal'
+    ]);
+    if (!isExpectedMetro && knownWrongMetros.has(slug)) return null;
+  }
+
+  const cityIsState = Boolean(IN_STATE_JD_HUBS[cityLow]);
+  const cleanCityLabel = cityIsState ? '' : city;
   const rawSite = [row[28], row[36], row[51]?.website, row[51]?.url].find((u) => typeof u === 'string' && /^https?:\/\//i.test(u) && !/justdial\.com/i.test(u)) || '';
+  const cleanAddress = address
+    ? (cleanCityLabel && !address.toLowerCase().includes(cityLow) && !/\b\d{6}\b/.test(address) ? `${address}, ${cleanCityLabel}` : address)
+    : [area, cleanCityLabel].filter(Boolean).join(', ');
 
   return normalizeLead({
     name,
@@ -171,9 +254,10 @@ function parseJustdialRow(row, city, category) {
     whatsappAvailable: Boolean(waLink || mobile),
     whatsappLink: waLink,
     website: rawSite,
-    address: address ? `${address}, ${city}` : `${area}, ${city}`,
-    locality: area || city,
-    city: city,
+    address: cleanAddress,
+    locality: area || cleanCityLabel,
+    city: cleanCityLabel,
+    state: opts.stateName || '',
     pincode,
     postalCode: pincode,
     country: 'IN',
@@ -181,9 +265,7 @@ function parseJustdialRow(row, city, category) {
     lng: Number(row[5]) || null,
     rating: Number(row[7]) || null,
     reviewsCount: Number(row[16] || row[20]) || null,
-    photo: (typeof row[19] === 'string' && row[19].startsWith('http') ? row[19] : '')
-      || (typeof row[18] === 'string' && row[18].startsWith('http') ? row[18] : '')
-      || (row[51]?.thumbnail && typeof row[51].thumbnail === 'string' ? row[51].thumbnail : '') || '',
+    photo: photoUrl,
     logo: typeof row[19] === 'string' && row[19].startsWith('http') ? row[19] : '',
     photos: (typeof row[19] === 'string' && row[19].startsWith('http') ? [row[19]] : []),
     category: String(row[14] || '').trim(),
@@ -220,12 +302,16 @@ async function lookupBusinessInJustdial(name, area = '', city = '') {
   return null;
 }
 
-async function scrapeJustdialTurbo({ category, city, district = '', subcategories = [], zones = [], onLead, signal, ownerUserId = '' }) {
+async function scrapeJustdialTurbo({ category, city, district = '', stateName = '', targetBounds = null, subcategories = [], zones = [], onLead, signal, ownerUserId = '' }) {
   if (signal?.aborted) return { success: false, leads: [] };
 
+  const cityIsState = Boolean(IN_STATE_JD_HUBS[String(city || '').trim().toLowerCase()]);
+  const effectiveState = stateName || (cityIsState ? city : '');
+  const jdHubCities = resolveJustdialCities({ city, stateName: effectiveState, zones });
+  const queryCity = jdHubCities[0] || city;
   const keywords = expandJdKeywords(category, subcategories);
-  const hubs = resolveParentHubs(city, district);
-  const ncatid = (await lookupNcatId(category, city)) || (hubs[0] ? await lookupNcatId(category, hubs[0]) : null);
+  const hubs = [...new Set([...jdHubCities.slice(1), ...resolveParentHubs(queryCity, district)])].slice(0, 3);
+  const ncatid = (await lookupNcatId(category, queryCity)) || (hubs[0] ? await lookupNcatId(category, hubs[0]) : null);
 
   const seenKeys = new Set();
   const leads = [];
@@ -236,18 +322,27 @@ async function scrapeJustdialTurbo({ category, city, district = '', subcategorie
   const hasRefCoords = Number.isFinite(refLat) && Number.isFinite(refLng) && (refLat !== 0 || refLng !== 0);
   const geoSuffix = hasRefCoords ? `&lat=${refLat}&lng=${refLng}&long=${refLng}&median_latitude=${refLat}&median_longitude=${refLng}` : '';
 
+  const maxDistKm = cityIsState ? 70 : 30;
   const withinRegionalRadius = (lat, lng) => {
-    if (!hasRefCoords || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return true;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return true;
+    if (targetBounds && Number.isFinite(Number(targetBounds.minLat)) && Number.isFinite(Number(targetBounds.maxLat))) {
+      const pad = 0.06;
+      if (lat < Number(targetBounds.minLat) - pad || lat > Number(targetBounds.maxLat) + pad
+          || lng < Number(targetBounds.minLng) - pad || lng > Number(targetBounds.maxLng) + pad) {
+        return false;
+      }
+    }
+    if (!hasRefCoords) return true;
     const dLat = (lat - refLat) * 111;
     const dLng = (lng - refLng) * 111 * Math.cos((refLat * Math.PI) / 180);
-    return Math.hypot(dLat, dLng) <= 95;
+    return Math.hypot(dLat, dLng) <= maxDistKm;
   };
 
   const ingestRows = (rows, catLabel = category) => {
     let added = 0;
     for (const row of rows || []) {
       if (signal?.aborted) break;
-      const lead = parseJustdialRow(row, city, catLabel);
+      const lead = parseJustdialRow(row, queryCity, catLabel, { stateName: effectiveState });
       if (!lead || !withinRegionalRadius(lead.lat, lead.lng)) continue;
       const key = `${lead.name.toLowerCase()}_${(lead.mobilePhone || lead.phone || '').replace(/\D/g, '')}`;
       if (seenKeys.has(key)) continue;
@@ -259,7 +354,7 @@ async function scrapeJustdialTurbo({ category, city, district = '', subcategorie
     return added;
   };
 
-  const townAreaEnc = encodeURIComponent(city);
+  const townAreaEnc = encodeURIComponent(queryCity);
 
   // Wave 1: Mobile JSON burst (skips instantly if m.justdial.com returns 403 Akamai block)
   if (ncatid && !isJdMobileBlocked()) {
@@ -268,7 +363,7 @@ async function scrapeJustdialTurbo({ category, city, district = '', subcategorie
       let rowsInBatch = 0;
       await Promise.all([pn, pn + 1, pn + 2, pn + 3].map(async (pageNo) => {
         if (signal?.aborted || pageNo > 12 || isJdMobileBlocked()) return;
-        const body = `action=result&ncatid=${ncatid}&ccode=in&searchcity=${encodeURIComponent(city)}${geoSuffix}&source=2&pn=${pageNo}`;
+        const body = `action=result&ncatid=${ncatid}&ccode=in&searchcity=${encodeURIComponent(queryCity)}${geoSuffix}&source=2&pn=${pageNo}`;
         const data = await httpsPost(RESULTS_URL, body, signal);
         const rows = data?.getResultData?.results?.data || [];
         rowsInBatch += rows.length;
@@ -288,8 +383,8 @@ async function scrapeJustdialTurbo({ category, city, district = '', subcategorie
 
   const ftPairs = [];
   for (const kw of keywords) {
-    ftPairs.push({ searchCity: city, area: '', kw });
-    if (hubs[0]) ftPairs.push({ searchCity: hubs[0], area: city, kw });
+    ftPairs.push({ searchCity: queryCity, area: '', kw });
+    if (hubs[0]) ftPairs.push({ searchCity: hubs[0], area: queryCity, kw });
   }
   if (!isJdMobileBlocked()) {
     for (let i = 0; i < ftPairs.length; i += 4) {
@@ -310,7 +405,7 @@ async function scrapeJustdialTurbo({ category, city, district = '', subcategorie
     const seenCatNcats = new Set();
     for (const kw of keywords.slice(0, 8)) {
       if (signal?.aborted || resolvedCats.length >= 6) break;
-      const nid = (await lookupNcatId(kw, city)) || (hubs[0] ? await lookupNcatId(kw, hubs[0]) : null) || ncatid;
+      const nid = (await lookupNcatId(kw, queryCity)) || (hubs[0] ? await lookupNcatId(kw, hubs[0]) : null) || ncatid;
       if (nid && !seenCatNcats.has(nid)) {
         seenCatNcats.add(nid);
         resolvedCats.push({ kw, nid });
@@ -324,7 +419,7 @@ async function scrapeJustdialTurbo({ category, city, district = '', subcategorie
         if (signal?.aborted) return;
         const ssrRows = await fetchJustdialDesktopSsrRows({
           category: kw,
-          city,
+          city: queryCity,
           ncatid: nid,
           maxPages: idx === 0 ? 12 : 6,
           ownerUserId,
@@ -336,18 +431,19 @@ async function scrapeJustdialTurbo({ category, city, district = '', subcategorie
 
     // Top neighborhood zone SSR pages inside Wave-0 burst (subsequent zones run inside zone workers)
     if (!signal?.aborted && Array.isArray(zones) && zones.length > 0 && resolvedCats[0]) {
-      const topZ = zones.filter((z) => z?.name).slice(0, 30);
+      const topZ = zones.filter((z) => z?.name).slice(0, 16);
       for (let zi = 0; zi < topZ.length; zi += 4) {
         if (signal?.aborted) break;
         await Promise.all(
           topZ.slice(zi, zi + 4).map(async (z) => {
             if (signal?.aborted) return;
+            const zoneCity = String(z.searchLocation || z.districtName || '').split(',')[0].replace(/\s+district$/i, '').trim() || queryCity;
             const zRows = await fetchJustdialDesktopSsrRows({
               category: resolvedCats[0].kw,
-              city,
+              city: IN_STATE_JD_HUBS[zoneCity.toLowerCase()] ? queryCity : zoneCity,
               zoneName: z.name,
               ncatid: resolvedCats[0].nid,
-              maxPages: 4,
+              maxPages: 3,
               ownerUserId,
               signal
             });
@@ -358,7 +454,7 @@ async function scrapeJustdialTurbo({ category, city, district = '', subcategorie
     }
 
     if (leads.length < 15 && !signal?.aborted) {
-      const fallbackRows = await fetchJustdialWebFallback({ category, city, ncatid, maxPages: 6 });
+      const fallbackRows = await fetchJustdialWebFallback({ category, city: queryCity, ncatid, maxPages: 4 });
       for (const r of fallbackRows) {
         const l = normalizeLead(r, 'justdial_tls');
         if (!l || !withinRegionalRadius(l.lat, l.lng)) continue;
@@ -518,5 +614,6 @@ module.exports = {
   buildJustdialSsrUrl,
   fetchJustdialDesktopSsrRows,
   expandJdKeywords,
-  resolveParentHubs
+  resolveParentHubs,
+  resolveJustdialCities
 };

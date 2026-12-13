@@ -61,6 +61,7 @@ export function normalizeCellText(value) {
 
 export function sanitizeCsvFormulaCell(value) {
   const text = normalizeCellText(value);
+  if (/^\+\d[\d\s\-()]{6,22}$/.test(text.trimStart())) return text;
   return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
 }
 

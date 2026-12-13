@@ -6,6 +6,7 @@
 const WORKER_SCRIPT = `
 function cleanCell(val) {
   let s = String(val == null ? '' : val);
+  if (/^\\+\\d[\\d\\s\\-()]{6,22}$/.test(s.trim())) return '"' + s.replace(/"/g, '""') + '"';
   if (/^[=+\\-@\\t\\r]/.test(s)) s = "'" + s;
   return '"' + s.replace(/"/g, '""') + '"';
 }

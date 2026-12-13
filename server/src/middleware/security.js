@@ -123,6 +123,7 @@ function sanitizeSafeUrl(raw, { whatsappOnly = false } = {}) {
 
 function sanitizeCsvCell(val) {
   let s = String(val ?? '').replace(/\s*\r?\n+\s*/g, ', ').replace(/,\s*,+/g, ',').replace(/\t+/g, ' ').trim();
+  if (/^\+\d[\d\s\-()]{6,22}$/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return `"${s.replace(/"/g, '""')}"`;
 }

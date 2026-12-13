@@ -109,7 +109,33 @@ function clusterAnchor(zones, declaredCenter, declaredBounds) {
   }
 }
 
-function withCoverageGuarantee(target, zoneMode = 'smart') {
+function sanitizeTerritoryTarget(target) {
+  if (!target || typeof target !== 'object') return target;
+  const stLow = String(target.stateName || target.locationName || '').trim().toLowerCase();
+  if (stLow === 'sikkim') {
+    const sikkimBox = { minLat: 27.07, maxLat: 28.14, minLng: 88.00, maxLng: 88.95 };
+    const wbBorderRe = /\b(siliguri|kalimpong|darjeeling|dārjiling|kurseong|mirik|bagdogra|matigara|gorubathan|naxalbari|chalsa|malbazar|jalpaiguri|alipurduar|cooch\s*behar)\b/i;
+    const rawZones = Array.isArray(target.zones) ? target.zones : [];
+    const cleanZones = rawZones.filter((z) => {
+      if (!z || wbBorderRe.test(String(z.name || '')) || wbBorderRe.test(String(z.searchLocation || ''))) return false;
+      const lat = Number(z.lat), lng = Number(z.lng);
+      if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+        if (lat < sikkimBox.minLat || lat > sikkimBox.maxLat || lng < sikkimBox.minLng || lng > sikkimBox.maxLng) return false;
+      }
+      return true;
+    });
+    return {
+      ...target,
+      bounds: sikkimBox,
+      zones: cleanZones.length > 0 ? cleanZones : rawZones,
+      counts: { ...(target.counts || {}), total: cleanZones.length > 0 ? cleanZones.length : rawZones.length }
+    };
+  }
+  return target;
+}
+
+function withCoverageGuarantee(rawTarget, zoneMode = 'smart') {
+  const target = sanitizeTerritoryTarget(rawTarget);
   const zones = Array.isArray(target.zones) ? target.zones : [];
   const isStateScope = target.scope === 'state';
   const isCityScope = target.scope === 'city';
@@ -246,7 +272,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
       if (normalizedScope === 'state') {
         const stored = zoneTopologyStore.getTerritory({ scope: 'state', country: cc, name: cleanLoc });
         if (stored) {
-          return {
+          return withCoverageGuarantee({
             scope: 'state',
             country: cc,
             locationName: stored.locationName,
@@ -259,7 +285,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
             zones: stored.allZones,
             cached: true,
             progressiveHydrating: false
-          };
+          }, zoneMode);
         }
       }
     }
@@ -428,6 +454,7 @@ async function prepareCategoryZoneDispatch({
     locationName: target.locationName,
     stateName: target.stateName,
     districtName: target.districtName,
+    hqCity: target.hqCity || '',
     query: catPlan.cleanQuery,
     specificity: {
       intentType: catPlan.specificity?.intentType || 'service',

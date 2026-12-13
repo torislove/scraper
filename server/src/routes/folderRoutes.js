@@ -53,7 +53,7 @@ function registerFolderRoutes(app, orchestrator) {
   });
 
   // Scoped CSV export (whole folder OR specific sub-category / ward / segment / run)
-  app.get('/api/folders/:id/export', (req, res) => {
+  app.get('/api/folders/:id/export', async (req, res) => {
     const subcat = String(req.query.subcategory || '');
     const subloc = String(req.query.zone || req.query.sublocation || '');
     const segment = String(req.query.segment || '');
@@ -67,9 +67,26 @@ function registerFolderRoutes(app, orchestrator) {
     if (!detail) return res.status(404).json({ ok: false, error: 'Folder not found' });
     if (!canAccess(req, detail.folder)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
 
+    if (process.env.DISABLE_BACKGROUND_ENRICHER !== '1') {
+      try {
+        const { drainSessionEnrichment, drainWebsiteBatchForExport } = require('../services/leadEnricher');
+        const lastRunSid = Array.isArray(detail.folder.sessionIds) && detail.folder.sessionIds.length
+          ? detail.folder.sessionIds[detail.folder.sessionIds.length - 1]
+          : detail.folder.id;
+        await drainSessionEnrichment(lastRunSid, 1800);
+        await drainWebsiteBatchForExport(detail.leads, detail.folder.country || 'IN', 24, 3000);
+      } catch (_) {}
+    }
+
+    const scope = String(detail.folder.scope || (detail.folder.isMaster ? 'district' : 'city')).toLowerCase();
+    const targetState = String(detail.folder.stateName || detail.folder.zonesSnapshot?.find((z) => z.stateName)?.stateName || '').trim();
     const csv = store.buildCsvForLeads(detail.leads, {
-      targetDistrict: detail.folder.isMaster && detail.folder.scope === 'district' ? detail.folder.city : '',
-      targetState: detail.folder.zonesSnapshot?.find((z) => z.stateName)?.stateName || ''
+      country: detail.folder.country || 'IN',
+      scope,
+      targetCity: scope === 'city' ? detail.folder.city : '',
+      targetDistrict: detail.folder.isMaster && scope === 'district' ? detail.folder.city : '',
+      targetState,
+      bounds: detail.folder.bounds || null
     });
     const parts = [detail.folder.query, detail.folder.city, subcat, subloc, segment].filter(Boolean);
     const slug = safeContentDispositionFilename(parts.map((p) => folderStore.slugKey(p)).filter(Boolean).join('_') || 'leads', 'leads');
@@ -128,12 +145,16 @@ function registerFolderRoutes(app, orchestrator) {
       clearStoppedSession(lastRunSid);
       folderStore.updateFolderProgress(lastRunSid, { status: 'running', stopReason: '' });
       folderStore.scheduleSave?.(true);
+      const resumeStateName = String(f.stateName || zonesSnapshot.find((z) => z.stateName)?.stateName || '').trim();
+      const resumeBounds = f.bounds || null;
       const jobToken = signJobToken({
         userId: uid,
         sessionId: lastRunSid,
         folderId: f.id,
         query: f.query,
         city: f.city,
+        stateName: resumeStateName,
+        bounds: resumeBounds,
         country: f.country,
         scope: f.scope || (f.isMaster ? 'district' : 'city'),
         isMaster: Boolean(f.isMaster)
@@ -145,6 +166,8 @@ function registerFolderRoutes(app, orchestrator) {
         jobToken,
         query: f.query,
         city: f.city,
+        stateName: resumeStateName,
+        bounds: resumeBounds,
         country: f.country,
         scope: f.scope || (f.isMaster ? 'district' : 'city'),
         isMaster: Boolean(f.isMaster),

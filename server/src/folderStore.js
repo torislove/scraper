@@ -158,6 +158,7 @@ function sanitizeZonesSnapshot(zones) {
       stage: z.stage || undefined,
       searchLocation: z.searchLocation || undefined,
       districtName: z.districtName || undefined,
+      stateName: z.stateName || undefined,
       rawUnitName: z.rawUnitName || undefined
     }));
 }
@@ -173,7 +174,7 @@ function mergeCompletedIndices(existingList = [], incomingSingle = null, incomin
   return Array.from(set).sort((a, b) => a - b);
 }
 
-function attachSessionToFolder({ folderId, sessionId, query, city, country, totalZones = 1, completedZones = 0, completedZoneIndices = null, zonesSnapshot = null, zoneMode = '', subcategoriesPlanned = [], status = 'complete', isMaster = false, scope = '', ownerUserId = 'default', searchSandboxId = '', ts = Date.now() }) {
+function attachSessionToFolder({ folderId, sessionId, query, city, stateName = '', districtName = '', hqCity = '', bounds = null, country, totalZones = 1, completedZones = 0, completedZoneIndices = null, zonesSnapshot = null, zoneMode = '', subcategoriesPlanned = [], status = 'complete', isMaster = false, scope = '', ownerUserId = 'default', searchSandboxId = '', ts = Date.now() }) {
   const existing = foldersMap.get(folderId);
   const planned = Array.isArray(subcategoriesPlanned) ? subcategoriesPlanned.filter(Boolean) : [];
   if (existing) {
@@ -189,6 +190,10 @@ function attachSessionToFolder({ folderId, sessionId, query, city, country, tota
     if (Array.isArray(zonesSnapshot) && zonesSnapshot.length > 0 && (!Array.isArray(existing.zonesSnapshot) || existing.zonesSnapshot.length < zonesSnapshot.length)) {
       existing.zonesSnapshot = sanitizeZonesSnapshot(zonesSnapshot);
     }
+    if (stateName && !existing.stateName) existing.stateName = stateName;
+    if (districtName && !existing.districtName) existing.districtName = districtName;
+    if (hqCity && !existing.hqCity) existing.hqCity = hqCity;
+    if (bounds && !existing.bounds) existing.bounds = bounds;
     if (zoneMode && !existing.zoneMode) existing.zoneMode = zoneMode;
     if (isMaster) existing.isMaster = true;
     if (scope && !existing.scope) existing.scope = scope;
@@ -206,6 +211,10 @@ function attachSessionToFolder({ folderId, sessionId, query, city, country, tota
       title: makeFolderTitle(query, city, country),
       query: cleanLabel(normalizeCategory(query).value || query, 'Leads'),
       city: cleanLabel(normalizeLocation(city).value || city, 'City'),
+      stateName: String(stateName || '').trim(),
+      districtName: String(districtName || '').trim(),
+      hqCity: String(hqCity || '').trim(),
+      bounds: bounds || null,
       country: String(country || 'IN').toUpperCase(),
       isMaster: Boolean(isMaster),
       scope: scope || (isMaster ? 'district' : 'city'),
@@ -334,6 +343,7 @@ function initFolderStore() {
         for (const sid of sids) {
           const restored = attachSessionToFolder({
             folderId: fid, sessionId: sid, query: f.query, city: f.city, country: f.country,
+            stateName: f.stateName || '', districtName: f.districtName || '', hqCity: f.hqCity || '', bounds: f.bounds || null,
             totalZones: f.totalZones, completedZones: doneZ,
             completedZoneIndices: f.completedZoneIndices, zonesSnapshot: f.zonesSnapshot,
             zoneMode: f.zoneMode || '',
@@ -377,12 +387,12 @@ function initFolderStore() {
   });
 }
 
-function startFolder({ sessionId, query, city, country, totalZones = 1, completedZones = 0, completedZoneIndices = null, zonesSnapshot = null, zoneMode = '', subcategoriesPlanned = [], isMaster = false, scope = '', ownerUserId = 'default', searchSandboxId = '', folderId = '' }) {
+function startFolder({ sessionId, query, city, stateName = '', districtName = '', hqCity = '', bounds = null, country, totalZones = 1, completedZones = 0, completedZoneIndices = null, zonesSnapshot = null, zoneMode = '', subcategoriesPlanned = [], isMaster = false, scope = '', ownerUserId = 'default', searchSandboxId = '', folderId = '' }) {
   if (!sessionId) return null;
   // One folder per search run unless the caller explicitly resumes an existing folder.
   const fid = folderId || makeCanonicalFolderId(query, city, country, ownerUserId, sessionId);
   const folder = attachSessionToFolder({
-    folderId: fid, sessionId, query, city, country, totalZones, completedZones, completedZoneIndices, zonesSnapshot, zoneMode, subcategoriesPlanned, isMaster, scope, ownerUserId, searchSandboxId, status: 'running', ts: Date.now()
+    folderId: fid, sessionId, query, city, stateName, districtName, hqCity, bounds, country, totalZones, completedZones, completedZoneIndices, zonesSnapshot, zoneMode, subcategoriesPlanned, isMaster, scope, ownerUserId, searchSandboxId, status: 'running', ts: Date.now()
   });
   scheduleSave(true);
   return folder;

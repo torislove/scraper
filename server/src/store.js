@@ -235,6 +235,12 @@ function getAllDedupeKeys(lead) {
     keys.push(`nc:${nameStem}_${city}`);
   }
 
+  // Pass 2c-state: Phone-less / cross-zone village rescue within same state (dist-guarded in findExistingLead)
+  const stateLow = String(lead.state || '').trim().toLowerCase();
+  if (nameStem && nameStem.length >= 6 && stateLow && !isGenericBusinessName(lead.name)) {
+    keys.push(`ns:${nameStem}_${stateLow}`);
+  }
+
   // Pass 2d: Brand Core + City Entity Key
   const brandCore = extractBrandCore(lead.name || lead.title || '', city);
   if (brandCore && brandCore.length >= 3 && city && !isGenericBusinessName(lead.name)) {
@@ -287,6 +293,14 @@ function findExistingLead(lead) {
     if (id) {
       const cand = getLeadRaw(id, { promote: false });
       if (!cand) continue;
+      if (k.startsWith('ns:')) {
+        if (hasCoords && Number.isFinite(Number(cand.lat)) && Number.isFinite(Number(cand.lng))) {
+          const km = haversineKm(Number(lead.lat), Number(lead.lng), Number(cand.lat), Number(cand.lng));
+          if (km > 12) continue;
+        } else if (lead.pincode && cand.pincode && String(lead.pincode) !== String(cand.pincode) && (hasCoords || (cand.lat && cand.lng))) {
+          continue;
+        }
+      }
       if (k.startsWith('dom:') || k.startsWith('ph:')) {
         const nameSim = tokenSetRatio(lead.name, cand.name);
         // If business names are completely different (< 0.50), never merge across distinct businesses
@@ -1325,15 +1339,56 @@ function getAllVendors(filters = {}) {
   return applyUniversalFilters(base, filters);
 }
 
-function buildCsvForLeads(leads = []) {
+function buildCsvForLeads(leads = [], opts = {}) {
   const unique = new Map();
+  const nonGenericByNameState = new Map();
+  const hasGeoClip = Boolean(opts && (opts.targetState || opts.bounds || opts.targetCity));
+  let passesGeoBoundaryGate = null;
+  if (hasGeoClip) {
+    try { ({ passesGeoBoundaryGate } = require('./services/geoBoundaryGate')); } catch (_) {}
+  }
+  const cleanStr = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const stateFallbackSlug = cleanStr(opts?.targetState || '');
   for (const source of leads) {
     if (!source || typeof source !== 'object') continue;
+    if (passesGeoBoundaryGate && hasGeoClip) {
+      const check = passesGeoBoundaryGate(source, {
+        country: opts.country || source.country || 'IN',
+        targetCity: opts.targetCity || '',
+        targetState: opts.targetState || '',
+        targetDistrict: opts.targetDistrict || '',
+        scope: opts.scope || 'city',
+        bounds: opts.bounds || null
+      });
+      if (!check.ok) continue;
+    }
     const digits = String(source.mobilePhone || (source.isMobile ? source.phone : '') || '').replace(/\D/g, '');
     const mobile = digits.length >= 10 ? digits.slice(-10) : '';
-    const name = String(source.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const city = String(source.city || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const key = mobile ? `m:${mobile}` : (name && city ? `n:${name}:${city}` : `id:${source.id || unique.size}`);
+    const name = cleanStr(source.name);
+    const city = cleanStr(source.city);
+    const stateSlug = cleanStr(source.state) || stateFallbackSlug;
+    const pid = String(source.placeId || '').trim();
+    const latNum = Number(source.lat), lngNum = Number(source.lng);
+    const hasCoords = Number.isFinite(latNum) && Number.isFinite(lngNum) && (latNum !== 0 || lngNum !== 0);
+    let key = mobile
+      ? `m:${mobile}`
+      : pid
+        ? `p:${pid}`
+        : (name && stateSlug)
+          ? (hasCoords ? `ng:${name}:${stateSlug}:${Math.round(latNum * 10)}_${Math.round(lngNum * 10)}` : `ns:${name}:${stateSlug}`)
+          : (name && city ? `n:${name}:${city}` : `id:${source.id || unique.size}`);
+    if (!mobile && name && name.length >= 6 && (stateSlug || city) && !isGenericBusinessName(source.name)) {
+      const nsKey = `ns:${name}:${stateSlug || city}`;
+      const existingKey = nonGenericByNameState.get(nsKey);
+      if (existingKey && unique.has(existingKey)) {
+        const prev = unique.get(existingKey);
+        const prevHasCoords = Number.isFinite(Number(prev.lat)) && Number.isFinite(Number(prev.lng)) && (Number(prev.lat) !== 0 || Number(prev.lng) !== 0);
+        const withinDist = !(hasCoords && prevHasCoords) || haversineKm(latNum, lngNum, Number(prev.lat), Number(prev.lng)) <= 12;
+        if (withinDist) key = existingKey;
+      } else if (!unique.has(key)) {
+        nonGenericByNameState.set(nsKey, key);
+      }
+    }
     if (!unique.has(key)) { unique.set(key, { ...source }); continue; }
     const target = unique.get(key);
     for (const [field, value] of Object.entries(source)) {
