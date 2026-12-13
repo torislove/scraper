@@ -71,6 +71,8 @@ async function main() {
     assert.strictEqual(detail.leads.some((l) => /Zero Gravity Photography/i.test(l.name)), true, 'Valid photographer must remain in folder');
 
     // 3. Free Resume (1 complete sweep = 1 credit total across multiple pauses; works even at 0 remaining quota!)
+    const siteConfigStore = require('../server/src/services/siteConfigStore');
+    siteConfigStore.updatePricing({ freeQuota: { clientScrapes: 5, masterScrapes: 1 } });
     const uId = `usr_resume_free_${Date.now()}`;
     const userObj = { id: uId, plan: 'starter', role: 'user' };
     // Consume all 1 Master free credit on initial launch
