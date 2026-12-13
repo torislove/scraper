@@ -5,12 +5,13 @@
  * exact set-based resume, and off-thread CSV/vCard generation in the user's RAM.
  */
 
-const SEEN_MAX = 50000;
+const SEEN_DEFAULT = 50000;
 const INGEST_BATCH_MAX = 100;
 
 let running = false;
 let paused = false;
 let stopped = false;
+let activeSeenMax = SEEN_DEFAULT;
 let abortController = null;
 const seenKeys = new Set();
 
@@ -21,14 +22,20 @@ function sleep(ms) {
 function leadKey(l) {
   if (!l) return '';
   const mob = String(l.mobilePhone || l.phone || '').replace(/\D/g, '').slice(-10);
-  if (mob.length >= 10) return `m:${mob}`;
-  return `n:${String(l.name || '').toLowerCase().trim()}|${String(l.zone || l.city || '').toLowerCase().trim()}`;
+  const slugName = String(l.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (mob.length >= 10) {
+    if (l.entityType === 'doctor' || /^dr\b/i.test(String(l.name || '').trim())) {
+      return `doc:${mob}:${slugName.slice(0, 24)}`;
+    }
+    return `m:${mob}`;
+  }
+  return `n:${slugName}|${String(l.zone || l.city || '').toLowerCase().trim()}`;
 }
 
 function rememberKey(key) {
   if (!key || seenKeys.has(key)) return false;
-  if (seenKeys.size >= SEEN_MAX) {
-    let drop = Math.ceil(SEEN_MAX / 2);
+  if (seenKeys.size >= activeSeenMax) {
+    let drop = Math.ceil(activeSeenMax / 2);
     for (const k of seenKeys) {
       seenKeys.delete(k);
       if (--drop <= 0) break;
@@ -92,7 +99,7 @@ async function fetchJsonWithRetry(url, init, signal, maxRetries = 2) {
   while (attempt <= maxRetries) {
     if (signal?.aborted) throw new Error('Aborted');
     try {
-      const res = await fetch(url, { ...init, signal });
+      const res = await fetch(url, { ...init, credentials: 'include', signal });
       if (res.status === 429 || res.status === 503) {
         if (attempt === maxRetries) return res;
         await sleep(800 * (attempt + 1) + Math.round(Math.random() * 500));
@@ -109,14 +116,15 @@ async function fetchJsonWithRetry(url, init, signal, maxRetries = 2) {
   throw new Error('Request failed');
 }
 
-async function ingestBatch({ apiBase, authToken, jobToken, sessionId, folderId, query, city, country, leads, completedZoneIndices, status, signal }) {
-  const headers = { 'Content-Type': 'application/json' };
+async function ingestBatch({ apiBase, authToken, extraHeaders = {}, jobToken, sessionId, folderId, query, city, country, leads, completedZoneIndices, status, batchSize = INGEST_BATCH_MAX, signal }) {
+  const headers = { 'Content-Type': 'application/json', ...extraHeaders };
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
+  const chunkCap = Math.max(10, Math.min(INGEST_BATCH_MAX, Number(batchSize) || INGEST_BATCH_MAX));
   const list = Array.isArray(leads) ? leads : [];
-  for (let i = 0; i < Math.max(1, list.length); i += INGEST_BATCH_MAX) {
-    const chunk = list.slice(i, i + INGEST_BATCH_MAX);
-    const isLast = i + INGEST_BATCH_MAX >= list.length;
-    await fetchJsonWithRetry(`${apiBase}/api/scrape/client-ingest`, {
+  for (let i = 0; i < Math.max(1, list.length); i += chunkCap) {
+    const chunk = list.slice(i, i + chunkCap);
+    const isLast = i + chunkCap >= list.length;
+    const res = await fetchJsonWithRetry(`${apiBase}/api/scrape/client-ingest`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -131,20 +139,51 @@ async function ingestBatch({ apiBase, authToken, jobToken, sessionId, folderId, 
         status: isLast ? status : undefined
       })
     }, signal, 2);
+    if (!res.ok) throw new Error(`Ingest HTTP ${res.status}`);
   }
+}
+
+async function fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, headers, payload, signal }) {
+  const body = JSON.stringify(payload);
+  if (localAvailable && localUrl) {
+    try {
+      const localRes = await fetchJsonWithRetry(`${localUrl}/api/local-engine/zone-fetch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body
+      }, signal, 1);
+      if (localRes.ok) return { res: localRes, via: 'local_engine' };
+    } catch (_) { /* fall back seamlessly to server gateway */ }
+  }
+  const srvRes = await fetchJsonWithRetry(`${apiBase}/api/scrape/zone-fetch`, {
+    method: 'POST',
+    headers,
+    body
+  }, signal, 2);
+  return { res: srvRes, via: 'server_thin_gateway' };
 }
 
 async function runOrchestration(cfg) {
   running = true;
   paused = false;
   stopped = false;
-  seenKeys.clear();
   abortController = new AbortController();
   const { signal } = abortController;
 
+  const hw = cfg.hardwareProfile || {};
+  activeSeenMax = Math.max(4000, Math.min(250000, Number(hw.seenMax) || SEEN_DEFAULT));
+  const batchSize = Math.max(10, Math.min(INGEST_BATCH_MAX, Number(hw.ingestBatchSize) || INGEST_BATCH_MAX));
+  seenKeys.clear();
+  if (Array.isArray(cfg.preSeedLeads)) {
+    for (const prevLead of cfg.preSeedLeads) {
+      rememberKey(leadKey(prevLead));
+    }
+  }
+
   const apiBase = String(cfg.apiBase || '').replace(/\/api\/?$/, '').replace(/\/+$/, '');
   const authToken = String(cfg.authToken || '').trim();
-  const headers = { 'Content-Type': 'application/json', ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) };
+  const extraHeaders = cfg.deviceHeaders && typeof cfg.deviceHeaders === 'object' ? cfg.deviceHeaders : {};
+  const headers = { 'Content-Type': 'application/json', ...extraHeaders, ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) };
   const zones = Array.isArray(cfg.zones) ? cfg.zones : [];
   const doneSet = new Set((Array.isArray(cfg.completedZoneIndices) ? cfg.completedZoneIndices : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0));
   const pendingIndices = [];
@@ -152,9 +191,13 @@ async function runOrchestration(cfg) {
     if (!doneSet.has(i)) pendingIndices.push(i);
   }
 
-  const localAvailable = await probeLocalEngine(cfg.localEngineUrl || 'http://127.0.0.1:5055');
-  const maxLanes = Math.max(1, Math.min(Number(cfg.policy?.maxLanes) || 4, Number(cfg.maxLanes) || 4));
+  const localUrl = cfg.allowLocalProbe ? String(cfg.localEngineUrl || 'http://127.0.0.1:5055').replace(/\/+$/, '') : '';
+  const localAvailable = localUrl ? await probeLocalEngine(localUrl) : false;
+  const hwCap = Number(hw.lanes || cfg.maxLanes || 4);
+  const policyCap = Number(cfg.policy?.maxLanes) || hwCap;
+  const maxLanes = localAvailable ? Math.max(1, Math.min(28, hwCap)) : Math.max(1, Math.min(policyCap, hwCap));
   const laneCount = Math.min(Math.max(1, pendingIndices.length), maxLanes);
+  const targetLeads = Math.max(0, Number(cfg.targetLeads || 0));
 
   self.postMessage({
     type: 'STARTED',
@@ -164,62 +207,127 @@ async function runOrchestration(cfg) {
     completedZones: doneSet.size,
     remainingZones: pendingIndices.length,
     lanes: laneCount,
-    localEngineDetected: localAvailable
+    localEngineDetected: localAvailable,
+    hardwareProfile: hw
   });
 
   let cursor = 0;
-  let totalSaved = 0;
+  let totalSaved = Math.max(0, Number(cfg.existingLeadsCount || 0));
+  let sessionHarvested = 0;
+  let targetReached = false;
+  let aimdDelayMs = 0;
+  const activeWorkersMap = new Map();
+  const recentZones = [];
 
-  const workerLoop = async () => {
-    while (!stopped && !signal.aborted) {
+  // Pipelined non-blocking async ingest flusher so zone fetches never wait on DB upload RTT.
+  let ingestChain = Promise.resolve();
+  const enqueueIngest = (payload) => {
+    ingestChain = ingestChain.then(async () => {
+      try {
+        await ingestBatch({
+          apiBase, authToken, extraHeaders, jobToken: cfg.jobToken, sessionId: cfg.sessionId, folderId: cfg.folderId,
+          query: cfg.query, city: cfg.city, country: cfg.country, batchSize, signal: AbortSignal.timeout(12000),
+          ...payload
+        });
+        if (Array.isArray(payload.completedZoneIndices) && payload.completedZoneIndices.length > 0) {
+          self.postMessage({
+            type: 'INGEST_ACK',
+            sessionId: cfg.sessionId,
+            folderId: cfg.folderId,
+            zoneIndices: payload.completedZoneIndices
+          });
+        }
+      } catch (err) {
+        self.postMessage({
+          type: 'INGEST_WARN',
+          sessionId: cfg.sessionId,
+          error: String(err?.message || 'Background save delayed')
+        });
+      }
+    });
+    return ingestChain;
+  };
+
+  const emitWorkerActive = () => {
+    self.postMessage({
+      type: 'WORKER_ACTIVE',
+      sessionId: cfg.sessionId,
+      folderId: cfg.folderId,
+      activeWorkers: Array.from(activeWorkersMap.values()),
+      recentZones: recentZones.slice(-12),
+      completedZones: doneSet.size,
+      totalZones: zones.length,
+      totalSaved,
+      sessionHarvested
+    });
+  };
+
+  const workerLoop = async (workerId) => {
+    while (!stopped && !signal.aborted && !targetReached) {
       while (paused && !stopped && !signal.aborted) await sleep(200);
-      if (stopped || signal.aborted) break;
-      if (cursor >= pendingIndices.length) break;
-      const zIdx = pendingIndices[cursor++];
+      if (stopped || signal.aborted || targetReached) break;
+      const batchCursor = cursor;
+      if (batchCursor >= pendingIndices.length) break;
+      cursor += 1;
+      const zIdx = pendingIndices[batchCursor];
       const zone = zones[zIdx];
       if (!zone) continue;
 
-      try {
-        const res = await fetchJsonWithRetry(`${apiBase}/api/scrape/zone-fetch`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            jobToken: cfg.jobToken,
-            sessionId: cfg.sessionId,
-            zoneIndex: zIdx,
-            zone,
-            queries: cfg.queries || [cfg.query],
-            country: cfg.country,
-            city: cfg.city,
-            scope: cfg.scope,
-            isMaster: Boolean(cfg.isMaster)
-          })
-        }, signal, 2);
+      if (aimdDelayMs > 0) await sleep(aimdDelayMs);
+      activeWorkersMap.set(workerId, { zoneIndex: zIdx, name: zone.name || `Zone ${zIdx + 1}`, stage: localAvailable ? 'Local RAM' : 'Thin Fetch', leadsInZone: 0 });
+      emitWorkerActive();
 
-        const data = res.ok ? await res.json().catch(() => ({})) : { leads: [] };
+      try {
+        const fetchPayload = {
+          jobToken: cfg.jobToken,
+          sessionId: cfg.sessionId,
+          zoneIndex: zIdx,
+          isFirstBatchZone: batchCursor === 0,
+          hardwareTier: hw.tier || 'desktop_std',
+          zone,
+          queries: cfg.queries || [cfg.query],
+          country: cfg.country,
+          city: cfg.city,
+          scope: cfg.scope,
+          isMaster: Boolean(cfg.isMaster)
+        };
+
+        let fetched = await fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, headers, payload: fetchPayload, signal });
+        if (!fetched.res.ok && (fetched.res.status === 429 || fetched.res.status === 503 || fetched.res.status >= 500)) {
+          aimdDelayMs = Math.min(2500, aimdDelayMs + 450);
+          await sleep(750 + Math.round(Math.random() * 450));
+          fetched = await fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, headers, payload: fetchPayload, signal });
+        }
+
+        if (!fetched.res.ok) {
+          throw new Error(`Zone HTTP ${fetched.res.status}`);
+        }
+        aimdDelayMs = Math.max(0, aimdDelayMs - 150);
+
+        const data = await fetched.res.json().catch(() => ({}));
         const rawLeads = Array.isArray(data.leads) ? data.leads : [];
         const freshLeads = [];
         for (const lead of rawLeads) {
-          if (rememberKey(leadKey(lead))) freshLeads.push(lead);
+          if (rememberKey(leadKey(lead))) {
+            freshLeads.push(lead);
+            if (targetLeads > 0 && (totalSaved + freshLeads.length) >= targetLeads) {
+              targetReached = true;
+              break;
+            }
+          }
         }
 
         doneSet.add(zIdx);
         totalSaved += freshLeads.length;
+        sessionHarvested += freshLeads.length;
         const completedArr = Array.from(doneSet).sort((a, b) => a - b);
+        recentZones.push({ zoneIndex: zIdx, name: zone.name || `Zone ${zIdx + 1}`, leads: freshLeads.length, via: fetched.via });
+        activeWorkersMap.delete(workerId);
 
-        await ingestBatch({
-          apiBase,
-          authToken,
-          jobToken: cfg.jobToken,
-          sessionId: cfg.sessionId,
-          folderId: cfg.folderId,
-          query: cfg.query,
-          city: cfg.city,
-          country: cfg.country,
+        enqueueIngest({
           leads: freshLeads,
           completedZoneIndices: [zIdx],
-          status: completedArr.length >= zones.length ? 'complete' : 'running',
-          signal
+          status: targetReached ? 'target_reached' : (completedArr.length >= zones.length ? 'complete' : 'running')
         });
 
         self.postMessage({
@@ -229,44 +337,42 @@ async function runOrchestration(cfg) {
           zoneIndex: zIdx,
           zoneName: zone.name,
           leads: freshLeads,
+          activeWorkers: Array.from(activeWorkersMap.values()),
+          recentZones: recentZones.slice(-12),
           completedZones: completedArr.length,
           completedZoneIndices: completedArr,
           totalZones: zones.length,
-          totalSaved
+          totalSaved,
+          sessionHarvested,
+          uiFlushMs: Number(hw.uiFlushMs || 100),
+          via: fetched.via
         });
       } catch (err) {
+        activeWorkersMap.delete(workerId);
         if (!stopped && !signal.aborted) {
           self.postMessage({
             type: 'ZONE_ERROR',
             sessionId: cfg.sessionId,
             zoneIndex: zIdx,
             zoneName: zone.name,
+            activeWorkers: Array.from(activeWorkersMap.values()),
             error: String(err?.message || 'zone fetch failed')
           });
         }
       }
     }
+    activeWorkersMap.delete(workerId);
   };
 
-  await Promise.allSettled(Array.from({ length: laneCount }, () => workerLoop()));
+  await Promise.allSettled(Array.from({ length: laneCount }, (_, idx) => workerLoop(idx + 1)));
+  await ingestChain;
 
-  const finalStatus = stopped || signal.aborted ? 'stopped' : 'complete';
-  if (finalStatus === 'stopped') {
-    await ingestBatch({
-      apiBase,
-      authToken,
-      jobToken: cfg.jobToken,
-      sessionId: cfg.sessionId,
-      folderId: cfg.folderId,
-      query: cfg.query,
-      city: cfg.city,
-      country: cfg.country,
-      leads: [],
-      completedZoneIndices: [],
-      status: 'stopped',
-      signal: AbortSignal.timeout(5000)
-    }).catch(() => {});
-  }
+  const finalStatus = targetReached ? 'target_reached' : (stopped || signal.aborted ? 'stopped' : (doneSet.size >= zones.length ? 'complete' : 'stopped'));
+  await enqueueIngest({
+    leads: [],
+    completedZoneIndices: Array.from(doneSet).sort((a, b) => a - b),
+    status: finalStatus
+  });
 
   running = false;
   self.postMessage({
@@ -275,8 +381,10 @@ async function runOrchestration(cfg) {
     folderId: cfg.folderId,
     status: finalStatus,
     completedZones: doneSet.size,
+    completedZoneIndices: Array.from(doneSet).sort((a, b) => a - b),
     totalZones: zones.length,
-    totalSaved
+    totalSaved,
+    sessionHarvested
   });
 }
 

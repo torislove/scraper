@@ -11,11 +11,11 @@ const PLANS = [
     id: 'starter',
     name: 'Starter',
     price: 'Free',
-    cadence: '5 Client + 1 Master',
+    cadence: '1 Client + 1 Master',
     icon: Zap,
     tone: '#0ea5e9',
     isPaid: false,
-    points: ['5 Client city scrapes', '1 Master District/State scrape', 'No card or expiry timer']
+    points: ['1 Free Client city scrape (1 per device)', '1 Free Master District/State scrape', 'Free checkpointed resume across all zones']
   },
   {
     id: 'pro',

@@ -793,7 +793,7 @@ function reserveSearchAllowance(userId, { edition = 'client', idempotencyKey = '
     if (plan !== 'starter') throw Object.assign(new Error(lane === 'master' ? 'Master execution requires an Enterprise plan.' : 'This plan is not active for Client searches.'), { statusCode: 403, reason: 'upgrade_required', upgradeRequired: true });
     const field = lane === 'master' ? 'masterSampleSearchesRemaining' : 'clientSearchesRemaining';
     remaining = Number.isFinite(Number(user[field])) ? Math.max(0, Number(user[field])) : (lane === 'master' ? STARTER_MASTER_SAMPLES : STARTER_CLIENT_SEARCHES);
-    if (remaining <= 0) throw Object.assign(new Error(lane === 'master' ? 'Your 1 free Master scrape is used. Go with a plan to continue.' : 'Your 5 free Client city scrapes are used. Go with a plan to continue.'), { statusCode: 403, reason: lane === 'master' ? 'master_samples_exhausted' : 'client_searches_exhausted', upgradeRequired: true });
+    if (remaining <= 0) throw Object.assign(new Error(lane === 'master' ? 'Your 1 free Master scrape is used. Go with a plan to continue.' : 'Your 1 free Client city scrape is used. Go with a plan to continue.'), { statusCode: 403, reason: lane === 'master' ? 'master_samples_exhausted' : 'client_searches_exhausted', upgradeRequired: true });
     user[field] = remaining - 1;
   }
   const reservation = { key, edition: lane, status: 'pending', createdAt: new Date().toISOString(), trial: remaining !== null };

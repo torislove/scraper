@@ -304,13 +304,10 @@ function isWithinCityBounds(lead, targetLocation, resolvedGeo = null) {
     const parsedIn = parseAddress(lead.address, 'IN', lead.city || '');
     const targetLow = String(conf?.city || targetLocation || '').toLowerCase();
     const isDelhiSearch = /\b(?:new\s+)?delhi\b/i.test(targetLow);
-    if (isDelhiSearch && parsedIn.postalCode && /^[3-9]\d{5}$/.test(parsedIn.postalCode)) {
-      return false;
-    }
     if (expectedInState && parsedIn.state) {
       const pStateLow = parsedIn.state.toLowerCase();
       const eStateLow = expectedInState.toLowerCase();
-      const allowedNcrNeighbour = isDelhiSearch && (pStateLow === 'haryana' || pStateLow === 'uttar pradesh') && (!parsedIn.postalCode || /^(?:121|122|201)/.test(parsedIn.postalCode));
+      const allowedNcrNeighbour = isDelhiSearch && (pStateLow === 'haryana' || pStateLow === 'uttar pradesh');
       if (pStateLow !== eStateLow && !allowedNcrNeighbour) return false;
     }
   }
@@ -361,7 +358,7 @@ function isWithinCityBounds(lead, targetLocation, resolvedGeo = null) {
 
   if (hasCoords && conf.bounds && !hasPrimaryLocality) {
     const { minLat, maxLat, minLng, maxLng } = conf.bounds;
-    const pad = 0.12;
+    const pad = 0.18;
     if (lat < minLat - pad || lat > maxLat + pad || lng < minLng - pad || lng > maxLng + pad) {
       return false;
     }
@@ -369,7 +366,7 @@ function isWithinCityBounds(lead, targetLocation, resolvedGeo = null) {
     const cLat = Number(conf.center.lat);
     const cLng = Number(conf.center.lng);
     if (Number.isFinite(cLat) && Number.isFinite(cLng) && (cLat !== 0 || cLng !== 0)) {
-      if (haversineKm(lat, lng, cLat, cLng) > 65) return false;
+      if (haversineKm(lat, lng, cLat, cLng) > 75) return false;
     }
   }
   return true;

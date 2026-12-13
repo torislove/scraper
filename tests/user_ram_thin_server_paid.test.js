@@ -72,10 +72,10 @@ async function reqJson(baseUrl, method, urlPath, body) {
     assert.strictEqual(verifyJobToken(`${tok}x`, { userId: 'u_test_1', sessionId: 's_1' }).ok, false);
     assert.strictEqual(verifyJobToken(tok, { userId: 'u_other', sessionId: 's_1' }).ok, false);
 
-    // 3. 100% PAID + pack_1_scrape pricing & activation
+    // 3. 1+1 Per-Device Trial + pack_1_scrape pricing & activation
     const cfg = siteConfigStore.getSiteConfig();
-    assert.strictEqual(cfg.pricing.freeQuota.clientScrapes, 0, 'Production free client scrapes must be 0');
-    assert.strictEqual(cfg.pricing.freeQuota.masterScrapes, 0, 'Production free master scrapes must be 0');
+    assert.strictEqual(cfg.pricing.freeQuota.clientScrapes, 1, 'Default free client scrapes must be 1 per device');
+    assert.strictEqual(cfg.pricing.freeQuota.masterScrapes, 1, 'Default free master scrapes must be 1 per device');
     const pack1 = (cfg.pricing.payPerScrapePacks || []).find((p) => p.id === 'pack_1_scrape');
     assert(pack1, 'pack_1_scrape must exist in siteConfigStore');
     const orderIn = resolvePlanOrderAmount('pack_1_scrape', 'IN');
@@ -122,14 +122,25 @@ async function reqJson(baseUrl, method, urlPath, body) {
     const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
     try {
-      // 4a. Unpaid starter user is blocked (402) on job-init
+      // 4a. Unclaimed starter user receives 1 free Client scrape on job-init, then 2nd Client scrape is blocked (403)
+      const freeInit = await reqJson(baseUrl, 'POST', '/api/scrape/job-init', {
+        query: 'Medical Stores',
+        location: 'Agra',
+        country: 'IN',
+        deviceId: 'dev-user-ram-e2e-1',
+        systemSig: 'sys-user-ram-e2e-1'
+      });
+      assert(freeInit.status === 200 || freeInit.status === 201, `Expected 1st starter free Client scrape to succeed, got ${freeInit.status}: ${JSON.stringify(freeInit.data)}`);
+
       const blocked = await reqJson(baseUrl, 'POST', '/api/scrape/job-init', {
         query: 'Hospitals',
         location: 'Agra',
-        country: 'IN'
+        country: 'IN',
+        deviceId: 'dev-user-ram-e2e-1',
+        systemSig: 'sys-user-ram-e2e-1'
       });
-      assert.strictEqual(blocked.status, 402, `Expected 402 payment_required for unpaid starter user, got ${blocked.status}`);
-      assert.strictEqual(blocked.data.upgradeRequired, true, 'Unpaid starter user must receive upgradeRequired: true');
+      assert(blocked.status === 402 || blocked.status === 403, `Expected 402/403 after 1 free Client scrape used, got ${blocked.status}`);
+      assert.strictEqual(blocked.data.upgradeRequired, true, 'Exhausted starter user must receive upgradeRequired: true');
 
       // 4b. Activate pack_1_scrape (1 scrape credit) -> job-init succeeds
       searchUsage.activatePaidPlan(activeUser.id, 'pack_1_scrape');
@@ -212,6 +223,18 @@ async function reqJson(baseUrl, method, urlPath, body) {
       assert(!resumeRes.data.remainingZoneIndices.includes(0) && !resumeRes.data.remainingZoneIndices.includes(3), 'completed zones must be excluded from remainingZoneIndices');
       assert.strictEqual(resumeRes.data.remainingZoneIndices.length, initRes.data.totalZones - 2);
       assert(resumeRes.data.existingLeadsCount >= 1, 'existing saved leads must be preserved');
+      assert(Array.isArray(resumeRes.data.existingLeads) && resumeRes.data.existingLeads.length >= 1, 'resume-plan must return existingLeads for instant UI/worker restoration');
+      assert(resumeRes.data.policy && Number(resumeRes.data.policy.maxLanes) >= 1, 'resume-plan must include worker lane policy');
+
+      // 4h. CSV export deduplicates only and NEVER drops leads based on pincode prefix mismatch
+      const store = require('../server/src/store');
+      const mixedPinCsv = store.buildCsvForLeads([
+        { name: 'Hospital One', city: 'Agra', pincode: '282002', mobilePhone: '+91 9811111111', isMobile: true },
+        { name: 'Hospital Two', city: 'Anantapur', pincode: '518001', mobilePhone: '+91 9822222222', isMobile: true },
+        { name: 'Hospital One Dup', city: 'Agra', pincode: '282002', mobilePhone: '+91 9811111111', isMobile: true }
+      ], { targetDistrict: 'Anantapur', targetState: 'Andhra Pradesh' });
+      assert(mixedPinCsv.includes('Hospital One') && mixedPinCsv.includes('Hospital Two'), 'CSV must keep all leads regardless of pincode prefix');
+      assert(!mixedPinCsv.includes('Hospital One Dup'), 'CSV must deduplicate duplicate mobile leads');
 
       console.log('PASS: tests/user_ram_thin_server_paid.test.js');
     } finally {

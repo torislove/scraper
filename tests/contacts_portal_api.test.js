@@ -107,7 +107,7 @@ async function run() {
     assert.strictEqual((await reqJson(baseUrl, 'GET', `/api/public/shares/${expiring.json.share.token}`, null, 'invitee')).status, 410);
   } finally {
     await new Promise((resolve) => server.close(resolve));
-    fs.rmSync(TMP_ROOT, { recursive: true, force: true });
+    try { fs.rmSync(TMP_ROOT, { recursive: true, force: true }); } catch (_) {}
   }
 
   console.log('ALL contacts_portal_api tests passed!');

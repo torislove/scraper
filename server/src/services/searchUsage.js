@@ -219,8 +219,8 @@ function reserve(user, { edition = 'client', idempotencyKey = '', deviceMeta = n
           : zeroFreeMode
             ? 'Payment required: purchase a 1-Scrape Pack, Time Pass, or Subscription to run scrapes.'
             : (lane === 'master'
-              ? `Your ${freeLimits.master} free Master scrape(s) are used. Upgrade or apply a promo code to continue.`
-              : `Your ${freeLimits.client} free Client city scrapes are used. Upgrade or apply a promo code to continue.`);
+              ? `Your ${freeLimits.master} free Master scrape is used (1 per device). Upgrade or apply a promo code to continue.`
+              : `Your ${freeLimits.client} free Client city scrape is used (1 per device). Upgrade or apply a promo code to continue.`);
         throw Object.assign(new Error(msg), { statusCode: zeroFreeMode ? 402 : 403, reason, upgradeRequired: true });
       }
       db.prepare(`UPDATE search_allowances SET ${field}=?, updated_at=? WHERE user_id=?`).run(remaining - 1, now, userId);

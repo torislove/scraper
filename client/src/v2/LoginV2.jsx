@@ -236,7 +236,7 @@ export default function LoginV2({ variant = 'client', initialMode = 'signin' }) 
               {!isMaster && !config.paymentRequired && (
                 <div className="login-trial-badge">
                   <Sparkles size={12} />
-                  <span>Pay-Per-Scrape from ₹299 / $9 · Instant Server Save · Free Resume</span>
+                  <span>1 Free Client + 1 Free Master Scrape (1 per device) · Instant Server Save</span>
                 </div>
               )}
             </div>

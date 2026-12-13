@@ -226,6 +226,8 @@ function createLocalEngineApp() {
       const { runGmapBulkZoneBatch } = require('../server/src/engines/gmapBulk');
       const { scrapeDirectGoogleMapsBatch } = require('../server/src/engines/gmapDirect');
       const { scrapeSovereignSingleZone } = require('../server/src/engines/directories');
+      const { scrapeSocialDorks } = require('../server/src/engines/socialDork');
+      const { scrapeSovereignRegistries } = require('../server/src/engines/registries');
       const { normalizeLead } = require('../server/src/engines/contract');
       const { sanitizePublicLead } = require('../server/src/services/leadSanitizer');
       const zSignal = AbortSignal.timeout(22000);
@@ -233,7 +235,7 @@ function createLocalEngineApp() {
       const leads = [];
       const accept = (raw, src) => {
         if (!raw || (!raw.name && !raw.title)) return;
-        const norm = normalizeLead({ ...raw, country: raw.country || cc, city: raw.city || city, query: queries[0] }, src);
+        const norm = normalizeLead({ ...raw, country: raw.country || cc, city: raw.city || city, zone: raw.zone || zone.name || city, query: queries[0] }, src);
         const key = norm.placeId || norm.mobilePhone || `${norm.name.toLowerCase()}|${(norm.city || '').toLowerCase()}`;
         if (!key || seen.has(key)) return;
         seen.add(key);
@@ -242,11 +244,18 @@ function createLocalEngineApp() {
       const radiusM = Math.max(1200, Math.round((Number(zone.radiusKm) || 2.5) * 1000));
       const bulkQueries = rotateZoneQueries(queries, zoneIndex, 10);
       const directQueries = rotateZoneQueries(queries, zoneIndex, 8);
-      await Promise.allSettled([
-        runGmapBulkZoneBatch({ queries: bulkQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, depth: 5, concurrency: 6, timeoutMs: 18000, signal: zSignal, onLead: (r) => accept(r, 'gmapBulk') }).catch(() => []),
+      const tasks = [
+        runGmapBulkZoneBatch({ queries: bulkQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, depth: 6, concurrency: 6, timeoutMs: 18000, signal: zSignal, onLead: (r) => accept(r, 'gmapBulk') }).catch(() => []),
         scrapeDirectGoogleMapsBatch({ queries: directQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, maxPages: 3, secondaryMaxPages: 2, concurrency: 4, signal: zSignal, onLead: (r) => accept(r, 'gmapDirect') }).catch(() => []),
-        scrapeSovereignSingleZone({ country: cc, category: queries[0], city, zoneName: zone.name || city, zone, zoneIndex, subcategories: queries, signal: zSignal, onLead: (r) => accept(r, 'directories') }).catch(() => [])
-      ]);
+        scrapeSovereignSingleZone({ country: cc, category: queries[0], city, zoneName: zone.name || city, zone, zoneIndex, subcategories: queries, signal: zSignal, onLead: (r) => accept(r, 'directories') }).catch(() => []),
+        scrapeSocialDorks({ category: queries[zoneIndex % queries.length], location: `${zone.name || city}, ${city}`, countryCode: cc, maxPages: 1, signal: zSignal, onLead: (r) => accept(r, 'socialDorks') }).catch(() => [])
+      ];
+      if (zoneIndex === 0 || Boolean(b.isFirstBatchZone)) {
+        tasks.push(
+          scrapeSovereignRegistries({ category: queries[0], subcategories: queries, city, zones: [zone], countryCode: cc, maxResults: 100, deep: false, signal: zSignal, onLead: (r) => accept(r, 'registries') }).catch(() => [])
+        );
+      }
+      await Promise.allSettled(tasks);
       res.json({ ok: true, zoneIndex, count: leads.length, leads });
     } catch (err) {
       res.status(400).json({ ok: false, error: err.message });

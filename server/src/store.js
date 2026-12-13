@@ -1325,16 +1325,10 @@ function getAllVendors(filters = {}) {
   return applyUniversalFilters(base, filters);
 }
 
-function buildCsvForLeads(leads = [], { targetState = '', targetDistrict = '' } = {}) {
-  const stateKey = String(targetState).toLowerCase().replace(/[^a-z]/g, '');
-  const districtKey = String(targetDistrict).toLowerCase().replace(/[^a-z]/g, '');
-  const requiredPinPrefix = districtKey.includes('anantapur') ? '515' : (districtKey.includes('kadapa') || districtKey.includes('cuddapah') ? '516' : '');
+function buildCsvForLeads(leads = []) {
   const unique = new Map();
   for (const source of leads) {
     if (!source || typeof source !== 'object') continue;
-    if (stateKey && source.state && String(source.state).toLowerCase().replace(/[^a-z]/g, '') !== stateKey) continue;
-    const pin = String(source.postalCode || source.pincode || '').replace(/\D/g, '');
-    if (requiredPinPrefix && pin.length === 6 && !pin.startsWith(requiredPinPrefix)) continue;
     const digits = String(source.mobilePhone || (source.isMobile ? source.phone : '') || '').replace(/\D/g, '');
     const mobile = digits.length >= 10 ? digits.slice(-10) : '';
     const name = String(source.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');

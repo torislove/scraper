@@ -352,31 +352,31 @@ export default function ShareHubPage() {
 
                       {!s.revoked && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <button type="button" onClick={() => copyText(s.googleSheetsUrl || `${s.shareUrl}?auto=sheets`, 'Google Sheets auto-open link')} title="Anyone opening this link auto-launches Google Sheets on Mobile or Desktop" style={{ height: 28, padding: '0 9px', borderRadius: 7, border: 'none', background: '#047857', color: '#ffffff', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <button type="button" className="lp-btn lp-btn--xs lp-btn--emerald" onClick={() => copyText(s.googleSheetsUrl || `${s.shareUrl}?auto=sheets`, 'Google Sheets auto-open link')} title="Anyone opening this link auto-launches Google Sheets on Mobile or Desktop">
                             <FileSpreadsheet size={11} /> Sheets Link
                           </button>
-                          <button type="button" onClick={() => copyText(s.shareUrl, 'Portal link')} title="Copy link to web contact viewer" style={{ height: 28, padding: '0 9px', borderRadius: 7, border: '1px solid #cbd5e1', background: '#ffffff', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <button type="button" className="lp-btn lp-btn--xs lp-btn--glass" onClick={() => copyText(s.shareUrl, 'Portal link')} title="Copy link to web contact viewer">
                             <Copy size={11} /> Copy Link
                           </button>
                           {s.allowCsv && (
                             <>
-                              <button type="button" onClick={() => copyText(s.csvUrl, 'Direct CSV link')} title="Copy direct CSV download link" style={{ height: 28, padding: '0 9px', borderRadius: 7, border: '1px solid #a7f3d0', background: '#ecfdf5', color: '#047857', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <button type="button" className="lp-btn lp-btn--xs lp-btn--glass" onClick={() => copyText(s.csvUrl, 'Direct CSV link')} title="Copy direct CSV download link">
                                 <Download size={11} /> CSV URL
                               </button>
-                              <button type="button" onClick={() => copyText(buildSheetsImportFormula(s.csvUrl), '=IMPORTDATA formula')} title="Paste inside cell A1 of Google Sheets for live auto-sync" style={{ height: 28, padding: '0 9px', borderRadius: 7, border: '1px solid #fde68a', background: '#fffbeb', color: '#b45309', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <button type="button" className="lp-btn lp-btn--xs lp-btn--glass-gold" onClick={() => copyText(buildSheetsImportFormula(s.csvUrl), '=IMPORTDATA formula')} title="Paste inside cell A1 of Google Sheets for live auto-sync">
                                 <Copy size={11} /> IMPORTDATA
                               </button>
                             </>
                           )}
                           {s.allowVcf && (
-                            <button type="button" onClick={() => copyText(s.vcfUrl, 'Phone vCard (.vcf) link')} title="Copy direct mobile contacts vCard download" style={{ height: 28, padding: '0 9px', borderRadius: 7, border: '1px solid #e2e8f0', background: '#f8fafc', color: '#334155', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <button type="button" className="lp-btn lp-btn--xs lp-btn--glass" onClick={() => copyText(s.vcfUrl, 'Phone vCard (.vcf) link')} title="Copy direct mobile contacts vCard download">
                               <Contact size={11} /> Copy vCard
                             </button>
                           )}
-                          <a href={s.localPath || `/s/${encodeURIComponent(s.token)}`} target="_blank" rel="noreferrer" style={{ height: 28, padding: '0 9px', borderRadius: 7, border: '1px solid #0b1220', background: '#0b1220', color: '#ffffff', fontSize: 11, fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <a href={s.localPath || `/s/${encodeURIComponent(s.token)}`} target="_blank" rel="noreferrer" className="lp-btn lp-btn--xs lp-btn--primary">
                             <ExternalLink size={11} /> Webpage
                           </a>
-                          <button type="button" onClick={() => handleRevoke(s.token)} title="Disable share link" style={{ height: 28, padding: '0 8px', borderRadius: 7, border: '1px solid #fecdd3', background: '#fff1f2', color: '#be123c', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
+                          <button type="button" className="lp-btn lp-btn--xs lp-btn--rose" onClick={() => handleRevoke(s.token)} title="Disable share link" aria-label="Revoke share link">
                             <Trash2 size={12} />
                           </button>
                         </div>

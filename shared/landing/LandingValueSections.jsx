@@ -220,7 +220,7 @@ export default function LandingValueSections({
         <section className="lv-cta" id="start">
           <h2>Your next customer is already public.</h2>
           <p>
-            Start with a 1-Scrape Pack (₹299 / $9) — unlimited leads inside,
+            Start with 1 Free Client + 1 Free Master scrape (1 per device) — unlimited leads inside,
             instant server save, and free checkpointed resume across all zones.
           </p>
           <div className="lv-cta__actions">

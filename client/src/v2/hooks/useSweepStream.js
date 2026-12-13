@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createLiveStream } from '../liveStream';
+import { API_URL } from '../../apiConfig';
+import { getToken } from '../auth';
+import { createWorkerStreamBridge, isUserRamWorkerSupported } from '@shared/utils/userRamStreamBridge';
 import { streamUrl, fallbackStreamUrl, getHealth, getScrapeJobs, getScrapeJobStatus, getVendors, startAuto, stopAllScrapes, setActiveStreamSessionId, getActiveStreamSessionId } from '../api';
 
 /**
@@ -30,6 +33,7 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
   const mountedRef = useRef(true);
   const lastDoneKeyRef = useRef('');
   const wasConnectedRef = useRef(false);
+  const workerBridgeRef = useRef(null);
 
   // Store latest callbacks in a stable ref synchronously each render
   const callbacksRef = useRef({ onVendorReceived, onActivePoint, onSweepFinished });
@@ -68,7 +72,7 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
       if (mountedRef.current && data) {
         setHealth(prev => (prev?.status === data?.status ? prev : data));
       }
-      if (mountedRef.current && !startPendingRef.current) {
+      if (mountedRef.current && !startPendingRef.current && !workerBridgeRef.current?.hasActiveWorker?.()) {
         try {
           const jobsRes = await getScrapeJobs();
           if (!mountedRef.current || startPendingRef.current) return;
@@ -210,6 +214,8 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
     return () => {
       mountedRef.current = false;
       clearInterval(healthTimer);
+      workerBridgeRef.current?.destroy?.();
+      workerBridgeRef.current = null;
       stream.stop();
     };
   }, [checkServerHealth, finalizeIfTerminal, reconcileSessionLeads]);
@@ -220,7 +226,7 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
     let cancelled = false;
     const syncJob = async () => {
       const sid = activeSessionIdRef.current;
-      if (!sid || startPendingRef.current) return;
+      if (!sid || startPendingRef.current || workerBridgeRef.current?.hasActiveWorker?.()) return;
       try {
         const job = await getScrapeJobStatus(sid);
         if (cancelled || !mountedRef.current || !job?.ok || sid !== activeSessionIdRef.current || startPendingRef.current) return;
@@ -251,6 +257,36 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
     };
   }, [scanning, finalizeIfTerminal]);
 
+  const ensureWorkerBridge = useCallback(() => {
+    if (!workerBridgeRef.current) {
+      workerBridgeRef.current = createWorkerStreamBridge({
+        apiUrl: API_URL,
+        getToken,
+        mountedRef,
+        activeSessionIdRef,
+        terminalSessionIdRef,
+        callbacksRef,
+        setScanning,
+        setStopping,
+        setCurrentRun,
+        setActivePoint,
+        setSweepProgress,
+        finalizeIfTerminal
+      });
+    }
+    return workerBridgeRef.current;
+  }, [finalizeIfTerminal]);
+
+  const resumeFolderWithWorker = useCallback(async (folderId, opts = {}) => {
+    lastDoneKeyRef.current = '';
+    terminalSessionIdRef.current = '';
+    selectedFolderRef.current = false;
+    setScanning(true);
+    setStopping(false);
+    setActivePoint(null);
+    return ensureWorkerBridge().resumeFolderWithWorker(folderId, opts);
+  }, [ensureWorkerBridge]);
+
   // Start new sweep (passes optional subcategories, zoneMode, targetLeads, and custom selectedZones)
   const startSweep = useCallback(async ({ query, city, country = 'IN', strategy = 'smart', zoneMode = 'all', selectedZones, subcategories, targetLeads = 0, fastSweep = true, sessionName = '', startZoneIndex = 0, locationMeta, sessionId, resumeSessionId, resumeFolderId }) => {
     try {
@@ -270,6 +306,21 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
         recentZones: [],
         speed: '0/min'
       });
+      const generatedRequestId = sessionId || [Date.now(), Math.random().toString(36).slice(2, 10)].join('-');
+      const resumeSourceId = resumeFolderId || resumeSessionId;
+      const idempotencyKey = resumeSourceId
+        ? `client-resume:${resumeSourceId}:${Number(startZoneIndex || 0)}`
+        : `client:${generatedRequestId}`;
+      if (isUserRamWorkerSupported()) {
+        const bridge = ensureWorkerBridge();
+        const wRes = resumeFolderId
+          ? await bridge.resumeFolderWithWorker(resumeFolderId, { targetLeads })
+          : await bridge.startSweepWithWorker({
+              query, city, country, scope: isMaster ? 'district' : 'city', isMaster, zoneMode,
+              selectedZones, subcategories, targetLeads, idempotencyKey
+            });
+        return wRes;
+      }
       const requestedSessionId = sessionId || resumeSessionId;
       if (requestedSessionId) {
         activeSessionIdRef.current = String(requestedSessionId);
@@ -278,11 +329,6 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
         activeSessionIdRef.current = '';
         setActiveStreamSessionId('');
       }
-      const generatedRequestId = sessionId || [Date.now(), Math.random().toString(36).slice(2, 10)].join('-');
-      const resumeSourceId = resumeFolderId || resumeSessionId;
-      const idempotencyKey = resumeSourceId
-        ? `client-resume:${resumeSourceId}:${Number(startZoneIndex || 0)}`
-        : `client:${generatedRequestId}`;
       const startRequest = startAuto({
         query,
         city,
@@ -343,6 +389,9 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
     stoppingRef.current = true;
     setStopping(true);
     try {
+      if (workerBridgeRef.current?.stopWorker?.()) {
+        return { ok: true, status: 'stopped' };
+      }
       const pendingStart = startRequestRef.current;
       if (pendingStart) {
         const started = await pendingStart;
@@ -429,6 +478,7 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
     sweepProgress,
     startSweep,
     stopSweep,
+    resumeFolderWithWorker,
     syncFolderProgress,
     syncResumeSession,
     refreshHealth: checkServerHealth

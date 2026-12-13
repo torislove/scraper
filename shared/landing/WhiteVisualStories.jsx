@@ -117,7 +117,7 @@ export default function WhiteVisualStories({ country = 'IN', onOpenClient, onOpe
               <strong style={{ color: '#0b1220' }}>Allowed Targets ({cc}):</strong> {adminEx.cityEx}
             </div>
             {onOpenClient && (
-              <button type="button" onClick={onOpenClient} style={{ width: 'fit-content', padding: '7px 13px', borderRadius: 9, border: 'none', background: '#d97706', color: '#ffffff', fontSize: 12, fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <button type="button" onClick={onOpenClient} className="lp-btn lp-btn--sm lp-btn--amber" style={{ width: 'fit-content' }}>
                 Open Client Cockpit <ArrowRight size={13} />
               </button>
             )}
@@ -139,7 +139,7 @@ export default function WhiteVisualStories({ country = 'IN', onOpenClient, onOpe
               <strong style={{ color: '#0b1220' }}>Required Targets ({cc}):</strong> {adminEx.label2} · {adminEx.label1}
             </div>
             {onOpenMaster && (
-              <button type="button" onClick={onOpenMaster} style={{ width: 'fit-content', padding: '7px 13px', borderRadius: 9, border: 'none', background: '#0b1220', color: '#ffffff', fontSize: 12, fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <button type="button" onClick={onOpenMaster} className="lp-btn lp-btn--sm lp-btn--primary" style={{ width: 'fit-content' }}>
                 Open Master Fleet <ArrowRight size={13} />
               </button>
             )}
@@ -208,7 +208,7 @@ export default function WhiteVisualStories({ country = 'IN', onOpenClient, onOpe
                 <Code2 size={14} /> Developer API v1 (api.scraper.co.in)
               </span>
               <span style={{ fontSize: 10.5, fontWeight: 750, padding: '2px 8px', borderRadius: 999, background: '#fffbeb', border: '1px solid #fde68a', color: '#b45309' }}>
-                2 Free Sandbox Scrapes
+                1 Client + 1 Master Free
               </span>
             </div>
             <h3 style={{ margin: 0, fontSize: 17, fontWeight: 850, color: '#0b1220' }}>

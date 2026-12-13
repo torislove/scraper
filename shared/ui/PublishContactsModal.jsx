@@ -171,7 +171,7 @@ export default function PublishContactsModal() {
               <div style={{ fontSize: 11.5, color: '#64748b' }}>Share via <strong>contacts.scraper.co.in</strong> &amp; Local Dev</div>
             </div>
           </div>
-          <button type="button" onClick={close} aria-label="Close publish dialog" style={{ width: 30, height: 30, borderRadius: 8, border: '1px solid #e2e8f0', background: '#f8fafc', color: '#475569', cursor: 'pointer', display: 'grid', placeItems: 'center' }}>
+          <button type="button" className="lp-btn lp-btn--xs lp-btn--glass lp-btn--icon" onClick={close} aria-label="Close publish dialog">
             <X size={15} />
           </button>
         </div>
@@ -311,10 +311,10 @@ export default function PublishContactsModal() {
               <div style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>Private page · invited signed-in accounts only</div>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input readOnly value={liveTestUrl} style={{ flex: 1, height: 34, padding: '0 9px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#ffffff', fontSize: 11.5, fontFamily: 'monospace' }} />
-                <button type="button" onClick={() => { navigator.clipboard?.writeText(liveTestUrl); toast.success('URL copied'); }} style={{ height: 34, padding: '0 10px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#ffffff', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <button type="button" className="lp-btn lp-btn--sm lp-btn--glass" onClick={() => { navigator.clipboard?.writeText(liveTestUrl); toast.success('URL copied'); }}>
                   <Copy size={12} /> Copy
                 </button>
-                <a href={localHref} target="_blank" rel="noreferrer" style={{ height: 34, padding: '0 11px', borderRadius: 8, background: '#0b1220', color: '#ffffff', fontSize: 11.5, fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <a href={localHref} target="_blank" rel="noreferrer" className="lp-btn lp-btn--sm lp-btn--primary">
                   <ExternalLink size={12} /> Open
                 </a>
               </div>
@@ -322,7 +322,7 @@ export default function PublishContactsModal() {
               <div style={{ fontSize: 11, fontWeight: 800, color: '#b45309', textTransform: 'uppercase', marginTop: 4 }}>Production Portal URL (`contacts.scraper.co.in`)</div>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <input readOnly value={contactsUrl} style={{ flex: 1, height: 34, padding: '0 9px', borderRadius: 8, border: '1px solid #fde68a', background: '#fffbeb', fontSize: 11.5, fontFamily: 'monospace', color: '#92400e' }} />
-                <button type="button" onClick={() => { navigator.clipboard?.writeText(contactsUrl); toast.success('contacts.scraper.co.in link copied'); }} style={{ height: 34, padding: '0 10px', borderRadius: 8, border: '1px solid #fde68a', background: '#fffbeb', color: '#b45309', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <button type="button" className="lp-btn lp-btn--sm lp-btn--glass-gold" onClick={() => { navigator.clipboard?.writeText(contactsUrl); toast.success('contacts.scraper.co.in link copied'); }}>
                   <Copy size={12} /> Copy
                 </button>
               </div>

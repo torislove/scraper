@@ -76,7 +76,7 @@ export default function FoldersGridView({
             onKeyDown={e => { if (e.key === 'Escape') setFolderSearch(''); }}
           />
           {folderSearch && (
-            <button type="button" onClick={() => setFolderSearch('')} title="Clear search (Esc)">
+            <button type="button" className="lp-btn lp-btn--xs lp-btn--ghost lp-btn--icon" onClick={() => setFolderSearch('')} title="Clear search (Esc)" aria-label="Clear search">
               <X size={12} />
             </button>
           )}

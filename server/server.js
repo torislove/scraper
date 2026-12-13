@@ -553,12 +553,30 @@ app.post('/api/auth/select-plan', requireAuth, (req, res) => {
     }
     const cleanPlan = String(req.body?.planId || 'pack_1_scrape').toLowerCase().trim();
     const isAdminUser = req.user?.role === 'admin' || req.user?.role === 'superadmin';
-    if (!isAdminUser && searchUsage.isStrictQuotaActive()) {
+    if (!isAdminUser && cleanPlan === 'starter') {
+      const deviceTrialLock = require('./src/services/deviceTrialLock');
+      const claim = deviceTrialLock.checkAndClaimFreeTrial(req.user.id, {
+        deviceId: req.headers['x-device-id'] || req.body?.deviceId,
+        systemSig: req.headers['x-system-sig'] || req.body?.systemSig,
+        phone: req.user.phone || req.headers['x-phone'] || req.body?.phone,
+        ip: req.ip,
+        userAgent: req.headers['user-agent']
+      });
+      if (!claim.allowed || req.user.deviceTrialBlocked) {
+        return res.status(403).json({
+          ok: false,
+          success: false,
+          upgradeRequired: true,
+          reason: 'device_trial_exhausted',
+          message: 'Free trial already used on this computer (1 Client + 1 Master per device). Choose a paid plan to continue.'
+        });
+      }
+    } else if (!isAdminUser && searchUsage.isStrictQuotaActive()) {
       return res.status(402).json({
         ok: false,
         success: false,
         paymentRequired: true,
-        message: 'All scrape plans require verified checkout through Razorpay or Stripe.'
+        message: 'Paid plans require verified checkout through Razorpay or Stripe.'
       });
     }
     const updated = auth.selectPlanForUser(req.user.id, cleanPlan);

@@ -21,10 +21,10 @@ function buildDefaultConfig() {
   return {
     popups: [],
     pricing: {
-      pricingVersion: 5,
+      pricingVersion: 7,
       strictQuotaMode: true,
       paidPlansComingSoon: false,
-      freeQuota: { clientScrapes: 0, masterScrapes: 0 },
+      freeQuota: { clientScrapes: 1, masterScrapes: 1 },
       offerBanner: {
         enabled: true,
         headline: 'Save 20% across India, US, UK, AU & UAE with promo WELCOME20',
@@ -263,16 +263,21 @@ function mergeWithDefaults(parsed) {
   const promoCodes = Array.isArray(parsed.pricing?.promoCodes) && parsed.pricing.promoCodes.length
     ? parsed.pricing.promoCodes
     : def.pricing.promoCodes;
-  const freeQuota = {
-    clientScrapes: Math.max(0, Number(parsed.pricing?.freeQuota?.clientScrapes ?? def.pricing.freeQuota.clientScrapes)),
-    masterScrapes: Math.max(0, Number(parsed.pricing?.freeQuota?.masterScrapes ?? def.pricing.freeQuota.masterScrapes))
-  };
+  const isV7 = Number(parsed.pricing?.pricingVersion || 0) >= 7;
+  const rawFreeClient = Number(parsed.pricing?.freeQuota?.clientScrapes);
+  const rawFreeMaster = Number(parsed.pricing?.freeQuota?.masterScrapes);
+  const freeQuota = (!isV7 && rawFreeClient === 0 && rawFreeMaster === 0)
+    ? { ...def.pricing.freeQuota }
+    : {
+        clientScrapes: Math.max(0, Number(parsed.pricing?.freeQuota?.clientScrapes ?? def.pricing.freeQuota.clientScrapes)),
+        masterScrapes: Math.max(0, Number(parsed.pricing?.freeQuota?.masterScrapes ?? def.pricing.freeQuota.masterScrapes))
+      };
   const savedPopups = Array.isArray(parsed.popups) ? parsed.popups : [];
   const popups = savedPopups.length > 0 ? savedPopups : def.popups;
   return {
     popups,
     pricing: {
-      pricingVersion: 6,
+      pricingVersion: 7,
       strictQuotaMode: parsed.pricing?.strictQuotaMode !== undefined ? Boolean(parsed.pricing.strictQuotaMode) : true,
       paidPlansComingSoon: parsed.pricing?.paidPlansComingSoon !== undefined ? Boolean(parsed.pricing.paidPlansComingSoon) : false,
       freeQuota,
@@ -456,7 +461,7 @@ function updatePricing(patch = {}) {
   }
   if (patch.freeQuota && typeof patch.freeQuota === 'object') {
     state.pricing.freeQuota = {
-      clientScrapes: Math.max(0, Math.floor(Number(patch.freeQuota.clientScrapes ?? 5))),
+      clientScrapes: Math.max(0, Math.floor(Number(patch.freeQuota.clientScrapes ?? 1))),
       masterScrapes: Math.max(0, Math.floor(Number(patch.freeQuota.masterScrapes ?? 1)))
     };
   }

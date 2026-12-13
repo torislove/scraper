@@ -29,7 +29,7 @@ export default function PricingControlPanel() {
   const updateFreeQuota = (key, val) => {
     setPricing((prev) => ({
       ...prev,
-      freeQuota: { clientScrapes: 5, masterScrapes: 1, ...(prev?.freeQuota || {}), [key]: Math.max(0, Number(val) || 0) }
+      freeQuota: { clientScrapes: 1, masterScrapes: 1, ...(prev?.freeQuota || {}), [key]: Math.max(0, Number(val) || 0) }
     }));
   };
 
@@ -70,7 +70,7 @@ export default function PricingControlPanel() {
 
   if (!pricing) return <div style={{ padding: 24, color: '#64748b' }}>Loading pricing configuration...</div>;
   const offer = pricing.offerBanner || {};
-  const fq = pricing.freeQuota || { clientScrapes: 5, masterScrapes: 1 };
+  const fq = pricing.freeQuota || { clientScrapes: 1, masterScrapes: 1 };
 
   const renderPriceSection = (title, collectionKey, items) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -153,11 +153,11 @@ export default function PricingControlPanel() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 10 }}>
           <label style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>
-            Free Client City Scrapes
-            <input type="number" min={0} max={100} value={fq.clientScrapes ?? 5} onChange={(e) => updateFreeQuota('clientScrapes', e.target.value)} style={{ width: '100%', marginTop: 4, padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }} />
+            Free Client City Scrapes (per device)
+            <input type="number" min={0} max={100} value={fq.clientScrapes ?? 1} onChange={(e) => updateFreeQuota('clientScrapes', e.target.value)} style={{ width: '100%', marginTop: 4, padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }} />
           </label>
           <label style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>
-            Free Master Scrapes
+            Free Master Scrapes (per device)
             <input type="number" min={0} max={50} value={fq.masterScrapes ?? 1} onChange={(e) => updateFreeQuota('masterScrapes', e.target.value)} style={{ width: '100%', marginTop: 4, padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }} />
           </label>
           <label style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>

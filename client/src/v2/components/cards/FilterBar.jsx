@@ -37,7 +37,7 @@ export default function FilterBar({ filters = {}, onChange = () => {}, onReset, 
               placeholder="Name, phone or area…"
               aria-label="Filter leads in table"
             />
-            <button type="button" onClick={() => { onChange('query', ''); setTextFilterOpen(false); }} aria-label="Close table filter">
+            <button type="button" className="lp-btn lp-btn--xs lp-btn--ghost lp-btn--icon" onClick={() => { onChange('query', ''); setTextFilterOpen(false); }} aria-label="Close table filter">
               <X size={12} />
             </button>
           </div>

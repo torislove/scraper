@@ -44,9 +44,9 @@ export const AUP_SECTIONS = [
 export const REFUND_SECTIONS = [
   {
     id: 'free-trial-first',
-    heading: '1. Try Free Before You Pay (5 Client + 1 Master Scrape)',
+    heading: '1. Try Free Before You Pay (1 Client + 1 Master Scrape per Device)',
     paragraphs: [
-      'Scraper offers a low-cost 1-Scrape Starter Pack (never expires, includes free checkpointed resume) so you can evaluate full data coverage, speed, and export formats in your target country (IN, US, GB, AU, or AE) before purchasing larger packs or subscriptions.'
+      'Every new account on an unclaimed computer/device receives 1 Free Client city scrape and 1 Free Master district/state scrape (with free checkpointed resume) so you can evaluate full data coverage, speed, and export formats in IN, US, GB, AU, or AE before purchasing paid packs or subscriptions.'
     ]
   },
   {

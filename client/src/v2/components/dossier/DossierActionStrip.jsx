@@ -63,21 +63,21 @@ export default function DossierActionStrip({ vendor, country = 'IN', onSaveToFol
       </a>
 
       {typeof onDeepEnrich === 'function' && (
-        <button type="button" onClick={() => onDeepEnrich(vendor)} disabled={enriching} style={{ ...BTN_BASE, background: 'linear-gradient(180deg, #e0f2fe, #bae6fd)', color: '#0c4a6e', border: '1px solid rgba(2,132,199,0.34)', opacity: enriching ? 0.65 : 1 }}>
+        <button type="button" className="lp-btn lp-btn--xs lp-btn--sapphire" onClick={() => onDeepEnrich(vendor)} disabled={enriching}>
           <Sparkles size={13} /> {enriching ? 'Enriching…' : 'Deep Enrich'}
         </button>
       )}
 
-      <button type="button" onClick={() => exportLeadsToVcf([vendor], vendor.name || 'contact')} style={{ ...BTN_BASE, background: '#f8fafc', color: '#334155', border: '1px solid rgba(15,23,42,0.12)' }} title="Download contact vCard (.vcf)">
+      <button type="button" className="lp-btn lp-btn--xs lp-btn--glass" onClick={() => exportLeadsToVcf([vendor], vendor.name || 'contact')} title="Download contact vCard (.vcf)">
         <Contact size={13} /> vCard
       </button>
 
-      <button type="button" onClick={copySummary} style={{ ...BTN_BASE, background: '#f8fafc', color: '#334155', border: '1px solid rgba(15,23,42,0.12)' }}>
+      <button type="button" className="lp-btn lp-btn--xs lp-btn--glass" onClick={copySummary}>
         {copiedSummary ? <Check size={13} color="#059669" /> : <Copy size={13} />} {copiedSummary ? 'Copied' : 'Copy All'}
       </button>
 
       {typeof onSaveToFolder === 'function' && (
-        <button type="button" onClick={() => onSaveToFolder([vendor.id || `${vendor.name}-${vendor.phone}`])} style={{ ...BTN_BASE, background: '#fffbeb', color: '#92400e', border: '1px solid rgba(217,119,6,0.3)', marginLeft: 'auto' }}>
+        <button type="button" className="lp-btn lp-btn--xs lp-btn--glass-gold" onClick={() => onSaveToFolder([vendor.id || `${vendor.name}-${vendor.phone}`])} style={{ marginLeft: 'auto' }}>
           <FolderPlus size={13} /> Save
         </button>
       )}

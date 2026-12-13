@@ -5,6 +5,7 @@ import { usePricingCountry } from '../hooks/usePricingCountry';
 import { useSiteConfig } from '../hooks/useSiteConfig';
 import { formatPlanPrice, PAY_PER_SCRAPE_PACKS, TIME_PASSES, CITY_SCRAPE_PROOFS, API_PLANS, API_CREDIT_PACKS } from '../data/pricingModels';
 import { API_URL } from '../utils/apiConfig';
+import { getDeviceHeaders } from '../utils/deviceFingerprint';
 import SingleScreenShell from '../ui/SingleScreenShell';
 import SeoHead from '../seo/SeoHead';
 
@@ -60,16 +61,18 @@ export default function PricingPage() {
         method: 'POST',
         cache: 'no-store',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${parsed.token}` },
+        headers: { 'Content-Type': 'application/json', ...getDeviceHeaders(), Authorization: `Bearer ${parsed.token}` },
         body: JSON.stringify({ planId: 'starter' })
       });
-      if (res.ok) {
-        const data = await res.json();
-        const updated = { ...parsed, user: { ...(parsed.user || {}), ...(data.user || {}), planSelected: true } };
-        const store = localStorage.getItem('scraper.session.v1') ? localStorage : sessionStorage;
-        store.setItem('scraper.session.v1', JSON.stringify(updated));
-        window.dispatchEvent(new CustomEvent('scraper:auth-changed', { detail: updated }));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCheckoutError(data?.message || data?.error || 'Free trial already used on this device.');
+        return;
       }
+      const updated = { ...parsed, user: { ...(parsed.user || {}), ...(data.user || {}), planSelected: true } };
+      const store = localStorage.getItem('scraper.session.v1') ? localStorage : sessionStorage;
+      store.setItem('scraper.session.v1', JSON.stringify(updated));
+      window.dispatchEvent(new CustomEvent('scraper:auth-changed', { detail: updated }));
       navigate('/?focus=search');
     } catch (_) {
       navigate('/?focus=search');
@@ -152,9 +155,22 @@ export default function PricingPage() {
     }
   };
 
-  const adminPlans = Array.isArray(config?.pricing?.plans) && config.pricing.plans.length
+  const fqCfg = config?.pricing?.freeQuota || { clientScrapes: 1, masterScrapes: 1 };
+  const fc = Number(fqCfg.clientScrapes ?? 1);
+  const fm = Number(fqCfg.masterScrapes ?? 1);
+  const starterCard = (fc > 0 || fm > 0) ? [{
+    id: 'starter',
+    name: 'Starter Free',
+    prices: { IN: 0, US: 0, GB: 0, AU: 0, AE: 0 },
+    cadence: '1 per device',
+    scrapesLabel: `${fc} Client + ${fm} Master`,
+    ramLanes: 4,
+    points: [`${fc} Free Client city scrape (all zones)`, `${fm} Free Master District/State scrape`, '1 free trial per computer · Free resume']
+  }] : [];
+  const rawPlans = Array.isArray(config?.pricing?.plans) && config.pricing.plans.length
     ? config.pricing.plans.filter((p) => p.active !== false)
     : FALLBACK_PLANS;
+  const adminPlans = [...starterCard, ...rawPlans];
   const timePasses = Array.isArray(config?.pricing?.timePasses) && config.pricing.timePasses.length
     ? config.pricing.timePasses
     : TIME_PASSES;
@@ -208,18 +224,8 @@ export default function PricingPage() {
       {billingMode === 'subscriptions' && (
         <button
           type="button"
+          className={`lp-btn lp-btn--sm ${annualBilling ? 'lp-btn--emerald' : 'lp-btn--glass'}`}
           onClick={() => setAnnualBilling((v) => !v)}
-          style={{
-            height: 32,
-            padding: '0 10px',
-            borderRadius: 8,
-            border: annualBilling ? '1px solid #059669' : '1px solid #cbd5e1',
-            background: annualBilling ? '#ecfdf5' : '#ffffff',
-            color: annualBilling ? '#047857' : '#334155',
-            fontSize: 11.5,
-            fontWeight: 750,
-            cursor: 'pointer'
-          }}
         >
           {annualBilling ? 'Annual -20% Active' : 'Annual (-20%)'}
         </button>
@@ -267,7 +273,8 @@ export default function PricingPage() {
               type="button"
               disabled={paidComingSoon}
               onClick={() => !paidComingSoon && handlePaidCheckout(item.id)}
-              style={{ marginTop: 6, padding: '10px 14px', borderRadius: 10, border: paidComingSoon ? '1px solid #cbd5e1' : 'none', background: paidComingSoon ? '#f1f5f9' : '#0b1220', color: paidComingSoon ? '#64748b' : '#ffffff', fontSize: 12.5, fontWeight: 800, cursor: paidComingSoon ? 'default' : 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              className={`lp-btn lp-btn--md ${paidComingSoon ? 'lp-btn--glass' : (item.popular ? 'lp-btn--amber' : 'lp-btn--primary')}`}
+              style={{ marginTop: 6, width: '100%' }}
             >
               <span>{paidComingSoon ? 'Coming Soon' : `Get ${item.name}`}</span>
               {!paidComingSoon && <ArrowRight size={14} />}
@@ -296,14 +303,14 @@ export default function PricingPage() {
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <Tag size={14} />
               {isUpgrade
-                ? 'Your free scrapes (5 Client + 1 Master) are used — upgrade or apply a promo code below.'
+                ? 'Your free scrapes (1 Client + 1 Master per device) are used — upgrade or apply a promo code below.'
                 : isOnboarding
-                  ? 'Step 2 of 2: Start Free (5 Client + 1 Master) or pick any Paid Plan below.'
+                  ? 'Step 2 of 2: Start Free (1 Client + 1 Master per device) or pick any Paid Plan below.'
                   : (activePromoForCc ? `Promo ${activePromoForCc.code} active (${discountPct}% off): ${activePromoForCc.headline}` : offer.headline)}
             </span>
             <form onSubmit={applyPromoCode} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <input value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())} placeholder={offer.couponCode || 'PROMO CODE'} style={{ width: 110, height: 26, padding: '0 8px', borderRadius: 6, border: '1px solid #d97706', background: '#ffffff', fontSize: 11, fontFamily: 'monospace', fontWeight: 800 }} />
-              <button type="submit" style={{ height: 26, padding: '0 10px', borderRadius: 6, border: 'none', background: '#0b1220', color: '#ffffff', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}>Apply</button>
+              <input value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())} placeholder={offer.couponCode || 'PROMO CODE'} style={{ width: 110, height: 28, padding: '0 8px', borderRadius: 7, border: '1px solid #d97706', background: '#ffffff', fontSize: 11, fontFamily: 'monospace', fontWeight: 800 }} />
+              <button type="submit" className="lp-btn lp-btn--xs lp-btn--primary">Apply</button>
             </form>
           </div>
         )}
@@ -329,20 +336,7 @@ export default function PricingPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setBillingMode(tab.id)}
-                  style={{
-                    height: 30,
-                    padding: '0 12px',
-                    borderRadius: 8,
-                    border: 'none',
-                    background: active ? '#0b1220' : 'transparent',
-                    color: active ? '#ffffff' : '#475569',
-                    fontSize: 12,
-                    fontWeight: 750,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    cursor: 'pointer'
-                  }}
+                  className={`lp-btn lp-btn--xs ${active ? 'lp-btn--primary' : 'lp-btn--ghost'}`}
                 >
                   <Icon size={13} /> {tab.label}
                 </button>
@@ -366,7 +360,7 @@ export default function PricingPage() {
                     Call <code>POST /api/v1/search</code> (Client Cities) or <code>POST /api/v1/master/search</code> (Districts/Counties/States) · 1 Credit = full territory with unlimited contacts inside.
                   </div>
                 </div>
-                <button type="button" onClick={() => navigate('/api-docs')} style={{ height: 34, padding: '0 13px', borderRadius: 9, border: '1px solid #0b1220', background: '#0b1220', color: '#ffffff', fontSize: 12, fontWeight: 750, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <button type="button" onClick={() => navigate('/api-docs')} className="lp-btn lp-btn--sm lp-btn--primary">
                   <Code2 size={14} color="#fbbf24" /> Open API Docs &amp; Playground
                 </button>
               </div>
@@ -393,7 +387,13 @@ export default function PricingPage() {
                           </li>
                         ))}
                       </ul>
-                      <button type="button" disabled={paidComingSoon || checkoutPlanId === ap.id} onClick={() => !paidComingSoon && handlePaidCheckout(ap.id)} style={{ marginTop: 8, padding: '10px 14px', borderRadius: 10, border: paidComingSoon ? '1px solid #cbd5e1' : 'none', background: paidComingSoon ? '#f1f5f9' : (ap.popular ? '#d97706' : '#0b1220'), color: paidComingSoon ? '#64748b' : '#ffffff', fontSize: 12.5, fontWeight: 800, cursor: paidComingSoon ? 'default' : 'pointer' }}>
+                      <button
+                        type="button"
+                        disabled={paidComingSoon || checkoutPlanId === ap.id}
+                        onClick={() => !paidComingSoon && handlePaidCheckout(ap.id)}
+                        className={`lp-btn lp-btn--md ${paidComingSoon ? 'lp-btn--glass' : (ap.popular ? 'lp-btn--amber' : 'lp-btn--primary')}`}
+                        style={{ marginTop: 8, width: '100%' }}
+                      >
                         {paidComingSoon ? 'Coming Soon' : `Get ${ap.name}`}
                       </button>
                     </article>
@@ -455,9 +455,10 @@ export default function PricingPage() {
                         if (finalAmount === 0) handleStartFreeTrial();
                         else if (!paidComingSoon) handlePaidCheckout(plan.id);
                       }}
-                      style={{ marginTop: 6, padding: '10px 14px', borderRadius: 10, border: (!isFree && paidComingSoon) ? '1px solid #cbd5e1' : 'none', background: (!isFree && paidComingSoon) ? '#f1f5f9' : (plan.popular ? '#d97706' : '#0b1220'), color: (!isFree && paidComingSoon) ? '#64748b' : '#ffffff', fontSize: 12.5, fontWeight: 800, cursor: (!isFree && paidComingSoon) ? 'default' : 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                      className={`lp-btn lp-btn--md ${(!isFree && paidComingSoon) ? 'lp-btn--glass' : (isFree ? 'lp-btn--emerald' : (plan.popular ? 'lp-btn--amber' : 'lp-btn--primary'))}`}
+                      style={{ marginTop: 6, width: '100%' }}
                     >
-                      <span>{finalAmount === 0 ? (activatingTrial ? 'Activating...' : 'Start Free (5 Client + 1 Master)') : (paidComingSoon ? 'Coming Soon · Opening Shortly' : (checkoutPlanId === plan.id ? 'Opening Checkout...' : `Pay via ${country === 'IN' ? 'Razorpay' : 'Stripe'}`))}</span>
+                      <span>{finalAmount === 0 ? (activatingTrial ? 'Activating...' : `Start Free (${fc} Client + ${fm} Master)`) : (paidComingSoon ? 'Coming Soon · Opening Shortly' : (checkoutPlanId === plan.id ? 'Opening Checkout...' : `Pay via ${country === 'IN' ? 'Razorpay' : 'Stripe'}`))}</span>
                       {(finalAmount === 0 || !paidComingSoon) && <ArrowRight size={14} />}
                     </button>
                   </article>

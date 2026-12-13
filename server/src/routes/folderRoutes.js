@@ -14,6 +14,7 @@ const { startMasterSweep } = require('../master/masterOrchestrator');
 const { pushBatchesDirect } = require('../services/adminVaultSync');
 const { safeContentDispositionFilename } = require('../middleware/security');
 const { signJobToken } = require('../services/jobToken');
+const { buildWorkerPolicy } = require('./userRamRoutes');
 const { sanitizePublicZones, sanitizePublicLeads } = require('../services/leadSanitizer');
 
 function viewerId(req) {
@@ -128,6 +129,8 @@ function registerFolderRoutes(app, orchestrator) {
         remainingZoneIndices,
         totalZones,
         existingLeadsCount: Array.isArray(detail.leads) ? detail.leads.length : 0,
+        existingLeads: sanitizePublicLeads(Array.isArray(detail.leads) ? detail.leads : []),
+        policy: buildWorkerPolicy(req, f.isMaster ? 'master' : 'client'),
         freeResume: true
       });
     } catch (err) {

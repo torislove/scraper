@@ -6,6 +6,9 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createLiveStream } from '../liveStream';
+import { API_URL } from '../../apiConfig';
+import { getToken } from '../auth';
+import { createWorkerStreamBridge, isUserRamWorkerSupported } from '@shared/utils/userRamStreamBridge';
 import { streamUrl, fallbackStreamUrl, getHealth, getScrapeJobs, getVendors, setActiveStreamSessionId, getActiveStreamSessionId } from '../api';
 import { getMasterJobStatus, startMasterSweepApi, stopMasterSweepApi } from '../apiMaster';
 
@@ -30,6 +33,7 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
   const terminalSessionIdRef = useRef('');
   const lastDoneKeyRef = useRef('');
   const wasConnectedRef = useRef(false);
+  const workerBridgeRef = useRef(null);
   const callbacksRef = useRef({ onVendorReceived, onActivePoint, onSweepFinished });
   callbacksRef.current = { onVendorReceived, onActivePoint, onSweepFinished };
 
@@ -65,7 +69,7 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
       if (mountedRef.current && data) {
         setHealth((prev) => (prev?.status === data?.status ? prev : data));
       }
-      if (mountedRef.current && !selectedFolderRef.current && !startPendingRef.current) {
+      if (mountedRef.current && !selectedFolderRef.current && !startPendingRef.current && !workerBridgeRef.current?.hasActiveWorker?.()) {
         try {
           const jobsRes = await getScrapeJobs();
           if (!mountedRef.current || selectedFolderRef.current || startPendingRef.current) return;
@@ -197,6 +201,8 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
     return () => {
       mountedRef.current = false;
       clearInterval(healthTimer);
+      workerBridgeRef.current?.destroy?.();
+      workerBridgeRef.current = null;
       stream.stop();
     };
   }, [checkServerHealth, finalizeIfTerminal, reconcileSessionLeads]);
@@ -206,7 +212,7 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
     let cancelled = false;
     const syncJob = async () => {
       const sid = activeSessionIdRef.current;
-      if (!sid || startPendingRef.current) return;
+      if (!sid || startPendingRef.current || workerBridgeRef.current?.hasActiveWorker?.()) return;
       try {
         const job = await getMasterJobStatus(sid);
         if (cancelled || !mountedRef.current || !job?.ok || sid !== activeSessionIdRef.current || startPendingRef.current) return;
@@ -238,6 +244,36 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
     };
   }, [scanning, finalizeIfTerminal]);
 
+  const ensureWorkerBridge = useCallback(() => {
+    if (!workerBridgeRef.current) {
+      workerBridgeRef.current = createWorkerStreamBridge({
+        apiUrl: API_URL,
+        getToken,
+        mountedRef,
+        activeSessionIdRef,
+        terminalSessionIdRef,
+        callbacksRef,
+        setScanning,
+        setStopping,
+        setCurrentRun,
+        setActivePoint,
+        setSweepProgress,
+        finalizeIfTerminal
+      });
+    }
+    return workerBridgeRef.current;
+  }, [finalizeIfTerminal]);
+
+  const resumeFolderWithWorker = useCallback(async (folderId, opts = {}) => {
+    lastDoneKeyRef.current = '';
+    terminalSessionIdRef.current = '';
+    selectedFolderRef.current = false;
+    setScanning(true);
+    setStopping(false);
+    setActivePoint(null);
+    return ensureWorkerBridge().resumeFolderWithWorker(folderId, opts);
+  }, [ensureWorkerBridge]);
+
   const startSweep = useCallback(async ({ query, location, country = 'IN', selectedZones, subcategories, targetLeads = 0, startZoneIndex = 0, maxStateDistricts = 12, locationMeta, sessionId, resumeSessionId, resumeFolderId }) => {
     try {
       lastDoneKeyRef.current = '';
@@ -256,6 +292,18 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
         recentZones: [],
         speed: '0/min'
       });
+      if (isUserRamWorkerSupported()) {
+        const bridge = ensureWorkerBridge();
+        const scope = locationMeta?.scope || (maxStateDistricts > 1 ? 'state' : 'district');
+        const wRes = resumeFolderId
+          ? await bridge.resumeFolderWithWorker(resumeFolderId, { targetLeads })
+          : await bridge.startSweepWithWorker({
+              query, location, country, scope, isMaster: true, zoneMode: 'all',
+              selectedZones, subcategories, targetLeads,
+              idempotencyKey: `master:${sessionId || Date.now()}`
+            });
+        return wRes;
+      }
       const requestedSessionId = sessionId || resumeSessionId;
       if (requestedSessionId) {
         activeSessionIdRef.current = String(requestedSessionId);
@@ -316,6 +364,9 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
     stoppingRef.current = true;
     setStopping(true);
     try {
+      if (workerBridgeRef.current?.stopWorker?.()) {
+        return { ok: true, status: 'stopped' };
+      }
       const pendingStart = startRequestRef.current;
       if (pendingStart) {
         const started = await pendingStart;
@@ -387,6 +438,6 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
 
   return {
     sseStatus, reconnectAttempts, health, telemetry, scanning, stopping, currentRun,
-    activePoint, sweepProgress, startSweep, stopSweep, syncFolderProgress, syncResumeSession, refreshHealth: checkServerHealth
+    activePoint, sweepProgress, startSweep, stopSweep, resumeFolderWithWorker, syncFolderProgress, syncResumeSession, refreshHealth: checkServerHealth
   };
 }

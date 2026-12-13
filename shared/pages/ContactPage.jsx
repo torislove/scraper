@@ -161,7 +161,7 @@ export default function ContactPage() {
               <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name or organization" style={{ height: 38, padding: '0 12px', borderRadius: 9, border: '1px solid #cbd5e1', background: '#ffffff', fontSize: 13 }} />
               <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Your reply email address" style={{ height: 38, padding: '0 12px', borderRadius: 9, border: '1px solid #cbd5e1', background: '#ffffff', fontSize: 13 }} />
               <textarea required rows={4} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Describe your question, order ID, or business listing URL to delist..." style={{ padding: 12, borderRadius: 9, border: '1px solid #cbd5e1', background: '#ffffff', fontSize: 13, resize: 'vertical' }} />
-              <button type="submit" style={{ height: 40, borderRadius: 10, border: 'none', background: '#0f172a', color: '#ffffff', fontWeight: 800, fontSize: 13, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}>
+              <button type="submit" className="lp-btn lp-btn--md lp-btn--primary">
                 <Send size={14} /> Compose Email to {OPERATOR_DETAILS.supportEmail}
               </button>
             </form>

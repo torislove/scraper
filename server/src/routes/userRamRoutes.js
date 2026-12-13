@@ -62,7 +62,8 @@ function buildWorkerPolicy(req, edition) {
 
 function requireUserAccount(req) {
   const uid = String(req.user?.id || req.user?.uid || '').trim();
-  const allowDev = Boolean(req.user?.isLocalDev && process.env.ENFORCE_LOCAL_QUOTA === '0');
+  const isProdRuntime = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.VERCEL || process.env.NODE_ENV === 'production');
+  const allowDev = Boolean(req.user?.isLocalDev && !isProdRuntime && process.env.ENFORCE_LOCAL_QUOTA !== '1');
   if ((!uid || uid === 'default' || req.user?.isLocalDev) && !allowDev) {
     return { ok: false, statusCode: 401, error: 'Authentication required.' };
   }
@@ -116,6 +117,7 @@ function registerUserRamRoutes(app) {
         country: reqCc,
         scope,
         zoneMode,
+        selectedZones: Array.isArray(b.selectedZones) ? b.selectedZones : undefined,
         maxZones: Math.max(0, Number(b.maxZones) || 0)
       });
 
@@ -230,6 +232,8 @@ function registerUserRamRoutes(app) {
       const radiusM = Math.max(1200, Math.round((Number(zone.radiusKm) || 2.5) * 1000));
       const bulkZoneQueries = rotateZoneQueries(queries, zoneIndex, 10);
       const directZoneQueries = rotateZoneQueries(queries, zoneIndex, 8);
+      const hardwareTier = String(b.hardwareTier || '');
+      const isUltraHardware = hardwareTier === 'desktop_ultra';
       const tasks = [
         runGmapBulkZoneBatch({
           queries: bulkZoneQueries,
@@ -237,9 +241,9 @@ function registerUserRamRoutes(app) {
           baseCity: city,
           countryCode: cc,
           radius: radiusM,
-          depth: 5,
-          concurrency: 4,
-          timeoutMs: 18000,
+          depth: isUltraHardware ? 8 : 7,
+          concurrency: isUltraHardware ? 5 : 4,
+          timeoutMs: 19000,
           signal: zSignal,
           onLead: (r) => accept(r, 'gmapBulk')
         }).catch(() => []),
@@ -249,9 +253,9 @@ function registerUserRamRoutes(app) {
           baseCity: city,
           countryCode: cc,
           radius: radiusM,
-          maxPages: 3,
+          maxPages: 4,
           secondaryMaxPages: 2,
-          concurrency: 3,
+          concurrency: isUltraHardware ? 4 : 3,
           signal: zSignal,
           onLead: (r) => accept(r, 'gmapDirect')
         }).catch(() => []),
@@ -278,7 +282,7 @@ function registerUserRamRoutes(app) {
         }).catch(() => [])
       ];
 
-      if (zoneIndex === 0) {
+      if (zoneIndex === 0 || Boolean(b.isFirstBatchZone)) {
         tasks.push(
           scrapeSovereignRegistries({
             category: claims.q || queries[0],
@@ -424,4 +428,4 @@ function registerUserRamRoutes(app) {
   });
 }
 
-module.exports = { registerUserRamRoutes, resolvePlanLanes };
+module.exports = { registerUserRamRoutes, resolvePlanLanes, buildWorkerPolicy };

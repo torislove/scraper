@@ -81,8 +81,11 @@ export async function executeFolderResume({
   setHasExecutedSearch,
   setActiveTab
 }) {
-  // Single-hop instant resume: trigger POST /api/folders/:id/resume immediately (returns existingLeads + zones + live sessionId)
-  const res = await scrapedFolders?.resumeFolder?.(folderId);
+  // Prefer User-RAM Web Worker instant resume (0-credit /resume-plan + full server & IDB WAL lead restore)
+  const useWorker = typeof stream?.resumeFolderWithWorker === 'function' && typeof Worker !== 'undefined';
+  const res = useWorker
+    ? await stream.resumeFolderWithWorker(folderId)
+    : await scrapedFolders?.resumeFolder?.(folderId);
   if (!res?.ok) return res;
 
   if (res.query && typeof setQuery === 'function') setQuery(res.query);
@@ -97,10 +100,12 @@ export async function executeFolderResume({
   if (activeFolderIdRef) activeFolderIdRef.current = res.folderId || folderId;
   if (activeSessionIdRef && res.sessionId) activeSessionIdRef.current = res.sessionId;
 
-  stream?.syncResumeSession?.({
-    ...res,
-    folderId: res.folderId || folderId
-  });
+  if (!useWorker) {
+    stream?.syncResumeSession?.({
+      ...res,
+      folderId: res.folderId || folderId
+    });
+  }
 
   if (typeof setHasExecutedSearch === 'function') setHasExecutedSearch(true);
   if (typeof setActiveTab === 'function') setActiveTab('leads');
