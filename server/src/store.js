@@ -1071,6 +1071,8 @@ const adminVaultSync = createAdminVaultSync({
 });
 if (process.env.ADMIN_VAULT_AUTO_SYNC === '1' && process.env.ADMIN_VAULT_SYNC_URL && process.env.MASTER_KEY) {
   adminVaultSync.enqueueExisting(getAllVendors());
+} else if (process.env.SANDBOX_USER_ID || process.env.LOCAL_ENGINE === '1') {
+  console.warn('[AdminVaultSync] Sandbox/local server without ADMIN_VAULT_AUTO_SYNC=1 + ADMIN_VAULT_SYNC_URL + MASTER_KEY: scraped leads will NOT reach the central Admin Panel.');
 }
 
 function saveVendor(arg1, arg2, arg3, arg4) {

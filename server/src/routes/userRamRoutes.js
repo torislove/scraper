@@ -365,12 +365,19 @@ function registerUserRamRoutes(app) {
         cc = assertCountryEnabled(tokenCheck.claims.cc || cc);
       }
 
+      // IDOR guard: never write into a session/folder owned by another user.
+      const existingFolder = folderStore.resolveFolder ? folderStore.resolveFolder(sid) : null;
+      if (existingFolder && !folderStore.canAccessFolder(existingFolder, ownerUserId, false)) {
+        return res.status(403).json({ ok: false, error: 'forbidden_session' });
+      }
+
       const specificity = classifyQuery(query, cc);
       const ready = [];
+      let dropped = 0;
       for (const raw of rawItems) {
         if (!raw || (!raw.name && !raw.title)) continue;
         const norm = normalizeLead({ ...raw, country: raw.country || cc, city: raw.city || city, query }, 'user_ram_worker');
-        if (!passesUniversalPurityGate(norm, specificity)) continue;
+        if (!passesUniversalPurityGate(norm, specificity)) { dropped++; continue; }
         norm.ownerUserId = ownerUserId;
         norm.businessModel = specificity.businessModelLabel || norm.businessModel || 'Service';
         norm.intentType = specificity.intentType || 'service';
@@ -387,7 +394,7 @@ function registerUserRamRoutes(app) {
       }
 
       const completedIndices = Array.isArray(b.completedZoneIndices)
-        ? b.completedZoneIndices.map(Number).filter((n) => Number.isInteger(n) && n >= 0)
+        ? b.completedZoneIndices.slice(0, 5000).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < 100000)
         : [];
       let updatedFolder = null;
       if (completedIndices.length > 0 || b.status) {
@@ -403,6 +410,7 @@ function registerUserRamRoutes(app) {
         ok: true,
         ingested,
         received: rawItems.length,
+        dropped,
         sessionId: sid,
         completedZoneIndices: Array.isArray(updatedFolder?.completedZoneIndices)
           ? updatedFolder.completedZoneIndices

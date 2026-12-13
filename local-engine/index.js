@@ -22,7 +22,13 @@ function createLocalEngineApp() {
   app.use(express.json({ limit: '5mb' }));
   app.use((req, res, next) => {
     const origin = req.headers.origin;
-    if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
+    // Allowlist only: never reflect arbitrary web origins into a localhost compute service.
+    const allowed = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$|^https:\/\/([a-z0-9-]+\.)?scraper\.co\.in$/i;
+    if (origin) {
+      if (!allowed.test(origin)) return res.status(403).json({ ok: false, error: 'origin_not_allowed' });
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Master-Key, X-Device-Id, X-System-Sig, X-Phone');
     if (req.method === 'OPTIONS') return res.sendStatus(204);

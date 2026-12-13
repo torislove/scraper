@@ -134,6 +134,10 @@ function registerLocalUplinkRoutes(app) {
       const fallbackSid = String(prog?.sessionId || req.body?.sessionId || items[0]?.sessionId || `uplink_${Date.now()}`).trim();
 
       let ingested = 0;
+      const priorFolder = folderStore.resolveFolder ? folderStore.resolveFolder(fallbackSid) : null;
+      if (priorFolder && req.user && !folderStore.canAccessFolder(priorFolder, ownerId, false)) {
+        return res.status(403).json({ ok: false, error: 'forbidden_session' });
+      }
       if (items.length > 0) {
         const bulk = store.saveVendorsBulk(items, fallbackSid, { ownerUserId: ownerId });
         ingested = Number(bulk?.ingested) || 0;

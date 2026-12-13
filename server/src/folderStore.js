@@ -20,7 +20,12 @@ const DB_DIR = process.env.STORAGE_ROOT
 const FOLDERS_FILE = path.join(DB_DIR, 'scrape_folders.json');
 const FOLDERS_SQLITE = path.join(DB_DIR, 'folders_state.sqlite');
 let BetterSqlite3 = null;
-try { BetterSqlite3 = require('better-sqlite3'); } catch (_) {}
+try { BetterSqlite3 = require('better-sqlite3'); } catch (err) {
+  console.warn('[folderStore] better-sqlite3 unavailable — folders persist to JSON only:', err && err.message);
+}
+if (process.env.NODE_ENV === 'production' && process.env.STORAGE_ROOT === undefined) {
+  console.warn('[folderStore] STORAGE_ROOT not set — folder data may be wiped on redeploy. Mount a persistent volume.');
+}
 let folderDb = null;
 let stmtUpsertFolder = null;
 let stmtAllFolders = null;
@@ -32,7 +37,7 @@ function ensureFolderDb() {
     if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
     folderDb = new BetterSqlite3(FOLDERS_SQLITE);
     folderDb.pragma('journal_mode = WAL');
-    folderDb.pragma('synchronous = NORMAL');
+    folderDb.pragma('synchronous = FULL');
     folderDb.pragma('busy_timeout = 3000');
     folderDb.exec(`
       CREATE TABLE IF NOT EXISTS folders_state (
@@ -110,7 +115,8 @@ function flushToDisk() {
       });
       tx(list);
     }
-  } catch (_) {
+  } catch (err) {
+    console.error('[folderStore] flushToDisk failed:', err && err.message);
   } finally {
     if (tmp) {
       try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (_) { }
@@ -739,6 +745,7 @@ function restoreFolderSnapshot(payload = {}, ownerUserId = 'default') {
 initFolderStore();
 
 module.exports = {
+  resolveFolder,
   startFolder,
   restoreFolderSnapshot,
   updateFolderProgress,
