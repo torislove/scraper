@@ -106,6 +106,11 @@ function clusterAnchor(zones, declaredCenter, declaredBounds) {
 
 function withCoverageGuarantee(target) {
   const zones = Array.isArray(target.zones) ? target.zones : [];
+  const isStateScope = target.scope === 'state';
+  const needsMinimum = zones.length < MIN_MASTER_ZONES;
+  // Fast O(1) exit for already-populated states or dense cities (>=140 zones)
+  // so O(N^2) medoid clustering never runs on 1,500-zone states.
+  if (!needsMinimum && (isStateScope || zones.length >= 140)) return target;
   const anchor = clusterAnchor(zones, target.center, target.bounds);
   if (!anchor) return target;
 
@@ -117,8 +122,6 @@ function withCoverageGuarantee(target) {
   const bounds = anchor.bounds || padBounds(null, anchor.center, 12);
   if (!bounds) return target;
   const diagKm = haversineKm(bounds.minLat, bounds.minLng, bounds.maxLat, bounds.maxLng);
-  const isStateScope = target.scope === 'state';
-  const needsMinimum = zones.length < MIN_MASTER_ZONES;
   const needsCityGapFill = !isStateScope && diagKm >= 8 && diagKm <= 120 && zones.length < 140;
   if (!needsMinimum && !needsCityGapFill) return target;
 
