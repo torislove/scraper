@@ -17,6 +17,7 @@ const { assertCountryEnabled } = require('../countryRegistry');
 const { normalizeScrapeIntent } = require('../services/queryNormalizer');
 const { classifyQuery, passesUniversalPurityGate } = require('../taxonomy/classifier');
 const { normalizeLead } = require('../engines/contract');
+const { sanitizePublicZones } = require('../services/leadSanitizer');
 const siteConfigStore = require('../services/siteConfigStore');
 
 // Id-keyed built-in RAM-lane defaults (kept in sync with shared PricingPage).
@@ -78,7 +79,7 @@ function registerUserRamRoutes(app) {
         totalZones: Array.isArray(geoData.zones) ? geoData.zones.length : 0,
         specificity: { intentType: specificity.intentType, label: specificity.label, businessModelLabel: specificity.businessModelLabel },
         policy: buildWorkerPolicy(req, edition),
-        zones: (geoData.zones || []).slice(0, 2500)
+        zones: sanitizePublicZones((geoData.zones || []).slice(0, 2500))
       });
     } catch (err) {
       res.status(err.statusCode || 400).json({ ok: false, error: err.message });

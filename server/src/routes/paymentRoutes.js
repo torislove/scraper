@@ -14,6 +14,7 @@ const auth = require('../auth');
 const siteConfigStore = require('../services/siteConfigStore');
 const searchUsage = require('../services/searchUsage');
 const { getPaymentProviderForCountry, PAYMENT_PROVIDERS_BY_COUNTRY } = require('../services/paymentConfig');
+const { getDeveloperApiPlans } = require('../services/apiPricingCatalog');
 
 const dbRoot = process.env.STORAGE_ROOT
   ? path.resolve(process.env.STORAGE_ROOT, String(process.env.SANDBOX_USER_ID || 'default'), 'db')
@@ -54,9 +55,24 @@ function findPlanCatalogEntry(planId) {
 }
 
 function resolvePlanOrderAmount(planId, country = 'IN', promoCode = '') {
-  const plan = findPlanCatalogEntry(planId);
-  if (!plan) throw Object.assign(new Error(`Unknown or non-billable plan: ${planId}`), { statusCode: 400 });
+  const cleanId = String(planId || '').trim().toLowerCase();
   const cc = String(country || 'IN').toUpperCase().trim();
+  const devOverrides = siteConfigStore.getSiteConfig()?.pricing?.developerApiPricing || null;
+  const devCatalog = getDeveloperApiPlans(cc, devOverrides);
+  const devPlan = (devCatalog.plans || []).find((p) => p.id === cleanId);
+  if (devPlan) {
+    const baseAmount = Math.max(1, Number(devPlan.price) || 0);
+    return {
+      planId: devPlan.id,
+      planName: devPlan.name,
+      country: devCatalog.country,
+      currency: devCatalog.currency,
+      amountMajor: baseAmount,
+      amountMinor: Math.max(100, Math.round(baseAmount * 100)),
+      promoCode: devCatalog.activeOffer?.code || ''
+    };
+  }
+  const plan = findPlanCatalogEntry(planId);
   const provider = getPaymentProviderForCountry(cc);
   const rawPrice = plan.prices?.[cc] ?? plan.prices?.IN ?? plan.prices?.US ?? Object.values(plan.prices || {})[0];
   const numericPrice = typeof rawPrice === 'object' && rawPrice !== null ? Number(rawPrice.amount) : Number(rawPrice);
@@ -127,6 +143,26 @@ function activatePaidPlanForUser(userId, planId, orderId = '', paymentId = '') {
   const cleanUserId = String(userId || '').trim();
   const cleanPlanId = String(planId || '').trim().toLowerCase();
   if (!cleanUserId || !cleanPlanId) return null;
+  const devPlan = (getDeveloperApiPlans('IN').plans || []).find((p) => p.id === cleanPlanId);
+  if (devPlan) {
+    const userRec = auth.getUserById(cleanUserId);
+    siteConfigStore.createApiKey({
+      label: devPlan.name,
+      ownerUserId: cleanUserId,
+      ownerEmail: userRec?.email || '',
+      editionScope: devPlan.edition,
+      createdBy: 'admin',
+      apiTier: devPlan.id,
+      billingWindow: devPlan.window,
+      scrapeCredits: devPlan.scrapesIncluded,
+      rateLimitPerMin: devPlan.rateLimitPerMin
+    });
+    if (orderId) {
+      db.prepare('UPDATE payment_orders SET status=?, payment_id=?, updated_at=? WHERE order_id=?')
+        .run('paid', String(paymentId || ''), new Date().toISOString(), String(orderId));
+    }
+    return userRec || { id: cleanUserId, plan: cleanPlanId };
+  }
   const quotaState = searchUsage.activatePaidPlan(cleanUserId, cleanPlanId);
   const updated = auth.updateUser(cleanUserId, {
     plan: cleanPlanId,

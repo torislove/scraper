@@ -26,6 +26,9 @@ class LocalZoneRunner extends EventEmitter {
     zoneMode = 'all',
     subcategories = [],
     maxZones = 0,
+    resumeFolderId = '',
+    startZoneIndex = 0,
+    completedZoneIndices = [],
     targetServerUrl = '',
     masterKey = '',
     bearerToken = '',
@@ -48,6 +51,7 @@ class LocalZoneRunner extends EventEmitter {
     const { scrapeSocialDorks } = require('../server/src/engines/socialDork');
     const { scrapeSovereignRegistries } = require('../server/src/engines/registries');
     const { classifyQuery, passesUniversalPurityGate } = require('../server/src/taxonomy/classifier');
+    const { sanitizePublicLead } = require('../server/src/services/leadSanitizer');
 
     const dispatchPlan = await prepareCategoryZoneDispatch({
       query, subcategories, location, country, scope, zoneMode, maxZones
@@ -115,6 +119,7 @@ class LocalZoneRunner extends EventEmitter {
 
     uplink.initRemoteSession({
       sessionId,
+      folderId: String(resumeFolderId || '').trim(),
       query: session.query,
       city: session.location,
       country: session.country,
@@ -134,7 +139,7 @@ class LocalZoneRunner extends EventEmitter {
       seenKeys.add(key);
       session.leadsFound += 1;
       uplink.enqueueLead(lead);
-      this.emit('event', { type: 'vendor', sessionId, vendor: lead });
+      this.emit('event', { type: 'vendor', sessionId, vendor: sanitizePublicLead(lead) });
     };
 
     // Soft yield tracking: never permanently disable primary Maps engines
@@ -152,7 +157,14 @@ class LocalZoneRunner extends EventEmitter {
       return Boolean(s) && s.zones >= 12 && s.leads === 0 && (s.zones % 15 !== 0);
     };
 
-    const packets = dispatchPlan.dispatchPackets || [];
+    const allPackets = dispatchPlan.dispatchPackets || [];
+    const doneSet = new Set(Array.isArray(completedZoneIndices) ? completedZoneIndices.map(Number).filter((n) => Number.isInteger(n) && n >= 0) : []);
+    const startIdx = Math.max(0, Number(startZoneIndex) || 0);
+    const packets = allPackets.filter((p, i) => {
+      const zIdx = Number.isFinite(Number(p?.zoneIndex)) ? Number(p.zoneIndex) : i;
+      return !doneSet.has(zIdx) && zIdx >= startIdx;
+    });
+    session.completedZones = Math.max(0, allPackets.length - packets.length);
     let qPos = 0;
     const workersCount = Math.min(packets.length || 1, profile.zoneConcurrency);
 

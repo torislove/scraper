@@ -66,12 +66,12 @@ function buildDefaultConfig() {
         {
           id: 'starter',
           name: 'Free Starter',
-          cadence: 'Free forever · 5 Client + 1 Master',
-          blurb: 'Strictly 5 free Client city scrapes + 1 free Master scrape — no 15-day timer',
-          active: true,
+          cadence: 'Upgrade to activate scrapes',
+          blurb: 'Paid-only mode active — choose a Client/Master plan or Developer API Day/Week pass',
+          active: false,
           popular: false,
-          scrapesLabel: '5 Client + 1 Master scrape',
-          points: ['5 free Client city scrapes (unlimited leads inside)', '1 free Master District/County scrape included', 'Upgrade anytime or redeem a 5-country promo code'],
+          scrapesLabel: '0 free scrapes (paid plans only)',
+          points: ['Choose a Client or Master plan to start scraping', 'Apply an Admin promo code for instant discounts'],
           prices: { IN: 0, US: 0, GB: 0, AU: 0, AE: 0 }
         },
         {
@@ -112,7 +112,6 @@ function buildDefaultConfig() {
           prices: { IN: 19999, US: 349, GB: 279, AU: 529, AE: 1299 }
         }
       ],
-      pricingVersion: 4,
       timePasses: [
         {
           id: 'pass_1h',

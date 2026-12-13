@@ -112,23 +112,25 @@ function createLocalEngineApp() {
   app.get('/api/download/export.csv', (req, res) => {
     const file = path.join(EXPORT_DIR, 'practo-all-leads.jsonl');
     if (!fs.existsSync(file)) return res.status(404).json({ ok: false, error: 'No export yet' });
-    const cols = ['id', 'name', 'phone', 'phones', 'email', 'website', 'address', 'area', 'city', 'state', 'pincode', 'category', 'entityType', 'practoUrl', 'rating', 'reviewsCount', 'experience', 'consultationFee', 'source'];
+    const { sanitizePublicLead, sanitizeCsvCell } = require('../server/src/services/leadSanitizer');
+    const cols = ['id', 'name', 'phone', 'phones', 'email', 'website', 'address', 'area', 'city', 'state', 'pincode', 'category', 'entityType', 'rating', 'reviewsCount', 'experience', 'consultationFee', 'source'];
     const cell = (v) => {
       let s;
       if (Array.isArray(v)) s = v.join(' | ');
       else if (v && typeof v === 'object') s = String(v.name || v.label || v.title || '');
       else s = (v == null ? '' : String(v));
+      s = sanitizeCsvCell(s);
       if (/[",\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
       return s;
     };
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="practo-all-leads.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="leads-export.csv"');
     res.write(cols.join(',') + '\n');
     const rl = require('readline').createInterface({ input: fs.createReadStream(file) });
     rl.on('line', (line) => {
       if (!line.trim()) return;
       let lead;
-      try { lead = JSON.parse(line); } catch (_) { return; }
+      try { lead = sanitizePublicLead(JSON.parse(line)); } catch (_) { return; }
       res.write(cols.map((c) => cell(lead[c])).join(',') + '\n');
     });
     rl.on('close', () => res.end());
