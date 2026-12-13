@@ -19,6 +19,7 @@ import LandingLayout from './v2/landing/LandingLayout';
 import LandingHome from './v2/landing/LandingHome';
 const PricingPage = lazyRetry(() => import('@shared/pages/PricingPage'));
 const WhyUsPage = lazyRetry(() => import('@shared/pages/WhyUsPage'));
+const ComparePage = lazyRetry(() => import('@shared/pages/ComparePage'));
 const ApiDocsPage = lazyRetry(() => import('@shared/pages/DeveloperApiPortal'));
 const CommandCenter = lazyRetry(() => import('./v2/CommandCenter'));
 const FoldersVaultPage = lazyRetry(() => import('@shared/pages/FoldersVaultPage'));
@@ -267,6 +268,10 @@ export default function App() {
             <Route path="story" element={<Navigate to="/#compliance" replace />} />
           </Route>
           <Route path="/why-us" element={<WhyUsPage />} />
+          <Route path="/compare/:slug" element={<ComparePage />} />
+          <Route path="/google-maps-scraper" element={<ComparePage pillarSlug="google-maps-scraper" />} />
+          <Route path="/whatsapp-business-finder" element={<ComparePage pillarSlug="whatsapp-business-finder" />} />
+          <Route path="/b2b-lead-api" element={<ComparePage pillarSlug="b2b-lead-api" />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/api-docs" element={<ApiDocsPage />} />
           <Route path="/api-docs/:section" element={<ApiDocsPage />} />

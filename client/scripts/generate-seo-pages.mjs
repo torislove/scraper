@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COUNTRIES } from '../../shared/data/countries.js';
-import { SEO_PAGES } from '../../shared/data/seoPages.js';
+import { SEO_PAGES, COMPARE_PAGES, PILLAR_PAGES } from '../../shared/data/seoPages.js';
 import { API_ENDPOINTS } from '../../shared/pages/apiDocsData.js';
 
 const clientRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -226,6 +226,28 @@ const corePlatformPages = [
 
 for (const page of corePlatformPages) {
   generatedEntries.push(await writeStaticPage(page.urlPath, page));
+}
+
+for (const page of COMPARE_PAGES) {
+  const content = `<main id="seo-page" class="seo-static-page">
+    <nav aria-label="Breadcrumb"><a href="/">Scraper</a> / <a href="/why-us">Compare</a> / ${escapeHtml(page.competitor)} Alternative</nav>
+    <h1>${escapeHtml(page.title)}</h1>
+    <p>${escapeHtml(page.scraperWin)}</p>
+    <h2>Why teams switch from ${escapeHtml(page.competitor)}</h2>
+    <p>${escapeHtml(page.competitorPain)}</p>
+    <p><a href="/pricing">Start with 1-Scrape Pack (₹299 / $9)</a> · <a href="/api-docs">3-Endpoint Developer API</a></p>
+  </main>${pageCss}`;
+  generatedEntries.push(await writeStaticPage(page.path, { title: page.title, description: page.description, content, priority: '0.9', changefreq: 'weekly' }));
+}
+
+for (const page of PILLAR_PAGES) {
+  const content = `<main id="seo-page" class="seo-static-page">
+    <nav aria-label="Breadcrumb"><a href="/">Scraper</a> / ${escapeHtml(page.headline)}</nav>
+    <h1>${escapeHtml(page.headline)}</h1>
+    <p>${escapeHtml(page.summary)}</p>
+    <p><a href="/pricing">View Pay-Per-Scrape Plans</a> · <a href="/api-docs">Explore Developer API v1</a> · <a href="/directory">Browse All Markets</a></p>
+  </main>${pageCss}`;
+  generatedEntries.push(await writeStaticPage(page.path, { title: page.title, description: page.description, content, priority: '0.92', changefreq: 'weekly' }));
 }
 
 for (const page of SEO_PAGES) {

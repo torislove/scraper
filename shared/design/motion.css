@@ -1,0 +1,69 @@
+/* shared/design/motion.css
+ * GPU-composited (transform + opacity only) 60fps micro-animations for Crystal Ceramic Pro.
+ * Strictly respects prefers-reduced-motion.
+ */
+
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --dur-slow: 380ms;
+}
+
+@keyframes ceramic-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ceramic-shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+@keyframes ceramic-pulse-ring {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(1.22); }
+}
+
+.ceramic-enter {
+  animation: ceramic-fade-up var(--dur-base) var(--ease-spring) both;
+}
+
+.ceramic-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: #e2e8f0;
+  border-radius: 10px;
+}
+
+.ceramic-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  animation: ceramic-shimmer 1.35s infinite;
+}
+
+.ceramic-live-dot {
+  animation: ceramic-pulse-ring 1.8s ease-in-out infinite;
+}
+
+.ceramic-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ceramic-enter,
+  .ceramic-skeleton::after,
+  .ceramic-live-dot,
+  .lp-btn__spin {
+    animation: none !important;
+    transition: none !important;
+  }
+}

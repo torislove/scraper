@@ -6,12 +6,12 @@ export function absoluteCanonical(path = '/') {
 }
 
 export function buildPageMetadata({
-  title = 'Scraper — Made in India B2B Lead Extraction & Hyperlocal Map Scraper (IN, US, GB, AU, AE)',
-  description = 'Proudly Made in India (~80 MB Zero-Chromium engine, 40x lighter than headless Chrome). Full ward, town, mandal & village lead extraction across India, US, UK, Australia & UAE. 1 scrape = full city, free resumes, Developer API v1, CSV & Google Sheets export.',
+  title = 'Scraper — Global B2B Lead Extraction & Hyperlocal Map Scraper (IN, US, GB, AU, AE)',
+  description = 'Zero-Chromium ~80 MB User-RAM engine (40x lighter than headless Chrome). Full ward, town, mandal & district lead extraction across India, US, UK, Australia & UAE. Pay-per-scrape from ₹299 / $9 with free checkpoint resumes & Developer API v1.',
   path = '/',
   robots = 'index,follow',
-  image = `${SITE_ORIGIN}/og-image.png`,
-  keywords = 'Scraper, business lead scraper, Google Maps scraper India, Made in India SaaS, B2B contact extractor, WhatsApp business finder, Outscraper alternative, Apollo alternative, Apify alternative, developer lead API'
+  image = `${SITE_ORIGIN}/og-image.svg`,
+  keywords = 'Scraper, business lead scraper, Google Maps scraper, B2B contact extractor, WhatsApp business finder, Outscraper alternative, Apollo alternative, Apify alternative, developer lead API'
 } = {}) {
   const canonical = absoluteCanonical(path);
   return { title, description, canonical, robots, image, keywords };
@@ -24,23 +24,38 @@ export function buildDefaultJsonLd(meta, extra = null) {
       '@id': `${SITE_ORIGIN}/#org`,
       name: 'Scraper',
       url: SITE_ORIGIN,
+      logo: `${SITE_ORIGIN}/icons/icon-512.png`,
       foundingLocation: { '@type': 'Country', name: 'India' },
-      description: 'Proudly Made in India hyperlocal & enterprise B2B intelligence platform covering India, US, UK, Australia & UAE.'
+      description: 'Global hyperlocal & enterprise B2B lead intelligence platform covering India, US, UK, Australia & UAE.'
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE_ORIGIN}/#website`,
+      url: SITE_ORIGIN,
+      name: 'Scraper',
+      publisher: { '@id': `${SITE_ORIGIN}/#org` },
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${SITE_ORIGIN}/?q={search_term_string}`,
+        'query-input': 'required name=search_term_string'
+      }
     },
     {
       '@type': 'SoftwareApplication',
       '@id': `${SITE_ORIGIN}/#software`,
       name: 'Scraper (Client & Master)',
       applicationCategory: 'BusinessApplication',
-      operatingSystem: 'Web, Chrome, Edge, Firefox, Windows Desktop',
+      operatingSystem: 'Web, Chrome, Edge, Firefox, Safari, Android PWA',
       url: SITE_ORIGIN,
       countryOfOrigin: 'IN',
       description: meta.description,
       offers: {
-        '@type': 'Offer',
-        price: '0',
+        '@type': 'AggregateOffer',
+        lowPrice: '299',
+        highPrice: '39999',
         priceCurrency: 'INR',
-        description: '5 Free Client City Scrapes + 1 Free Master District/State Scrape (Paid plans via Razorpay & Stripe)'
+        offerCount: '12',
+        description: 'Pay-Per-Scrape starting at ₹299 / $9 (unlimited leads inside, never expires, free checkpoint resume) plus Time Passes, Subscriptions & Developer API v1.'
       }
     },
     {

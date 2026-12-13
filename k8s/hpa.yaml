@@ -35,3 +35,24 @@ spec:
         target:
           type: Utilization
           averageUtilization: 75
+---
+# Stateless TLS Sidecar HPA (2 -> 20 replicas for 10,000+ global scrapes via User-RAM zone-fetch)
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: scraper-sidecar-hpa
+  namespace: scraper-prod
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: scraper-sidecar
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
