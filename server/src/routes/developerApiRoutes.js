@@ -81,7 +81,56 @@ function registerDeveloperApiRoutes(app, { orchestrator, store, geo, suggestFn }
     const country = String(req.query?.country || 'IN').toUpperCase().trim();
     const cfg = siteConfigStore.getSiteConfig();
     const adminOverrides = cfg?.pricing?.developerApiPricing || null;
-    res.json({ ok: true, ...getDeveloperApiPlans(country, adminOverrides) });
+    const baseCatalog = getDeveloperApiPlans(country, adminOverrides);
+    const sym = baseCatalog.symbol || '$';
+    const fmt = (n) => `${sym}${Number(n || 0).toLocaleString('en-US')}`;
+    const pickPrice = (prices) => {
+      if (!prices || typeof prices !== 'object') return 0;
+      const v = prices[country] ?? prices.US ?? prices.IN ?? Object.values(prices)[0];
+      return typeof v === 'object' && v !== null ? Number(v.amount || 0) : Number(v || 0);
+    };
+    const monthlyPlans = (cfg?.pricing?.apiPlans || []).map((p) => {
+      const price = pickPrice(p.prices);
+      return {
+        id: p.id,
+        edition: p.id === 'api_builder' ? 'client' : 'master',
+        window: 'month',
+        name: p.name,
+        badge: p.badge || '',
+        popular: Boolean(p.popular),
+        price,
+        formattedPrice: fmt(price),
+        scrapesIncluded: Number(p.scrapes || 0),
+        rateLimitPerMin: Number(p.rateLimitPerMin || 60),
+        concurrentJobs: Number(p.concurrentJobs || 3),
+        features: [
+          `${p.scrapes} full scrapes / month · Free checkpointed resume`,
+          `Up to ${p.rateLimitPerMin} req/min · ${p.concurrentJobs} concurrent jobs`,
+          'All 3 Bundled APIs + Live SSE + CSV/JSON/vCard + CRM Sync'
+        ]
+      };
+    });
+    const creditPacks = (cfg?.pricing?.apiCreditPacks || []).map((p) => {
+      const price = pickPrice(p.prices);
+      return {
+        id: p.id,
+        edition: 'both',
+        window: 'pack',
+        name: p.name,
+        badge: p.badge || '12 MONTHS',
+        popular: Boolean(p.popular),
+        price,
+        formattedPrice: fmt(price),
+        scrapesIncluded: Number(p.scrapes || 0),
+        rateLimitPerMin: Number(p.rateLimitPerMin || 60),
+        features: [
+          `${p.scrapes} full scrapes · Valid 12 months (Client + Master)`,
+          `Up to ${p.rateLimitPerMin} req/min · Free checkpointed resume`,
+          'Pay-as-you-go · Zero monthly commitment'
+        ]
+      };
+    });
+    res.json({ ok: true, ...baseCatalog, monthlyPlans, creditPacks });
   });
 
   // Bundled Taxonomies + Suggestions handler (API 1 for Client & Master).

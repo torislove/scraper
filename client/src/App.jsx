@@ -279,8 +279,8 @@ export default function App() {
           </Route>
           <Route path="/why-us" element={<WhiteOpsPage><WhyUsPage /></WhiteOpsPage>} />
           <Route path="/pricing" element={<WhiteOpsPage><PricingPage /></WhiteOpsPage>} />
-          <Route path="/api-docs" element={<WhiteOpsPage><ApiDocsPage /></WhiteOpsPage>} />
-          <Route path="/api-docs/:section" element={<WhiteOpsPage><ApiDocsPage /></WhiteOpsPage>} />
+          <Route path="/api-docs" element={<ApiDocsPage />} />
+          <Route path="/api-docs/:section" element={<ApiDocsPage />} />
           <Route path="/s/:token" element={<PublicShareView />} />
           <Route path="/l/:slug" element={<PublicShareView />} />
           <Route path="/contacts" element={<ContactsPortalHome />} />
