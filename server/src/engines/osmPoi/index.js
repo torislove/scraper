@@ -206,7 +206,7 @@ SELECT DISTINCT ?name ?tagVal ?phone ?cphone ?cmobile ?website ?cwebsite ?email 
   const localOnly = process.env.GEO_LOCAL_ONLY === '1' || process.env.GEO_EXTERNAL_DISABLED === '1';
   const qleverUrl = geoConfig().qlever || (!qleverExplicitOff && !localOnly ? 'https://qlever.cs.uni-freiburg.de/api/osm-planet' : '');
   if (!qleverUrl) throw new Error('QLever disabled (QLEVER_URL=off)');
-  const timeoutSig = AbortSignal.timeout(8000);
+  const timeoutSig = AbortSignal.timeout(5500);
   const res = await fetch(qleverUrl + '?query=' + encodeURIComponent(sparql), {
     headers: { Accept: 'application/sparql-results+json', 'User-Agent': geoUserAgent() },
     signal: signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig

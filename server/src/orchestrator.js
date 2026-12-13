@@ -926,25 +926,23 @@ class PolyglotOrchestrator {
 
             const runFastBulkWave = async () => {
               if (zoneSignal.aborted || tier1Queries.length === 0) return;
-              const leads = await runGmapBulkZoneBatch({
+              await runGmapBulkZoneBatch({
                 queries: tier1Queries,
                 zone,
                 baseCity: zoneBaseLoc,
                 countryCode: cc,
                 radius: zoneRadiusM,
                 depth: isVillageZone ? 4 : 6,
-                concurrency: Math.min(8, gmapBulkSubConcurrency + 2),
-                // Chunk timeout must outlive a full staged sweep (probe -> offset scan ->
-                // hex-ring). The sidecar clamps worker count itself (RAM-safe); the zone
-                // deadline still bounds total zone time, so this only recovers leads that
-                // were previously killed mid-sweep.
+                concurrency: Math.min(10, gmapBulkSubConcurrency + 2),
                 timeoutMs: isVillageZone ? 16000 : 22000,
-                signal: zoneSignal
+                signal: zoneSignal,
+                onLead: (lead) => {
+                  if (!zoneSignal.aborted) {
+                    return zoneOnLead(lead, lead.matchedSubcategory || tier1Queries[0] || cleanQuery);
+                  }
+                  return false;
+                }
               });
-              for (const lead of leads) {
-                if (zoneSignal.aborted) break;
-                await zoneOnLead(lead, lead.matchedSubcategory || tier1Queries[0] || cleanQuery);
-              }
             };
 
             const runAllCategoryChunks = async () => {
@@ -952,7 +950,9 @@ class PolyglotOrchestrator {
                 ? categoryChunks
                 : [gmapZoneQueries];
               const chunks = (isVillageZone && compactContainer) ? rawChunks.slice(0, 1) : rawChunks;
-              const chunkStride = isVillageZone ? (compactContainer ? 1 : 2) : (compactContainer ? 2 : 3);
+              const chunkStride = isVillageZone
+                ? (compactContainer ? 1 : 2)
+                : (compactContainer ? 2 : (safetyProfile.tier === 'local_10gb_ultraturbo' ? 5 : (isLocalTurboTier ? 4 : 3)));
               for (let startIdx = 0; startIdx < chunks.length; startIdx += chunkStride) {
                 if (zoneSignal.aborted || signal.aborted) break;
                 if (startIdx > 0) await HardwareSafetyEngine.enforceSafetyPause();

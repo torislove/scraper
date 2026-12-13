@@ -209,20 +209,19 @@ class LocalZoneRunner extends EventEmitter {
             {
               engine: 'gmapBulk',
               run: breaker.isSkipped('gmapBulk') ? null : async () => {
-                const bulkLeads = await runGmapBulkZoneBatch({
+                const emitBulk = mkOnLead('gmapBulk');
+                return runGmapBulkZoneBatch({
                   queries: zoneQueries,
                   zone: zObj,
                   baseCity: session.location,
                   countryCode: session.country,
                   radius: Math.max(1200, Math.round((pkt.radiusKm || 2.5) * 1000)),
                   depth: 6,
-                  concurrency: Math.min(8, profile.gmapDirectConcurrency || 6),
+                  concurrency: Math.min(10, profile.gmapDirectConcurrency || 6),
                   timeoutMs: 25000,
-                  signal: zSignal
+                  signal: zSignal,
+                  onLead: emitBulk
                 });
-                const emitBulk = mkOnLead('gmapBulk');
-                for (const bl of (Array.isArray(bulkLeads) ? bulkLeads : [])) emitBulk(bl);
-                return bulkLeads;
               }
             },
             {

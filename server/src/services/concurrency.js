@@ -64,11 +64,15 @@ function applyResourceProfile(profile = {}) {
     ? Math.max(1, Math.min(2, Number(profile.gmapDirectConcurrency) || 2))
     : Math.max(2, Number(profile.gmapDirectConcurrency) || (isCompact ? 4 : 2));
   gmapRpcSemaphore.setLimit(gmapCap);
-  // Bulk zone engine: sidecar fans out internally; cap concurrent sidecar bulk calls to protect RAM.
-  gmapBulkSemaphore.setLimit(isCompact512 || profile.isThrottled ? 1 : 2);
-  rescueRpcSemaphore.setLimit(isCompact512 || profile.isThrottled ? 1 : Math.max(1, Number(profile.huntWorkers) || 2));
   const isLocal10Gb = profile.tier === 'local_10gb_ultraturbo';
   const isLocalTurbo = isLocal10Gb || profile.tier === 'local_6gb_ultraturbo';
+  // Bulk zone engine: scale concurrency safely by hardware tier (1 on 512MB cloud,
+  // 3 on 2-4GB cloud, 6 on 6-8GB local turbo, 10 on 10GB local ultra).
+  const bulkLimit = isCompact512 || profile.isThrottled
+    ? 1
+    : (isLocal10Gb ? 10 : (isLocalTurbo ? 6 : (isCompact ? 2 : 3)));
+  gmapBulkSemaphore.setLimit(bulkLimit);
+  rescueRpcSemaphore.setLimit(isCompact512 || profile.isThrottled ? 1 : Math.max(1, Number(profile.huntWorkers) || 2));
   // Respect compact512 / throttled cgroup ceilings so Python sidecar and QLever cannot burst into OOM or timeouts
   justdialSemaphore.setLimit(isCompact512 || profile.isThrottled ? 4 : (isCompact ? 8 : (isLocal10Gb ? 28 : (isLocalTurbo ? 18 : Math.max(10, Math.min(20, (Number(profile.directoryConcurrency) || 4) * 3))))));
   serpSemaphore.setLimit(isCompact512 || profile.isThrottled ? 4 : (isCompact ? 8 : (isLocal10Gb ? 28 : (isLocalTurbo ? 18 : Math.max(10, Math.min(20, (Number(profile.directoryConcurrency) || 4) * 3))))));

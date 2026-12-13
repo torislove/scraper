@@ -132,12 +132,15 @@ function startPythonTlsSidecar() {
   const trySpawn = (cmd, baseArgs, fallbackCmd = null) => {
     if (shuttingDown || myGen !== sidecarGen) return;
     if (sidecarChild && sidecarChild.exitCode === null && !sidecarChild.killed) return;
+    const hostRamGb = os.totalmem() / (1024 * 1024 * 1024);
+    const sidecarWorkers = hostRamGb >= 12 ? '6' : (hostRamGb >= 7.5 ? '4' : '2');
+    const sidecarSlots = hostRamGb >= 12 ? '16' : (hostRamGb >= 7.5 ? '12' : '8');
     const child = spawn(cmd, [...baseArgs, scriptPath, '5003'], {
       cwd: root,
       stdio: 'inherit',
       shell: false,
       windowsHide: true,
-      env: { ...process.env, RUST_LOG: 'error,h2=off', TLS_BATCH_WORKERS: '2' }
+      env: { ...process.env, RUST_LOG: 'error,h2=off', TLS_BATCH_WORKERS: sidecarWorkers, TLS_POST_SLOTS: sidecarSlots }
     });
     sidecarChild = child;
     child.on('error', () => {
