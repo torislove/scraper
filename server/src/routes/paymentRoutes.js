@@ -59,6 +59,38 @@ function findPlanCatalogEntry(planId) {
 
 const ANNUAL_SUBSCRIPTION_IDS = new Set(['pro', 'enterprise', 'premium_server', 'api_builder', 'api_scale', 'api_enterprise']);
 
+function applyPromoToAmount(baseAmount, planId, country, promoCode) {
+  const cleanPromo = String(promoCode || '').trim().toUpperCase();
+  if (!cleanPromo) return { amount: baseAmount, discountAmount: 0, appliedPromo: '', headline: '', valid: false };
+  const promos = siteConfigStore.getSiteConfig()?.pricing?.promoCodes || [];
+  const isApiPlan = String(planId || '').toLowerCase().startsWith('api_');
+  const cc = String(country || 'IN').toUpperCase();
+  const match = promos.find((pr) => {
+    if (!pr || pr.active === false) return false;
+    if (String(pr.code || '').trim().toUpperCase() !== cleanPromo) return false;
+    const prCc = String(pr.country || 'ALL').toUpperCase();
+    if (prCc !== 'ALL' && prCc !== cc) return false;
+    if (pr.expiresAt && Date.parse(pr.expiresAt) <= Date.now()) return false;
+    const maxUses = Number(pr.maxUses || 0);
+    if (maxUses > 0 && Number(pr.usedCount || 0) >= maxUses) return false;
+    const scope = String(pr.appliesTo || 'all').toLowerCase();
+    if (scope === 'api' && !isApiPlan) return false;
+    if (scope === 'consumer' && isApiPlan) return false;
+    return true;
+  });
+  if (!match) return { amount: baseAmount, discountAmount: 0, appliedPromo: '', headline: '', valid: false };
+  let nextAmount = baseAmount;
+  const dtype = String(match.discountType || 'percent').toLowerCase();
+  if (dtype === 'flat' && Number(match.flatDiscount || 0) > 0) {
+    nextAmount = Math.max(1, Math.round((baseAmount - Number(match.flatDiscount)) * 100) / 100);
+  } else if (Number(match.discountPct || 0) > 0) {
+    const pct = Math.min(90, Math.max(0, Number(match.discountPct)));
+    nextAmount = Math.max(1, Math.round(baseAmount * (1 - pct / 100) * 100) / 100);
+  }
+  const discountAmount = Math.max(0, Math.round((baseAmount - nextAmount) * 100) / 100);
+  return { amount: nextAmount, discountAmount, appliedPromo: cleanPromo, headline: String(match.headline || `${match.discountPct || 0}% OFF`), valid: discountAmount > 0 };
+}
+
 function resolvePlanOrderAmount(planId, country = 'IN', promoCode = '', billingCycle = 'monthly') {
   const cleanId = String(planId || '').trim().toLowerCase();
   const cc = String(country || 'IN').toUpperCase().trim();
@@ -67,16 +99,21 @@ function resolvePlanOrderAmount(planId, country = 'IN', promoCode = '', billingC
   const devCatalog = getDeveloperApiPlans(cc, devOverrides);
   const devPlan = (devCatalog.plans || []).find((p) => p.id === cleanId);
   if (devPlan) {
-    const baseAmount = Math.max(1, Number(devPlan.price) || 0);
+    const origAmount = Math.max(1, Number(devPlan.price) || 0);
+    const promo = applyPromoToAmount(origAmount, devPlan.id, devCatalog.country, promoCode);
     return {
       planId: devPlan.id,
       planName: devPlan.name,
       country: devCatalog.country,
       currency: devCatalog.currency,
+      symbol: devCatalog.symbol || '$',
       billingCycle: 'one_time',
-      amountMajor: baseAmount,
-      amountMinor: Math.max(100, Math.round(baseAmount * 100)),
-      promoCode: devCatalog.activeOffer?.code || ''
+      originalAmount: origAmount,
+      discountAmount: promo.discountAmount,
+      amountMajor: promo.amount,
+      amountMinor: Math.max(100, Math.round(promo.amount * 100)),
+      promoCode: promo.appliedPromo || devCatalog.activeOffer?.code || '',
+      promoHeadline: promo.headline || ''
     };
   }
   const plan = findPlanCatalogEntry(planId);
@@ -89,33 +126,22 @@ function resolvePlanOrderAmount(planId, country = 'IN', promoCode = '', billingC
   if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
     throw Object.assign(new Error(`Pricing not configured for ${planId} in ${cc}.`), { statusCode: 400 });
   }
-  let baseAmount = cycle === 'annual' ? Math.round(numericPrice * 12 * 0.8) : numericPrice;
+  const origAmount = cycle === 'annual' ? Math.round(numericPrice * 12 * 0.8) : numericPrice;
   const currency = String((typeof rawPrice === 'object' && rawPrice?.currency) || provider.currency || 'INR').toUpperCase();
-  let appliedPromo = '';
-  const cleanPromo = String(promoCode || '').trim().toUpperCase();
-  if (cleanPromo) {
-    const promos = siteConfigStore.getSiteConfig()?.pricing?.promoCodes || [];
-    const match = promos.find((pr) =>
-      pr.active !== false &&
-      String(pr.code || '').trim().toUpperCase() === cleanPromo &&
-      (String(pr.country || 'ALL').toUpperCase() === 'ALL' || String(pr.country || '').toUpperCase() === cc) &&
-      (!pr.expiresAt || Date.parse(pr.expiresAt) > Date.now())
-    );
-    if (match && Number(match.discountPct || 0) > 0) {
-      const pct = Math.min(90, Math.max(0, Number(match.discountPct)));
-      baseAmount = Math.max(1, Math.round(baseAmount * (1 - pct / 100) * 100) / 100);
-      appliedPromo = cleanPromo;
-    }
-  }
+  const promo = applyPromoToAmount(origAmount, plan.id, cc, promoCode);
   return {
     planId: String(plan.id),
     planName: String(plan.name || plan.id),
     country: cc,
     currency,
+    symbol: provider.symbol || '$',
     billingCycle: cycle,
-    amountMajor: baseAmount,
-    amountMinor: Math.max(100, Math.round(baseAmount * 100)),
-    promoCode: appliedPromo
+    originalAmount: origAmount,
+    discountAmount: promo.discountAmount,
+    amountMajor: promo.amount,
+    amountMinor: Math.max(100, Math.round(promo.amount * 100)),
+    promoCode: promo.appliedPromo,
+    promoHeadline: promo.headline
   };
 }
 
@@ -201,6 +227,84 @@ function registerPaymentRoutes(app, { requireAuth } = {}) {
       razorpayKeyId: rzpKey && rzpSecret ? rzpKey : '',
       stripeEnabled: Boolean(stripeSecret),
       providers: PAYMENT_PROVIDERS_BY_COUNTRY
+    });
+  });
+
+  app.post('/api/payments/validate-promo', (req, res) => {
+    try {
+      const { planId, country = 'IN', billingCycle = 'monthly', promoCode = '' } = req.body || {};
+      if (!planId || !String(promoCode || '').trim()) {
+        return res.status(400).json({ ok: false, valid: false, error: 'planId and promoCode are required.' });
+      }
+      const quote = resolvePlanOrderAmount(planId, country, promoCode, billingCycle);
+      const valid = Boolean(quote.promoCode && quote.discountAmount > 0);
+      return res.json({
+        ok: true,
+        valid,
+        planId: quote.planId,
+        country: quote.country,
+        currency: quote.currency,
+        symbol: quote.symbol,
+        originalAmount: quote.originalAmount,
+        discountAmount: quote.discountAmount,
+        finalAmount: quote.amountMajor,
+        promoCode: valid ? quote.promoCode : '',
+        headline: quote.promoHeadline || '',
+        error: valid ? '' : 'Promo code is invalid, expired, or not applicable to this plan.'
+      });
+    } catch (err) {
+      return res.status(err.statusCode || 400).json({ ok: false, valid: false, error: err.message });
+    }
+  });
+
+  app.get('/api/admin/payments/overview', (req, res) => {
+    const actor = req.adminUser || req.user;
+    let isAdmin = actor?.role === 'admin' || actor?.role === 'superadmin';
+    if (!isAdmin) {
+      const hdr = String(req.headers?.authorization || '');
+      const tok = hdr.startsWith('Bearer ') ? hdr.slice(7).trim() : '';
+      const verified = tok ? auth.verifyToken(tok) : null;
+      isAdmin = verified?.role === 'admin' || verified?.role === 'superadmin';
+    }
+    if (!isAdmin) return res.status(403).json({ ok: false, error: 'Admin access required.' });
+    const rzpKey = String(process.env.RAZORPAY_KEY_ID || '').trim();
+    const rzpSecret = String(process.env.RAZORPAY_KEY_SECRET || '').trim();
+    const rzpWh = String(process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
+    const stripeKey = String(process.env.STRIPE_SECRET_KEY || '').trim();
+    const stripeWh = String(process.env.STRIPE_WEBHOOK_SECRET || '').trim();
+    const apiBase = String(process.env.PUBLIC_API_URL || 'https://api.scraper.co.in').replace(/\/+$/, '');
+    const recentOrders = db.prepare('SELECT * FROM payment_orders ORDER BY created_at DESC LIMIT 50').all();
+    const paidRows = db.prepare("SELECT currency, amount_minor, promo_code FROM payment_orders WHERE status='paid'").all();
+    const pendingCount = Number(db.prepare("SELECT COUNT(*) AS c FROM payment_orders WHERE status='created'").get()?.c || 0);
+    const totalRevenueByCurrency = {};
+    let promoRedemptions = 0;
+    for (const row of paidRows) {
+      const cur = String(row.currency || 'INR').toUpperCase();
+      totalRevenueByCurrency[cur] = (totalRevenueByCurrency[cur] || 0) + Math.round((Number(row.amount_minor || 0) / 100) * 100) / 100;
+      if (row.promo_code) promoRedemptions += 1;
+    }
+    res.json({
+      ok: true,
+      razorpay: {
+        configured: Boolean(rzpKey && rzpSecret),
+        mode: !rzpKey ? 'missing' : rzpKey.startsWith('rzp_live_') ? 'live' : 'test',
+        keyIdMasked: rzpKey ? `${rzpKey.slice(0, 10)}••••${rzpKey.slice(-4)}` : '',
+        webhookSecretConfigured: Boolean(rzpWh),
+        webhookUrl: `${apiBase}/api/payments/razorpay/webhook`
+      },
+      stripe: {
+        configured: Boolean(stripeKey),
+        mode: !stripeKey ? 'missing' : stripeKey.startsWith('sk_live_') ? 'live' : 'test',
+        webhookSecretConfigured: Boolean(stripeWh),
+        webhookUrl: `${apiBase}/api/payments/stripe/webhook`
+      },
+      stats: {
+        totalPaidOrders: paidRows.length,
+        pendingOrders: pendingCount,
+        promoRedemptions,
+        totalRevenueByCurrency
+      },
+      recentOrders
     });
   });
 

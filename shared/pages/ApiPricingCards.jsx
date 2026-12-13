@@ -50,6 +50,37 @@ export default function ApiPricingCards({ edition = 'client', origin = '', check
   const [country, setCountry] = useState('IN');
   const [tierTab, setTierTab] = useState('passes');
   const [data, setData] = useState(() => buildFallbackPlans('IN'));
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState(null);
+  const [promoMsg, setPromoMsg] = useState('');
+  const [validatingPromo, setValidatingPromo] = useState(false);
+
+  const applyPromoCode = async () => {
+    const code = promoInput.trim().toUpperCase();
+    if (!code) { setAppliedPromo(null); setPromoMsg(''); return; }
+    setValidatingPromo(true);
+    setPromoMsg('');
+    try {
+      const samplePlan = items[0] || passes[0];
+      const res = await fetch(`${origin || ''}/api/payments/validate-promo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planId: samplePlan?.id || 'api_client_day', country, promoCode: code })
+      });
+      const json = await res.json();
+      if (json?.ok && json?.valid) {
+        setAppliedPromo({ code: json.promoCode, headline: json.headline, pct: Math.round((json.discountAmount / Math.max(1, json.originalAmount)) * 100) });
+        setPromoMsg(`Applied ${json.promoCode} (${json.headline || 'Discount active'})`);
+      } else {
+        setAppliedPromo(null);
+        setPromoMsg(json?.error || 'Invalid promo code.');
+      }
+    } catch (_) {
+      setPromoMsg('Could not verify promo code.');
+    } finally {
+      setValidatingPromo(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -88,20 +119,37 @@ export default function ApiPricingCards({ edition = 'client', origin = '', check
         </label>
       </div>
 
-      <div className="flex items-center gap-1.5">
-        {[['passes', 'Day & Week'], ['monthly', 'Monthly'], ['packs', 'Credit Packs']].map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTierTab(id)}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-              tierTab === id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          {[['passes', 'Day & Week'], ['monthly', 'Monthly'], ['packs', 'Credit Packs']].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTierTab(id)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                tierTab === id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1">
+          <input
+            type="text"
+            value={promoInput}
+            onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+            placeholder="Promo code (e.g. WELCOME20)"
+            className="w-36 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-mono text-slate-900"
+          />
+          <LiquidButton variant="glass" size="xs" loading={validatingPromo} onClick={applyPromoCode}>Apply</LiquidButton>
+        </div>
       </div>
+      {promoMsg && (
+        <div className={`text-[11px] font-bold ${appliedPromo ? 'text-emerald-700' : 'text-rose-700'}`}>
+          {promoMsg}
+        </div>
+      )}
 
       {data.activeOffer?.label && (
         <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800">
@@ -145,7 +193,7 @@ export default function ApiPricingCards({ edition = 'client', origin = '', check
               className="w-full"
               icon={CreditCard}
               loading={checkoutPlanId === plan.id}
-              onClick={() => onSelectPlan?.(plan, country)}
+              onClick={() => onSelectPlan?.(plan, country, appliedPromo?.code || '')}
             >
               {country === 'IN' ? 'Pay via Razorpay' : 'Pay via Stripe'}
             </LiquidButton>

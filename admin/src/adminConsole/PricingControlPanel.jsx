@@ -4,6 +4,7 @@ import { Save, Tag, Cpu, Sparkles } from 'lucide-react';
 import { adminFetch } from '../apiConfig';
 import PromoCodesControl from './PromoCodesControl';
 import DevApiPricingControl from './DevApiPricingControl';
+import PaymentsGatewayPanel from './PaymentsGatewayPanel';
 
 const MARKETS = ['IN', 'US', 'GB', 'AU', 'AE'];
 
@@ -172,6 +173,9 @@ export default function PricingControlPanel() {
           </label>
         </div>
       </div>
+
+      {/* Razorpay & Stripe Gateway Readiness + Recent Orders */}
+      <PaymentsGatewayPanel />
 
       {/* Promo Codes Manager */}
       <PromoCodesControl pricing={pricing} setPricing={setPricing} onReload={load} />

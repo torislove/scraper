@@ -381,14 +381,19 @@ function registerDeveloperApiRoutes(app, { orchestrator, store, geo, suggestFn }
 
       const creditCheck = siteConfigStore.reserveApiScrapeCredit(req.apiKey.id, isMasterRun ? 'master' : 'client');
       if (!creditCheck.ok) {
+        const cfg = siteConfigStore.getSiteConfig();
+        const checkoutPlans = getDeveloperApiPlans(country, cfg?.pricing?.developerApiPricing || null).plans || [];
         return res.status(creditCheck.statusCode || 402).json({
           ok: false,
+          paymentRequired: true,
           code: creditCheck.reason || 'api_credits_exhausted',
           error: creditCheck.error,
-          upgradeUrl: '/pricing?tab=api'
+          upgradeUrl: '/api-docs?upgrade=1',
+          checkoutPlans
         });
       }
       creditReserved = true;
+      if (creditCheck.trialUsed) res.setHeader('X-API-Trial-Used', '1');
       if (creditCheck.remaining !== null && creditCheck.remaining !== undefined) {
         res.setHeader('X-Scrape-Credits-Remaining', String(creditCheck.remaining));
       }
@@ -430,6 +435,8 @@ function registerDeveloperApiRoutes(app, { orchestrator, store, geo, suggestFn }
       res.status(202).json({
         ok: true,
         edition: isMasterRun ? 'master' : 'client',
+        trialUsed: Boolean(creditCheck.trialUsed),
+        creditsRemaining: creditCheck.remaining,
         jobId,
         status: 'running',
         query,

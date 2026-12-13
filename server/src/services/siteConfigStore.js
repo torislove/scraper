@@ -639,9 +639,18 @@ function createApiKey({
 } = {}) {
   const rawSecret = `sk_live_${crypto.randomBytes(24).toString('hex')}`;
   const resolvedTier = String(apiTier || (createdBy === 'self' ? 'sandbox' : 'enterprise')).toLowerCase();
+  const cleanOwnerId = String(ownerUserId || '').trim().slice(0, 120);
+  const cleanOwnerEmail = String(ownerEmail || '').trim().toLowerCase().slice(0, 120);
+  const alreadyClaimedFreeApi = createdBy === 'self' && (state.apiProgram?.apiKeys || []).some((k) =>
+    k && k.createdBy === 'self' && (
+      (cleanOwnerId && k.ownerUserId === cleanOwnerId) ||
+      (cleanOwnerEmail && k.ownerEmail === cleanOwnerEmail)
+    )
+  );
   const resolvedCredits = scrapeCredits === null || scrapeCredits === undefined
-    ? (createdBy === 'self' ? 0 : null)
+    ? (createdBy === 'self' ? (alreadyClaimedFreeApi ? 0 : 1) : null)
     : Math.max(0, Number(scrapeCredits) || 0);
+  const isFreeTrialKey = createdBy === 'self' && resolvedCredits === 1 && !alreadyClaimedFreeApi;
   const cleanWindow = ['day', 'week', 'month'].includes(String(billingWindow || '').toLowerCase())
     ? String(billingWindow).toLowerCase()
     : '';
@@ -659,6 +668,7 @@ function createApiKey({
     requestId: String(requestId || '').trim().slice(0, 80),
     createdBy: createdBy === 'self' ? 'self' : 'admin',
     apiTier: resolvedTier,
+    isFreeTrialKey,
     billingWindow: cleanWindow,
     expiresAt: resolvedExpiresAt,
     scrapeCreditsTotal: resolvedCredits,
@@ -701,8 +711,11 @@ function reserveApiScrapeCredit(keyId, edition = 'client') {
       return {
         ok: false,
         statusCode: 402,
+        paymentRequired: true,
         reason: 'api_credits_exhausted',
-        error: `Developer API scrape credits exhausted (${record.scrapesUsed || 0} used on "${record.label}"). Upgrade to API Builder / Scale or buy a Pay-As-You-Go API Pack at /pricing.`,
+        error: record.isFreeTrialKey
+          ? 'Your 1 free developer API test scrape is used. Activate an API Day/Week Pass, Monthly Plan, or Credit Pack to continue.'
+          : `Developer API scrape credits exhausted (${record.scrapesUsed || 0} used on "${record.label}"). Activate an API Day/Week Pass, Monthly Plan, or Credit Pack at /api-docs.`,
         remaining: 0
       };
     }
@@ -710,18 +723,21 @@ function reserveApiScrapeCredit(keyId, edition = 'client') {
       return {
         ok: false,
         statusCode: 402,
+        paymentRequired: true,
         reason: 'api_sandbox_master_limit',
-        error: 'Sandbox keys include 1 Master Territory test scrape. Upgrade to API Scale or Enterprise at /pricing for District/State API sweeps.',
+        error: 'Your 1 free developer API test scrape is used. Upgrade to an API Pass or Scale plan at /api-docs.',
         remaining: rem
       };
     }
     record.scrapeCreditsRemaining = rem - 1;
   }
+  const trialUsed = Boolean(record.isFreeTrialKey && Number(record.scrapesUsed || 0) === 0);
   record.scrapesUsed = (Number(record.scrapesUsed) || 0) + 1;
   persistToDisk();
   return {
     ok: true,
     metered: hasMeter,
+    trialUsed,
     remaining: hasMeter ? record.scrapeCreditsRemaining : null,
     scrapesUsed: record.scrapesUsed
   };

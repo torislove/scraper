@@ -30,6 +30,7 @@ export default function DeveloperApiPortal() {
   const [selectedId, setSelectedId] = useState('client-taxonomies');
   const [copiedBase, setCopiedBase] = useState(false);
   const [checkoutPlanId, setCheckoutPlanId] = useState('');
+  const [showOnboarding, setShowOnboarding] = useState(() => !apiKey);
 
   const apis = BUNDLED_APIS[edition] || BUNDLED_APIS.client;
   const activeApi = useMemo(() => apis.find((a) => a.id === selectedId) || apis[0], [apis, selectedId]);
@@ -56,11 +57,11 @@ export default function DeveloperApiPortal() {
     }
   };
 
-  const handleDirectCheckout = async (plan, country) => {
+  const handleDirectCheckout = async (plan, country, promoCode = '') => {
     const raw = localStorage.getItem('scraper.session.v1') || sessionStorage.getItem('scraper.session.v1');
     const parsed = raw ? JSON.parse(raw) : null;
     if (!parsed?.token) {
-      navigate(`/signup?plan=${encodeURIComponent(plan.id)}&country=${encodeURIComponent(country)}`);
+      navigate(`/signup?plan=${encodeURIComponent(plan.id)}&country=${encodeURIComponent(country)}${promoCode ? `&promo=${encodeURIComponent(promoCode)}` : ''}`);
       return;
     }
     try {
@@ -70,7 +71,7 @@ export default function DeveloperApiPortal() {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${parsed.token}` },
-        body: JSON.stringify({ planId: plan.id, country })
+        body: JSON.stringify({ planId: plan.id, country, promoCode })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Checkout unavailable.');
@@ -100,8 +101,8 @@ export default function DeveloperApiPortal() {
       badge="v1"
       showQuickNav={false}
       headerRight={
-        <LiquidButton variant="glass" size="sm" icon={KeyRound} onClick={() => setDrawerTab('keys')}>
-          {apiKey ? 'API Key Ready' : 'API Keys'}
+        <LiquidButton variant={apiKey ? 'glass' : 'emerald'} size="sm" icon={KeyRound} onClick={() => setDrawerTab('keys')}>
+          {apiKey ? 'Manage API Key' : 'Get Free API Key (1 Free Scrape)'}
         </LiquidButton>
       }
     >
@@ -151,6 +152,20 @@ export default function DeveloperApiPortal() {
             <option value="local">Localhost (5002)</option>
           </select>
         </div>
+
+        {/* Compact 3-Step Visual Onboarding Strip */}
+        {showOnboarding && (
+          <div className="dap-glass-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-3 font-semibold text-slate-800">
+              <span className="inline-flex items-center gap-1.5"><span className="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-black inline-flex items-center justify-center">1</span> Create Free API Key</span>
+              <span className="text-slate-400">→</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-5 h-5 rounded-full bg-sky-600 text-white text-[10px] font-black inline-flex items-center justify-center">2</span> Run 1 Free Test Scrape (Real Data)</span>
+              <span className="text-slate-400">→</span>
+              <span className="inline-flex items-center gap-1.5"><span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-black inline-flex items-center justify-center">3</span> Unlock Day/Week/Monthly Pass via Razorpay or Stripe</span>
+            </div>
+            <button type="button" onClick={() => setShowOnboarding(false)} className="text-[11px] font-bold text-slate-500 hover:text-slate-900">Dismiss</button>
+          </div>
+        )}
 
         {/* Single-Screen Two-Column Bento Workspace */}
         <div className="dap-bento">

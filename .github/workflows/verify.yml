@@ -239,6 +239,7 @@ jobs:
           node tests/instant_zone_save_and_resume.test.js
           node tests/user_ram_thin_server_paid.test.js
           node tests/instant_resume_and_deploy_persistence.test.js
+          node tests/api_free_trial_promo_razorpay_readiness.test.js
 
       - name: Optional Desktop syntax check
         run: |
