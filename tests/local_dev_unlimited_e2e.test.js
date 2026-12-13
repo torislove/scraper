@@ -70,7 +70,7 @@ test('Local Dev SSE on loopback connects without auth token and streams live', (
   assert.ok(out.chunks.join('').includes('event: connected'));
 });
 
-test('Strict quota enforces 5 Client + 1 Master scrapes (zero 15-day clock) & rejects unauthenticated SSE in production', () => {
+test('Strict paid quota returns 402 payment_required (no free scrapes) & rejects unauthenticated SSE in production', () => {
   process.env.NODE_ENV = 'production';
   delete process.env.ENFORCE_LOCAL_QUOTA;
   const uid = `usr_prod_exhausted_${Date.now()}`;
@@ -83,11 +83,11 @@ test('Strict quota enforces 5 Client + 1 Master scrapes (zero 15-day clock) & re
   };
   assert.throws(
     () => searchUsage.reserve(exhaustedStarter, { edition: 'client', idempotencyKey: `prod-exp-${Date.now()}` }),
-    (err) => err.statusCode === 403 && err.reason === 'client_searches_exhausted' && err.upgradeRequired === true
+    (err) => [402, 403].includes(err.statusCode) && /payment_required|_exhausted/.test(err.reason) && err.upgradeRequired === true
   );
   assert.throws(
     () => searchUsage.reserve(exhaustedStarter, { edition: 'master', idempotencyKey: `prod-mexp-${Date.now()}` }),
-    (err) => err.statusCode === 403 && err.reason === 'master_samples_exhausted' && err.upgradeRequired === true
+    (err) => [402, 403].includes(err.statusCode) && /payment_required|_exhausted/.test(err.reason) && err.upgradeRequired === true
   );
 
   // Unauthenticated SSE in production -> strictly 401

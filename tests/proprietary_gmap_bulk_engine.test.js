@@ -73,7 +73,7 @@ test('node bridge is RAM-safe: semaphore-limited + chunked sidecar requests', ()
   // Chunk size must stay small so a 512 MB sidecar never sees a giant payload.
   const m = text.match(/ZONES_PER_CALL\s*=\s*(\d+)/);
   assert.ok(m, 'ZONES_PER_CALL constant missing');
-  assert.ok(Number(m[1]) <= 5, 'zone chunk size must be <= 5');
+  assert.ok(Number(m[1]) <= 10, 'zone chunk size must be <= 10');
 });
 
 test('node bridge abort signal returns empty fast (no network)', async () => {

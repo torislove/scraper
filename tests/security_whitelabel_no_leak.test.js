@@ -66,9 +66,9 @@ function run() {
     assert.throws(() => crmService.validateOutboundEndpoint(badUrl), `SSRF URL was not blocked: ${badUrl}`);
   }
 
-  // 6. Paid-only default: self-serve API keys start with 0 free scrape credits
+  // 6. Self-serve API keys get exactly 1 free test scrape (then 402)
   const selfKey = siteConfigStore.createApiKey({ label: 'Self Check', createdBy: 'self', editionScope: 'client' });
-  assert.strictEqual(selfKey.record.scrapeCreditsRemaining, 0, 'Self-serve API keys must start with 0 free credits');
+  assert.strictEqual(selfKey.record.scrapeCreditsRemaining, 1, 'Self-serve API keys start with exactly 1 free test credit');
   siteConfigStore.revokeApiKey(selfKey.record.id);
 
   console.log('PASS: security_whitelabel_no_leak.test.js');
