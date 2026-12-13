@@ -35,8 +35,8 @@ const { scrapeSocialDorks } = require('../engines/socialDork');
 const { scrapeSovereignRegistries } = require('../engines/registries');
 const { queueLeadEnrichment } = require('../services/leadEnricher');
 
-const PLAN_RAM_LANES = { starter: 4, pro: 10, enterprise: 16, premium_server: 24 };
-const DEFAULT_RAM_LANES = 4;
+const PLAN_RAM_LANES = { starter: 12, pro: 16, enterprise: 24, premium_server: 32 };
+const DEFAULT_RAM_LANES = 12;
 const POLICY_VERSION = '2026.12-user-ram';
 const MAX_INGEST_BATCH = 100;
 
@@ -236,6 +236,7 @@ function registerUserRamRoutes(app) {
 
       const specificity = classifyQuery(claims.q || queries[0], cc);
       const collected = [];
+      let emittedCount = 0;
       const seen = new Set();
       const engineStats = { gmapBulk: 0, gmapDirect: 0, directories: 0, justdialTurbo: 0, socialDorks: 0, registries: 0 };
 
@@ -271,9 +272,11 @@ function registerUserRamRoutes(app) {
         seen.add(key);
         engineStats[engineKey] = (engineStats[engineKey] || 0) + 1;
         const pub = sanitizePublicLead(norm);
-        collected.push(pub);
+        emittedCount += 1;
         if (wantStream && !res.writableEnded) {
           res.write(`${JSON.stringify({ type: 'lead', lead: pub })}\n`);
+        } else {
+          collected.push(pub);
         }
       };
 
@@ -393,7 +396,7 @@ function registerUserRamRoutes(app) {
       await Promise.allSettled(tasks);
       if (wantStream) {
         if (!res.writableEnded) {
-          res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: collected.length, engineStats })}\n`);
+          res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: emittedCount, engineStats })}\n`);
           res.end();
         }
       } else {

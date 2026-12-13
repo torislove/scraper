@@ -85,6 +85,7 @@ export function useLeadsVault({ country = 'IN' } = {}) {
   const [deepOnly, setDeepOnly] = useState(false);
   const [minRating, setMinRating] = useState(0);
   const [sortOrder, setSortOrder] = useState('newest');
+  const [workerMatchedIds, setWorkerMatchedIds] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(() => {
     const mobileProfile = getMobileRamProfile();
@@ -261,12 +262,30 @@ export function useLeadsVault({ country = 'IN' } = {}) {
     } catch (_) { /* ignore */ }
   }, []);
 
+  useEffect(() => {
+    const q = safeStr(searchQuery).trim();
+    if (!q || vendors.length < 600 || !ramPoolRef.current?.active) {
+      setWorkerMatchedIds(null);
+      return undefined;
+    }
+    let alive = true;
+    const t = setTimeout(() => {
+      void ramPoolRef.current?.filterSort(vendors, q).then((matched) => {
+        if (!alive || !Array.isArray(matched)) return;
+        setWorkerMatchedIds(new Set(matched.map((item) => safeLeadId(item))));
+      });
+    }, 60);
+    return () => { alive = false; clearTimeout(t); };
+  }, [vendors, searchQuery]);
+
   const filteredVendors = useMemo(() => {
     let list = vendors;
     const q = safeStr(searchQuery).toLowerCase();
     if (q) {
-      // Live search over everything a scraped lead carries: 21 fields.
-      list = list.filter((v) => {
+      if (workerMatchedIds && vendors.length >= 600) {
+        list = list.filter((v) => workerMatchedIds.has(safeLeadId(v)));
+      } else {
+        list = list.filter((v) => {
         const dual = getAllDisplayPhones(v, resolveLeadCountry(v, country));
         const haystack = safeStr([
           v.title, v.name,
@@ -281,7 +300,8 @@ export function useLeadsVault({ country = 'IN' } = {}) {
           Array.isArray(v.specialities) ? v.specialities.join(' ') : v.specialities
         ].map((part) => safeStr(part)).join(' ')).toLowerCase();
         return haystack.includes(q);
-      });
+        });
+      }
     }
     if (mobileOnly) {
       list = list.filter((v) => Boolean(getAllDisplayPhones(v, resolveLeadCountry(v, country)).mobile));
@@ -352,7 +372,7 @@ export function useLeadsVault({ country = 'IN' } = {}) {
       });
     }
     return list;
-  }, [vendors, searchQuery, mobileOnly, landlineOnly, whatsappOnly, decisionMakerOnly, websiteOnly, noWebsiteOnly, emailOnly, deepOnly, minRating, sortOrder, country]);
+  }, [vendors, searchQuery, workerMatchedIds, mobileOnly, landlineOnly, whatsappOnly, decisionMakerOnly, websiteOnly, noWebsiteOnly, emailOnly, deepOnly, minRating, sortOrder, country]);
 
   const pageCount = Math.max(1, Math.ceil(filteredVendors.length / pageSize));
   const safePage = Math.min(currentPage, pageCount);

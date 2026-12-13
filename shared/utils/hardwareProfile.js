@@ -82,35 +82,36 @@ export function resolveUserHardwareProfile({
     tier = 'desktop_ultra';
   }
 
-  const planCap = Number(policyMaxLanes) > 0 ? clamp(Number(policyMaxLanes), 1, 32) : (tier === 'desktop_ultra' ? 16 : 10);
+  const planCap = Number(policyMaxLanes) > 0 ? clamp(Number(policyMaxLanes), 1, 32) : (tier === 'desktop_ultra' ? 24 : 14);
 
   let rawLanes;
   if (localEngineAvailable) {
-    // Bound HTTP/1.1 concurrent zone bursts cleanly so :5003 sidecar and browser sockets never saturate.
     if (tier === 'mobile_low') rawLanes = 3;
-    else if (tier === 'mobile_pro') rawLanes = 4;
-    else if (tier === 'desktop_std') rawLanes = clamp(cpuCores, 4, 6);
-    else rawLanes = clamp(cpuCores, 6, 8);
+    else if (tier === 'mobile_pro') rawLanes = clamp(cpuCores, 4, 6);
+    else if (tier === 'desktop_std') rawLanes = clamp(cpuCores, 6, 12);
+    else rawLanes = clamp(Math.max(12, cpuCores), 10, 20);
   } else if (tier === 'mobile_low') {
-    rawLanes = saveData ? 2 : 2;
+    rawLanes = saveData ? 2 : 3;
   } else if (tier === 'mobile_pro') {
-    rawLanes = clamp(Math.min(4, cpuCores), 3, 4);
+    rawLanes = clamp(Math.min(6, cpuCores), 4, 6);
   } else if (tier === 'desktop_std') {
-    rawLanes = clamp(cpuCores, 4, 6);
+    rawLanes = clamp(cpuCores, 6, 12);
   } else {
-    rawLanes = clamp(cpuCores, 5, 6);
+    rawLanes = clamp(Math.max(12, cpuCores), 10, 20);
   }
 
   const lanes = localEngineAvailable ? rawLanes : Math.min(planCap, rawLanes);
-  const seenMax = tier === 'mobile_low' ? 12000 : tier === 'mobile_pro' ? 35000 : tier === 'desktop_std' ? 65000 : 120000;
+  const seenMax = tier === 'mobile_low' ? 30000 : tier === 'mobile_pro' ? 100000 : tier === 'desktop_std' ? 300000 : 600000;
+  const userRamBudgetMb = tier === 'mobile_low' ? 192 : tier === 'mobile_pro' ? 512 : tier === 'desktop_std' ? 1024 : 2048;
   const ingestBatchSize = (tier === 'mobile_low' || saveData || downlinkMbps < 2) ? 50 : 100;
-  const uiFlushMs = (tier === 'mobile_low' || gpu.tier === 'low_software') ? 250 : tier === 'mobile_pro' ? 150 : tier === 'desktop_std' ? 120 : 80;
+  const uiFlushMs = (tier === 'mobile_low' || gpu.tier === 'low_software') ? 220 : tier === 'mobile_pro' ? 130 : tier === 'desktop_std' ? 90 : 50;
 
   return {
     tier,
     isMobile,
     cpuCores,
     ramGb,
+    userRamBudgetMb,
     saveData,
     downlinkMbps,
     gpu,
@@ -120,4 +121,16 @@ export function resolveUserHardwareProfile({
     uiFlushMs,
     localEngineAvailable: Boolean(localEngineAvailable)
   };
+}
+
+export async function probeBrowserStorageQuota() {
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+      const est = await navigator.storage.estimate();
+      const quotaMb = Math.round((Number(est?.quota) || 0) / (1024 * 1024));
+      const usageMb = Math.round((Number(est?.usage) || 0) / (1024 * 1024));
+      return { quotaMb, usageMb, quotaGb: Math.round((quotaMb / 1024) * 10) / 10 };
+    }
+  } catch (_) {}
+  return { quotaMb: 2048, usageMb: 0, quotaGb: 2.0 };
 }

@@ -106,20 +106,22 @@ export default function LeadsTableView({
     });
   }, []);
 
+  const gpuTier = typeof document !== 'undefined' ? (document.documentElement?.getAttribute('data-gpu-tier') || 'mid_integrated') : 'mid_integrated';
+  const adaptiveOverscan = gpuTier === 'high_discrete' ? 12 : (gpuTier === 'low_software' ? 4 : OVERSCAN);
   const useVirtual = pageRows.length > 48;
   const { visibleRows, topSpacer, bottomSpacer } = useMemo(() => {
     if (!useVirtual) {
       return { visibleRows: pageRows, topSpacer: 0, bottomSpacer: 0 };
     }
     const maxStart = Math.max(0, pageRows.length - 1);
-    const startIdx = Math.min(maxStart, Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN));
-    const endIdx = Math.min(pageRows.length, Math.max(startIdx + 1, Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + OVERSCAN));
+    const startIdx = Math.min(maxStart, Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - adaptiveOverscan));
+    const endIdx = Math.min(pageRows.length, Math.max(startIdx + 1, Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + adaptiveOverscan));
     return {
       visibleRows: pageRows.slice(startIdx, endIdx),
       topSpacer: startIdx * ROW_HEIGHT,
       bottomSpacer: Math.max(0, (pageRows.length - endIdx) * ROW_HEIGHT)
     };
-  }, [useVirtual, pageRows, scrollTop, viewportHeight]);
+  }, [useVirtual, pageRows, scrollTop, viewportHeight, adaptiveOverscan]);
 
   const toggleSelectAll = () => {
     if (selectedIds.size === pageRows.length && pageRows.length > 0) {
@@ -240,7 +242,7 @@ export default function LeadsTableView({
       <div
         ref={scrollWrapRef}
         onScroll={onScroll}
-        style={{ flex: 1, minHeight: 0, overflowY: 'auto', borderRadius: 12, border: '1px solid rgba(15, 23, 42, 0.08)', background: 'var(--cockpit-sheet, #ffffff)' }}
+        style={{ flex: 1, minHeight: 0, overflowY: 'auto', borderRadius: 12, border: '1px solid rgba(15, 23, 42, 0.08)', background: 'var(--cockpit-sheet, #ffffff)', contain: 'layout style paint', willChange: gpuTier === 'low_software' ? 'auto' : 'scroll-position', WebkitOverflowScrolling: 'touch' }}
       >
         {pageRows.length === 0 ? (
           <EmptyState

@@ -133,8 +133,8 @@ function startPythonTlsSidecar() {
     if (shuttingDown || myGen !== sidecarGen) return;
     if (sidecarChild && sidecarChild.exitCode === null && !sidecarChild.killed) return;
     const hostRamGb = os.totalmem() / (1024 * 1024 * 1024);
-    const sidecarWorkers = hostRamGb >= 12 ? '6' : (hostRamGb >= 7.5 ? '4' : '2');
-    const sidecarSlots = hostRamGb >= 12 ? '16' : (hostRamGb >= 7.5 ? '12' : '8');
+    const sidecarWorkers = hostRamGb >= 12 ? '8' : (hostRamGb >= 7.5 ? '5' : '2');
+    const sidecarSlots = hostRamGb >= 12 ? '32' : (hostRamGb >= 7.5 ? '20' : '12');
     const child = spawn(cmd, [...baseArgs, scriptPath, '5003'], {
       cwd: root,
       stdio: 'inherit',

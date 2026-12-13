@@ -242,6 +242,7 @@ jobs:
           node tests/api_free_trial_promo_razorpay_readiness.test.js
           node tests/taxonomy_all_umbrellas_master_gmap.test.js
           node tests/five_country_geo_clipping_dedupe_csv.test.js
+          node tests/user_ram_2gb_uncapped_eta_server_thin.test.js
 
       - name: Optional Desktop syntax check
         run: |

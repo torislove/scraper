@@ -104,7 +104,9 @@ function registerFolderRoutes(app, orchestrator) {
       const f = detail.folder;
       const uid = viewerId(req) || 'default';
       const lastRunSid = Array.isArray(f.sessionIds) && f.sessionIds.length ? f.sessionIds[f.sessionIds.length - 1] : f.id;
-      let zonesSnapshot = Array.isArray(f.zonesSnapshot) ? f.zonesSnapshot : [];
+      let zonesSnapshot = typeof folderStore.getFolderZonesSnapshot === 'function'
+        ? folderStore.getFolderZonesSnapshot(f.id)
+        : (Array.isArray(f.zonesSnapshot) ? f.zonesSnapshot : []);
       if (zonesSnapshot.length === 0 && f.city) {
         try {
           const { prepareCategoryZoneDispatch } = require('../services/dispatchPlanner');

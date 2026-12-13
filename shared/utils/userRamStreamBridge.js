@@ -123,6 +123,9 @@ export function createWorkerStreamBridge({
             status: 'running',
             overallCompletedMandals: Number(msg.completedZones || 0),
             totalMandalsAcrossAll: Number(msg.totalZones || prev.totalMandalsAcrossAll || 1),
+            ...(Number.isFinite(msg.etaSec) ? { etaSec: msg.etaSec, cityEtaSec: msg.etaSec } : {}),
+            ...(Number.isFinite(msg.zoneAvgSec) ? { zoneAvgSec: msg.zoneAvgSec } : {}),
+            ...(msg.etaConfidence ? { etaConfidence: msg.etaConfidence } : {}),
             hardwareProfile: msg.hardwareProfile || prev.hardwareProfile
           }));
         } else if (msg.type === 'WORKER_ACTIVE') {
@@ -139,10 +142,19 @@ export function createWorkerStreamBridge({
           };
           setActivePoint?.(pt);
           callbacksRef?.current?.onActivePoint?.(pt);
+          if (Number.isFinite(msg.etaSec)) {
+            setSweepProgress?.((prev) => ({
+              ...prev,
+              etaSec: msg.etaSec,
+              cityEtaSec: msg.etaSec,
+              ...(Number.isFinite(msg.zoneAvgSec) ? { zoneAvgSec: msg.zoneAvgSec } : {}),
+              ...(msg.etaConfidence ? { etaConfidence: msg.etaConfidence } : {})
+            }));
+          }
         } else if (msg.type === 'ZONE_PARTIAL' || msg.type === 'ZONE_DONE') {
           if (Array.isArray(msg.leads) && msg.leads.length > 0 && !msg.alreadyEmittedLeads) {
             queuedLeads.push(...msg.leads);
-            const flushDelay = Math.max(60, Math.min(250, msg.uiFlushMs || uiDelay));
+            const flushDelay = Math.max(40, Math.min(250, msg.uiFlushMs || uiDelay));
             if (!leadFlushTimer) {
               leadFlushTimer = setTimeout(() => flushLeadQueue(sid), flushDelay);
             }
@@ -176,6 +188,10 @@ export function createWorkerStreamBridge({
             vendorsFound: Number(msg.totalSaved ?? prev.vendorsFound ?? 0),
             currentZone: w0?.name || msg.zoneName || prev.currentZone || '',
             recentZones: msg.recentZones || prev.recentZones || [],
+            ...(Number.isFinite(msg.etaSec) ? { etaSec: msg.etaSec, cityEtaSec: msg.etaSec } : {}),
+            ...(Number.isFinite(msg.etaLowSec) ? { etaLowSec: msg.etaLowSec, etaHighSec: msg.etaHighSec } : {}),
+            ...(Number.isFinite(msg.zoneAvgSec) ? { zoneAvgSec: msg.zoneAvgSec } : {}),
+            ...(msg.etaConfidence ? { etaConfidence: msg.etaConfidence } : {}),
             speed: `${rate}/min`
           };
           });

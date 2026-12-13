@@ -14,7 +14,7 @@ import {
   saveJobCheckpoint
 } from './idbLeadVault';
 import { getDeviceHeaders } from './deviceFingerprint';
-import { resolveUserHardwareProfile } from './hardwareProfile';
+import { resolveUserHardwareProfile, probeBrowserStorageQuota } from './hardwareProfile';
 
 function shouldAllowLocalProbe() {
   if (typeof window === 'undefined') return false;
@@ -201,11 +201,14 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
     activeFolderId = data.folderId || data.sessionId;
     activeSessionId = data.sessionId || '';
     pendingWalKeys = [];
-    const allowLocal = shouldAllowLocalProbe();
-    latestHardware = resolveUserHardwareProfile({
-      localEngineAvailable: false,
-      policyMaxLanes: data.policy?.maxLanes || 4
-    });
+    const [allowLocal, quota] = [shouldAllowLocalProbe(), await probeBrowserStorageQuota().catch(() => ({ quotaGb: 2.0 }))];
+    latestHardware = {
+      ...resolveUserHardwareProfile({
+        localEngineAvailable: false,
+        policyMaxLanes: data.policy?.maxLanes || 4
+      }),
+      storageQuotaGb: quota.quotaGb || 2.0
+    };
 
     ensureWorker().postMessage({
       type: 'START',
@@ -269,10 +272,14 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
     activeSessionId = data.sessionId || '';
     pendingWalKeys = [];
     const allowLocal = shouldAllowLocalProbe();
-    latestHardware = resolveUserHardwareProfile({
-      localEngineAvailable: false,
-      policyMaxLanes: data.policy?.maxLanes || 6
-    });
+    const quota = await probeBrowserStorageQuota().catch(() => ({ quotaGb: 2.0 }));
+    latestHardware = {
+      ...resolveUserHardwareProfile({
+        localEngineAvailable: false,
+        policyMaxLanes: data.policy?.maxLanes || 6
+      }),
+      storageQuotaGb: quota.quotaGb || 2.0
+    };
 
     const cachedLocalLeads = await readVaultLeads(activeFolderId).catch(() => []);
     const restoredLeads = mergeLeadsUnique(data.existingLeads || [], cachedLocalLeads);

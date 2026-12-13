@@ -29,6 +29,19 @@ if (process.env.NODE_ENV === 'production' && process.env.STORAGE_ROOT === undefi
 let folderDb = null;
 let stmtUpsertFolder = null;
 let stmtAllFolders = null;
+let stmtUpsertZones = null;
+let stmtGetZones = null;
+
+function isCompactServerProfile() {
+  const memMb = Number(process.env.MEMORY_LIMIT_MB || 0);
+  if (memMb > 0 && memMb <= 1400) return true;
+  if (process.env.RAILWAY_ENVIRONMENT || process.env.COMPACT_FOLDER_RAM === '1') return true;
+  try {
+    const gb = Number(require('./services/hardwareSafety').getProfile()?.totalGb || 0);
+    if (gb > 0 && gb <= 1.2) return true;
+  } catch (_) {}
+  return false;
+}
 
 function ensureFolderDb() {
   if (folderDb) return folderDb;
@@ -45,6 +58,11 @@ function ensureFolderDb() {
         data_json TEXT NOT NULL,
         updated_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS folder_zones (
+        folder_id TEXT PRIMARY KEY,
+        zones_json TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
     `);
     stmtUpsertFolder = folderDb.prepare(`
       INSERT INTO folders_state (folder_id, data_json, updated_at)
@@ -52,10 +70,43 @@ function ensureFolderDb() {
       ON CONFLICT(folder_id) DO UPDATE SET data_json=excluded.data_json, updated_at=excluded.updated_at
     `);
     stmtAllFolders = folderDb.prepare('SELECT data_json FROM folders_state ORDER BY updated_at DESC');
+    stmtUpsertZones = folderDb.prepare(`
+      INSERT INTO folder_zones (folder_id, zones_json, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(folder_id) DO UPDATE SET zones_json=excluded.zones_json, updated_at=excluded.updated_at
+    `);
+    stmtGetZones = folderDb.prepare('SELECT zones_json FROM folder_zones WHERE folder_id = ?');
     return folderDb;
   } catch (_) {
     return null;
   }
+}
+
+function persistZonesSnapshotSql(folderId, zones = []) {
+  if (!folderId || !Array.isArray(zones) || zones.length === 0) return;
+  try {
+    const db = ensureFolderDb();
+    if (db && stmtUpsertZones) {
+      stmtUpsertZones.run(String(folderId), JSON.stringify(zones), Date.now());
+    }
+  } catch (_) {}
+}
+
+function getFolderZonesSnapshot(idOrSession) {
+  const f = resolveFolder(idOrSession);
+  if (!f) return [];
+  if (Array.isArray(f.zonesSnapshot) && f.zonesSnapshot.length > 0) return f.zonesSnapshot;
+  try {
+    const db = ensureFolderDb();
+    if (db && stmtGetZones) {
+      const row = stmtGetZones.get(String(f.id));
+      if (row?.zones_json) {
+        const parsed = JSON.parse(row.zones_json);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    }
+  } catch (_) {}
+  return [];
 }
 
 const foldersMap = new Map();       // canonical folderId -> folder record
@@ -107,10 +158,17 @@ function flushToDisk() {
     fs.renameSync(tmp, FOLDERS_FILE);
     tmp = '';
     const db = ensureFolderDb();
+    const compact = isCompactServerProfile();
     if (db && stmtUpsertFolder) {
       const tx = db.transaction((items) => {
         for (const item of items) {
-          if (item?.id) stmtUpsertFolder.run(String(item.id), JSON.stringify(item), Number(item.updatedAt || Date.now()));
+          if (!item?.id) continue;
+          if (Array.isArray(item.zonesSnapshot) && item.zonesSnapshot.length > 0) {
+            if (stmtUpsertZones) stmtUpsertZones.run(String(item.id), JSON.stringify(item.zonesSnapshot), Number(item.updatedAt || Date.now()));
+            item.hasZonesSnapshot = true;
+            if (compact && item.status !== 'running') item.zonesSnapshot = [];
+          }
+          stmtUpsertFolder.run(String(item.id), JSON.stringify(item), Number(item.updatedAt || Date.now()));
         }
       });
       tx(list);
@@ -341,11 +399,12 @@ function initFolderStore() {
         const status = f.status === 'running' ? (wasInterruptedRunning ? 'stopped' : 'complete') : (f.status || 'complete');
         if (sids.length === 0) continue;
         for (const sid of sids) {
+          const compact = isCompactServerProfile();
           const restored = attachSessionToFolder({
             folderId: fid, sessionId: sid, query: f.query, city: f.city, country: f.country,
             stateName: f.stateName || '', districtName: f.districtName || '', hqCity: f.hqCity || '', bounds: f.bounds || null,
             totalZones: f.totalZones, completedZones: doneZ,
-            completedZoneIndices: f.completedZoneIndices, zonesSnapshot: f.zonesSnapshot,
+            completedZoneIndices: f.completedZoneIndices, zonesSnapshot: compact && status !== 'running' ? null : f.zonesSnapshot,
             zoneMode: f.zoneMode || '',
             subcategoriesPlanned: f.subcategoriesPlanned,
             isMaster: Boolean(f.isMaster), scope: f.scope || '',
@@ -353,6 +412,10 @@ function initFolderStore() {
             searchSandboxId: f.searchSandboxId || '',
             status, ts: f.updatedAt || f.createdAt || Date.now()
           });
+          if (compact && status !== 'running' && Array.isArray(f.zonesSnapshot) && f.zonesSnapshot.length > 0) {
+            persistZonesSnapshotSql(fid, f.zonesSnapshot);
+            if (restored) restored.hasZonesSnapshot = true;
+          }
           if (restored && wasInterruptedRunning) {
             restored.interrupted = true;
             restored.stopReason = 'server_restarted';
@@ -555,6 +618,10 @@ function summarizeFolder(folder) {
     runs: tree.runs
   };
   summaryCache.set(folder.id, summary);
+  if (summaryCache.size > 40) {
+    const oldest = summaryCache.keys().next().value;
+    if (oldest) summaryCache.delete(oldest);
+  }
   return summary;
 }
 
@@ -773,5 +840,8 @@ module.exports = {
   resetAllFolders,
   makeCanonicalFolderId,
   getFolderIdForSession,
+  getFolderZonesSnapshot,
+  persistZonesSnapshotSql,
+  isCompactServerProfile,
   slugKey
 };

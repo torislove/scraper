@@ -184,12 +184,12 @@ async function runRoute(handlers, req, res) {
   });
 
   await test('user-RAM plan lanes adopt id-keyed defaults & Admin ramLanes overrides automatically', async () => {
-    assert.strictEqual(resolvePlanLanes({ plan: 'starter' }), 4);
-    assert.strictEqual(resolvePlanLanes({ plan: 'pro' }), 10);
-    assert.strictEqual(resolvePlanLanes({ plan: 'enterprise' }), 16);
-    assert.strictEqual(resolvePlanLanes({ plan: 'premium_server' }), 24);
-    assert.strictEqual(resolvePlanLanes({ plan: 'unknown_future_plan' }), 4, 'Unknown plans must fall back to the built-in default');
-    assert.strictEqual(resolvePlanLanes(null), 4);
+    assert.strictEqual(resolvePlanLanes({ plan: 'starter' }), 12);
+    assert.strictEqual(resolvePlanLanes({ plan: 'pro' }), 16);
+    assert.strictEqual(resolvePlanLanes({ plan: 'enterprise' }), 24);
+    assert.strictEqual(resolvePlanLanes({ plan: 'premium_server' }), 32);
+    assert.strictEqual(resolvePlanLanes({ plan: 'unknown_future_plan' }), 12, 'Unknown plans must fall back to the built-in default');
+    assert.strictEqual(resolvePlanLanes(null), 12);
   });
 
   console.log(`\nSummary: ${passed} passed, ${failed} failed\n`);

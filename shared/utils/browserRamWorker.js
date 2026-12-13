@@ -31,8 +31,17 @@ self.onmessage = function(e) {
     for (var j = 0; j < msg.leads.length; j++) {
       var item = msg.leads[j];
       if (!item) continue;
-      if (q && !(String(item.name || '').toLowerCase().indexOf(q) !== -1 || String(item.city || '').toLowerCase().indexOf(q) !== -1 || String(item.locality || '').toLowerCase().indexOf(q) !== -1 || String(item.phone || '').toLowerCase().indexOf(q) !== -1)) {
-        continue;
+      if (q) {
+        var hay = (
+          String(item.title || '') + ' ' + String(item.name || '') + ' ' +
+          String(item.phone || '') + ' ' + String(item.mobilePhone || '') + ' ' +
+          String(item.email || '') + ' ' + String(item.website || '') + ' ' +
+          String(item.address || '') + ' ' + String(item.locality || '') + ' ' +
+          String(item.zone || '') + ' ' + String(item.city || '') + ' ' +
+          String(item.state || '') + ' ' + String(item.pincode || '') + ' ' +
+          String(item.category || '') + ' ' + String(item.matchedSubcategory || '')
+        ).toLowerCase();
+        if (hay.indexOf(q) === -1) continue;
       }
       res.push(item);
     }
@@ -72,8 +81,8 @@ export function readBrowserMemoryTelemetry() {
   const workerThreads = crashGuardActive
     ? 1
     : (isMobile
-      ? (ramGb <= 3 ? 1 : (ramGb >= 6 ? Math.min(4, Math.max(2, Math.floor(cores / 2))) : 2))
-      : (ramGb >= 8 ? Math.min(8, Math.max(4, Math.floor(cores / 2))) : Math.min(4, Math.max(2, Math.floor(cores / 2)))));
+      ? (ramGb <= 2 ? 1 : (ramGb >= 6 ? Math.min(4, Math.max(2, Math.floor(cores / 2))) : 2))
+      : (ramGb >= 8 ? Math.min(12, Math.max(4, Math.floor(cores / 2))) : Math.min(6, Math.max(2, Math.floor(cores / 2)))));
   return { ramGb, cores, isAndroid, isMobile, heapUsedMb, heapLimitMb, crashGuardActive, workerThreads };
 }
 
@@ -97,7 +106,7 @@ export function createBrowserRamPool() {
   try {
     const blob = new Blob([WORKER_SCRIPT], { type: 'application/javascript' });
     blobUrl = URL.createObjectURL(blob);
-    const poolSize = Math.max(1, Math.min(8, stats.workerThreads || 2));
+    const poolSize = Math.max(1, Math.min(12, stats.workerThreads || 2));
     for (let i = 0; i < poolSize; i += 1) {
       const w = new Worker(blobUrl);
       w.onmessage = (ev) => {

@@ -36,8 +36,15 @@ function getMaxHotLeads() {
   const envCap = Number(process.env.STORE_MAX_HOT_LEADS || 0);
   if (Number.isFinite(envCap) && envCap >= 20) return Math.floor(envCap);
   const memMb = Number(process.env.MEMORY_LIMIT_MB || 0);
-  if (memMb > 0 && memMb <= 820) return 200;
-  if (memMb > 0 && memMb <= 1600) return 800;
+  if (memMb > 0 && memMb <= 820) return 150;
+  if (memMb > 0 && memMb <= 1600) return 500;
+  try {
+    const hw = require('./services/hardwareSafety').getProfile();
+    const gb = Number(hw?.totalGb || 0);
+    if ((gb > 0 && gb <= 0.85) || hw?.isThrottled) return 150;
+    if (gb > 0 && gb <= 2.2) return 500;
+  } catch (_) {}
+  if (process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV === 'production') return 500;
   if (process.env.LOCAL_TURBO_RAM === '1' && !process.env.RAILWAY_ENVIRONMENT && process.env.NODE_ENV !== 'production') {
     return Number(process.env.LOCAL_TURBO_HEAP_MB || 6144) >= 8192 ? 30000 : 10000;
   }
