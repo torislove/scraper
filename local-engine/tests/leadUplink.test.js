@@ -99,3 +99,50 @@ test('disabled uplink (no server url) queues nothing and skips flush', async () 
   assert.equal(res.ok, true);
   assert.equal(res.skipped, true);
 });
+// ---------------------------------------------------------------------------
+// Regression: leads must survive a failed upload. Previously the batch was
+// spliced off the queue before the request and simply discarded on error, so a
+// single 5xx/timeout deleted up to 100 harvested leads per attempt.
+test('failed batch is requeued and re-sent on the next flush', async () => {
+  let failNext = true;
+  const uploaded = [];
+  const impl = async (url, opts = {}) => {
+    const body = JSON.parse(opts.body || '{}');
+    if (failNext) {
+      failNext = false;
+      return { ok: false, status: 500, text: async () => 'upstream down' };
+    }
+    uploaded.push(...(body.leads || []).map((l) => l.placeId));
+    return { ok: true, status: 200, json: async () => ({ ok: true, ingested: (body.leads || []).length }) };
+  };
+  const up = createLeadUplink({ serverUrl: 'http://127.0.0.1:9', masterKey: 'k', fetchImpl: impl });
+  for (let i = 0; i < 5; i++) up.enqueueLead(uniqLead(i, 'RQ'));
+  const first = await up.flush();
+  assert.equal(first.ok, false);
+  assert.equal(up.getStats().queued, 5, 'failed leads must stay queued');
+  assert.equal(up.getStats().dropped, 0);
+  assert.equal(up.getStats().requeued, 5);
+  const second = await up.flush();
+  assert.equal(second.ok, true);
+  assert.equal(up.getStats().uploaded, 5);
+  assert.equal(up.getStats().queued, 0);
+  assert.equal(new Set(uploaded).size, 5, 'every lead eventually uploaded exactly once');
+});
+
+test('413 batch_too_large halves the batch and re-sends every lead', async () => {
+  const accepted = [];
+  const impl = async (url, opts = {}) => {
+    const body = JSON.parse(opts.body || '{}');
+    const n = (body.leads || []).length;
+    if (n > 10) return { ok: false, status: 413, text: async () => 'batch_too_large' };
+    accepted.push(n);
+    return { ok: true, status: 200, json: async () => ({ ok: true, ingested: n }) };
+  };
+  const up = createLeadUplink({ serverUrl: 'http://127.0.0.1:9', masterKey: 'k', fetchImpl: impl, batchSize: 40 });
+  for (let i = 0; i < 25; i++) up.enqueueLead(uniqLead(i, 'SP'));
+  const res = await up.flush();
+  assert.equal(res.ok, true);
+  assert.equal(up.getStats().uploaded, 25);
+  assert.equal(up.getStats().queued, 0);
+  assert.ok(accepted.length > 0 && accepted.every((n) => n <= 10), `server cap respected: ${accepted}`);
+});

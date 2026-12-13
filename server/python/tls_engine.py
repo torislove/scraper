@@ -66,7 +66,16 @@ class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
 
 
 _HTTP_LOCAL = threading.local()
-_POST_SLOTS = threading.BoundedSemaphore(3)
+# Concurrent POST admission control.
+# Historically this was a hard cap of 3 with a 0.5 s acquire timeout: every
+# request past the third in-flight call got an instant 503 "Sidecar busy" and
+# the Node engines treated that as "0 leads", silently discarding whole zones
+# and sub-categories. Capacity is now env-tunable and excess work QUEUES for a
+# bounded window instead of being dropped; a 503 is only returned when the
+# queue itself is saturated for longer than the timeout.
+_POST_SLOTS_COUNT = max(1, min(32, int(os.environ.get('TLS_POST_SLOTS', '8') or 8)))
+_POST_QUEUE_TIMEOUT = max(0.5, float(os.environ.get('TLS_POST_QUEUE_TIMEOUT', '20') or 20))
+_POST_SLOTS = threading.BoundedSemaphore(_POST_SLOTS_COUNT)
 
 
 _AGGREGATOR_HOSTS_RE = re.compile(
@@ -580,14 +589,21 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
                 "status": "ok",
                 "engine": "tls_sidecar",
                 "primp_available": primp is not None,
-                "curl_cffi_available": curl_requests is not None
+                "curl_cffi_available": curl_requests is not None,
+                "slots": _POST_SLOTS_COUNT,
+                "queue_timeout_s": _POST_QUEUE_TIMEOUT,
+                "post_busy": max(0, _POST_SLOTS_COUNT - getattr(_POST_SLOTS, '_value', _POST_SLOTS_COUNT))
             })
         else:
             self._send_json(404, {"error": "Not Found"})
 
     def do_POST(self):
-        if not _POST_SLOTS.acquire(timeout=0.5):
-            self._send_json(503, {"error": "Sidecar busy; retry shortly"})
+        if not _POST_SLOTS.acquire(timeout=_POST_QUEUE_TIMEOUT):
+            self._send_json(503, {
+                "error": "Sidecar busy; retry shortly",
+                "retryable": True,
+                "slots": _POST_SLOTS_COUNT
+            })
             return
         try:
             self._do_POST_inner()

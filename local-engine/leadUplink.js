@@ -45,9 +45,12 @@ function createLeadUplink({
     uploaded: 0,
     batchesSent: 0,
     failedBatches: 0,
+    requeued: 0,
+    dropped: 0,
     lastError: ''
   };
   let flushing = null;
+  let retryAt = 0;
 
   function buildHeaders() {
     const h = { 'Content-Type': 'application/json' };
@@ -96,7 +99,7 @@ function createLeadUplink({
     if (!enabled) return false;
     queue.push(lead);
     emitStats();
-    if (queue.length >= batchSize && !flushing) {
+    if (queue.length >= batchSize && !flushing && Date.now() >= retryAt) {
       flush({ maxBatches: 1 }).catch(() => {});
     }
     return true;
@@ -115,7 +118,9 @@ function createLeadUplink({
     });
     if (!res.ok) {
       const txt = await res.text().catch(() => '');
-      throw new Error(`Uplink HTTP ${res.status}: ${txt.slice(0, 120)}`);
+      const err = new Error(`Uplink HTTP ${res.status}: ${txt.slice(0, 120)}`);
+      err.statusCode = res.status;
+      throw err;
     }
     return await res.json();
   }
@@ -129,23 +134,48 @@ function createLeadUplink({
     flushing = (async () => {
       let sentThisCall = 0;
       let batches = 0;
+      let chunk = [];
       try {
         while (queue.length > 0 || (progress && batches === 0)) {
-          const chunk = queue.splice(0, batchSize);
+          chunk = queue.splice(0, batchSize);
           if (chunk.length === 0 && !progress) break;
-          await sendBatch(chunk, queue.length === 0 ? progress : null);
-          stats.uploaded += chunk.length;
+          try {
+            await sendBatch(chunk, queue.length === 0 ? progress : null);
+          } catch (err) {
+            // Server refused the packet size (413): put every lead back and
+            // retry with half the batch instead of dropping them.
+            if (err?.statusCode === 413 && chunk.length > 1) {
+              batchSize = Math.max(1, Math.floor(chunk.length / 2));
+              stats.requeued += chunk.length;
+              queue.unshift(...chunk);
+              chunk = [];
+              continue;
+            }
+            throw err;
+          }
+          const sentCount = chunk.length;
+          stats.uploaded += sentCount;
           stats.batchesSent += 1;
-          sentThisCall += chunk.length;
+          sentThisCall += sentCount;
+          chunk = [];
           batches += 1;
           emitStats();
-          if (chunk.length === 0 || (maxBatches > 0 && batches >= maxBatches)) break;
+          if (sentCount === 0 || (maxBatches > 0 && batches >= maxBatches)) break;
         }
         stats.lastError = '';
+        retryAt = 0;
         return { ok: true, uploaded: sentThisCall, stats: { ...stats } };
       } catch (err) {
+        // Un-acknowledged leads stay queued: a transient outage or an uplink
+        // restart must never delete leads that were never received.
+        if (chunk.length > 0) {
+          stats.requeued += chunk.length;
+          queue.unshift(...chunk);
+          chunk = [];
+        }
         stats.failedBatches += 1;
         stats.lastError = err?.message || 'uplink error';
+        retryAt = Date.now() + Math.min(60000, 2000 * Math.min(10, stats.failedBatches));
         emitStats();
         return { ok: false, error: stats.lastError, stats: { ...stats } };
       } finally {

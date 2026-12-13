@@ -7,57 +7,11 @@
  * paginated cards (offsets 0..100) and all `tel:` / `+91` / `0`-prefixed phones directly.
  */
 
-const http = require('http');
 const { normalizeLead } = require('../contract');
 const { parsePhoneDetails } = require('../phoneUtils');
-const { gmapRpcSemaphore, rescueRpcSemaphore, localHttpAgent } = require('../../services/concurrency');
+const { gmapRpcSemaphore, rescueRpcSemaphore } = require('../../services/concurrency');
 const { isTlsSidecarHealthy } = require('../tlsSidecar');
-
-const SIDECAR_URL = new URL(process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003');
-function postSidecarJson(pathName, payload, timeoutMs = 12000, signal = null) {
-  return new Promise((resolve) => {
-    if (signal?.aborted) return resolve(null);
-    let settled = false;
-    let req = null;
-    const onAbort = () => {
-      if (settled) return;
-      settled = true;
-      try { req?.destroy(); } catch (_) {}
-      resolve(null);
-    };
-    const finish = (val) => {
-      if (settled) return;
-      settled = true;
-      if (signal) signal.removeEventListener('abort', onAbort);
-      resolve(val);
-    };
-    try {
-      if (signal) signal.addEventListener('abort', onAbort, { once: true });
-      const body = JSON.stringify(payload);
-      req = http.request({
-        hostname: SIDECAR_URL.hostname,
-        port: Number(SIDECAR_URL.port) || 5003,
-        path: pathName,
-        method: 'POST',
-        agent: localHttpAgent,
-        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
-        timeout: timeoutMs
-      }, (res) => {
-        let data = '';
-        res.on('data', (c) => { data += c; });
-        res.on('end', () => {
-          try { finish(JSON.parse(data)); } catch (_) { finish(null); }
-        });
-      });
-      req.on('error', () => finish(null));
-      req.on('timeout', () => { req.destroy(); finish(null); });
-      req.write(body);
-      req.end();
-    } catch (_) {
-      finish(null);
-    }
-  });
-}
+const { postSidecarJson, getSidecarPostStats } = require('../sidecarPost');
 
 function classifyAndBuildGmapLead(raw, zone, baseCity, countryCode, matchedCategory, source = 'gmap_direct_rpc') {
   if (!raw || !raw.name || String(raw.businessStatus || '').toUpperCase() === 'CLOSED_PERMANENTLY') return null;
@@ -140,9 +94,26 @@ async function scrapeDirectGoogleMapsBatch({
 
   const cleanQueries = queries.map((q) => String(q || '').trim()).filter(Boolean);
   const step = Math.max(1, Math.min(6, Number(concurrency || 3)));
-  for (let i = 0; i < cleanQueries.length; i += step) {
-    if (signal?.aborted) break;
-    const batch = cleanQueries.slice(i, i + step);
+
+  const ingest = async (rawLeads, labelFor) => {
+    for (const raw of rawLeads || []) {
+      if (signal?.aborted) break;
+      const lead = classifyAndBuildGmapLead(raw, zone, baseCity, cc, labelFor(raw));
+      if (!lead) continue;
+      const key = lead.placeId || `${lead.name.toLowerCase()}::${(lead.mobilePhone || lead.phone || '').replace(/\D/g, '')}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      results.push(lead);
+      if (typeof onLead === 'function') await onLead(lead);
+    }
+  };
+
+  // Chunks run CONCURRENTLY: the global gmapRpcSemaphore already bounds total
+  // sidecar pressure, and serialising chunks used to blow the per-zone deadline
+  // (14-18 s) before the later sub-categories were ever requested — the zone
+  // then completed with only its first chunk's leads.
+  const runChunk = async (batch, offset) => {
+    if (signal?.aborted) return;
     const fullQueries = batch.map((cleanQ) => (
       zone?.name
         ? (hasCity ? `${cleanQ} in ${zone.name}` : `${cleanQ} in ${zone.name}, ${baseCity}`)
@@ -160,27 +131,17 @@ async function scrapeDirectGoogleMapsBatch({
           country: cc,
           maxPages,
           secondaryMaxPages
-        }, 12500, signal);
+        }, 32000, signal);
       });
       if (Array.isArray(batchRes?.leads)) {
-        for (const raw of batchRes.leads) {
-          if (signal?.aborted) break;
-          const qLabel = batch[Number(raw._queryIndex) || 0] || batch[0];
-          const lead = classifyAndBuildGmapLead(raw, zone, baseCity, cc, qLabel);
-          if (!lead) continue;
-          const key = lead.placeId || `${lead.name.toLowerCase()}::${(lead.mobilePhone || lead.phone || '').replace(/\D/g, '')}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          results.push(lead);
-          if (typeof onLead === 'function') await onLead(lead);
-        }
-        continue;
+        await ingest(batchRes.leads, (raw) => batch[Number(raw._queryIndex) || 0] || batch[0]);
+        return;
       }
     }
 
     await Promise.all(batch.map(async (cleanQ, idxInBatch) => {
       if (signal?.aborted) return;
-      const qIdx = i + idxInBatch;
+      const qIdx = offset + idxInBatch;
       const pagesForQuery = qIdx <= 1 ? maxPages : Math.max(1, Math.min(maxPages, secondaryMaxPages));
       const fullQuery = fullQueries[idxInBatch];
 
@@ -193,21 +154,16 @@ async function scrapeDirectGoogleMapsBatch({
           radius,
           country: cc,
           maxPages: pagesForQuery
-        }, 11000, signal);
+        }, 26000, signal);
       });
 
-      for (const raw of res?.leads || []) {
-        if (signal?.aborted) break;
-        const lead = classifyAndBuildGmapLead(raw, zone, baseCity, cc, cleanQ);
-        if (!lead) continue;
-        const key = lead.placeId || `${lead.name.toLowerCase()}::${(lead.mobilePhone || lead.phone || '').replace(/\D/g, '')}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        results.push(lead);
-        if (typeof onLead === 'function') await onLead(lead);
-      }
+      await ingest(res?.leads, () => cleanQ);
     }));
-  }
+  };
+
+  const chunks = [];
+  for (let i = 0; i < cleanQueries.length; i += step) chunks.push({ batch: cleanQueries.slice(i, i + step), offset: i });
+  await Promise.all(chunks.map((c) => runChunk(c.batch, c.offset)));
   return results;
 }
 
@@ -223,5 +179,6 @@ async function lookupPlaceInGoogleMaps({ name, locality = '', city = '', lat = n
 module.exports = {
   scrapeDirectGoogleMapsBatch,
   lookupPlaceInGoogleMaps,
-  classifyAndBuildGmapLead
+  classifyAndBuildGmapLead,
+  getGmapDirectStats: getSidecarPostStats
 };

@@ -13,58 +13,17 @@
  * holds normalized lead objects.
  */
 
-const { gmapBulkSemaphore, localHttpAgent } = require('../../services/concurrency');
+const { gmapBulkSemaphore } = require('../../services/concurrency');
 const { isTlsSidecarHealthy } = require('../tlsSidecar');
 const { classifyAndBuildGmapLead } = require('../gmapDirect');
-const http = require('http');
+const { postSidecarJson: postSidecarJsonShared, getSidecarPostStats } = require('../sidecarPost');
 
-const SIDECAR_URL = new URL(process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003');
 const ZONES_PER_CALL = 5;
 const DEFAULT_CHUNK_TIMEOUT_MS = 90000;
 
+// Kept as a named export for existing call sites; now a busy-retrying transport.
 function postSidecarJson(pathName, payload, timeoutMs = DEFAULT_CHUNK_TIMEOUT_MS, signal = null) {
-  return new Promise((resolve) => {
-    if (signal?.aborted) return resolve(null);
-    let settled = false;
-    let req = null;
-    const onAbort = () => {
-      if (settled) return;
-      settled = true;
-      try { req?.destroy(); } catch (_) {}
-      resolve(null);
-    };
-    const finish = (val) => {
-      if (settled) return;
-      settled = true;
-      if (signal) signal.removeEventListener('abort', onAbort);
-      resolve(val);
-    };
-    try {
-      if (signal) signal.addEventListener('abort', onAbort, { once: true });
-      const body = JSON.stringify(payload);
-      req = http.request({
-        hostname: SIDECAR_URL.hostname,
-        port: Number(SIDECAR_URL.port) || 5003,
-        path: pathName,
-        method: 'POST',
-        agent: localHttpAgent,
-        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
-        timeout: timeoutMs
-      }, (res) => {
-        let data = '';
-        res.on('data', (c) => { data += c; });
-        res.on('end', () => {
-          try { finish(JSON.parse(data)); } catch (_) { finish(null); }
-        });
-      });
-      req.on('error', () => finish(null));
-      req.on('timeout', () => { req.destroy(); finish(null); });
-      req.write(body);
-      req.end();
-    } catch (_) {
-      finish(null);
-    }
-  });
+  return postSidecarJsonShared(pathName, payload, timeoutMs, signal);
 }
 
 function buildZoneQuery(cleanQ, safeZoneName, safeBaseCity) {
@@ -172,5 +131,6 @@ module.exports = {
   runGmapBulkSingleZone,
   runGmapBulkZoneBatch,
   isGmapBulkAvailable,
-  postSidecarJson
+  postSidecarJson,
+  getGmapBulkStats: getSidecarPostStats
 };

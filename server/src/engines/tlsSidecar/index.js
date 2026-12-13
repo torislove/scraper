@@ -6,54 +6,17 @@
  * Bypasses Cloudflare on Justdial, YellowPages, PagesJaunes, and Yell with ~15MB RAM.
  */
 
-const http = require('http');
-const { tlsSemaphore, localHttpAgent } = require('../../services/concurrency');
+const { tlsSemaphore } = require('../../services/concurrency');
+const { postSidecarJson } = require('../sidecarPost');
 
 const TLS_URL = process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003';
 const TLS_PARSED = new URL(TLS_URL);
 const EMPTY_DIR_CACHE = new Map();
 
+// Directory/batch POSTs now retry a saturated sidecar instead of silently
+// returning "no leads" the first time it answers 503 {"error":"Sidecar busy"}.
 function postTlsSidecar(pathName, payload, timeoutMs = 15000, signal = null) {
-  if (signal?.aborted) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    let done = false;
-    let onAbort = null;
-    const finish = (val) => {
-      if (done) return;
-      done = true;
-      if (signal && onAbort) {
-        try { signal.removeEventListener('abort', onAbort); } catch (_) {}
-      }
-      resolve(val);
-    };
-    try {
-      const data = JSON.stringify(payload);
-      const req = http.request({
-        hostname: TLS_PARSED.hostname,
-        port: Number(TLS_PARSED.port) || 5003,
-        path: pathName,
-        method: 'POST',
-        agent: TLS_PARSED.protocol === 'http:' ? localHttpAgent : undefined,
-        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) },
-        timeout: timeoutMs
-      }, (res) => {
-        let body = '';
-        res.on('data', (c) => { body += c; });
-        res.on('end', () => {
-          if (res.statusCode < 200 || res.statusCode >= 300) return finish(null);
-          try { finish(JSON.parse(body)); } catch (_) { finish(null); }
-        });
-      });
-      onAbort = () => { try { req.destroy(); } catch (_) {} finish(null); };
-      if (signal) signal.addEventListener('abort', onAbort, { once: true });
-      req.on('error', () => finish(null));
-      req.on('timeout', () => { try { req.destroy(); } catch (_) {} finish(null); });
-      req.write(data);
-      req.end();
-    } catch (_) {
-      finish(null);
-    }
-  });
+  return postSidecarJson(pathName, payload, timeoutMs, signal);
 }
 
 function combinedSignal(timeoutMs, signal) {

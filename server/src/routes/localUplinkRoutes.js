@@ -14,6 +14,10 @@ const folderStore = require('../folderStore');
 const searchUsage = require('../services/searchUsage');
 const { assertCountryEnabled } = require('../countryRegistry');
 
+// Documented uplink batch cap (kept in sync with local-engine/leadUplink.js).
+// Oversized packets are rejected with 413 — never silently truncated.
+const MAX_LEADS_PER_BATCH = 100;
+
 function isMasterKeyValid(req) {
   const expected = String(process.env.MASTER_KEY || '').trim();
   const provided = String(req.headers['x-master-key'] || '').trim();
@@ -42,7 +46,7 @@ function registerLocalUplinkRoutes(app) {
   };
 
   app.get('/api/local-uplink/status', authorizeUplink, (req, res) => {
-    res.json({ ok: true, mode: 'lead_only_ingest', maxBatch: 100 });
+    res.json({ ok: true, mode: 'lead_only_ingest', maxBatch: MAX_LEADS_PER_BATCH });
   });
 
   app.post('/api/local-uplink/authorize-scrape', (req, res) => {
@@ -107,7 +111,21 @@ function registerLocalUplinkRoutes(app) {
 
   app.post('/api/local-uplink/leads', authorizeUplink, (req, res) => {
     try {
-      const items = Array.isArray(req.body?.leads) ? req.body.leads.slice(0, 100) : [];
+      const rawItems = Array.isArray(req.body?.leads) ? req.body.leads : [];
+      // Never truncate silently. A packet larger than the documented batch cap
+      // must fail loudly so the sender splits it and re-sends; slicing here
+      // discarded every lead past #100 while still answering ok:true.
+      if (rawItems.length > MAX_LEADS_PER_BATCH) {
+        return res.status(413).json({
+          ok: false,
+          error: 'batch_too_large',
+          message: `Send at most ${MAX_LEADS_PER_BATCH} leads per request (received ${rawItems.length}).`,
+          maxBatch: MAX_LEADS_PER_BATCH,
+          received: rawItems.length,
+          retryable: true
+        });
+      }
+      const items = rawItems;
       const prog = req.body?.progress && typeof req.body.progress === 'object' ? req.body.progress : null;
       const ownerId = String(req.user?.id || req.user?.uid || items[0]?.ownerUserId || 'default').trim();
       const fallbackSid = String(prog?.sessionId || req.body?.sessionId || items[0]?.sessionId || `uplink_${Date.now()}`).trim();
@@ -126,7 +144,7 @@ function registerLocalUplinkRoutes(app) {
         });
       }
 
-      res.json({ ok: true, ingested, sessionId: fallbackSid });
+      res.json({ ok: true, ingested, received: items.length, maxBatch: MAX_LEADS_PER_BATCH, sessionId: fallbackSid });
     } catch (err) {
       res.status(err.statusCode || 400).json({ ok: false, error: err.message });
     }

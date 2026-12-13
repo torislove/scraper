@@ -14,6 +14,7 @@ const { classifyQuery, passesUniversalPurityGate } = require('./taxonomy/classif
 const { expandCompoundSearchPhrases, normalizeScrapeIntent, disambiguateEntity } = require('./services/queryNormalizer');
 const { runGmapBulkZoneBatch } = require('./engines/gmapBulk');
 const { scrapeDirectGoogleMapsBatch } = require('./engines/gmapDirect');
+const { getSidecarPostStats } = require('./engines/sidecarPost');
 const { scrapeSovereignDirectory, scrapeSovereignSingleZone } = require('./engines/directories');
 const { prewarmNcatIds } = require('./engines/justdial');
 const { scrapeSocialDorks } = require('./engines/socialDork');
@@ -421,7 +422,7 @@ class PolyglotOrchestrator {
     const HEALTHCARE_FAMILIES = new Set(['hospital', 'hospital_specific', 'clinics', 'dental', 'eye', 'ortho', 'maternity', 'pediatric', 'cardiac', 'oncology', 'ent']);
 
     // Observable drop accounting: every rejected lead is counted by reason so nothing is lost silently.
-    const dropCounts = { invalid: 0, closed: 0, outOfBounds: 0, purity: 0, domainMismatch: 0, relevance: 0, error: 0, duplicate: 0, filtered: 0 };
+    const dropCounts = { invalid: 0, closed: 0, outOfBounds: 0, purity: 0, domainMismatch: 0, relevance: 0, error: 0, duplicate: 0, filtered: 0, zoneTimeout: 0 };
 
     // Repeating-phone circuit breaker: block/strip any phone suffix repeating across > 5 unrelated business names in this sweep
     const sessionPhoneSeenNames = new Map();
@@ -1044,6 +1045,7 @@ class PolyglotOrchestrator {
                 new Promise((resolve) => {
                   zoneTimer = setTimeout(() => {
                     zoneTimedOut = true;
+                    dropCounts.zoneTimeout += 1;
                     zoneAbort.abort();
                     resolve();
                   }, zoneDeadlineMs);
@@ -1198,12 +1200,15 @@ class PolyglotOrchestrator {
             totalZones: zones.length
           });
         }
+        session.sidecarStats = getSidecarPostStats();
         sse.broadcastProgress({
           sessionId, status: session.status, serverConfirmed: true,
           autoStopped: isTargetStop, stopReason: session.stopReason,
           overallCompletedMandals: session.completedSteps, totalMandalsAcrossAll: zones.length,
           vendorsFound: session.leadsHarvested, verifiedLeadsFound: session.verifiedLeadsHarvested,
           maxLeads: session.maxLeads,
+          dropCounts: session.dropCounts,
+          sidecarStats: session.sidecarStats,
           activeWorkers: [], recentZones: session.recentZones,
           cityEtaSec: 0, etaSec: 0, etaConfidence: 'done', etaBasis: session.status === 'complete' ? 'complete' : 'paused',
           message: isTargetStop

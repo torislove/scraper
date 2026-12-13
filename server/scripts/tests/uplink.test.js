@@ -106,15 +106,16 @@ test('100-lead batch ingests end-to-end in under 5 seconds with X-Master-Key', a
   assert.ok(ms < 5000, `100-lead batch took ${ms.toFixed(1)} ms, must be < 5000ms`);
 });
 
-test('server caps each request at the 100-lead batch limit', async () => {
+test('server refuses packets over the 100-lead batch limit instead of slicing', async () => {
   await listening;
   const leads = uplinkLeads('UpB', 150);
   const { status, body } = await postJson('/api/local-uplink/leads',
     { leads, sessionId: 'uplink_sess_b' },
     { 'x-master-key': process.env.MASTER_KEY });
-  assert.equal(status, 200);
-  assert.equal(body.ingested, 100, `server must slice to 100, got ${body.ingested}`);
-  assert.equal(store.getVendorsBySession('uplink_sess_b').length, 100);
+  assert.equal(status, 413, `oversized batch must be refused, got ${status}: ${JSON.stringify(body)}`);
+  assert.equal(body.maxBatch, 100);
+  assert.equal(body.received, 150);
+  assert.equal(store.getVendorsBySession('uplink_sess_b').length, 0, 'nothing may be half-ingested');
 });
 
 test('folder progress passthrough updates zone progress on the session folder', async () => {
@@ -172,4 +173,34 @@ test('valid bearer token authenticates the uplink', async () => {
   assert.equal(status, 200, `bearer auth must succeed: ${JSON.stringify(body)}`);
   assert.equal(body.ingested, 3);
   assert.equal(store.getVendorsBySession('uplink_sess_e').length, 3);
+});
+// ---------------------------------------------------------------------------
+// Regression: a packet over the documented cap must be refused, never sliced.
+// The old handler did `leads.slice(0, 100)` and answered ok:true, so every lead
+// past #100 was discarded while the sender believed the batch was persisted.
+test('oversized packet (101) is rejected with 413 and persists nothing', async () => {
+  await listening;
+  const leads = uplinkLeads('UpOver', 101);
+  const { status, body } = await postJson('/api/local-uplink/leads',
+    { leads, sessionId: 'uplink_sess_over' },
+    { 'x-master-key': process.env.MASTER_KEY });
+  assert.equal(status, 413, `oversized batch must be refused: ${JSON.stringify(body)}`);
+  assert.equal(body.ok, false);
+  assert.equal(body.error, 'batch_too_large');
+  assert.equal(body.maxBatch, 100);
+  assert.equal(body.received, 101);
+  assert.equal(body.retryable, true, 'sender must be told it can split + retry');
+  assert.equal(store.getVendorsBySession('uplink_sess_over').length, 0, 'no partial ingest of an oversized packet');
+});
+
+test('exactly-cap packet (100) still ingests every lead', async () => {
+  await listening;
+  const leads = uplinkLeads('UpCap', 100);
+  const { status, body } = await postJson('/api/local-uplink/leads',
+    { leads, sessionId: 'uplink_sess_cap' },
+    { 'x-master-key': process.env.MASTER_KEY });
+  assert.equal(status, 200);
+  assert.equal(body.received, 100);
+  assert.equal(body.ingested, 100);
+  assert.equal(store.getVendorsBySession('uplink_sess_cap').length, 100);
 });
