@@ -72,22 +72,29 @@
   box-shadow: 0 2px 4px rgba(15, 23, 42, 0.14), 0 8px 18px -6px rgba(15, 23, 42, 0.28);
 }
 
-/* Secondary / Glass / Outline — crisp bordered white card surface (never invisible!) */
+/* Secondary / Glass / Outline — tactile Liquid Glass 3D ceramic surface */
 .lp-btn--glass,
 .lp-btn--secondary,
 .lp-btn--outline {
-  background: #ffffff;
-  border-color: #cbd5e1;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(241, 245, 249, 0.88) 100%);
+  backdrop-filter: blur(10px) saturate(145%);
+  border-color: rgba(148, 163, 184, 0.55);
   color: #0f172a;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -2px 0 rgba(15, 23, 42, 0.06), 0 4px 10px -4px rgba(15, 23, 42, 0.14);
 }
 .lp-btn--glass:hover:not(:disabled),
 .lp-btn--secondary:hover:not(:disabled),
 .lp-btn--outline:hover:not(:disabled) {
-  background: #f8fafc;
-  border-color: #94a3b8;
+  background: linear-gradient(155deg, #ffffff 0%, #f1f5f9 100%);
+  border-color: #64748b;
   color: #0f172a;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  box-shadow: inset 0 1px 0 #ffffff, inset 0 -2px 0 rgba(15, 23, 42, 0.08), 0 7px 16px -6px rgba(15, 23, 42, 0.2);
+}
+.lp-btn--glass:active:not(:disabled),
+.lp-btn--secondary:active:not(:disabled),
+.lp-btn--outline:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.12);
 }
 
 /* Master / Gold */
@@ -131,40 +138,69 @@
   font-weight: 700;
 }
 
-/* Signals */
+/* Signals — Liquid Glass 3D Emerald (Resume) & Rose-Crimson Glass 3D (Stop) */
 .lp-btn--emerald {
-  background: #059669;
-  border-color: #047857;
+  background: linear-gradient(155deg, rgba(16, 185, 129, 0.94) 0%, rgba(5, 150, 105, 0.97) 58%, rgba(4, 120, 87, 0.99) 100%);
+  backdrop-filter: blur(12px) saturate(155%);
+  border-color: rgba(4, 120, 87, 0.9);
   color: #ffffff;
-  box-shadow: 0 1px 2px rgba(5, 150, 105, 0.18), 0 4px 12px -4px rgba(5, 150, 105, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 0 rgba(6, 78, 59, 0.36),
+    0 8px 18px -5px rgba(5, 150, 105, 0.48),
+    0 2px 5px rgba(15, 23, 42, 0.14);
 }
 .lp-btn--emerald:hover:not(:disabled) {
-  background: #047857;
+  background: linear-gradient(155deg, rgba(5, 150, 105, 0.96) 0%, rgba(4, 120, 87, 0.99) 100%);
   border-color: #065f46;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -2px 0 rgba(6, 78, 59, 0.42),
+    0 10px 22px -6px rgba(5, 150, 105, 0.56);
+}
+.lp-btn--emerald:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: inset 0 2px 4px rgba(6, 78, 59, 0.45);
 }
 
 .lp-btn--sapphire {
-  background: #0284c7;
+  background: linear-gradient(155deg, rgba(14, 165, 233, 0.94) 0%, rgba(2, 132, 199, 0.98) 100%);
+  backdrop-filter: blur(10px) saturate(145%);
   border-color: #0369a1;
   color: #ffffff;
-  box-shadow: 0 1px 2px rgba(2, 132, 199, 0.18), 0 4px 12px -4px rgba(2, 132, 199, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -2px 0 rgba(7, 89, 133, 0.35), 0 6px 14px -4px rgba(2, 132, 199, 0.4);
 }
 .lp-btn--sapphire:hover:not(:disabled) {
-  background: #0369a1;
+  background: linear-gradient(155deg, #0284c7 0%, #0369a1 100%);
   border-color: #075985;
 }
 
 .lp-btn--danger,
 .lp-btn--rose {
-  background: #fff1f2;
-  border-color: #fecdd3;
-  color: #be123c;
+  background: linear-gradient(155deg, rgba(255, 241, 242, 0.9) 0%, rgba(254, 205, 211, 0.78) 100%);
+  backdrop-filter: blur(12px) saturate(160%);
+  border-color: rgba(225, 29, 72, 0.36);
+  color: #9f1239;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -2px 0 rgba(225, 29, 72, 0.18),
+    0 6px 14px -4px rgba(225, 29, 72, 0.25),
+    0 2px 4px rgba(15, 23, 42, 0.08);
 }
 .lp-btn--danger:hover:not(:disabled),
 .lp-btn--rose:hover:not(:disabled) {
-  background: #ffe4e6;
-  border-color: #fda4af;
-  color: #9f1239;
+  background: linear-gradient(155deg, rgba(255, 228, 230, 0.96) 0%, rgba(253, 164, 175, 0.78) 100%);
+  border-color: rgba(225, 29, 72, 0.54);
+  color: #881337;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -2px 0 rgba(225, 29, 72, 0.22),
+    0 8px 18px -4px rgba(225, 29, 72, 0.34);
+}
+.lp-btn--danger:active:not(:disabled),
+.lp-btn--rose:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: inset 0 2px 4px rgba(159, 18, 57, 0.25);
 }
 
 /* Badge */

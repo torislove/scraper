@@ -315,9 +315,10 @@ export default function IntelligentCommandBar({
             <button
               onClick={onStop}
               type="button"
-              className="flex items-center gap-2 px-5 py-2.5 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-semibold text-sm rounded-xl transition-all shadow-sm shadow-rose-200 cursor-pointer"
+              className="lp-btn lp-btn--danger lp-btn--md"
+              style={{ borderRadius: 12, padding: '0 18px' }}
             >
-              <Square className="w-4 h-4 fill-white" />
+              <Square className="w-4 h-4" />
               <span>Stop</span>
             </button>
           ) : (

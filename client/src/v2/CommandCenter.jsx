@@ -380,8 +380,9 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
             <CockpitMissionBar
               query={query} city={city} country={country}
               scanning={stream.scanning} stopping={stream.stopping}
+              canResume={!stream.scanning && Boolean(stream.sweepProgress?.folderId || activeFolderIdRef.current || scrapedFolders.activeSelection?.folderId)}
               targetLeads={targetLeads} onChangeTargetLeads={setTargetLeads}
-              onNewSearch={handleNewSearch} onStopSweep={handleStopSweep}
+              onNewSearch={handleNewSearch} onStopSweep={handleStopSweep} onResumeSweep={handleResumeSweep}
               onExportCsv={handleExportCsv}
               onPublishPage={() => openPublishContactsModal({ query, city, country, sessionId: activeSessionIdRef.current, leads: vault.filteredVendors })}
             />
@@ -428,20 +429,18 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
           <ZonesSidePanel
             isMaster={Boolean(edition.isMaster)}
             city={city}
-            zones={cityZones?.zones || []}
-            leads={vault.filteredVendors}
+            zones={cityZones?.zones?.length ? cityZones.zones : (stream.sweepProgress?.zones || [])}
+            leads={vault.vendors || vault.filteredVendors}
             sweepProgress={stream.sweepProgress}
             activePoint={stream.activePoint}
             sseStatus={stream.sseStatus}
             scanning={stream.scanning}
+            stopping={stream.stopping}
             metrics={vault.metrics}
             selectedZone={filterState.query}
             onSelectZone={(z) => handleFilterChange('query', z)}
             onStopSweep={handleStopSweep}
-            onResumeSweep={activeFolderIdRef.current ? async () => {
-              const r = await executeFolderResume({ folderId: activeFolderIdRef.current, scrapedFolders, setQuery, setCity, setCountry, resetAllFilters: handleResetFilters, vault, stream, activeSessionIdRef, activeFolderIdRef, setHasExecutedSearch, setActiveTab });
-              if (r?.ok) toast.success(`Resuming remaining zones (${r.existingLeadsCount || 0} leads restored, 0 extra credit).`);
-            } : undefined}
+            onResumeSweep={(stream.sweepProgress?.folderId || activeFolderIdRef.current || scrapedFolders.activeSelection?.folderId) ? handleResumeSweep : undefined}
             mobileOpen={mobileZonesOpen}
             onCloseMobile={() => setMobileZonesOpen(false)}
           />

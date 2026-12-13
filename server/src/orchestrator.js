@@ -881,6 +881,7 @@ class PolyglotOrchestrator {
               session.activeWorkers[workerId] = {
                 workerId,
                 name: zone.name,
+                zoneIdx: zIdx,
                 zoneIndex: zIdx + 1,
                 totalZones: zones.length,
                 activeSubcategory: ptData.activeSubcategory,
@@ -892,6 +893,7 @@ class PolyglotOrchestrator {
                 ...ptData,
                 activeWorkers: Object.values(session.activeWorkers),
                 recentZones: session.recentZones,
+                completedZoneIndices: session.completedZoneIndices || Array.from(completedZoneSet).sort((a, b) => a - b),
                 completedZones: completedZonesCount,
                 totalZones: zones.length
               }, sessionId, sseAudience);
@@ -1143,6 +1145,7 @@ class PolyglotOrchestrator {
               sse.broadcastProgress({
                 sessionId, status: 'running', currentZone: zone.name,
                 overallCompletedMandals: completedZonesCount, totalMandalsAcrossAll: zones.length,
+                completedZoneIndices: session.completedZoneIndices,
                 vendorsFound: session.leadsHarvested, verifiedLeadsFound: session.verifiedLeadsHarvested,
                 maxLeads: session.maxLeads,
                 zoneEtaSec: eta.zoneAvgSec, cityEtaSec: eta.etaSec,
@@ -1230,6 +1233,7 @@ class PolyglotOrchestrator {
           sessionId, status: session.status, serverConfirmed: true,
           autoStopped: isTargetStop, stopReason: session.stopReason,
           overallCompletedMandals: session.completedSteps, totalMandalsAcrossAll: zones.length,
+          completedZoneIndices: persistedZoneIndices,
           vendorsFound: session.leadsHarvested, verifiedLeadsFound: session.verifiedLeadsHarvested,
           maxLeads: session.maxLeads,
           dropCounts: session.dropCounts,

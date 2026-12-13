@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Square, Download, ShieldCheck, FileSpreadsheet, Globe } from 'lucide-react';
+import { ArrowLeft, Play, Square, Download, ShieldCheck, FileSpreadsheet, Globe } from 'lucide-react';
 import LiquidButton from '../ui/LiquidButton';
 import { getAutoOpenGoogleSheets, setAutoOpenGoogleSheets } from '../utils/googleSheetsLauncher';
 
@@ -17,10 +17,12 @@ export default function CockpitMissionBar({
   country = 'IN',
   scanning = false,
   stopping = false,
+  canResume = false,
   targetLeads = 0,
   onChangeTargetLeads,
   onNewSearch,
   onStopSweep,
+  onResumeSweep,
   onExportCsv,
   onPublishPage,
   isMaster = false
@@ -99,7 +101,7 @@ export default function CockpitMissionBar({
             </div>
           )}
 
-          {scanning && (
+          {scanning ? (
             <LiquidButton
               variant="danger"
               size="sm"
@@ -107,11 +109,22 @@ export default function CockpitMissionBar({
               onClick={onStopSweep}
               disabled={stopping}
               ariaLabel={stopping ? 'Stopping sweep' : 'Stop sweep'}
-              style={{ height: 32, padding: '0 11px', fontSize: 11.5, borderRadius: 9, opacity: stopping ? 0.72 : 1 }}
+              style={{ height: 32, padding: '0 12px', fontSize: 11.5, borderRadius: 9, opacity: stopping ? 0.72 : 1 }}
             >
               {stopping ? 'Stopping…' : 'Stop Sweep'}
             </LiquidButton>
-          )}
+          ) : (canResume && typeof onResumeSweep === 'function') ? (
+            <LiquidButton
+              variant="emerald"
+              size="sm"
+              icon={Play}
+              onClick={onResumeSweep}
+              ariaLabel="Resume sweep"
+              style={{ height: 32, padding: '0 12px', fontSize: 11.5, borderRadius: 9 }}
+            >
+              Resume Sweep
+            </LiquidButton>
+          ) : null}
           <button
             type="button"
             onClick={toggleSheets}

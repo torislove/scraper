@@ -83,7 +83,35 @@
 
 .zsp-zone-row.is-active {
   border-color: #10b981;
-  background: #ecfdf5;
+  background: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%);
+  box-shadow: 0 4px 12px -4px rgba(16, 185, 129, 0.28);
+}
+
+.zsp-live-strip {
+  margin-top: 8px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(236, 253, 245, 0.9), rgba(209, 250, 229, 0.55));
+  border: 1px solid rgba(16, 185, 129, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.zsp-live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #065f46;
+  cursor: pointer;
+}
+.zsp-live-chip:hover {
+  background: #ffffff;
+  border-color: #059669;
 }
 
 .zsp-mobile-backdrop {

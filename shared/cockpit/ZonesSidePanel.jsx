@@ -10,30 +10,79 @@ const STATUS_FILTERS = [
   { id: 'pending', label: 'Pending' }
 ];
 
-function normalizeZoneList(zones = [], sweepProgress = null, activePoint = null, leads = []) {
-  const leadCounts = new Map();
+function countLeadsPerZone(leads = []) {
+  const counts = new Map();
   for (const l of leads || []) {
-    const z = String(l?.zone || l?.area || l?.locality || '').trim().toLowerCase();
-    if (z) leadCounts.set(z, (leadCounts.get(z) || 0) + 1);
+    if (!l || l.suppressed) continue;
+    const keys = new Set(
+      [l.searchZone, l.zone, l.area, l.locality]
+        .map((v) => String(v || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+    for (const k of keys) {
+      counts.set(k, (counts.get(k) || 0) + 1);
+    }
   }
-  const doneSet = new Set(Array.isArray(sweepProgress?.completedZoneIndices) ? sweepProgress.completedZoneIndices.map(Number) : []);
-  const doneCount = Number(sweepProgress?.overallCompletedMandals ?? activePoint?.completedZones ?? sweepProgress?.current ?? 0);
+  return counts;
+}
+
+function normalizeZoneList(zones = [], sweepProgress = null, activePoint = null, leads = []) {
+  const leadCounts = countLeadsPerZone(leads);
+  const doneIndices = Array.isArray(sweepProgress?.completedZoneIndices) && sweepProgress.completedZoneIndices.length > 0
+    ? sweepProgress.completedZoneIndices
+    : (Array.isArray(activePoint?.completedZoneIndices) ? activePoint.completedZoneIndices : []);
+  const doneSet = new Set(doneIndices.map(Number).filter(Number.isInteger));
+  const doneCount = Math.max(doneSet.size, Number(sweepProgress?.overallCompletedMandals ?? activePoint?.completedZones ?? sweepProgress?.current ?? 0));
+
+  const workersRaw = Array.isArray(activePoint?.activeWorkers) && activePoint.activeWorkers.length > 0
+    ? activePoint.activeWorkers
+    : (Array.isArray(sweepProgress?.activeWorkers) ? sweepProgress.activeWorkers : []);
+  const activeByIdx = new Map();
+  const activeByName = new Map();
+  for (const w of workersRaw) {
+    if (!w) continue;
+    const idx0 = Number.isInteger(w.zoneIdx) ? w.zoneIdx : (Number.isInteger(w.zoneIndex) && w.zoneIndex > 0 ? w.zoneIndex - 1 : -1);
+    if (idx0 >= 0) activeByIdx.set(idx0, w);
+    const wLow = String(w.name || '').trim().toLowerCase();
+    if (wLow) activeByName.set(wLow, w);
+  }
   const activeName = String(activePoint?.name || sweepProgress?.currentZone || '').trim().toLowerCase();
+
+  const recentByName = new Map();
+  const recentRaw = Array.isArray(activePoint?.recentZones) && activePoint.recentZones.length > 0
+    ? activePoint.recentZones
+    : (Array.isArray(sweepProgress?.recentZones) ? sweepProgress.recentZones : []);
+  for (const rz of recentRaw) {
+    if (!rz || typeof rz === 'string') continue;
+    const rLow = String(rz.name || '').trim().toLowerCase();
+    if (rLow) recentByName.set(rLow, Number(rz.leads || rz.leadsCount || 0));
+  }
+
   const baseList = Array.isArray(zones) && zones.length > 0
     ? zones
-    : (Array.isArray(activePoint?.recentZones) ? activePoint.recentZones : []).map((n) => (typeof n === 'string' ? { name: n } : n));
+    : (Array.isArray(sweepProgress?.zones) && sweepProgress.zones.length > 0
+      ? sweepProgress.zones
+      : recentRaw.map((n) => (typeof n === 'string' ? { name: n } : n)));
 
   return baseList.map((z, idx) => {
     const name = String(typeof z === 'string' ? z : (z?.name || z?.label || `Zone ${idx + 1}`)).trim();
     const low = name.toLowerCase();
-    const isActive = Boolean(activeName && low === activeName);
-    const isDone = doneSet.has(idx) || (!isActive && idx < doneCount);
+    const worker = activeByIdx.get(idx) || activeByName.get(low) || null;
+    const isActive = Boolean(worker || (activeName && low === activeName));
+    const isDone = !isActive && (doneSet.size > 0 ? doneSet.has(idx) : idx < doneCount);
     const status = isActive ? 'active' : isDone ? 'done' : 'pending';
+    const leadsCount = Math.max(
+      leadCounts.get(low) || 0,
+      Number(worker?.leadsInZone || 0),
+      recentByName.get(low) || 0,
+      Number(z?.leadsCount || 0)
+    );
     return {
       index: idx,
       name,
       status,
-      leadsCount: leadCounts.get(low) || Number(z?.leadsCount || 0)
+      activeSubcategory: String(worker?.activeSubcategory || (isActive ? activePoint?.activeSubcategory : '') || '').trim(),
+      leadsCount
     };
   });
 }
@@ -47,6 +96,7 @@ function ZonesSidePanelInner({
   activePoint = null,
   sseStatus = 'open',
   scanning = false,
+  stopping = false,
   metrics = {},
   selectedZone = '',
   onSelectZone,
@@ -62,21 +112,41 @@ function ZonesSidePanelInner({
     [zones, sweepProgress, activePoint, leads]
   );
 
-  const done = Number(sweepProgress?.overallCompletedMandals ?? activePoint?.completedZones ?? sweepProgress?.current ?? 0);
+  const counts = useMemo(() => {
+    let active = 0; let done = 0; let pending = 0;
+    for (const z of items) {
+      if (z.status === 'active') active += 1;
+      else if (z.status === 'done') done += 1;
+      else pending += 1;
+    }
+    return { all: items.length, active, done, pending };
+  }, [items]);
+
+  const activeItems = useMemo(() => items.filter((z) => z.status === 'active'), [items]);
+  const done = Math.max(
+    counts.done,
+    Number(sweepProgress?.overallCompletedMandals ?? activePoint?.completedZones ?? sweepProgress?.current ?? 0)
+  );
   const total = Math.max(items.length, Number(sweepProgress?.totalMandalsAcrossAll ?? activePoint?.totalZones ?? sweepProgress?.total ?? 0));
   const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
-  const activeName = activePoint?.name || sweepProgress?.currentZone || '';
   const uplinkOnline = sseStatus === 'open';
   const cores = typeof navigator !== 'undefined' ? (navigator.hardwareConcurrency || 4) : 4;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return items.filter((z) => {
+    const matched = items.filter((z) => {
       if (statusFilter !== 'all' && z.status !== statusFilter) return false;
       if (q && !z.name.toLowerCase().includes(q)) return false;
       return true;
     });
+    if (statusFilter !== 'all' || q) return matched;
+    const rank = { active: 0, done: 1, pending: 2 };
+    return [...matched].sort((a, b) => (rank[a.status] - rank[b.status]) || (a.index - b.index));
   }, [items, search, statusFilter]);
+
+  const activeHeadline = activeItems.length > 0
+    ? activeItems.slice(0, 2).map((z) => z.name).join(' · ') + (activeItems.length > 2 ? ` +${activeItems.length - 2}` : '')
+    : (activePoint?.name || sweepProgress?.currentZone || 'Scanning active zones...');
 
   return (
     <div className="zsp-panel">
@@ -96,10 +166,10 @@ function ZonesSidePanelInner({
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-              uplinkOnline ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'
+              scanning ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : (uplinkOnline ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200')
             }`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${uplinkOnline ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-              {scanning ? 'Live' : (uplinkOnline ? 'Ready' : 'Sync')}
+              <span className={`w-1.5 h-1.5 rounded-full ${scanning || uplinkOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+              {scanning ? `Live (${activeItems.length || 1})` : (uplinkOnline ? 'Ready' : 'Sync')}
             </span>
             {onCloseMobile && (
               <button type="button" onClick={onCloseMobile} aria-label="Close zones drawer" className="p-1 rounded-lg text-slate-500 hover:bg-slate-100">
@@ -125,14 +195,18 @@ function ZonesSidePanelInner({
           />
         </div>
 
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="text-[11px] text-slate-600 truncate">
-            {scanning ? (activeName || 'Scanning active zones...') : (total > 0 ? 'All leads auto-saved to server' : 'Start a search to load zones')}
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          <span className="text-[11px] font-medium text-slate-600 truncate" title={activeHeadline}>
+            {scanning ? activeHeadline : (total > 0 ? 'All scraped leads auto-saved' : 'Start a search to load zones')}
           </span>
           {scanning && onStopSweep ? (
-            <LiquidButton variant="danger" size="xs" icon={Pause} onClick={onStopSweep}>Stop</LiquidButton>
-          ) : (!scanning && onResumeSweep && total > 0 && done < total) ? (
-            <LiquidButton variant="primary" size="xs" icon={Play} onClick={onResumeSweep}>Resume</LiquidButton>
+            <LiquidButton variant="danger" size="sm" icon={Pause} onClick={onStopSweep} disabled={stopping}>
+              {stopping ? 'Stopping…' : 'Stop'}
+            </LiquidButton>
+          ) : (!scanning && onResumeSweep && (total === 0 || done < total)) ? (
+            <LiquidButton variant="emerald" size="sm" icon={Play} onClick={onResumeSweep}>
+              Resume
+            </LiquidButton>
           ) : null}
         </div>
       </div>
@@ -141,7 +215,7 @@ function ZonesSidePanelInner({
       <div className="zsp-card zsp-zones-box">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-            All Zones ({filtered.length})
+            Zones ({filtered.length.toLocaleString()})
           </span>
           {selectedZone && onSelectZone && (
             <button
@@ -154,6 +228,29 @@ function ZonesSidePanelInner({
           )}
         </div>
 
+        {activeItems.length > 0 && (
+          <div className="zsp-live-strip" aria-label="Currently scraping zones">
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 mb-1 flex items-center gap-1">
+              <Activity size={11} className="text-emerald-600 animate-pulse" />
+              Scraping Now ({activeItems.length})
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {activeItems.slice(0, 6).map((w) => (
+                <button
+                  key={`live-${w.index}-${w.name}`}
+                  type="button"
+                  onClick={() => onSelectZone?.(w.name)}
+                  className="zsp-live-chip"
+                  title={w.activeSubcategory ? `${w.name} — ${w.activeSubcategory}` : w.name}
+                >
+                  <span className="truncate max-w-[115px]">{w.name}</span>
+                  {w.leadsCount > 0 && <span className="font-mono text-emerald-900 font-extrabold">· {w.leadsCount}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
           <Search size={13} className="text-slate-400 shrink-0" />
           <input
@@ -165,7 +262,7 @@ function ZonesSidePanelInner({
           />
         </div>
 
-        <div className="mt-2 flex items-center gap-1">
+        <div className="mt-2 flex items-center gap-1 flex-wrap">
           {STATUS_FILTERS.map((f) => (
             <button
               key={f.id}
@@ -175,7 +272,7 @@ function ZonesSidePanelInner({
                 statusFilter === f.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
               }`}
             >
-              {f.label}
+              {f.label} ({counts[f.id] ?? 0})
             </button>
           ))}
         </div>
@@ -186,7 +283,7 @@ function ZonesSidePanelInner({
               {items.length === 0 ? 'Zones appear here as soon as a city or territory is selected.' : 'No zones match this filter.'}
             </div>
           ) : (
-            filtered.slice(0, 300).map((z) => {
+            filtered.slice(0, search ? 600 : 400).map((z) => {
               const isSelected = selectedZone && selectedZone.toLowerCase() === z.name.toLowerCase();
               return (
                 <button
@@ -195,21 +292,26 @@ function ZonesSidePanelInner({
                   onClick={() => onSelectZone?.(isSelected ? '' : z.name)}
                   className={`zsp-zone-row ${isSelected ? 'is-selected' : z.status === 'active' ? 'is-active' : ''}`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    {z.status === 'done' ? (
-                      <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
-                    ) : z.status === 'active' ? (
-                      <Activity size={13} className="text-sky-600 shrink-0 animate-pulse" />
-                    ) : (
-                      <Clock size={13} className="text-slate-400 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {z.status === 'done' ? (
+                        <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                      ) : z.status === 'active' ? (
+                        <Activity size={13} className="text-emerald-600 shrink-0 animate-pulse" />
+                      ) : (
+                        <Clock size={13} className="text-slate-400 shrink-0" />
+                      )}
+                      <span className="text-xs font-semibold text-slate-800 truncate">{z.name}</span>
+                    </div>
+                    {z.status === 'active' && z.activeSubcategory && (
+                      <div className="text-[10px] font-medium text-emerald-700 truncate pl-5">{z.activeSubcategory}</div>
                     )}
-                    <span className="text-xs font-semibold text-slate-800 truncate">{z.name}</span>
                   </div>
-                  {z.leadsCount > 0 && (
-                    <span className="font-mono text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 shrink-0">
-                      {z.leadsCount}
-                    </span>
-                  )}
+                  <span className={`font-mono text-[10.5px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                    z.leadsCount > 0 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-500'
+                  }`}>
+                    {z.leadsCount}
+                  </span>
                 </button>
               );
             })
