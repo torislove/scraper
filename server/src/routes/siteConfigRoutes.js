@@ -302,6 +302,30 @@ function registerSiteConfigRoutes(app, { requireAdmin } = {}) {
     res.status(201).json({ ok: true, ...created });
   });
 
+  // Admin control over Developer API Day/Week pricing & offers across all countries.
+  app.get('/api/admin/api-pricing', adminGuard, (req, res) => {
+    const { getDeveloperApiPlans, COUNTRY_RATES } = require('../services/apiPricingCatalog');
+    const country = String(req.query?.country || 'IN').toUpperCase().trim();
+    const overrides = siteConfigStore.getSiteConfig()?.pricing?.developerApiPricing || null;
+    res.json({
+      ok: true,
+      overrides,
+      defaultCountries: Object.keys(COUNTRY_RATES),
+      preview: getDeveloperApiPlans(country, overrides)
+    });
+  });
+
+  app.post('/api/admin/api-pricing', adminGuard, (req, res) => {
+    const { getDeveloperApiPlans } = require('../services/apiPricingCatalog');
+    const saved = siteConfigStore.updateDeveloperApiPricing(req.body || {});
+    broadcastLiveEvent('pricing_updated', { type: 'developer_api', updatedAt: saved.updatedAt });
+    res.json({
+      ok: true,
+      overrides: saved,
+      preview: getDeveloperApiPlans(String(req.body?.previewCountry || 'IN'), saved)
+    });
+  });
+
   app.delete('/api/workspace/api-keys/:id', (req, res) => {
     if (!req.user?.id && !req.user?.uid && !req.user?.email) {
       return res.status(401).json({ ok: false, error: 'Sign in required.' });

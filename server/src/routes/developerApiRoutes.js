@@ -19,6 +19,11 @@ const {
 } = require('../master/masterOrchestrator');
 const { getCountryAdminLabels } = require('../master/adminRegistry');
 const { safeContentDispositionFilename } = require('../middleware/security');
+const { resolveTargetZones } = require('../services/dispatchPlanner');
+const { getDeveloperApiPlans } = require('../services/apiPricingCatalog');
+const { getSubvectorsForQuery, UMBRELLA_REGISTRY } = require('../taxonomy');
+const { resolvePractoSlugsForQuery } = require('../engines/registries/practoTaxonomy');
+const { sanitizePublicLeads, sanitizePublicZones } = require('../services/leadSanitizer');
 
 function extractApiKey(req) {
   const direct = req.headers?.['x-api-key'];
@@ -45,6 +50,8 @@ function requireDeveloperApiKey(req, res, next) {
   res.setHeader('X-RateLimit-Remaining', String(check.keyRecord.rateLimitRemaining ?? 0));
   res.setHeader('X-RateLimit-Reset', String(check.keyRecord.rateLimitResetAt || 0));
   res.setHeader('X-RateLimit-KeyPrefix', String(check.keyRecord.keyPrefix || ''));
+  if (check.keyRecord.billingWindow) res.setHeader('X-Plan-Window', String(check.keyRecord.billingWindow));
+  if (check.keyRecord.expiresAt) res.setHeader('X-Plan-Expires-At', String(check.keyRecord.expiresAt));
   return next();
 }
 
@@ -67,6 +74,126 @@ function registerDeveloperApiRoutes(app, { orchestrator, store, geo, suggestFn }
     }
     return context;
   };
+
+  // Public localized Developer API Pricing (Per Day & Per Week, Client & Master, all countries).
+  // Reads live Admin price overrides & promotional offers from siteConfigStore.
+  app.get('/api/v1/pricing', (req, res) => {
+    const country = String(req.query?.country || 'IN').toUpperCase().trim();
+    const cfg = siteConfigStore.getSiteConfig();
+    const adminOverrides = cfg?.pricing?.developerApiPricing || null;
+    res.json({ ok: true, ...getDeveloperApiPlans(country, adminOverrides) });
+  });
+
+  // Bundled Taxonomies + Suggestions handler (API 1 for Client & Master).
+  const handleTaxonomies = async (req, res, edition) => {
+    try {
+      const country = assertCountryEnabled(req.query?.country || 'IN');
+      const q = String(req.query?.q || '').trim();
+      const isMaster = edition === 'master';
+      if (isMaster && req.apiKey.editionScope === 'client') {
+        return res.status(403).json({ ok: false, error: 'This API key is scoped to Client mode only.' });
+      }
+      const umbrellas = (Array.isArray(UMBRELLA_REGISTRY) ? UMBRELLA_REGISTRY : []).map((u) => ({
+        key: u.key,
+        label: u.label,
+        subcategories: (u.subcategoriesByCountry && (u.subcategoriesByCountry[country] || u.subcategoriesByCountry.default)) || []
+      }));
+      const matchedSubcategories = q ? getSubvectorsForQuery(q, country) : [];
+      const registrySlugs = q ? resolvePractoSlugsForQuery(q, matchedSubcategories) : null;
+      const suggestions = q && typeof suggestFn === 'function'
+        ? await suggestFn({ q, country, isMaster }).catch(() => null)
+        : null;
+      res.json({
+        ok: true,
+        edition,
+        country,
+        query: q || null,
+        adminLabels: isMaster ? getCountryAdminLabels(country) : undefined,
+        umbrellaCount: umbrellas.length,
+        matchedSubcategories,
+        registrySlugs,
+        suggestions,
+        umbrellas
+      });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ ok: false, error: err.message });
+    }
+  };
+
+  app.get('/api/v1/client/taxonomies', requireDeveloperApiKey, (req, res) => handleTaxonomies(req, res, 'client'));
+  app.get('/api/v1/master/taxonomies', requireDeveloperApiKey, (req, res) => handleTaxonomies(req, res, 'master'));
+
+  // Bundled Client Zones API (API 2 for Client — city-level gap-filled zones).
+  app.get('/api/v1/client/zones', requireDeveloperApiKey, async (req, res) => {
+    try {
+      const city = String(req.query?.city || req.query?.location || '').trim();
+      if (!city) return res.status(400).json({ ok: false, error: 'Query parameter "city" is required.' });
+      const country = assertCountryEnabled(req.query?.country || 'IN');
+      const zoneMode = req.query?.zoneMode === 'smart' ? 'smart' : 'all';
+      const resolved = await resolveTargetZones({ location: city, country, scope: 'city', zoneMode });
+      const zones = sanitizePublicZones(Array.isArray(resolved?.zones) ? resolved.zones : []);
+      res.json({
+        ok: true,
+        edition: 'client',
+        city: resolved?.locationName || city,
+        state: resolved?.stateName || '',
+        country,
+        zoneMode,
+        count: zones.length,
+        center: resolved?.center || null,
+        bounds: resolved?.bounds || null,
+        zones
+      });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ ok: false, error: err.message });
+    }
+  });
+
+  // Bundled Master Territories & Zones API (API 2 for Master — district/county/emirate/state + suggestions).
+  app.get('/api/v1/master/zones', requireDeveloperApiKey, async (req, res) => {
+    try {
+      if (req.apiKey.editionScope === 'client') {
+        return res.status(403).json({ ok: false, error: 'Master Zones API requires a Master or Full-Access API key.' });
+      }
+      const location = String(req.query?.location || req.query?.q || '').trim();
+      const country = assertCountryEnabled(req.query?.country || 'IN');
+      const scope = ['district', 'state', 'auto'].includes(String(req.query?.scope || '').toLowerCase())
+        ? String(req.query.scope).toLowerCase()
+        : 'auto';
+      if (!location) {
+        const territories = suggestMasterLocations('', country, 25);
+        return res.json({
+          ok: true,
+          edition: 'master',
+          country,
+          labels: getCountryAdminLabels(country),
+          suggestions: territories,
+          count: territories.length,
+          zones: []
+        });
+      }
+      const suggestions = suggestMasterLocations(location, country, 12);
+      const resolved = await resolveTargetZones({ location, country, scope, zoneMode: 'all' });
+      const zones = sanitizePublicZones(Array.isArray(resolved?.zones) ? resolved.zones : []);
+      res.json({
+        ok: true,
+        edition: 'master',
+        location: resolved?.locationName || location,
+        scope: resolved?.scope || scope,
+        state: resolved?.stateName || '',
+        district: resolved?.districtName || '',
+        country,
+        labels: getCountryAdminLabels(country),
+        suggestions,
+        count: zones.length,
+        center: resolved?.center || null,
+        bounds: resolved?.bounds || null,
+        zones
+      });
+    } catch (err) {
+      res.status(err.statusCode || 400).json({ ok: false, error: err.message });
+    }
+  });
 
   app.get('/api/v1/health', requireDeveloperApiKey, (req, res) => {
     const remaining = req.apiKey.scrapeCreditsRemaining;
@@ -163,16 +290,29 @@ function registerDeveloperApiRoutes(app, { orchestrator, store, geo, suggestFn }
       const keyScope = req.apiKey.editionScope || 'both';
       const isMasterRun = requestedEdition === 'master' || (!requestedEdition && keyScope === 'master');
 
+      // Enforce strictly 1 active/concurrent scrape per developer: must finish
+      // the current full scrape before launching the next one.
+      const uid = ownerIdOf(req);
+      const activeJob = Array.from(orchestrator?.activeSessions?.values?.() || [])
+        .find((s) => String(s.ownerUserId || '') === uid && s.status === 'running');
+      if (activeJob) {
+        return res.status(409).json({
+          ok: false,
+          code: 'concurrent_scrape_active',
+          error: 'Only 1 active scrape is allowed per developer at a time. Wait for your current full scrape to finish before starting the next one.',
+          activeJobId: activeJob.id,
+          pollUrl: `/api/v1/jobs/${activeJob.id}`,
+          streamUrl: `/api/v1/stream/${activeJob.id}`
+        });
+      }
+
       if (isMasterRun && keyScope === 'client') {
         return res.status(403).json({ ok: false, error: 'This API key is scoped to Client mode only. Issue a Master or Full-Access key for Master territory sweeps.' });
       }
       if (!isMasterRun && (requestedEdition === 'client' || keyScope === 'master') && keyScope === 'master') {
         return res.status(403).json({ ok: false, error: 'This API key is scoped to Master mode only.' });
       }
-      const zoneMode = b.zoneMode === 'all' || isMasterRun ? 'all' : 'smart';
-      if (b.zoneMode === 'all' && keyScope === 'client') {
-        return res.status(403).json({ ok: false, error: 'Exhaustive zoneMode="all" requires a Master or Full-Access (both) API key.' });
-      }
+      const zoneMode = b.zoneMode === 'smart' && !isMasterRun ? 'smart' : 'all';
 
       let resolvedLocation = locationInput;
       if (isMasterRun) {
@@ -264,7 +404,9 @@ function registerDeveloperApiRoutes(app, { orchestrator, store, geo, suggestFn }
   };
 
   app.post('/api/v1/search', requireDeveloperApiKey, (req, res) => runApiSearch(req, res));
+  app.post('/api/v1/client/scrape', requireDeveloperApiKey, (req, res) => runApiSearch(req, res, 'client'));
   app.post('/api/v1/master/search', requireDeveloperApiKey, (req, res) => runApiSearch(req, res, 'master'));
+  app.post('/api/v1/master/scrape', requireDeveloperApiKey, (req, res) => runApiSearch(req, res, 'master'));
 
   app.get('/api/v1/jobs', requireDeveloperApiKey, (req, res) => {
     const uid = ownerIdOf(req);
@@ -321,7 +463,7 @@ function registerDeveloperApiRoutes(app, { orchestrator, store, geo, suggestFn }
       offset,
       limit,
       count: sliced.length,
-      leads: sliced
+      leads: sanitizePublicLeads(sliced)
     });
   });
 
@@ -330,7 +472,8 @@ function registerDeveloperApiRoutes(app, { orchestrator, store, geo, suggestFn }
     if (!jobId) return res.status(400).json({ ok: false, error: 'jobId is required.' });
     if (!requireOwnedJob(req, res, jobId)) return;
     const format = String(req.query?.format || 'csv').toLowerCase();
-    const leads = typeof store?.getVendorsBySession === 'function' ? store.getVendorsBySession(jobId) : [];
+    const rawLeads = typeof store?.getVendorsBySession === 'function' ? store.getVendorsBySession(jobId) : [];
+    const leads = sanitizePublicLeads(rawLeads);
     const slug = safeContentDispositionFilename(jobId, 'leads');
     if (format === 'json') return res.json({ ok: true, jobId, count: leads.length, leads });
     if (format === 'vcf') {
@@ -354,14 +497,26 @@ function registerDeveloperApiRoutes(app, { orchestrator, store, geo, suggestFn }
       const context = requireOwnedJob(req, res, String(req.params?.jobId || '').trim());
       if (!context) return;
       if (!context.folder) return res.status(409).json({ ok: false, error: 'Only saved folder runs can be resumed.' });
+      const uid = ownerIdOf(req);
+      const activeJob = Array.from(orchestrator?.activeSessions?.values?.() || [])
+        .find((s) => String(s.ownerUserId || '') === uid && s.status === 'running');
+      if (activeJob) {
+        return res.status(409).json({
+          ok: false,
+          code: 'concurrent_scrape_active',
+          error: 'Only 1 active scrape is allowed per developer at a time. Wait for or stop your active job before resuming another.',
+          activeJobId: activeJob.id
+        });
+      }
       const f = context.folder;
       const result = await orchestrator.startSweep({
         query: f.query,
         location: f.city,
         country: f.country,
+        zoneMode: 'all',
         startZoneIndex: Number(f.completedZones || 0),
         resumeFolderId: f.id,
-        ownerUserId: ownerIdOf(req)
+        ownerUserId: uid
       });
       res.json(result);
     } catch (err) {

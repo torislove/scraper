@@ -105,9 +105,9 @@ function getCountrySpec(code) {
 }
 
 function listAllManagedCountries() {
-  return COUNTRY_CATALOG.map((c) => ({
-    ...c,
-    enabled: enabledSet.has(c.code)
+  return COUNTRY_CATALOG.map(({ engines, ...publicSpec }) => ({
+    ...publicSpec,
+    enabled: enabledSet.has(publicSpec.code)
   }));
 }
 

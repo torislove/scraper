@@ -196,6 +196,53 @@ function registerFolderRoutes(app, orchestrator) {
     res.json({ ok: true, session: { id: sid, vendors } });
   });
 
+  // Admin: Organized All-Leads Vault Tree across EVERY Client, Master & Developer API scrape
+  // Grouped cleanly: Country -> State -> District / County / City -> Category -> Folders
+  app.get('/api/admin/vault/tree', (req, res) => {
+    const isAdmin = req.user?.role === 'admin' || req.user?.role === 'superadmin';
+    if (!isAdmin) return res.status(403).json({ ok: false, error: 'Admin access required.' });
+    const allFolders = folderStore.listFolders('admin', true);
+    const tree = {};
+    let totalLeads = 0;
+    for (const f of allFolders) {
+      const country = String(f.country || 'IN').toUpperCase();
+      const state = String(f.stateName || f.state || (f.zonesSnapshot && f.zonesSnapshot.find((z) => z.stateName)?.stateName) || 'General').trim() || 'General';
+      const area = String(f.districtName || f.city || 'Unknown').trim() || 'Unknown';
+      const category = String(f.query || 'General').trim() || 'General';
+      const leadCount = Number(f.totalLeads ?? f.leadCount ?? 0);
+      totalLeads += leadCount;
+      tree[country] = tree[country] || { country, totalLeads: 0, folderCount: 0, states: {} };
+      tree[country].totalLeads += leadCount;
+      tree[country].folderCount += 1;
+
+      const stNode = tree[country].states[state] || { state, totalLeads: 0, folderCount: 0, areas: {} };
+      tree[country].states[state] = stNode;
+      stNode.totalLeads += leadCount;
+      stNode.folderCount += 1;
+
+      const areaNode = stNode.areas[area] || { area, totalLeads: 0, folderCount: 0, categories: {} };
+      stNode.areas[area] = areaNode;
+      areaNode.totalLeads += leadCount;
+      areaNode.folderCount += 1;
+
+      const catNode = areaNode.categories[category] || { category, totalLeads: 0, folders: [] };
+      areaNode.categories[category] = catNode;
+      catNode.totalLeads += leadCount;
+      catNode.folders.push({
+        id: f.id,
+        ownerUserId: f.ownerUserId || 'default',
+        edition: f.isMaster ? 'master' : 'client',
+        scope: f.scope || 'city',
+        totalLeads: leadCount,
+        completedZones: Number(f.completedZones || 0),
+        totalZones: Number(f.totalZones || 0),
+        updatedAt: f.updatedAt || f.createdAt || '',
+        exportCsvUrl: `/api/folders/${encodeURIComponent(f.id)}/export.csv`
+      });
+    }
+    res.json({ ok: true, totalFolders: allFolders.length, totalLeads, tree });
+  });
+
   // Admin: Sync all existing server folders & leads into the permanent Admin Vault
   app.post('/api/admin/vault/sync-all', (req, res) => {
     const isAdmin = req.user?.role === 'admin' || req.user?.role === 'superadmin';

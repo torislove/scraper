@@ -118,6 +118,90 @@ export const CRM_VISUAL_META = {
       'Optionally generate a Secret so you can verify X-Scraper-Signature.'
     ]
   },
+  gohighlevel: {
+    name: 'GoHighLevel (GHL)',
+    tagline: 'Sync agency client leads straight into GHL Contacts & Pipelines',
+    setupTime: '30 sec',
+    authBadge: 'Private Integration',
+    accent: '#2563eb',
+    bg: '#eff6ff',
+    planText: 'All Plans & API Passes',
+    steps: [
+      'Open GoHighLevel -> Settings -> Private Integrations -> Create Token (contacts.write).',
+      'Paste the token in API Key and your Sub-Account Location ID in Secret.',
+      'Click Send Test Lead — verified contacts land directly in GHL.'
+    ]
+  },
+  airtable: {
+    name: 'Airtable',
+    tagline: 'Stream clean deduplicated leads straight into any Airtable Base',
+    setupTime: '30 sec',
+    authBadge: 'Personal Access Token',
+    accent: '#0284c7',
+    bg: '#f0f9ff',
+    planText: 'All Plans & API Passes',
+    steps: [
+      'Create an Airtable Personal Access Token with data.records:write scope.',
+      'Paste your Base/Table URL (https://api.airtable.com/v0/appXXX/Leads).',
+      'Save & Test Ping — leads populate your Airtable columns live.'
+    ]
+  },
+  monday: {
+    name: 'Monday.com',
+    tagline: 'Create Sales CRM board items automatically from every scrape',
+    setupTime: '30 sec',
+    authBadge: 'API v2 Token',
+    accent: '#e11d48',
+    bg: '#fff1f2',
+    planText: 'All Plans & API Passes',
+    steps: [
+      'Open Monday.com -> Developers -> My Access Tokens -> copy API v2 Token.',
+      'Paste Token in API Key and your numeric Board ID in Secret.',
+      'Click Send Test Lead to confirm live board item creation.'
+    ]
+  },
+  notion: {
+    name: 'Notion Database',
+    tagline: 'Push verified business leads into your team Notion CRM database',
+    setupTime: '40 sec',
+    authBadge: 'Integration Token',
+    accent: '#0f172a',
+    bg: '#f8fafc',
+    planText: 'All Plans & API Passes',
+    steps: [
+      'Create a Notion Internal Integration and share your target Database with it.',
+      'Paste the Integration Token in API Key and Database ID in Secret.',
+      'Click Send Test Lead — each lead creates a clean Notion page.'
+    ]
+  },
+  bitrix24: {
+    name: 'Bitrix24 CRM',
+    tagline: 'Instant Bitrix24 CRM lead creation via Inbound REST Webhook',
+    setupTime: '25 sec',
+    authBadge: 'Inbound Webhook',
+    accent: '#0ea5e9',
+    bg: '#f0f9ff',
+    planText: 'All Plans & API Passes',
+    steps: [
+      'Open Bitrix24 -> Developer resources -> Other -> Inbound webhook (CRM scope).',
+      'Copy the webhook URL ending in /crm.lead.add.json and paste below.',
+      'Save & Test Ping — no extra keys required.'
+    ]
+  },
+  slack_teams: {
+    name: 'Slack / Teams Alerts',
+    tagline: 'Post instant verified lead alerts to any Slack or Teams channel',
+    setupTime: '20 sec',
+    authBadge: 'Incoming Webhook',
+    accent: '#059669',
+    bg: '#ecfdf5',
+    planText: 'All Plans & API Passes',
+    steps: [
+      'Add an Incoming Webhook to your Slack or Microsoft Teams channel.',
+      'Paste the webhook URL below and toggle Auto-Sync on completion.',
+      'Your sales team gets instant lead alerts with phone & zone info.'
+    ]
+  },
   custom_webhook: {
     name: 'Custom HMAC Webhook',
     tagline: 'Stream JSON batches into your own backend signed with SHA-256',

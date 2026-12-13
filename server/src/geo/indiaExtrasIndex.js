@@ -352,27 +352,40 @@ async function getDistrictSettlementsFromIndiaExtras(districtName, stateName = '
   return result;
 }
 
+const TOWN_FCODES = new Set(['PPLA', 'PPLA2', 'PPLA3', 'PPLA4', 'PPLC', 'PPLX']);
+const MIN_CITY_PLACES = 20;
+
+/**
+ * Settlements inside a city bounding box.
+ * A city bbox is often the whole district (Agra returned 1,716 km2 and 985
+ * villages). Villages are not city zones: they produced 900+ fake zones, slow
+ * sweeps and leads from neighbouring towns. Towns, PIN-code localities and OSM
+ * quarters are real zones; villages only fill in when a town has too few of them.
+ */
 async function getIndiaSettlementsInBbox(bounds) {
   if (!bounds) return [];
-  const out = [];
+  const towns = [];
+  const villages = [];
   const seen = new Set();
+  const push = (list, row, { name, lat, lng, placeTag, weight, fcode, pop }) => {
+    const nk = _normAdminName(name);
+    if (!nk || seen.has(nk)) return;
+    seen.add(nk);
+    list.push({ name, lat, lng, placeTag, source: row.source, weight, fcode, pop });
+  };
   const shardChars = [...'abcdefghijklmnopqrstuvwxyz', '_'];
   for (const ch of shardChars) {
     const shard = await loadAlphaShard(ch);
     if (!shard || !Array.isArray(shard.rows)) continue;
     for (const row of shard.rows) {
       if (!_inBounds(row.lat, row.lng, bounds)) continue;
-      const nk = _normAdminName(row.name);
-      if (!nk || seen.has(nk)) continue;
-      seen.add(nk);
-      const placeTag = row.fcode === 'PPLA' || row.fcode === 'PPLA2' ? 'suburb' : (row.fcode === 'PPLX' ? 'quarter' : 'neighbourhood');
-      out.push({
-        name: row.name,
-        lat: row.lat,
-        lng: row.lng,
-        placeTag,
-        source: 'in_extras',
-        weight: row.fcode === 'PPLX' ? 92 : 84
+      const fcode = row.fcode || 'PPL';
+      const pop = row.pop || 0;
+      const isTown = TOWN_FCODES.has(fcode) || pop >= 20000;
+      const placeTag = isTown ? (pop >= 25000 ? 'suburb' : 'ward') : 'neighbourhood';
+      push(isTown ? towns : villages, { source: 'in_extras' }, {
+        name: row.name, lat: row.lat, lng: row.lng, placeTag,
+        weight: isTown ? 88 : 84, fcode, pop
       });
     }
   }
@@ -381,20 +394,17 @@ async function getIndiaSettlementsInBbox(bounds) {
     for (const row of pinIdx.list) {
       if (!_inBounds(row.lat, row.lng, bounds)) continue;
       const area = String(row.area || '').trim();
-      const nk = _normAdminName(area);
-      if (!nk || seen.has(nk)) continue;
-      seen.add(nk);
-      out.push({
-        name: area,
-        lat: row.lat,
-        lng: row.lng,
-        placeTag: 'neighbourhood',
-        source: 'in_pin',
-        weight: 82
+      // PIN areas are named localities, so they count as real places.
+      push(towns, { source: 'in_pin' }, {
+        name: area, lat: row.lat, lng: row.lng, placeTag: 'neighbourhood',
+        weight: 82, fcode: 'PIN', pop: 0
       });
     }
   }
-  return out;
+  if (towns.length >= MIN_CITY_PLACES) return towns;
+  villages.sort((a, b) => (b.pop || 0) - (a.pop || 0));
+  const fill = Math.max(0, MIN_CITY_PLACES - towns.length) * 3;
+  return [...towns, ...villages.slice(0, fill)];
 }
 
 module.exports = {

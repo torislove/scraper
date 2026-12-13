@@ -358,23 +358,32 @@ const PARTICULAR_NICHE_REGISTRY = [
       US: [
         'Plumbers', 'Emergency Plumbing & Rooter', 'Drain Cleaning & Hydro Jetting',
         'Water Heater & Tankless Repair', 'Sewer Line & Trenchless Repair',
-        'Commercial Plumbing Contractors'
+        'Septic Tank Pumping & Repair', 'Gas Line & Leak Repair',
+        'Bathroom & Kitchen Remodel Plumbing', 'Commercial Plumbing Contractors'
       ],
       CA: [
         'Plumbers', 'Emergency Plumbing & Rooter', 'Drain Cleaning & Hydro Jetting',
-        'Water Heater & Boiler Repair', 'Commercial Plumbing Contractors'
+        'Water Heater & Boiler Repair', 'Septic & Sump Pump Service',
+        'Commercial Plumbing Contractors'
       ],
       GB: [
         'Plumbers & Heating Engineers', 'Gas Safe Boiler Repair',
         'Emergency Drainage & Blocked Drains', 'Bathroom Fitters & Plumbing',
+        'Leak Detection & Pipe Repair', 'Septic Tank & Drainage Service',
         'Commercial Plumbing Contractors'
       ],
       AU: [
         'Licensed Plumbers & Gasfitters', 'Blocked Drains & Hydro-Jetting',
         'Hot Water System Specialists', 'Roof Plumbing & Stormwater',
-        'Commercial Plumbing Contractors'
+        'Septic & Wastewater Service', 'Commercial Plumbing Contractors'
       ],
-      AE: ['Plumbing Contractors & Maintenance', 'MEP Plumbing Services', 'Drainage & Pipe Repair', 'Emergency Leak Repair'],
+      AE: ['Plumbing Contractors & Maintenance', 'MEP Plumbing Services', 'Drainage & Pipe Repair', 'Emergency Leak Repair', 'Water Heater & Tank Installation', 'Water Tank Cleaning & Disinfection'],
+      IN: [
+        'Plumbers', 'Plumbing Contractors', 'Emergency Plumbing Services',
+        'Drainage & Septic Tank Cleaning', 'Water Leak Detection Services',
+        'Bathroom & Kitchen Pipe Fitting', 'Water Tank Cleaning & Repair',
+        'Borewell & Motor Repair'
+      ],
       default: ['Plumbers', 'Emergency Plumbing & Drain Repair', 'Water Heater & Boiler Service', 'Commercial Plumbing Contractors']
     }
   },
@@ -894,4 +903,47 @@ function classifyQuery(query, countryCode = 'IN') {
   };
 }
 
-module.exports = { PARTICULAR_NICHE_REGISTRY, classifyQuery, passesUniversalPurityGate };
+/**
+ * One category label for a lead, from the shared taxonomy.
+ * A generic umbrella label hides the exact speciality, so the speciality is
+ * kept on the end of it. Every engine uses this one rule.
+ */
+/** Drop the old hand-built suffixes so the classifier sees a clean phrase. */
+function cleanSpec(value) {
+  return String(value || '')
+    .replace(/\s*·\s*Doctors?\s*&\s*Medical\s*Practitioners.*$/i, '')
+    .replace(/\s*·\s*Hospitals?\s*&\s*Clinics.*$/i, '')
+    .replace(/^Doctors?\s*&\s*Medical\s*Practitioners$/i, 'Doctors')
+    .replace(/^Hospitals?\s*&\s*Clinics$/i, 'Hospitals')
+    .trim();
+}
+
+function taxonomyCategory(spec, fallback = 'Healthcare') {
+  const text = cleanSpec(spec) || String(fallback || '').trim();
+  if (!text) return 'Healthcare';
+  const tax = classifyQuery(text, 'IN') || {};
+  const label = String(tax.label || '').trim();
+  if (!label) return text;
+  if (tax.isGeneric) {
+    const leaf = text.charAt(0).toUpperCase() + text.slice(1);
+    return label.includes(leaf) ? label : `${label} · ${leaf}`;
+  }
+  return label;
+}
+
+/** Stable taxonomy key for a lead, used as the subcategory. */
+function taxonomyKey(spec, fallback = '') {
+  const text = cleanSpec(spec) || String(fallback || '').trim();
+  if (!text) return '';
+  const tax = classifyQuery(text, 'IN') || {};
+  return String(tax.key || text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')).trim();
+}
+
+module.exports = {
+  PARTICULAR_NICHE_REGISTRY,
+  classifyQuery,
+  passesUniversalPurityGate,
+  taxonomyCategory,
+  taxonomyKey,
+  cleanSpec
+};

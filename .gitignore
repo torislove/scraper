@@ -18,6 +18,7 @@ desktop/out/
 firebase-debug.log*
 
 # scraped data and local databases (never publish customer leads)
+local-engine/data/
 server/data/*
 server/db/
 /data/

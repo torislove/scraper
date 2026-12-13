@@ -810,9 +810,12 @@ class PolyglotOrchestrator {
           }),
           scrapeSovereignRegistries({
             category: cleanQuery,
+            subcategories: queriesToRun,
             city: wave0City,
+            zones,
             countryCode: cc,
             maxResults: 100,
+            deep: Number(safetyProfile.totalGb || 1) > 1.2,
             signal,
             onLead: (raw) => safeOnLead(raw, raw.locality || wave0City, raw.matchedSubcategory || primarySplit)
           })
@@ -916,7 +919,10 @@ class PolyglotOrchestrator {
             else signal.addEventListener('abort', onParentAbort, { once: true });
 
             // Blazing Streaming Multi-Category Zone Harvest with strict per-zone deadline & low-RAM chunking:
-            const zoneRadiusM = Math.max(2500, Math.round((zone.radiusKm || 2.2) * 1400));
+            // The zone plan already carries a spacing-derived radius. No wide
+            // floor: a 4 km floor on a 1.5 km zone made neighbours overlap and
+            // returned the same shops twice.
+            const zoneRadiusM = Math.max(1200, Math.round((zone.radiusKm || 2.2) * 1000));
 
             const runFastBulkWave = async () => {
               if (zoneSignal.aborted || tier1Queries.length === 0) return;
@@ -945,8 +951,8 @@ class PolyglotOrchestrator {
               const rawChunks = Array.isArray(categoryChunks) && categoryChunks.length > 0
                 ? categoryChunks
                 : [gmapZoneQueries];
-              const chunks = isVillageZone ? rawChunks.slice(0, 1) : rawChunks;
-              const chunkStride = isVillageZone ? 1 : (compactContainer ? 2 : 3);
+              const chunks = (isVillageZone && compactContainer) ? rawChunks.slice(0, 1) : rawChunks;
+              const chunkStride = isVillageZone ? (compactContainer ? 1 : 2) : (compactContainer ? 2 : 3);
               for (let startIdx = 0; startIdx < chunks.length; startIdx += chunkStride) {
                 if (zoneSignal.aborted || signal.aborted) break;
                 if (startIdx > 0) await HardwareSafetyEngine.enforceSafetyPause();
@@ -962,7 +968,7 @@ class PolyglotOrchestrator {
                       zone,
                       baseCity: zoneBaseLoc,
                       countryCode: cc,
-                      radius: Math.max(4000, zoneRadiusM),
+                      radius: zoneRadiusM,
                       maxPages: cIdx === 0 ? gmapPages : Math.max(1, gmapSecondaryPages),
                       secondaryMaxPages: gmapSecondaryPages,
                       concurrency: gmapDirectConcurrency,
@@ -983,7 +989,7 @@ class PolyglotOrchestrator {
                         zone,
                         zoneIndex: zIdx,
                         intentType: specificity.intentType || 'service',
-                        subcategories: queriesToRun.slice(0, 12),
+                        subcategories: compactContainer ? queriesToRun.slice(0, 12) : queriesToRun,
                         signal: zoneSignal,
                         sessionSeenDocIds,
                         onLead: (raw) => zoneOnLead(raw, raw.matchedSubcategory || chunkQueries[0] || cleanQuery)
@@ -1085,7 +1091,9 @@ class PolyglotOrchestrator {
 
             const zoneDurSec = Math.max(1, Math.round((Date.now() - zoneStart) / 1000));
             const zoneMemory = process.memoryUsage();
-            console.info(`[zone-memory] ${zone.name} rss=${Math.round(zoneMemory.rss / 1048576)}MB heap=${Math.round(zoneMemory.heapUsed / 1048576)}MB`);
+            if (process.env.DEBUG_SCRAPER === '1') {
+              console.info(`[zone-memory] ${zone.name} rss=${Math.round(zoneMemory.rss / 1048576)}MB heap=${Math.round(zoneMemory.heapUsed / 1048576)}MB`);
+            }
             etaTracker.finish(`zone_${zIdx}`, zoneDurSec);
             completedZoneSet.add(zIdx);
             completedZonesCount = completedZoneSet.size;
@@ -1287,9 +1295,10 @@ function buildZoneExecutionPlan({
   else if (isMasterMandalZone) maxTier1 = 4;
   else maxTier1 = compactContainer ? 3 : 8;
 
-  // Preserve full category coverage via sequential micro-batches per zone (or 6-wide bursts on >=12GB local machines)
-  const chunkSize = isVillageZone ? 2 : (compactContainer && isDenseUrbanGrid ? 2 : (Number(effectiveGb || 1) >= 12 ? 6 : 3));
-  const fullList = list.slice(0, compactContainer ? 9 : 16);
+  // Preserve 100% category & subcategory coverage in EVERY zone on non-compact
+  // (localhost) profiles; keep 512MB cloud containers bounded at 9 queries.
+  const chunkSize = isVillageZone ? (compactContainer ? 2 : 3) : (compactContainer && isDenseUrbanGrid ? 2 : (Number(effectiveGb || 1) >= 12 ? 6 : 4));
+  const fullList = compactContainer ? list.slice(0, 9) : list;
   const categoryChunks = [];
   for (let i = 0; i < fullList.length; i += chunkSize) {
     categoryChunks.push(fullList.slice(i, i + chunkSize));
@@ -1298,18 +1307,21 @@ function buildZoneExecutionPlan({
   const tier2Queries = (!isVillageZone && !isDenseUrbanGrid && (zoneIndex === 0 || zoneIndex === 4)) ? list.slice(3, 5) : [];
   const gmapZoneQueries = fullList.length > 0 ? fullList : tier1Queries;
 
-  // Give Master zones equal Client-grade Google Maps depth across all 5 sovereign countries.
+  // Give Master zones equal Client-grade Google Maps depth across all sovereign countries.
   // Non-compact tiers get full pagination depth; compact (<=512MB) tiers stay RAM-capped.
   const gmapPages = !compactContainer && !isVillageZone
     ? ((zoneMode === 'all' || isMaster) ? 5 : 4)
     : (isMasterCoreZone ? 3 : (isVillageZone ? 2 : (isMasterMandalZone ? 3 : 2)));
   const gmapSecondaryPages = (!compactContainer && !isVillageZone) ? 3 : 1;
 
-  const zoneDeadlineMs = isVillageZone
-    ? (compactContainer ? 7500 : 9000)
+  const baseDeadlineMs = isVillageZone
+    ? (compactContainer ? 7500 : 12000)
     : (isDenseUrbanGrid
-      ? (compactContainer ? 13000 : 14000)
-      : (isMasterCoreZone ? 16000 : (isMasterMandalZone ? 13000 : (zoneMode === 'all' ? 18000 : 14000))));
+      ? (compactContainer ? 13000 : 18000)
+      : (isMasterCoreZone ? 20000 : (isMasterMandalZone ? 16000 : (zoneMode === 'all' ? 22000 : 16000))));
+  const zoneDeadlineMs = compactContainer
+    ? baseDeadlineMs
+    : Math.min(120000, Math.max(baseDeadlineMs, categoryChunks.length * 10000));
 
   const bulkHubCutoff = compactContainer ? 12 : 25;
   const enableBulkPrimary = !isVillageZone && (!isDenseUrbanGrid || zoneIndex < bulkHubCutoff);

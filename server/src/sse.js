@@ -17,6 +17,7 @@
 const store = require('./store');
 const folderStore = require('./folderStore');
 const { isOriginAllowed, isRealLoopback } = require('./middleware/security');
+const { sanitizePublicLead } = require('./services/leadSanitizer');
 
 const clients = new Set();
 let telemetryTimer = null;
@@ -264,9 +265,10 @@ function broadcast(eventType, data, audience = null) {
 }
 
 function broadcastVendor(vendor, sessionId = null, audienceExtra = {}) {
+  const safeVendor = sanitizePublicLead(vendor);
   broadcast('vendor', {
     sessionId,
-    vendor,
+    vendor: safeVendor,
     status: 'running'
   }, { sessionId, ownerUserId: vendor?.ownerUserId || null, ...audienceExtra });
 }

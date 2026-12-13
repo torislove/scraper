@@ -11,7 +11,9 @@ import os
 # Disable native diagnostics inside the sidecar before importing Rust modules.
 os.environ['RUST_LOG'] = 'off'
 import json
+import gc
 import re
+import time
 import base64
 import threading
 import socket
@@ -76,6 +78,22 @@ _HTTP_LOCAL = threading.local()
 _POST_SLOTS_COUNT = max(1, min(32, int(os.environ.get('TLS_POST_SLOTS', '8') or 8)))
 _POST_QUEUE_TIMEOUT = max(0.5, float(os.environ.get('TLS_POST_QUEUE_TIMEOUT', '20') or 20))
 _POST_SLOTS = threading.BoundedSemaphore(_POST_SLOTS_COUNT)
+_START_TIME = time.time()
+_POST_COUNTER = 0
+_POST_COUNTER_LOCK = threading.Lock()
+
+
+def _get_rss_mb():
+    try:
+        import psutil
+        return round(psutil.Process(os.getpid()).memory_info().rss / (1024 * 1024), 1)
+    except Exception:
+        try:
+            import resource
+            val = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            return round(val / (1024.0 * 1024.0 if sys.platform == 'darwin' else 1024.0), 1)
+        except Exception:
+            return 0.0
 
 
 _AGGREGATOR_HOSTS_RE = re.compile(
@@ -592,12 +610,16 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
                 "curl_cffi_available": curl_requests is not None,
                 "slots": _POST_SLOTS_COUNT,
                 "queue_timeout_s": _POST_QUEUE_TIMEOUT,
-                "post_busy": max(0, _POST_SLOTS_COUNT - getattr(_POST_SLOTS, '_value', _POST_SLOTS_COUNT))
+                "post_busy": max(0, _POST_SLOTS_COUNT - getattr(_POST_SLOTS, '_value', _POST_SLOTS_COUNT)),
+                "requests_handled": _POST_COUNTER,
+                "rss_mb": _get_rss_mb(),
+                "uptime_sec": round(time.time() - _START_TIME, 1)
             })
         else:
             self._send_json(404, {"error": "Not Found"})
 
     def do_POST(self):
+        global _POST_COUNTER
         if not _POST_SLOTS.acquire(timeout=_POST_QUEUE_TIMEOUT):
             self._send_json(503, {
                 "error": "Sidecar busy; retry shortly",
@@ -609,6 +631,11 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
             self._do_POST_inner()
         finally:
             _POST_SLOTS.release()
+            with _POST_COUNTER_LOCK:
+                _POST_COUNTER += 1
+                do_gc = (_POST_COUNTER % 25 == 0)
+            if do_gc:
+                gc.collect()
 
     def _do_POST_inner(self):
         content_len = int(self.headers.get('Content-Length', 0))

@@ -14,9 +14,9 @@ const GIB = 1024 * MIB;
 function computeLocalHeapMb(totalBytes = os.totalmem(), freeBytes = os.freemem()) {
   const totalGb = totalBytes / GIB;
   const freeGb = freeBytes / GIB;
-  if (totalGb >= 15 && freeGb >= 7.5) return 10240; // 10 GB heap
-  if (totalGb >= 11 && freeGb >= 5.5) return 8192;  // 8 GB heap
-  if (totalGb >= 7.5 && freeGb >= 3.5) return 6144; // 6 GB heap
+  if (totalGb >= 15) return 10240; // 10 GB heap (big-RAM machines; worker streams JSONL)
+  if (totalGb >= 11) return 8192;  // 8 GB heap
+  if (totalGb >= 7.5) return 6144; // 6 GB heap
   return Math.max(2048, Math.min(6144, Math.floor((totalGb * 0.5) * 1024)));
 }
 
@@ -29,8 +29,8 @@ function getLocalSystemRamProfile() {
   const rssMb = Math.round(process.memoryUsage().rss / MIB);
   const heapTargetMb = Number(process.env.LOCAL_ENGINE_HEAP_MB || computeLocalHeapMb(totalBytes, freeBytes));
 
-  const is10Gb = heapTargetMb >= 9216 && freeGb >= 3.5;
-  const is8Gb = heapTargetMb >= 7680 && freeGb >= 2.5;
+  const is10Gb = heapTargetMb >= 9216;
+  const is8Gb = heapTargetMb >= 7680;
   const tier = is10Gb
     ? 'system_ram_10gb_ultra'
     : (is8Gb ? 'system_ram_8gb_ultra' : 'system_ram_6gb_ultra');

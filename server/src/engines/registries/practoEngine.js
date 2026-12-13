@@ -21,7 +21,10 @@ const path = require('path');
 const { normalizeLead } = require('../contract');
 const { extractPhonesFromText } = require('../phoneUtils');
 const { isUnsafeLeadOrUrl } = require('../../taxonomy/safetyFilter');
-const { classifyQuery, passesUniversalPurityGate } = require('../../taxonomy/classifier');
+const { classifyQuery, passesUniversalPurityGate, taxonomyCategory, taxonomyKey } = require('../../taxonomy/classifier');
+const { translate: translateEdge } = require('../lanes');
+const { extractReduxState, isEstablishmentNode, mapDoctorEntity, mapEstablishmentEntity } = require('./practoState');
+const { PRACTO_ALL_SLUGS } = require('./practoTaxonomy');
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
 const SIDECAR = () => (process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '');
@@ -31,18 +34,8 @@ const UNIVERSE_TTL_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_MAX_PAGES = 80;
 const STALL_LIMIT = 2;
 
-/** Every real Practo specialty slug used by city listing pages. */
-const PRACTO_SPECIALTIES = [
-  'doctors', 'dentist', 'general-physician', 'gynecologist', 'pediatrician', 'dermatologist',
-  'orthopedist', 'cardiologist', 'neurologist', 'psychiatrist', 'ophthalmologist',
-  'ear-nose-throat-ent-specialist', 'gastroenterologist', 'urologist', 'endocrinologist',
-  'oncologist', 'nephrologist', 'pulmonologist', 'physiotherapist', 'rheumatologist',
-  'general-surgeon', 'cosmetic-surgeon', 'plastic-surgeon', 'neurosurgeon', 'urological-surgeon',
-  'laparoscopic-surgeon', 'orthodontist', 'periodontist', 'endodontist', 'prosthodontist',
-  'pediatric-dentist', 'ayurveda', 'homeopath', 'yoga-and-naturopathy', 'dietitian-nutritionist',
-  'speech-therapist', 'psychologist', 'sexologist', 'bariatric-surgeon', 'diabetologist',
-  'clinics', 'hospitals'
-];
+/** Every real Practo specialty, hospital & clinic slug used by city listing pages. */
+const PRACTO_SPECIALTIES = PRACTO_ALL_SLUGS;
 
 const PRACTO_LISTING_KINDS = ['doctors', 'clinics', 'hospitals'];
 
@@ -188,7 +181,13 @@ async function fetchPractoHtml(url, signal) {
     }
   }
 
-  if (Date.now() < breaker.blockedUntil && !PROXY()) return { status: 403, html: '', blocked: true };
+  if (Date.now() < breaker.blockedUntil && !PROXY()) {
+    // Practo's edge blocks this IP for HTML. The translation edge still serves
+    // the exact same markup, so try it before giving up on the page.
+    const viaEdge = await translateEdge(url, { kind: 'html', tries: 3 });
+    if (viaEdge.ok && viaEdge.body) return { status: 200, html: viaEdge.body, blocked: false, lane: viaEdge.lane };
+    return { status: 403, html: '', blocked: true };
+  }
 
   try {
     const res = await fetch(url, {
@@ -210,17 +209,29 @@ async function fetchPractoHtml(url, signal) {
     const blocked = looksBlocked(sided.status, sided.html);
     noteResult(sided.status, blocked);
     if (!blocked) return { status: sided.status, html: sided.html, blocked: false };
-    return { status: sided.status, html: '', blocked: true };
   }
-  return { status: 0, html: '', blocked: false };
+
+  // Last free lane: translation edge (same origin markup, unblocked).
+  const viaEdge = await translateEdge(url, { kind: 'html', tries: 3 });
+  if (viaEdge.ok && viaEdge.body) {
+    noteResult(200, false);
+    return { status: 200, html: viaEdge.body, blocked: false, lane: viaEdge.lane };
+  }
+  noteResult(sided?.status || 403, true);
+  return { status: sided?.status || 403, html: '', blocked: true };
 }
 
 /* ------------------------------------------------------------------ */
 /* HTML parsers                                                        */
 /* ------------------------------------------------------------------ */
+// The shared taxonomy decides the category. A generic umbrella label keeps the
+// exact speciality on the end, so no detail is lost.
 function buildSpecialtyCategory(detected, fallback) {
-  const spec = String(detected || '').trim();
-  return spec ? `${spec} · Doctors & Medical Practitioners` : (fallback || 'Doctors & Medical Practitioners');
+  return taxonomyCategory(detected || fallback, 'Healthcare');
+}
+
+function buildSubcategory(detected, fallback) {
+  return taxonomyKey(detected || fallback, '');
 }
 
 function parseJsonLdDoctors(html, { city, category, entityType = 'individual' }) {
@@ -247,7 +258,9 @@ function parseJsonLdDoctors(html, { city, category, entityType = 'individual' })
         results.push({
           name,
           category: buildSpecialtyCategory(specLabel, category),
+          subcategory: buildSubcategory(specLabel, category),
           matchedSubcategory: specLabel || category,
+          kind: 'doctor',
           address: [addrObj.streetAddress, locality, addrObj.addressRegion || city].filter(Boolean).join(', ') || city,
           locality,
           city,
@@ -277,11 +290,38 @@ function stripTags(s) {
   return String(s || '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim();
 }
 
-/** Listing cards: /city/specialty?page=N */
+/** Listing cards: /city/specialty?page=N — SSR state first, DOM as fallback. */
 function parseListingCards(html, { city, category, entityType = 'individual' }) {
   const out = [];
-  const blocks = html.split(/class="[^"]*listing-doctor-card[^"]*"/i);
-  for (let i = 1; i < blocks.length; i++) {
+  const state = extractReduxState(html);
+
+  if (state) {
+    const entities = state?.listingV2?.doctors?.entities || {};
+    for (const entity of Object.values(entities)) {
+      const mapped = mapDoctorEntity(entity, { city, category });
+      if (mapped) out.push(mapped);
+    }
+    if (out.length && entityType !== 'establishment') return out;
+
+    if (state.establishments) {
+      const seen = new Set();
+      (function walk(node, depth) {
+        if (!node || typeof node !== 'object' || depth > 8) return;
+        if (Array.isArray(node)) { node.slice(0, 200).forEach((v) => walk(v, depth + 1)); return; }
+        if (isEstablishmentNode(node) && !seen.has(String(node.id || node.name))) {
+          seen.add(String(node.id || node.name));
+          const mapped = mapEstablishmentEntity(node, { city, category });
+          if (mapped) out.push(mapped);
+        }
+        for (const value of Object.values(node)) walk(value, depth + 1);
+      })(state.establishments, 0);
+      if (out.length) return out;
+    }
+  }
+
+  // DOM fallback for markup-only responses.
+  const blocks = html.split(/class="[^"]*(?:c-estb-card|c-doctor-card|doctor-card-wrapper)[^"]*"/i);
+  for (let i = 1; i < blocks.length; i += 1) {
     const block = blocks[i];
     const nameMatch = block.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i) || block.match(/data-qa-id="doctor_name"[^>]*>([\s\S]*?)</i);
     const name = stripTags(nameMatch?.[1]);
@@ -308,7 +348,9 @@ function parseListingCards(html, { city, category, entityType = 'individual' }) 
     out.push({
       name,
       category: buildSpecialtyCategory(specialization, category),
+      subcategory: buildSubcategory(specialization, category),
       matchedSubcategory: specialization || category,
+      kind: entityType === 'establishment' ? 'clinic' : 'doctor',
       address: clinic ? `${clinic}, ${locality}, ${city}` : `${locality}, ${city}`,
       locality,
       city,
@@ -386,7 +428,9 @@ function leadFromSerpProfile(item, city, category) {
   return {
     name,
     category: buildSpecialtyCategory(specialty, category),
+    subcategory: buildSubcategory(specialty, category),
     matchedSubcategory: specialty || category,
+    kind: 'doctor',
     address: `${locality}, ${city}`,
     locality,
     city,

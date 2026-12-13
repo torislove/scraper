@@ -24,7 +24,7 @@ function buildDefaultConfig() {
       pricingVersion: 5,
       strictQuotaMode: true,
       paidPlansComingSoon: false,
-      freeQuota: { clientScrapes: 5, masterScrapes: 1 },
+      freeQuota: { clientScrapes: 0, masterScrapes: 0 },
       offerBanner: {
         enabled: true,
         headline: 'Save 20% across India, US, UK, AU & UAE with promo WELCOME20',
@@ -614,13 +614,23 @@ function createApiKey({
   createdBy = 'admin',
   rateLimitPerMin = 30,
   apiTier = '',
-  scrapeCredits = null
+  scrapeCredits = null,
+  billingWindow = '',
+  expiresAt = ''
 } = {}) {
   const rawSecret = `sk_live_${crypto.randomBytes(24).toString('hex')}`;
   const resolvedTier = String(apiTier || (createdBy === 'self' ? 'sandbox' : 'enterprise')).toLowerCase();
   const resolvedCredits = scrapeCredits === null || scrapeCredits === undefined
-    ? (createdBy === 'self' ? 2 : null)
+    ? (createdBy === 'self' ? 0 : null)
     : Math.max(0, Number(scrapeCredits) || 0);
+  const cleanWindow = ['day', 'week', 'month'].includes(String(billingWindow || '').toLowerCase())
+    ? String(billingWindow).toLowerCase()
+    : '';
+  let resolvedExpiresAt = String(expiresAt || '').trim();
+  if (!resolvedExpiresAt && cleanWindow) {
+    const hours = cleanWindow === 'day' ? 24 : cleanWindow === 'week' ? 168 : 720;
+    resolvedExpiresAt = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+  }
   const record = {
     id: `key_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
     label: String(label || 'Developer Key').trim().slice(0, 64),
@@ -630,6 +640,8 @@ function createApiKey({
     requestId: String(requestId || '').trim().slice(0, 80),
     createdBy: createdBy === 'self' ? 'self' : 'admin',
     apiTier: resolvedTier,
+    billingWindow: cleanWindow,
+    expiresAt: resolvedExpiresAt,
     scrapeCreditsTotal: resolvedCredits,
     scrapeCreditsRemaining: resolvedCredits,
     scrapesUsed: 0,
@@ -652,6 +664,16 @@ function reserveApiScrapeCredit(keyId, edition = 'client') {
   const record = state.apiProgram.apiKeys.find((k) => k.id === String(keyId || ''));
   if (!record || !record.active) {
     return { ok: false, statusCode: 401, error: 'Invalid or revoked API key.' };
+  }
+  if (record.expiresAt) {
+    const expMs = Date.parse(record.expiresAt);
+    if (Number.isFinite(expMs) && Date.now() > expMs) {
+      return {
+        ok: false,
+        statusCode: 402,
+        error: `This ${record.billingWindow || 'timed'} API pass expired on ${record.expiresAt}. Renew or issue a new Day/Week pass.`
+      };
+    }
   }
   const hasMeter = record.scrapeCreditsRemaining !== null && record.scrapeCreditsRemaining !== undefined;
   if (hasMeter) {
@@ -816,6 +838,16 @@ function verifyApiKey(rawKey) {
   if (!record || !record.active) {
     return { ok: false, statusCode: 401, error: 'Invalid or revoked API key.' };
   }
+  if (record.expiresAt) {
+    const expMs = Date.parse(record.expiresAt);
+    if (Number.isFinite(expMs) && Date.now() > expMs) {
+      return {
+        ok: false,
+        statusCode: 402,
+        error: `This ${record.billingWindow || 'timed'} API pass expired on ${record.expiresAt}. Renew or issue a new Day/Week pass.`
+      };
+    }
+  }
 
   const now = Date.now();
   let win = keyRateWindows.get(record.id);
@@ -849,6 +881,46 @@ function verifyApiKey(rawKey) {
   };
 }
 
+function updateDeveloperApiPricing(patch = {}) {
+  state.pricing = state.pricing || {};
+  const cur = state.pricing.developerApiPricing && typeof state.pricing.developerApiPricing === 'object'
+    ? state.pricing.developerApiPricing
+    : { countryRates: {}, offer: null, planOffers: {} };
+  if (patch.countryRates && typeof patch.countryRates === 'object') {
+    cur.countryRates = { ...(cur.countryRates || {}) };
+    for (const [cc, vals] of Object.entries(patch.countryRates)) {
+      const code = String(cc || '').trim().toUpperCase().slice(0, 3);
+      if (!code || !vals || typeof vals !== 'object') continue;
+      cur.countryRates[code] = {
+        ...(cur.countryRates[code] || {}),
+        ...(Number(vals.clientDay) > 0 ? { clientDay: Math.round(Number(vals.clientDay)) } : {}),
+        ...(Number(vals.clientWeek) > 0 ? { clientWeek: Math.round(Number(vals.clientWeek)) } : {}),
+        ...(Number(vals.masterDay) > 0 ? { masterDay: Math.round(Number(vals.masterDay)) } : {}),
+        ...(Number(vals.masterWeek) > 0 ? { masterWeek: Math.round(Number(vals.masterWeek)) } : {})
+      };
+    }
+  }
+  if (patch.offer !== undefined) {
+    cur.offer = patch.offer && typeof patch.offer === 'object'
+      ? {
+          active: Boolean(patch.offer.active),
+          label: String(patch.offer.label || '').trim().slice(0, 80),
+          code: String(patch.offer.code || '').trim().toUpperCase().slice(0, 32),
+          discountPercent: Math.max(0, Math.min(90, Number(patch.offer.discountPercent || 0))),
+          flatDiscount: Math.max(0, Number(patch.offer.flatDiscount || 0))
+        }
+      : null;
+  }
+  if (patch.planOffers && typeof patch.planOffers === 'object') {
+    cur.planOffers = { ...(cur.planOffers || {}), ...patch.planOffers };
+  }
+  cur.updatedAt = new Date().toISOString();
+  state.pricing.developerApiPricing = cur;
+  state.updatedAt = cur.updatedAt;
+  persistToDisk();
+  return cur;
+}
+
 module.exports = {
   getSiteConfig,
   getPublicSiteConfig,
@@ -856,6 +928,7 @@ module.exports = {
   deletePopup,
   resetPopups,
   updatePricing,
+  updateDeveloperApiPricing,
   getPromosForCountry,
   upsertPromoCode,
   deletePromoCode,

@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { Save, Tag, Cpu, Sparkles } from 'lucide-react';
 import { adminFetch } from '../apiConfig';
 import PromoCodesControl from './PromoCodesControl';
+import DevApiPricingControl from './DevApiPricingControl';
 
 const MARKETS = ['IN', 'US', 'GB', 'AU', 'AE'];
 
@@ -174,6 +175,9 @@ export default function PricingControlPanel() {
 
       {/* Promo Codes Manager */}
       <PromoCodesControl pricing={pricing} setPricing={setPricing} onReload={load} />
+
+      {/* Live Admin-Controlled Developer API Day & Week Pricing + Offers */}
+      <DevApiPricingControl />
 
       {/* Full Price Editors (Increase or Decrease every tier across IN, US, GB, AU, AE) */}
       {renderPriceSection('Subscription Plans (IN · US · GB · AU · AE)', 'plans', pricing.plans)}

@@ -139,6 +139,12 @@ function normalizeLead(raw = {}, source = 'unknown') {
     category: String(raw.category || '').trim(),
     subcategory: String(raw.subcategory || '').trim(),
     matchedSubcategory: String(raw.matchedSubcategory || raw.subcategory || '').trim(),
+    kind: String(raw.kind || '').trim(),
+    categoryFamily: String(raw.categoryFamily || '').trim(),
+    sourceKind: String(raw.sourceKind || '').trim(),
+    specialities: Array.isArray(raw.specialities)
+      ? [...new Set(raw.specialities.map((s) => String(s || '').trim()).filter(Boolean))]
+      : [],
     query: String(raw.query || '').trim(),
     sessionId: String(raw.sessionId || '').trim(),
     rating: Number.isFinite(Number(raw.rating ?? raw.totalScore)) ? Number(raw.rating ?? raw.totalScore) : null,
@@ -290,10 +296,32 @@ function normalizeLead(raw = {}, source = 'unknown') {
   if (!lead.callUrl && lead.phone) {
     lead.callUrl = `tel:${lead.phone.replace(/\s+/g, '')}`;
   }
+  // One quality score for every lead, every country, so "best" is measurable:
+  // reachable mobile first, then other contact routes, then trust signals.
+  if (!lead.qualityScore) lead.qualityScore = computeQualityScore(lead);
   return lead;
+}
+
+function computeQualityScore(lead) {
+  let score = 0;
+  if (lead.mobilePhone && lead.mobileVerified === 'Yes') score += 35;
+  else if (lead.mobilePhone) score += 25;
+  else if (lead.phone) score += 12;
+  if (lead.landlinePhone) score += 4;
+  if (lead.website) score += 12;
+  if (lead.email) score += 10;
+  score += Math.min(12, (Number(lead.socialMediaCount) || 0) * 4);
+  if (Number(lead.rating) >= 4) score += 10;
+  else if (Number(lead.rating) > 0) score += 5;
+  if (Number(lead.reviewsCount) >= 20) score += 5;
+  if (lead.address) score += 4;
+  if (lead.placeId) score += 4;
+  if (lead.photo) score += 2;
+  return Math.min(100, score);
 }
 
 module.exports = {
   generateLeadId,
-  normalizeLead
+  normalizeLead,
+  computeQualityScore
 };

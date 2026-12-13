@@ -252,6 +252,9 @@ const STATE_BOUNDS = {
   IL: { minLat: 36.97, maxLat: 42.51, minLng: -91.52, maxLng: -87.01 }
 };
 
+// Big-city names that must never appear in another city's text-only lead.
+const OTHER_CITY_RE = /\b(?:bengaluru|bangalore|mysuru|mysore|mangaluru|mangalore|hubballi|hubli|belagavi|belgaum|kalaburagi|gulbarga|mumbai|thane|navi\s*mumbai|pune|nagpur|nashik|aurangabad|delhi|new\s*delhi|noida|gurugram|gurgaon|ghaziabad|faridabad|chennai|coimbatore|madurai|kolkata|howrah|siliguri|hyderabad|secunderabad|warangal|visakhapatnam|vijayawada|guntur|tirupati|nellore|kurnool|ahmedabad|surat|vadodara|rajkot|jaipur|jodhpur|udaipur|kota|lucknow|kanpur|varanasi|allahabad|prayagraj|meerut|mathura|firozabad|bareilly|aligarh|moradabad|indore|bhopal|jabalpur|gwalior|patna|ranchi|cuttack|bhubaneswar|raipur|guwahati|chandigarh|ludhiana|amritsar|kochi|cochin|thiruvananthapuram|trivandrum|kozhikode|calicut)\b/i;
+
 function isWithinCityBounds(lead, targetLocation, resolvedGeo = null) {
   const targetCc = String(resolvedGeo?.country || lead?.country || '').toUpperCase();
   const key = resolveCityKey(targetLocation, targetCc);
@@ -328,6 +331,15 @@ function isWithinCityBounds(lead, targetLocation, resolvedGeo = null) {
     (rawTargetLow && (addr.includes(rawTargetLow) || cityField.includes(rawTargetLow))) ||
     hasVariantMatch ||
     hasPrimaryLocality;
+
+  // No coordinates: the text is the only evidence. If it names a different big
+  // city, drop the lead. This closes the cross-city leak where a lead with no
+  // lat/lng (JustDial, Practo, social) passed every check and showed up in the
+  // wrong city's results.
+  if (!hasCoords) {
+    const hay = `${addr} ${cityField}`.trim();
+    if (hay && !hasTargetCity && OTHER_CITY_RE.test(hay)) return false;
+  }
 
   if (!hasTargetCity && Array.isArray(conf.rejectTerms)) {
     const isExplicitSubTarget = rawTargetLow && conf.rejectTerms.some((t) => rawTargetLow.includes(t));

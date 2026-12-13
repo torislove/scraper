@@ -1,8 +1,7 @@
 import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Folder, FolderOpen, X, Search, Sparkles } from 'lucide-react';
-import FilterBar from '../cards/FilterBar';
+import { Clock, Search, X } from 'lucide-react';
 import FloatingActionDock from '../cards/FloatingActionDock';
 import LeadTableRow from './LeadTableRow';
 import LeadMobileCard from './LeadMobileCard';
@@ -12,46 +11,21 @@ import { exportLeadsToVcf } from '../../../utils/whatsappCatalog';
 import { getAllDisplayPhones, getDisplayPhone } from '../../../utils/phoneClassify';
 import { downloadLeadCsv } from '../../utils/leadSource';
 import { safeLeadId } from '../../utils/safeTypes';
-import { formatDisplayFolderTitle } from '@shared/data/leadDisplayTaxonomy';
 import { workspaceRequest } from '@shared/utils/workspaceApi';
 import { openPublishContactsModal } from '@shared/ui/PublishContactsModal';
 
 const ROW_HEIGHT = 104;
 const OVERSCAN = 8;
 
-function AutoFolderPill({ folder, active, onOpenFolder }) {
-  return (
-    <button
-      type="button"
-      onClick={() => onOpenFolder?.(folder.id)}
-      className={active ? 'lp-folder-pill is-active' : 'lp-folder-pill'}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 6,
-        padding: '4px 10px',
-        borderRadius: 10,
-        fontSize: 11.5,
-        fontWeight: 700,
-        background: active ? '#f2f5f9' : '#ffffff',
-        color: '#0b1220',
-        border: `1px solid ${active ? '#0b1220' : '#e6eaf0'}`,
-        cursor: 'pointer',
-        flexShrink: 0,
-        transition: 'background 90ms ease, border-color 90ms ease'
-      }}
-      title="Open saved folder and sub-folders"
-    >
-      <Folder size={12} color="#64748b" />
-      <span>{formatDisplayFolderTitle(folder.title)}</span>
-      <span
-        className="lp-tabular"
-        style={{ padding: '1px 6px', borderRadius: 999, fontSize: 10.5, fontWeight: 700, background: active ? '#e6eaf0' : '#f7f9fc', color: '#334155' }}
-      >
-        {folder.totalLeads || 0}
-      </span>
-    </button>
-  );
+function formatEta(sec) {
+  const total = Math.max(0, Math.round(Number(sec) || 0));
+  if (total <= 0) return '';
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${String(s).padStart(2, '0')}s`;
+  return `${s}s`;
 }
 
 export default function LeadsTableView({
@@ -73,13 +47,10 @@ export default function LeadsTableView({
   phoneJustFoundIds = null,
   phoneHunting = false,
   onSaveToFolder,
-  folders = [],
   activeSelection = null,
   onClearFolderSelection,
-  onQuickOpenFolder,
-  onOpenFoldersModal,
   onDeepEnrichPage,
-  onResetFilters,
+  progress = null,
   syncNonce = 0
 }) {
   const originLat = Array.isArray(mapCenter) ? mapCenter[0] : mapCenter?.lat || null;
@@ -91,6 +62,13 @@ export default function LeadsTableView({
   const scrollWrapRef = useRef(null);
   const scrollRafRef = useRef(0);
   const isLiveHunting = Boolean(scanning || phoneHunting);
+  const searchValue = filters?.query || '';
+  const etaLabel = useMemo(() => {
+    if (!scanning) return '';
+    const secs = Number(progress?.cityEtaSec ?? progress?.etaSec ?? 0);
+    const text = formatEta(secs);
+    return text ? `~${text} left` : 'calculating…';
+  }, [scanning, progress]);
 
   useEffect(() => {
     const el = scrollWrapRef.current;
@@ -226,110 +204,37 @@ export default function LeadsTableView({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, gap: 8 }}>
-      {/* Auto-Saved Scraped Folders Strip */}
-      <div className="lp-folder-rail" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, minWidth: 0 }}>
-        <div className="no-scrollbar" style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
-          <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--lp-ink-4)', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-            <Folder size={12} color="#d97706" /> Scraped Folders:
-          </span>
-          {activeSelection && (
-            <span
-              className="lp-folder-scope"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '4px 10px',
-                borderRadius: 10,
-                fontSize: 11.5,
-                fontWeight: 800,
-                background: '#f0f9ff',
-                color: '#0369a1',
-                border: '1px solid rgba(2, 132, 199, 0.28)',
-                flexShrink: 0
-              }}
-            >
-              <span>
-                Viewing: {formatDisplayFolderTitle(activeSelection.folderTitle)}
-                {activeSelection.sublocation ? ` › ${activeSelection.sublocation}` : ''}
-                {activeSelection.segment ? ` › ${activeSelection.segment}` : ''}
-              </span>
-              {onClearFolderSelection && (
-                <button
-                  type="button"
-                  onClick={onClearFolderSelection}
-                  style={{ border: 'none', background: 'transparent', color: '#0369a1', cursor: 'pointer', padding: 0, display: 'inline-flex' }}
-                  title="Clear folder scope"
-                >
-                  <X size={12} />
-                </button>
-              )}
-            </span>
+      {/* One live search bar for everything scraped + live scrape ETA */}
+      <div className="lp-leads-toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, minWidth: 0 }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, height: 36, padding: '0 12px', borderRadius: 12, background: '#ffffff', border: '1px solid #e6eaf0' }}>
+          <Search size={14} color="#64748b" />
+          <input
+            id="leads-live-search"
+            name="leadsLiveSearch"
+            value={searchValue}
+            onChange={(event) => updateFilter('query', event.target.value)}
+            placeholder="Search anything you scraped — name, phone, email, website, area, category…"
+            aria-label="Search scraped leads"
+            style={{ flex: 1, minWidth: 0, height: '100%', border: 'none', outline: 'none', background: 'transparent', fontSize: 12.5, fontWeight: 600, color: '#0b1220' }}
+          />
+          {searchValue && (
+            <button type="button" onClick={() => updateFilter('query', '')} aria-label="Clear search" style={{ border: 'none', background: 'transparent', color: '#64748b', cursor: 'pointer', display: 'inline-flex', padding: 0 }}>
+              <X size={13} />
+            </button>
           )}
-          {folders.slice(0, 5).map((fld) => (
-            <AutoFolderPill
-              key={fld.id}
-              folder={fld}
-              active={activeSelection?.folderId === fld.id}
-              onOpenFolder={onQuickOpenFolder}
-            />
-          ))}
-          <button
-            type="button"
-            onClick={onOpenFoldersModal}
-            className="lp-folder-all"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '4px 10px',
-              borderRadius: 10,
-              fontSize: 11,
-              fontWeight: 600,
-              background: '#ffffff',
-              color: '#334155',
-              border: '1px solid #e6eaf0',
-              cursor: 'pointer',
-              flexShrink: 0
-            }}
-          >
-            <FolderOpen size={12} /> All Folders ({folders.length})
-          </button>
         </div>
-
-        {typeof onDeepEnrichPage === 'function' && pageRows.length > 0 && (
-          <button
-            type="button"
-            onClick={() => onDeepEnrichPage(pageRows)}
-            className="lp-deep-enrich"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              padding: '4px 10px',
-              borderRadius: 10,
-              fontSize: 11,
-              fontWeight: 700,
-              background: '#f0f9ff',
-              color: '#0369a1',
-              border: '1px solid rgba(2, 132, 199, 0.28)',
-              cursor: 'pointer',
-              flexShrink: 0
-            }}
+        {etaLabel && (
+          <span
+            title="Estimated time to finish this scrape"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 10, fontSize: 11, fontWeight: 700, background: '#fffbeb', color: '#92400e', border: '1px solid rgba(217, 119, 6, 0.3)', flexShrink: 0, whiteSpace: 'nowrap' }}
           >
-            <Sparkles size={12} /> Deep Enrich Page
-          </button>
+            <Clock size={12} /> {etaLabel}
+          </span>
         )}
+        <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', flexShrink: 0 }}>
+          {pageRows.length.toLocaleString()} / {filteredVendors.length.toLocaleString()}
+        </span>
       </div>
-
-      <FilterBar
-        filters={filters}
-        onChange={updateFilter}
-        onReset={onResetFilters}
-        total={filteredVendors.length}
-        shown={pageRows.length}
-        compact
-      />
 
       {/* Virtualised Scroll Container */}
       <div

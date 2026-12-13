@@ -513,6 +513,36 @@ function mergeIntoExisting(existing, incoming) {
     existing.phones = Array.from(phonesMap.values());
   }
 
+  // Practo (and any registry that reports per-number provenance): keep every
+  // number with the exact field it was published in, across re-ingests.
+  if (Array.isArray(incoming.phonesDetail) && incoming.phonesDetail.length > 0) {
+    const phoneKey = (p) => `${p.number}|${p.type || ''}|${p.extension || ''}`;
+    const mergedPhones = Array.isArray(existing.phonesDetail) ? [...existing.phonesDetail] : [];
+    const seenPhones = new Set(mergedPhones.filter(Boolean).map(phoneKey));
+    let grewPhones = false;
+    for (const p of incoming.phonesDetail) {
+      if (!p || !p.number) continue;
+      const k = phoneKey(p);
+      if (seenPhones.has(k)) continue;
+      seenPhones.add(k);
+      mergedPhones.push(p);
+      grewPhones = true;
+    }
+    if (grewPhones || !Array.isArray(existing.phonesDetail)) {
+      existing.phonesDetail = mergedPhones;
+      enriched = true;
+    }
+  }
+  if (incoming.phoneExtension && incoming.phoneExtension !== existing.phoneExtension) {
+    existing.phoneExtension = incoming.phoneExtension;
+    enriched = true;
+  }
+  for (const provKey of ['practiceId', 'relationId', 'entityType', 'practoUrl']) {
+    if (!existing[provKey] && incoming[provKey]) {
+      existing[provKey] = incoming[provKey];
+      enriched = true;
+    }
+  }
   if (incoming.mobilePhone && (!existing.mobilePhone || existing.mobileVerified !== 'Yes')) {
     existing.mobilePhone = incoming.mobilePhone;
     existing.isMobile = true;
@@ -1325,7 +1355,9 @@ function buildCsvForLeads(leads = [], { targetState = '', targetDistrict = '' } 
     'Photo', 'Logo', 'Search Folder', 'CRM Stage', 'Source Platform', 'Platform Link'
   ];
   const rows = [headers.join(',')];
-  for (const l of unique.values()) {
+  const { sanitizePublicLead } = require('./services/leadSanitizer');
+  for (const rawLead of unique.values()) {
+    const l = sanitizePublicLead(rawLead);
     const escape = sanitizeCsvCell;
     const primaryMobile = l.mobilePhone || (l.isMobile ? l.phone : '');
     const secondaryPhone = l.landlinePhone || (l.phone && l.phone !== primaryMobile ? l.phone : '');

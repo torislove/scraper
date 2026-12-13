@@ -1,127 +1,349 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Code2, Copy, Globe, KeyRound, Search, ShieldCheck } from 'lucide-react';
+import { Building2, Check, Code2, Copy, Eye, EyeOff, Globe, KeyRound, Play, ShieldCheck, Square, Terminal, Zap } from 'lucide-react';
 import toast from 'react-hot-toast';
 import SingleScreenShell from '../ui/SingleScreenShell';
+import LiquidButton from '../ui/LiquidButton';
 import SeoHead from '../seo/SeoHead';
-import { API_ENDPOINTS, buildApiSnippet } from './apiDocsData';
+import { BUNDLED_APIS, buildAiPrompts, buildBundledSnippet } from './apiPortalCatalog';
+import ApiPromptPack from './ApiPromptPack';
+import ApiPricingCards from './ApiPricingCards';
 import ApiKeyWorkspaceV3 from './ApiKeyWorkspaceV3';
 import ApiRequestAccessV3 from './ApiRequestAccessV3';
-import DeveloperApiPlaygroundV3 from './DeveloperApiPlaygroundV3';
 
 const KEY_STORE = 'locintel_playground_apikey';
-const GROUPS = [...new Set(API_ENDPOINTS.map((endpoint) => endpoint.group))];
 
 export default function DeveloperApiPortal() {
   const { section = '' } = useParams();
   const navigate = useNavigate();
-  const detail = API_ENDPOINTS.some((endpoint) => endpoint.id === section);
   const mode = section === 'keys' ? 'keys' : section === 'request-key' ? 'request-key' : 'docs';
-  const active = API_ENDPOINTS.find((endpoint) => endpoint.id === section) || API_ENDPOINTS.find((endpoint) => endpoint.id === 'health') || API_ENDPOINTS[0];
-  const [environment, setEnvironment] = useState(() => ['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'local' : 'production');
+  const [edition, setEdition] = useState('client');
+  const [environment, setEnvironment] = useState(() => (['localhost', '127.0.0.1'].includes(window.location.hostname) ? 'local' : 'production'));
   const origin = environment === 'local' ? 'http://localhost:5002' : 'https://api.scraper.co.in';
   const baseUrl = `${origin}/api/v1`;
-  const [filter, setFilter] = useState('');
   const [lang, setLang] = useState('curl');
   const [apiKey, setApiKey] = useState(() => { try { return sessionStorage.getItem(KEY_STORE) || ''; } catch (_) { return ''; } });
   const [showKey, setShowKey] = useState(false);
-  const [method, setMethod] = useState(active.method);
-  const [path, setPath] = useState(active.path);
-  const [body, setBody] = useState('');
+  const [selectedId, setSelectedId] = useState('client-taxonomies');
+  const [reqPath, setReqPath] = useState(BUNDLED_APIS.client[0].path);
+  const [reqBody, setReqBody] = useState('');
   const [output, setOutput] = useState('');
   const [running, setRunning] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copiedId, setCopiedId] = useState('');
   const abortRef = useRef(null);
-  const snippet = buildApiSnippet(lang, origin, active.id);
+
+  const apis = BUNDLED_APIS[edition] || BUNDLED_APIS.client;
+  const activeApi = useMemo(() => apis.find((a) => a.id === selectedId) || apis[0], [apis, selectedId]);
+  const prompts = useMemo(() => buildAiPrompts(edition, origin), [edition, origin]);
 
   useEffect(() => {
+    const first = BUNDLED_APIS[edition][0];
+    setSelectedId(first.id);
+    setReqPath(first.path);
+    setReqBody(first.sampleBody ? JSON.stringify(first.sampleBody, null, 2) : '');
+    setOutput('');
+  }, [edition]);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const selectApi = (api) => {
     abortRef.current?.abort();
     abortRef.current = null;
     setRunning(false);
+    setSelectedId(api.id);
+    setReqPath(api.path);
+    setReqBody(api.sampleBody ? JSON.stringify(api.sampleBody, null, 2) : '');
     setOutput('');
-    if (!detail) return;
-    const samples = {
-      job: '/api/v1/jobs/YOUR_JOB_ID?limit=100&offset=0', stop: '/api/v1/jobs/YOUR_JOB_ID/stop',
-      resume: '/api/v1/jobs/YOUR_JOB_ID/resume', export: '/api/v1/jobs/YOUR_JOB_ID/export?format=csv',
-      'share-revoke': '/api/v1/shares/YOUR_SHARE_TOKEN', stream: '/api/v1/stream/YOUR_JOB_ID'
-    };
-    const bodies = {
-      search: { query: 'paint store', city: 'Chilakaluripet', country: 'IN', maxLeads: 100 },
-      'master-search': { query: 'roofing contractors', location: 'Harris County, Texas', country: 'US', maxLeads: 500 },
-      shares: { jobId: 'YOUR_JOB_ID', title: 'Client leads', recipientEmails: ['client@example.com'] },
-      'crm-push': { connectionId: 'YOUR_CRM_CONNECTION_ID', jobId: 'YOUR_JOB_ID' }
-    };
-    setMethod(active.method); setPath(samples[active.id] || active.path); setBody(JSON.stringify(bodies[active.id] || {}, null, 2)); setOutput('');
-  }, [section, environment]);
-
-  useEffect(() => () => abortRef.current?.abort(), []);
+  };
 
   const go = (next) => navigate(next ? `/api-docs/${encodeURIComponent(next)}` : '/api-docs');
   const setKey = (value) => {
     setApiKey(value);
     try { if (value) sessionStorage.setItem(KEY_STORE, value); else sessionStorage.removeItem(KEY_STORE); } catch (_) {}
   };
-  const copyBase = async () => {
-    try { await navigator.clipboard.writeText(baseUrl); toast.success('Base URL copied.'); }
-    catch (_) { toast.error('Could not copy base URL.'); }
-  };
-  const copyExample = async () => {
-    try { await navigator.clipboard.writeText(snippet); setCopied(true); toast.success('Request example copied.'); setTimeout(() => setCopied(false), 1300); }
-    catch (_) { toast.error('Could not copy request example.'); }
+
+  const copyText = async (id, text, label) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      toast.success(`${label} copied.`);
+      setTimeout(() => setCopiedId(''), 1400);
+    } catch (_) {
+      toast.error(`Could not copy ${label}.`);
+    }
   };
 
-  const runRequest = async () => {
+  const runLiveRequest = async () => {
     if (abortRef.current) return;
-    const requestPath = path.trim();
-    if (!requestPath.startsWith('/api/v1/')) { setOutput('Enter a path starting with /api/v1/.'); return; }
-    const target = new URL(requestPath, origin);
-    const pathname = target.pathname.replace(/\/+$/, '');
-    if (target.origin !== origin || !pathname.startsWith('/api/v1/')) {
-      setOutput('Enter a path starting with /api/v1/ on the selected server.');
+    if (!apiKey.trim()) {
+      setOutput('Paste your x-api-key above (or create one in My API Keys).');
       return;
     }
-    if (!apiKey.trim()) { setOutput('Enter a workspace API key from My API keys.'); return; }
-    const metered = method === 'POST' && /^\/api\/v1\/(?:master\/)?search$/i.test(pathname);
-    if (metered && !window.confirm('This is a real scrape request. It may consume one API scrape credit and create a live job. Continue?')) return;
-    if (method === 'POST') { try { JSON.parse(body || '{}'); } catch (_) { setOutput('Request body is not valid JSON.'); return; } }
-    const controller = new AbortController(); abortRef.current = controller; setRunning(true); setOutput('Sending request…');
+    const cleanPath = reqPath.trim();
+    if (!cleanPath.startsWith('/api/v1/')) {
+      setOutput('Endpoint path must start with /api/v1/.');
+      return;
+    }
+    const isPost = activeApi.method === 'POST';
+    if (isPost) {
+      try { JSON.parse(reqBody || '{}'); } catch (_) { setOutput('Request body must be valid JSON.'); return; }
+      if (!window.confirm('This launches a live scrape job and may use 1 scrape credit. Continue?')) return;
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setRunning(true);
+    setOutput('Sending request...');
     try {
-      const response = await fetch(target, { method, headers: { 'x-api-key': apiKey.trim(), ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}) }, ...(method === 'POST' ? { body: body.trim() || '{}' } : {}), signal: controller.signal });
-      if (abortRef.current !== controller) return;
-      if (/^\/api\/v1\/stream\//i.test(path.trim()) && response.ok && response.body) {
-        const reader = response.body.getReader(); const decoder = new TextDecoder(); let text = `HTTP ${response.status} ${response.statusText}\n`;
-        while (true) { const { value, done } = await reader.read(); if (done || abortRef.current !== controller) break; text += decoder.decode(value, { stream: true }); if (text.length > 50000) text = `${text.slice(0, 50000)}\n…live output limit reached`; setOutput(text); if (text.includes('event: done') || text.length >= 50000) break; }
-        await reader.cancel().catch(() => {}); return;
-      }
-      const responseText = await response.text(); let formatted = responseText;
-      try { formatted = JSON.stringify(JSON.parse(responseText), null, 2); } catch (_) {}
-      const guidance = { 401: 'Check the key in My API keys.', 402: 'Check your remaining API credits in Pricing.', 403: 'Check the key scope and ownership of the resource.', 429: 'The request limit was reached. Wait before retrying.' }[response.status];
-      if (abortRef.current === controller) setOutput(`HTTP ${response.status} ${response.statusText}\n${formatted}${guidance ? `\n\n${guidance}` : ''}`);
-    } catch (error) {
-      if (abortRef.current === controller) setOutput(controller.signal.aborted ? 'Request cancelled.' : `Could not reach ${origin}. Check that this API server is running and that the selected environment is correct. (${error.message})`);
+      const res = await fetch(`${origin}${cleanPath}`, {
+        method: activeApi.method,
+        headers: { 'x-api-key': apiKey.trim(), ...(isPost ? { 'Content-Type': 'application/json' } : {}) },
+        ...(isPost ? { body: reqBody.trim() || '{}' } : {}),
+        signal: controller.signal
+      });
+      const text = await res.text();
+      let pretty = text;
+      try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
+      setOutput(`HTTP ${res.status} ${res.statusText}\n${pretty}`);
+    } catch (err) {
+      setOutput(controller.signal.aborted ? 'Request cancelled.' : `Request failed: ${err.message}`);
     } finally {
-      if (abortRef.current === controller) { abortRef.current = null; setRunning(false); }
+      abortRef.current = null;
+      setRunning(false);
     }
   };
-  const cancel = () => abortRef.current?.abort();
 
-  const headerTabs = <nav className="api-v3-nav" aria-label="Developer API screens">{[['docs', 'API actions', Code2], ['keys', 'My API keys', KeyRound], ['request-key', 'Request access', ShieldCheck]].map(([id, label, Icon]) => <button key={id} type="button" className={mode === id ? 'active' : ''} aria-current={mode === id ? 'page' : undefined} onClick={() => go(id === 'docs' ? '' : id)} title={id === 'docs' ? 'Browse and open API operations' : id === 'keys' ? 'Create or manage workspace API keys' : 'Request higher-volume API access from Admin'}><Icon size={14}/>{label}</button>)}</nav>;
+  const headerTabs = (
+    <nav className="flex flex-wrap items-center gap-2" aria-label="Developer API screens">
+      {[['docs', '3 Bundled APIs', Code2], ['keys', 'My API Keys', KeyRound], ['request-key', 'Request Access', ShieldCheck]].map(([id, label, Icon]) => (
+        <LiquidButton
+          key={id}
+          variant={mode === id ? 'primary' : 'glass'}
+          size="sm"
+          icon={Icon}
+          onClick={() => go(id === 'docs' ? '' : id)}
+        >
+          {label}
+        </LiquidButton>
+      ))}
+    </nav>
+  );
 
-  return <SingleScreenShell title="Developer API" subtitle="Clear API actions, live examples, and workspace keys" badge="v1" showQuickNav={false} headerRight={headerTabs}>
-    <SeoHead title="Developer API & Live Playground | Scraper" description="Build with the Scraper API using clear endpoint guides, copy-ready examples, workspace keys, and a live request playground." path="/api-docs"/>
-    <div className={`api-v3-app${detail ? ' detail' : ''}`}>
-      <div className="api-v3-topbar"><div className="api-v3-base"><span className={`api-v3-env-dot ${environment}`}/><Globe size={14}/><b>Base URL</b><code>{baseUrl}</code><button type="button" className="api-v3-secondary" onClick={copyBase} title="Copy the currently selected API base URL"><Copy size={13}/>Copy</button><label>Environment<select value={environment} onChange={(event) => setEnvironment(event.target.value)} aria-label="API environment"><option value="local">Local development</option><option value="production">Production</option></select></label></div><span className="api-v3-context">One Full Access key covers Client and Master routes when your plan permits both.</span></div>
+  return (
+    <SingleScreenShell
+      title="Developer API Portal"
+      subtitle="Only 3 bundled APIs for Client & 3 for Master · AI Prompts · Day & Week Passes"
+      badge="v1"
+      showQuickNav={false}
+      headerRight={headerTabs}
+    >
+      <SeoHead
+        title="Developer APIs (Client & Master) | Scraper"
+        description="Integrate Scraper with only 3 bundled APIs for Client and 3 for Master: Taxonomies, Zones, and Scraping. Includes AI prompts and Day/Week passes."
+        path="/api-docs"
+      />
 
-      {mode === 'keys' ? <ApiKeyWorkspaceV3 onBack={() => go('')} onLoadKey={setKey}/> : mode === 'request-key' ? <ApiRequestAccessV3 onBack={() => go('')}/> : !detail ? <section className="api-v3-directory">
-        <header className="api-v3-directory-head"><div><span className="api-v3-eyebrow">ONE WORKSPACE KEY · ALL YOUR ROUTES</span><h2>What do you want to do?</h2><p>Choose an API action. Each one opens its guide, request example, response shape, and live playground on one screen.</p></div><label className="api-v3-search"><Search size={15}/><input value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Find an API action" aria-label="Search API actions"/></label></header>
-        <div className="api-v3-directory-groups">{GROUPS.map((group) => {
-          const items = API_ENDPOINTS.filter((endpoint) => endpoint.group === group && (!filter || `${endpoint.path} ${endpoint.plainTitle} ${group}`.toLowerCase().includes(filter.toLowerCase())));
-          if (!items.length) return null;
-          return <section className="api-v3-endpoint-group" key={group}><h3>{group}</h3><div>{items.map((endpoint) => <button type="button" className="api-v3-action-card" key={endpoint.id} onClick={() => go(endpoint.id)} title={`Open explanation and live playground for ${endpoint.path}`}><span className={`api-v3-method ${endpoint.method.toLowerCase()}`}>{endpoint.method}</span><strong>{endpoint.plainTitle}</strong><code>{endpoint.path.split('?')[0]}</code><small>{endpoint.scope === 'master' ? 'Master access' : endpoint.scope === 'client' ? 'Client access' : 'Client + Master'}</small><ArrowRight size={14}/></button>)}</div></section>;
-        })}</div>
-      </section> : <section className="api-v3-detail-screen"><div className="api-v3-detail-toolbar"><button type="button" className="api-v3-secondary" onClick={() => go('')} title="Return to the API action directory"><ArrowLeft size={14}/>All API actions</button><label>Current action<select aria-label="Choose API operation" value={active.id} onChange={(event) => go(event.target.value)}>{GROUPS.map((group) => <optgroup label={group} key={group}>{API_ENDPOINTS.filter((endpoint) => endpoint.group === group).map((endpoint) => <option key={endpoint.id} value={endpoint.id}>{endpoint.method} · {endpoint.plainTitle}</option>)}</optgroup>)}</select></label></div>
-        <DeveloperApiPlaygroundV3 active={active} origin={origin} apiKey={apiKey} setApiKey={setKey} showKey={showKey} setShowKey={setShowKey} lang={lang} setLang={setLang} snippet={snippet} copied={copied} copySnippet={copyExample} method={method} setMethod={setMethod} path={path} setPath={setPath} body={body} setBody={setBody} output={output} running={running} run={runRequest} cancel={cancel}/>
-      </section>}
-    </div>
-  </SingleScreenShell>;
+      <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/75 backdrop-blur-xl px-4 py-3 shadow-sm">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Globe size={14} className="text-sky-600" />
+            <span className="font-bold text-slate-700">Base URL</span>
+            <code className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-900 font-mono">{baseUrl}</code>
+            <LiquidButton variant="glass" size="sm" icon={copiedId === 'base' ? Check : Copy} onClick={() => copyText('base', baseUrl, 'Base URL')}>
+              Copy
+            </LiquidButton>
+          </div>
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+            Environment
+            <select
+              value={environment}
+              onChange={(e) => setEnvironment(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-slate-900 font-bold"
+            >
+              <option value="local">Localhost (5002)</option>
+              <option value="production">Production (api.scraper.co.in)</option>
+            </select>
+          </label>
+        </div>
+
+        {mode === 'keys' ? (
+          <ApiKeyWorkspaceV3 onBack={() => go('')} onLoadKey={setKey} />
+        ) : mode === 'request-key' ? (
+          <ApiRequestAccessV3 onBack={() => go('')} />
+        ) : (
+          <>
+            {/* Centered 2-Button Liquid-Glass Switcher: ONLY Client & Master */}
+            <section className="text-center rounded-3xl border border-slate-200/80 bg-gradient-to-br from-sky-50/80 via-white/90 to-emerald-50/70 backdrop-blur-xl p-6 sm:p-8 shadow-sm">
+              <span className="inline-block text-[11px] font-bold uppercase tracking-widest text-sky-700 bg-white/80 border border-sky-200/80 rounded-full px-3.5 py-1">
+                1 API KEY · 3 BUNDLED ENDPOINTS PER EDITION
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-3">
+                Choose Your API Edition
+              </h2>
+              <p className="text-sm text-slate-600 max-w-xl mx-auto mt-1.5">
+                Click <strong>Client API</strong> for city-level automation or <strong>Master API</strong> for district, county, emirate & full state coverage.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
+                <LiquidButton
+                  variant={edition === 'client' ? 'primary' : 'glass'}
+                  size="lg"
+                  icon={Building2}
+                  onClick={() => setEdition('client')}
+                  className="min-w-[200px]"
+                >
+                  Client API (3 APIs)
+                </LiquidButton>
+                <LiquidButton
+                  variant={edition === 'master' ? 'primary' : 'glass'}
+                  size="lg"
+                  icon={Zap}
+                  onClick={() => setEdition('master')}
+                  className="min-w-[200px]"
+                >
+                  Master API (3 APIs)
+                </LiquidButton>
+              </div>
+            </section>
+
+            {/* Only 3 Bundled API Cards */}
+            <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {apis.map((api) => {
+                const isSelected = activeApi.id === api.id;
+                return (
+                  <button
+                    key={api.id}
+                    type="button"
+                    onClick={() => selectApi(api)}
+                    className={`text-left rounded-3xl border p-5 backdrop-blur-xl transition-all ${
+                      isSelected
+                        ? 'border-sky-400 bg-white shadow-lg ring-2 ring-sky-200/70'
+                        : 'border-slate-200/80 bg-white/75 hover:border-sky-300 hover:bg-white shadow-sm'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-black text-sky-700 bg-sky-50 border border-sky-200 rounded-full px-2.5 py-0.5">
+                        API {api.step}
+                      </span>
+                      <span className={`text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${
+                        api.method === 'POST' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800'
+                      }`}>
+                        {api.method}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-extrabold text-slate-900 mt-3">{api.title}</h3>
+                    <code className="block text-[11px] text-slate-700 bg-slate-100 rounded-xl px-2.5 py-1.5 mt-2 break-all font-mono">
+                      {api.path.split('?')[0]}
+                    </code>
+                    <p className="text-xs text-slate-600 mt-2.5 leading-relaxed">{api.summary}</p>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {api.suggestions.slice(0, 3).map((sug) => (
+                        <span key={sug} className="text-[10px] font-semibold bg-slate-100/90 text-slate-700 rounded-full px-2.5 py-0.5">
+                          {sug}
+                        </span>
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
+            </section>
+
+            {/* Interactive Examples, Suggestions & Live Playground for the Active API */}
+            <section className="rounded-3xl border border-slate-200/80 bg-white/80 backdrop-blur-xl p-5 sm:p-6 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-sky-700">
+                    {edition.toUpperCase()} · API {activeApi.step} · EXAMPLES & LIVE RUNNER
+                  </span>
+                  <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">{activeApi.title}</h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  {['curl', 'js', 'python'].map((l) => (
+                    <LiquidButton key={l} variant={lang === l ? 'primary' : 'glass'} size="sm" onClick={() => setLang(l)}>
+                      {l === 'curl' ? 'cURL' : l === 'js' ? 'JavaScript' : 'Python'}
+                    </LiquidButton>
+                  ))}
+                  <LiquidButton
+                    variant="glass"
+                    size="sm"
+                    icon={copiedId === 'snippet' ? Check : Copy}
+                    onClick={() => copyText('snippet', buildBundledSnippet(lang, origin, activeApi), 'Code snippet')}
+                  >
+                    Copy Code
+                  </LiquidButton>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="space-y-3">
+                  <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5"><Terminal size={13} /> Copy-Ready Request Example</div>
+                  <pre className="rounded-2xl bg-slate-900 text-slate-100 text-xs p-4 overflow-auto font-mono leading-relaxed">
+                    {buildBundledSnippet(lang, origin, activeApi)}
+                  </pre>
+                  <div className="text-xs font-bold text-slate-700">Sample JSON Response</div>
+                  <pre className="rounded-2xl bg-slate-900/95 text-emerald-300 text-[11px] p-4 overflow-auto max-h-56 font-mono leading-relaxed">
+                    {JSON.stringify(activeApi.sampleResponse, null, 2)}
+                  </pre>
+                </div>
+
+                <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
+                  <div className="text-xs font-bold text-slate-800">Test This API Live</div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type={showKey ? 'text' : 'password'}
+                      value={apiKey}
+                      onChange={(e) => setKey(e.target.value)}
+                      placeholder="Paste x-api-key (sk_live_...)"
+                      className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono"
+                    />
+                    <LiquidButton variant="glass" size="sm" icon={showKey ? EyeOff : Eye} onClick={() => setShowKey((v) => !v)} aria-label="Toggle API key visibility" />
+                  </div>
+                  <input
+                    type="text"
+                    value={reqPath}
+                    onChange={(e) => setReqPath(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono"
+                  />
+                  {activeApi.method === 'POST' && (
+                    <textarea
+                      rows={5}
+                      value={reqBody}
+                      onChange={(e) => setReqBody(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs font-mono"
+                    />
+                  )}
+                  <div className="flex items-center gap-2">
+                    <LiquidButton variant="primary" size="sm" icon={Play} onClick={runLiveRequest} disabled={running}>
+                      {running ? 'Running...' : `Run ${activeApi.method}`}
+                    </LiquidButton>
+                    {running && (
+                      <LiquidButton variant="glass" size="sm" icon={Square} onClick={() => abortRef.current?.abort()}>
+                        Cancel
+                      </LiquidButton>
+                    )}
+                  </div>
+                  {output && (
+                    <pre className="rounded-xl bg-slate-900 text-slate-100 text-[11px] p-3 max-h-52 overflow-auto font-mono whitespace-pre-wrap">
+                      {output}
+                    </pre>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* AI Integration Prompts */}
+            <ApiPromptPack edition={edition} prompts={prompts} />
+
+            {/* Admin-Controlled Per-Day & Per-Week Pricing Cards */}
+            <ApiPricingCards
+              edition={edition}
+              origin={origin}
+              onSelectPlan={(plan, country) => {
+                toast.success(`Selected ${plan.name} (${plan.formattedPrice}) for ${country}.`);
+                go('request-key');
+              }}
+            />
+          </>
+        )}
+      </div>
+    </SingleScreenShell>
+  );
 }

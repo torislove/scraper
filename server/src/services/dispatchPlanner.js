@@ -17,6 +17,15 @@ const zoneTopologyStore = require('../geo/zoneTopologyStore');
 const { assertCountryEnabled } = require('../countryRegistry');
 const { detectScopeKeyword } = require('../master/scopeKeywords');
 const { buildCityZonePlan } = require('../geo/coveragePlanner');
+const { US_STATE_NAMES, AU_STATE_NAMES, IN_CITY_STATE_MAP } = require('./addressParser');
+
+// Names that are a state/province first and a city second (or never a city).
+// "Texas" must resolve as the state, not as a 2,500-zone "city".
+const ADMIN_AREA_NAMES = new Set([
+  ...Object.keys(US_STATE_NAMES), ...Object.values(US_STATE_NAMES),
+  ...Object.keys(AU_STATE_NAMES), ...Object.values(AU_STATE_NAMES),
+  ...Object.values(IN_CITY_STATE_MAP || {})
+].map((s) => String(s || '').toLowerCase().trim()).filter(Boolean));
 
 // Zone-plan Step 2: master territories (district/state) whose atlas entry is a
 // degenerate HQ point (1-2 zones, zero-area bounds) get sector-grid expansion
@@ -24,6 +33,7 @@ const { buildCityZonePlan } = require('../geo/coveragePlanner');
 // geocodes (same-name place in the wrong country) are rejected via outlier
 // detection so the grid always expands around the real zone cluster.
 const MIN_MASTER_ZONES = 8;
+const MAX_QUERIES_PER_ZONE = 8;
 const CORRUPT_ZONE_KM = 400; // member zone farther than this from the cluster = bad geocode
 
 function haversineKm(a, b, c, d) {
@@ -31,8 +41,8 @@ function haversineKm(a, b, c, d) {
   const toRad = (x) => (x * Math.PI) / 180;
   const dLat = toRad(c - a);
   const dLng = toRad(d - b);
-  const s = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a)) * Math.cos(toRad(c)) * Math.sin(dLng / 2);
-  return 2 * R * Math.asin(Math.sqrt(s));
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a)) * Math.cos(toRad(c)) * (Math.sin(dLng / 2) ** 2);
+  return 2 * R * Math.asin(Math.sqrt(Math.min(1, Math.max(0, s))));
 }
 
 function padBounds(bounds, center, radiusKm = 14) {
@@ -87,8 +97,8 @@ function clusterAnchor(zones, declaredCenter, declaredBounds) {
     if (b.minLat === b.maxLat && b.minLng === b.maxLng) return null; // zero-area HQ point
     const diagKm = haversineKm(b.minLat, b.minLng, b.maxLat, b.maxLng);
     if (diagKm > 300) return null; // corrupt/incoherent bbox (wrong-country merge)
-    const cLat = Math.min(b.minLat, Math.max(b.maxLat, c.lat));
-    const cLng = Math.min(b.minLng, Math.max(b.maxLng, c.lng));
+    const cLat = Math.max(b.minLat, Math.min(b.maxLat, c.lat));
+    const cLng = Math.max(b.minLng, Math.min(b.maxLng, c.lng));
     if (haversineKm(cLat, cLng, c.lat, c.lng) > CORRUPT_ZONE_KM) return null;
     return b;
   }
@@ -96,14 +106,21 @@ function clusterAnchor(zones, declaredCenter, declaredBounds) {
 
 function withCoverageGuarantee(target) {
   const zones = Array.isArray(target.zones) ? target.zones : [];
-  if (zones.length >= MIN_MASTER_ZONES) return target;
-
   const anchor = clusterAnchor(zones, target.center, target.bounds);
   if (!anchor) return target;
-  // padBounds merges the declared bbox (when coherent) with a center-derived
-  // radius, and works from null bounds too — so expansion never bails out.
-  const bounds = padBounds(anchor.bounds, anchor.center);
+
+  // Check if existing zones are already dense for the target's footprint.
+  // Sparse cities (e.g. Kolkata with 20-25 zones over ~480 sq km, or Agra with
+  // 47 zones over ~1700 sq km) get gap-filling sectors ONLY where no existing
+  // zone sits within 2.5 km, guaranteeing zero blind spots across all sovereign
+  // markets without duplicating dense cities like Hyderabad (506 zones).
+  const bounds = anchor.bounds || padBounds(null, anchor.center, 12);
   if (!bounds) return target;
+  const diagKm = haversineKm(bounds.minLat, bounds.minLng, bounds.maxLat, bounds.maxLng);
+  const isStateScope = target.scope === 'state';
+  const needsMinimum = zones.length < MIN_MASTER_ZONES;
+  const needsCityGapFill = !isStateScope && diagKm >= 8 && diagKm <= 120 && zones.length < 140;
+  if (!needsMinimum && !needsCityGapFill) return target;
 
   const { allZones } = buildCityZonePlan({
     cityName: target.locationName || 'territory',
@@ -115,9 +132,44 @@ function withCoverageGuarantee(target) {
   });
   const have = new Set(zones.map((z) => String(z.name || '').toLowerCase()));
   const merged = [...zones];
-  for (const z of allZones) {
-    if (have.has(String(z.name || '').toLowerCase())) continue;
-    merged.push({ ...z, radiusKm: z.radiusKm || 3.0 });
+  const minGapKm = needsMinimum ? 0.5 : 2.6;
+  const maxMerged = needsMinimum ? 64 : 140;
+  const pushIfUncovered = (z) => {
+    if (merged.length >= maxMerged) return false;
+    if (!Number.isFinite(z.lat) || !Number.isFinite(z.lng)) return false;
+    if (have.has(String(z.name || '').toLowerCase())) return false;
+    const tooClose = merged.some((ex) =>
+      Number.isFinite(ex.lat) && Number.isFinite(ex.lng) &&
+      haversineKm(ex.lat, ex.lng, z.lat, z.lng) < minGapKm
+    );
+    if (tooClose) return false;
+    have.add(String(z.name || '').toLowerCase());
+    merged.push({ ...z, radiusKm: z.radiusKm || 2.4 });
+    return true;
+  };
+  for (const z of allZones) pushIfUncovered(z);
+
+  // Deterministic spatial gap-fill grid across the city's actual bounding box
+  // so sparse cities (like Kolkata or Agra) never leave >2.6 km blind spots.
+  if (needsCityGapFill && merged.length < maxMerged) {
+    const stepKm = 3.2;
+    const dLat = stepKm / 111.0;
+    const midLat = (bounds.minLat + bounds.maxLat) / 2;
+    const dLng = stepKm / Math.max(25, 111.32 * Math.cos((midLat * Math.PI) / 180));
+    let sectorNum = 1;
+    for (let lat = bounds.minLat + dLat * 0.5; lat <= bounds.maxLat && merged.length < maxMerged; lat += dLat) {
+      for (let lng = bounds.minLng + dLng * 0.5; lng <= bounds.maxLng && merged.length < maxMerged; lng += dLng) {
+        if (pushIfUncovered({
+          name: `${target.locationName || 'City'} Grid Sector ${sectorNum}`,
+          lat: Number(lat.toFixed(5)),
+          lng: Number(lng.toFixed(5)),
+          radiusKm: 2.2,
+          stage: 'grid_fill'
+        })) {
+          sectorNum += 1;
+        }
+      }
+    }
   }
   return { ...target, zones: merged, counts: { ...(target.counts || {}), total: merged.length } };
 }
@@ -132,15 +184,25 @@ function buildCategoryPlan(rawQuery, country = 'IN', explicitSubcategories = [])
     ? explicitSubcategories.map((s) => String(s || '').trim()).filter(Boolean)
     : defaultSubvectors;
   const expandedPhrases = cleanQuery ? expandCompoundSearchPhrases(cleanQuery) : [];
-  const queriesToRun = cleanQuery
-    ? Array.from(new Set(
-      (isLeafMode && (!Array.isArray(explicitSubcategories) || explicitSubcategories.length === 0)
-        ? [cleanQuery, ...expandedPhrases]
-        : [...expandedPhrases, ...activeSubvectors]
-      ).map((s) => String(s || '').trim()).filter(Boolean)
-    ))
+  const rawQueries = cleanQuery
+    ? (isLeafMode && (!Array.isArray(explicitSubcategories) || explicitSubcategories.length === 0)
+      ? [cleanQuery, ...expandedPhrases]
+      : [...expandedPhrases, ...activeSubvectors])
     : [];
-  return { cleanQuery, specificity, queriesToRun };
+  // One query per meaning: "Hospitals" and "hospitals " are the same sweep.
+  const seen = new Set();
+  const unique = [];
+  for (const q of rawQueries) {
+    const text = String(q || '').trim();
+    if (!text) continue;
+    const key = text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(text);
+  }
+  // Full unique list: the per-zone cap is applied later, after the window is
+  // rotated, so every sub-category is reachable somewhere in the city.
+  return { cleanQuery, specificity, queriesToRun: unique };
 }
 
 async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zoneMode = 'all' } = {}) {
@@ -192,6 +254,27 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
   }
 
   if (normalizedScope === 'auto') {
+    // City first: an emirate like Dubai is also a city, and users searching
+    // "Dubai" want Dubai zones, not the whole emirate. A name that only exists
+    // as a state/district (Andhra Pradesh, Harris County) still resolves below.
+    const cityHit = zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: cleanLoc });
+    const isAdminArea = ADMIN_AREA_NAMES.has(String(cleanLoc || '').toLowerCase().trim());
+    if (!isAdminArea && cityHit?.allZones?.length > 0) {
+      return withCoverageGuarantee({
+        scope: 'city',
+        country: cc,
+        locationName: cityHit.locationName || cleanLoc,
+        stateName: cityHit.stateName || '',
+        districtName: '',
+        hqCity: cityHit.locationName || cleanLoc,
+        center: cityHit.center,
+        bounds: cityHit.bounds,
+        counts: cityHit.counts || {},
+        zones: cityHit.allZones,
+        cached: true,
+        progressiveHydrating: false
+      });
+    }
     const stateHit = zoneTopologyStore.getTerritory({ scope: 'state', country: cc, name: cleanLoc });
     if (stateHit && stateHit.allZones?.length > 0) {
       return withCoverageGuarantee({
@@ -233,7 +316,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
   }
 
   const cityRes = await geo.resolveZonesAsync(cleanLoc, cc, { zoneMode, lockCountry: true });
-  return {
+  return withCoverageGuarantee({
     scope: 'city',
     country: cc,
     locationName: cityRes.cityName || cleanLoc,
@@ -246,7 +329,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
     zones: cityRes.zones || [],
     cached: Boolean(cityRes.resolutionMeta?.cached),
     progressiveHydrating: false
-  };
+  });
 }
 
 async function prepareCategoryZoneDispatch({
@@ -272,15 +355,25 @@ async function prepareCategoryZoneDispatch({
   const profile = HardwareSafetyEngine.getProfile();
   const effectiveGb = Number(profile.totalGb) || 1;
   const isMaster = target.scope === 'district' || target.scope === 'state';
+  const hasExplicit = Array.isArray(subcategories) && subcategories.length > 0;
   const queries = catPlan.queriesToRun.length > 0 ? catPlan.queriesToRun : (cleanCatInput ? [cleanCatInput] : ['Businesses']);
 
+  const compactContainer = effectiveGb <= 1.2;
   const packets = zones.map((z, idx) => {
+    // On localhost / non-compact RAM profiles, EVERY zone receives 100% of
+    // categories & subcategories so no zone ever misses a subcategory.
+    // On 512 MB cloud containers, rotate an 8-query window for RAM safety.
+    const offset = queries.length > 1 ? (idx % queries.length) : 0;
+    const rotated = offset === 0 ? queries : [...queries.slice(offset), ...queries.slice(0, offset)];
+    const zoneQueries = (!compactContainer || hasExplicit)
+      ? queries
+      : rotated.slice(0, MAX_QUERIES_PER_ZONE);
     const plan = buildZoneExecutionPlan({
       zonesCount: zones.length,
       zoneIndex: idx,
       zoneStage: z.stage || '',
       zoneMode,
-      allQueries: queries,
+      allQueries: zoneQueries,
       effectiveGb,
       isMaster
     });

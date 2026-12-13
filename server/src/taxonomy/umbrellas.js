@@ -72,7 +72,11 @@ const HOSPITAL_SUBS_BY_COUNTRY = {
     'Maternity, Gynecology & IVF Centers', 'Children & Pediatric Hospitals & Clinics', 'Cardiac & Heart Care Hospitals',
     'Cancer & Oncology Care Centers', 'Neurology, Brain & Spine Hospitals', 'ENT, Head & Neck Hospitals & Clinics',
     'Gastroenterology & Liver Hospitals', 'Kidney, Urology & Dialysis Centers', 'Diagnostic Centers & Pathology Labs',
-    'Skin & Dermatology Clinics', 'Trauma & Emergency Care Hospitals'
+    'Skin & Dermatology Clinics', 'Trauma & Emergency Care Hospitals',
+    'Psychiatry & Mental Health Hospitals', 'Pulmonology & Chest Hospitals',
+    'Physiotherapy & Rehabilitation Centers', 'Ayurveda & Homeopathy Hospitals',
+    'Plastic & Cosmetic Surgery Hospitals', 'Polyclinics & Multi-Speciality Clinics',
+    'Blood Banks & Dialysis Centers', 'Government & Medical College Hospitals'
   ],
   US: [
     'Regional Medical Centers', 'Acute Care & General Hospitals', 'Multi-Specialty Health Systems',
@@ -112,7 +116,10 @@ const HOSPITAL_SUBS_BY_COUNTRY = {
     'Maternity, Women & Fertility Hospitals', 'Children & Pediatric Hospitals', 'Cardiac & Heart Hospitals',
     'Cancer & Oncology Hospitals', 'Neurology & Neurosurgery Hospitals', 'ENT, Head & Neck Hospitals',
     'Gastroenterology Hospitals', 'Kidney, Urology & Dialysis Centers', 'Diagnostic Centers & Labs',
-    'Skin & Dermatology Clinics', 'Trauma & Emergency Hospitals'
+    'Skin & Dermatology Clinics', 'Trauma & Emergency Hospitals',
+    'Psychiatry & Mental Health Hospitals', 'Pulmonology & Chest Hospitals',
+    'Physiotherapy & Rehabilitation Centers', 'Plastic & Cosmetic Surgery Hospitals',
+    'Polyclinics & Multi-Speciality Clinics'
   ]
 };
 
@@ -121,15 +128,15 @@ const UMBRELLA_REGISTRY = [
     key: 'hospitals',
     label: 'Hospitals (All Specialties)',
     matchRe: /^(?:hospitals?(?:\s*(?:&|and|\/)\s*nursing\s*homes?)?|general\s*hospitals?|multi[\s-]*speciali?ty\s*hospitals?|super[\s-]*speciali?ty\s*hospitals?|krankenh(?:aus|äuser)|kliniken|h[oô]pitaux|h[oô]pital|medical\s+cent(?:er|re)s?)$/i,
-    strictFilterRe: /(hospital|nursing\s*home|super\s*special|multi\s*special|trauma|emergency\s*care|medical\s*cent(?:er|re)|health\s*cent(?:er|re)|medicity|clinic|polyclinic|doctor|physician|dental|dentist|eye|ophthalm|netralaya|maternity|fertility|ivf|pediatr|child|orthoped|cardio|heart|cancer|oncolog|neuro|brain|spine|ent\b|gastro|liver|kidney|urolog|dialysis|diagnost|patholog|scan\s*cent|dermatol|skin|ayurved|homeopath|physio|rehab|infirmary|sanatorium|krankenhaus|klinik|klinikum|h[oô]pital|clinique)/i,
+    strictFilterRe: /(hospital|nursing\s*home|super\s*special|multi\s*special|trauma|emergency\s*care|medical\s*cent(?:er|re)|health\s*cent(?:er|re)|medicity|clinic|polyclinic|doctor|physician|dental|dentist|eye|ophthalm|netralaya|maternity|fertility|ivf|pediatr|child|orthoped|cardio|heart|cancer|oncolog|neuro|brain|spine|ent\b|gastro|liver|kidney|urolog|nephrol|dialysis|blood\s*bank|diagnost|patholog|radiolog|scan\s*cent|dermatol|skin|psychiatr|psycholog|mental\s*health|pulmonol|chest|cosmetic\s*surg|plastic\s*surg|ayurved|homeopath|physio|rehab|infirmary|sanatorium|medical\s*college|krankenhaus|klinik|klinikum|h[oô]pital|clinique)/i,
     rejectRe: /(optician|lenskart|spectacle|eyewear|sunglass|eye\s*care\s*opticals|\bopticals\b|apollo\s*pharmacy|medplus|medical\s*store|\bchemist\b|pet\s*hospital|animal\s*hospital|veterinary|\bvet\s*clinic\b|dog\s*clinic|medical\s*equipment\s*supplier)/i,
     subcategoriesByCountry: HOSPITAL_SUBS_BY_COUNTRY
   },
   {
     key: 'clinics',
-    label: 'Medical Clinics & Doctors (All 16 Specialties)',
+    label: 'Medical Clinics & Doctors (All Specialties)',
     matchRe: /^(?:clinics?(?:\s*(?:&|and|\/)\s*doctors?)?|medical\s+clinics?|doctors?(?:\s*(?:&|and|\/)\s*clinics?)?|physicians?|polyclinics?|(?:private|bulk[\s-]*billing)\s*(?:gp|general\s*practitioners?|doctors?|clinics?)|arztprax(?:is|en)|[aä]rzte|cabinets?\s+m[eé]dicaux|m[eé]decins?)$/i,
-    strictFilterRe: /(clinic|doctor|physician|polyclinic|specialist|dent|ortho|eye|ophthalm|dermat|skin|pediatr|ent\b|gynec|cardio|neuro|gastro|urolog|oncolog|diabet|endocrin|pulmon|nephrol|psychiatr|physio|diagnostic|patholog|praxis|arzt|cabinet|m[eé]decin)/i,
+    strictFilterRe: /(clinic|doctor|physician|surgeon|polyclinic|specialist|dent|ortho|eye|ophthalm|dermat|skin|pediatr|ent\b|gynec|cardio|neuro|gastro|urolog|oncolog|diabet|endocrin|pulmon|nephrol|rheumatol|psychiatr|psycholog|physio|ayurved|homeopath|dietitian|nutrition|sexolog|infertility|ivf|diagnostic|patholog|radiolog|praxis|arzt|cabinet|m[eé]decin)/i,
     rejectRe: /(pet\s*clinic|animal\s*clinic|veterinary|lenskart|\bopticals\b|optician|eyewear|sunglass|medical\s*store|\bchemist\b)/i,
     subcategoriesByCountry: DOCTOR_16_BY_COUNTRY
   },

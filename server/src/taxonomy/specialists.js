@@ -37,7 +37,11 @@ const DOCTOR_16_BY_COUNTRY = {
     'Neurologists & Brain Specialists', 'Ophthalmologists & Eye Doctors', 'ENT Specialists (Ear Nose Throat)',
     'Gastroenterologists & Liver Specialists', 'Urologists & Kidney Doctors', 'Oncologists & Cancer Specialists',
     'Diabetologists & Endocrinologists', 'Pulmonologists & Chest Specialists', 'Nephrologists & Dialysis Doctors',
-    'Psychiatrists & Mental Health Doctors'
+    'Psychiatrists & Mental Health Doctors',
+    'Dentists & Orthodontists', 'General & Laparoscopic Surgeons', 'Neurosurgeons & Spine Surgeons',
+    'Rheumatologists & Arthritis Doctors', 'Physiotherapists & Rehab Specialists',
+    'Ayurveda Doctors & Clinics', 'Homeopathy Doctors & Clinics',
+    'Dietitians & Nutritionists', 'Psychologists & Therapists', 'Plastic & Cosmetic Surgeons'
   ],
   US: [
     'Primary Care & Family Medicine Physicians', 'Orthopedic Surgeons & Sports Medicine', 'Cardiologists & Heart Doctors',

@@ -396,6 +396,7 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
                     currentPage={vault.currentPage} pageSize={vault.pageSize} pageCount={pageCount}
                     setPage={vault.setCurrentPage} setPageSize={vault.setPageSize}
                     country={country} query={query} scanning={stream.scanning}
+                    progress={stream.sweepProgress}
                     freshLeadIds={vault.freshLeadIds} phoneJustFoundIds={vault.phoneJustFoundIds}
                     setSelectedVendor={setSelectedVendor}
                     onSaveToFolder={() => setIsFoldersModalOpen(true)}

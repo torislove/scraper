@@ -45,6 +45,7 @@ class LocalZoneRunner extends EventEmitter {
     const { scrapeDirectGoogleMapsBatch } = require('../server/src/engines/gmapDirect');
     const { scrapeSovereignSingleZone } = require('../server/src/engines/directories');
     const { scrapeSocialDorks } = require('../server/src/engines/socialDork');
+    const { scrapeSovereignRegistries } = require('../server/src/engines/registries');
     const { classifyQuery, passesUniversalPurityGate } = require('../server/src/taxonomy/classifier');
 
     const dispatchPlan = await prepareCategoryZoneDispatch({
@@ -134,6 +135,18 @@ class LocalZoneRunner extends EventEmitter {
       this.emit('event', { type: 'vendor', sessionId, vendor: lead });
     };
 
+    // Yield breaker: after 10 zones, an engine that has not produced a single
+    // lead is skipped for the rest of the sweep. Same leads, much shorter tail.
+    const engineYield = {
+      gmapDirect: { zones: 0, leads: 0 },
+      directories: { zones: 0, leads: 0 },
+      socialDorks: { zones: 0, leads: 0 }
+    };
+    const engineSkippedForYield = (engine) => {
+      const s = engineYield[engine];
+      return Boolean(s) && s.zones >= 10 && s.leads === 0;
+    };
+
     const packets = dispatchPlan.dispatchPackets || [];
     let qPos = 0;
     const workersCount = Math.min(packets.length || 1, profile.zoneConcurrency);
@@ -151,7 +164,11 @@ class LocalZoneRunner extends EventEmitter {
         const pkt = packets[idx];
         // Step 4.3 zero-lead cross-check: per-engine lead counts for this zone.
         const engineLeads = { gmapDirect: 0, directories: 0, socialDorks: 0 };
-        const mkOnLead = (engine) => (r) => { engineLeads[engine] += 1; emitLead(r, pkt.zoneName); };
+        const mkOnLead = (engine) => (r) => {
+          engineLeads[engine] += 1;
+          if (engineYield[engine]) engineYield[engine].leads += 1;
+          emitLead(r, pkt.zoneName);
+        };
         // Step 4 (retry-once): a zone whose engines ALL reject is retried a
         // single time after a short backoff before being marked uncovered.
         const runZoneOnce = async (zSignal) => {
@@ -170,13 +187,13 @@ class LocalZoneRunner extends EventEmitter {
             ? gmapQueries
             : Array.from(new Set(
               (dispatchPlan.queriesToRun || []).map((q) => String(q || '').trim()).filter(Boolean)
-            )).slice(0, 12);
+            ));
           const taskDefs = [
             {
               engine: 'gmapDirect',
               // Step 4.2: skip engines whose breaker is open (degraded) so a
               // dead engine never burns every remaining zone.
-              run: breaker.isSkipped('gmapDirect') ? null : () => scrapeDirectGoogleMapsBatch({
+              run: (breaker.isSkipped('gmapDirect') || engineSkippedForYield('gmapDirect')) ? null : () => scrapeDirectGoogleMapsBatch({
                 queries: zoneQueries,
                 zone: zObj,
                 baseCity: session.location,
@@ -190,7 +207,7 @@ class LocalZoneRunner extends EventEmitter {
             },
             {
               engine: 'directories',
-              run: breaker.isSkipped('directories') ? null : () => scrapeSovereignSingleZone({
+              run: (breaker.isSkipped('directories') || engineSkippedForYield('directories')) ? null : () => scrapeSovereignSingleZone({
                 country: session.country,
                 ownerUserId,
                 category: dispatchPlan.queriesToRun[0] || session.query,
@@ -210,7 +227,7 @@ class LocalZoneRunner extends EventEmitter {
             },
             {
               engine: 'socialDorks',
-              run: breaker.isSkipped('socialDorks') ? null : () => scrapeSocialDorks({
+              run: (breaker.isSkipped('socialDorks') || engineSkippedForYield('socialDorks')) ? null : () => scrapeSocialDorks({
                 category: dispatchPlan.queriesToRun[idx % Math.max(1, dispatchPlan.queriesToRun.length)] || session.query,
                 location: `${pkt.zoneName}, ${session.location}`,
                 countryCode: session.country,
@@ -263,6 +280,13 @@ class LocalZoneRunner extends EventEmitter {
           session.uncoveredZones.add(pkt.zoneName);
         }
         breaker.noteZone(); // advance half-open timers for degraded engines
+        for (const engine of Object.keys(engineYield)) {
+          engineYield[engine].zones += 1;
+          if (engineYield[engine].zones === 10 && engineYield[engine].leads === 0) {
+            console.warn(`[LocalEngine] ${engine} produced 0 leads in 10 zones -> skipped for this sweep`);
+            this.emit('event', { type: 'engineState', sessionId, engine, status: 'yield_skipped' });
+          }
+        }
         session.completedZones += 1;
         this.emit('event', {
           type: 'progress',
@@ -280,7 +304,28 @@ class LocalZoneRunner extends EventEmitter {
     };
 
     (async () => {
-      await Promise.allSettled(Array.from({ length: workersCount }, () => runWorker()));
+      // Run city-scoped sovereign registries (Practo all categories/subcategories/zones,
+      // Lybrate, NPPES, international registries) alongside zone workers — strictly for
+      // this session's city & zones (zero cross-city leaks).
+      const registryTask = scrapeSovereignRegistries({
+        category: session.query,
+        subcategories: dispatchPlan.queriesToRun || [],
+        city: session.location,
+        zones: dispatchPlan.zones || [],
+        countryCode: session.country,
+        maxResults: 200,
+        deep: true,
+        signal,
+        onLead: (r) => emitLead(r, r.locality || session.location)
+      }).catch((err) => {
+        recordZoneError(session.location, 'registries', err);
+        return [];
+      });
+
+      await Promise.allSettled([
+        registryTask,
+        ...Array.from({ length: workersCount }, () => runWorker())
+      ]);
       session.status = signal.aborted ? 'stopped' : 'complete';
       const flushRes = await uplink.flush({
         progress: { sessionId, status: session.status, completedZones: session.completedZones, totalZones: session.totalZones }

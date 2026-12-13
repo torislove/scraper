@@ -25,7 +25,7 @@ const DB_DIR = process.env.STORAGE_ROOT
 const CACHE_FILE = process.env.STORAGE_ROOT
   ? path.resolve(process.env.STORAGE_ROOT, 'cache/geo_zones.json')
   : path.resolve(__dirname, '../../../cache/geo_zones.json');
-const GEO_CACHE_VERSION = 9;
+const GEO_CACHE_VERSION = 10;
 const MAX_CACHE_ENTRIES = 32;
 
 const memoryCache = new Map();
@@ -212,7 +212,12 @@ async function resolveDynamicCity(
     const storedOnlySynthetic = Boolean(curatedCity) && !(storedEntry.allZones || []).some(
       (z) => z && z.source !== 'polygon_grid' && !/\bSector\b/i.test(String(z.name || ''))
     );
-    if (!isSparseStored && !storedOnlySynthetic && (!validPin || storedDistKm <= 50)) {
+    // Sprawl guard: a district-sized bbox once turned every village around a
+    // mid-size city into a zone (Agra: 985 village zones). Genuine mega-metros
+    // keep their 500+ real localities, so only smaller cities get rebuilt.
+    const storedPop = Number(p5Stored?.pop || findPlaceCoords5(cleanCity, cc)?.pop || 0);
+    const storedSprawl = storedCount > 500 && storedPop > 0 && storedPop < 3000000;
+    if (!isSparseStored && !storedOnlySynthetic && !storedSprawl && (!validPin || storedDistKm <= 50)) {
       const entry = mergeCuratedIntoEntry(storedEntry, curatedCity);
       putMemory(storedEntry);
       saveDiskCache();

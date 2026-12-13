@@ -28,8 +28,14 @@ function dedupeZones(candidates, cityName) {
 
   for (const c of candidates) {
     if (!c || !c.name || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) continue;
-    const clean = cleanPlaceLabel(c.name);
-    const key = clean.toLowerCase().replace(/[^a-z0-9]/g, '');
+    let clean = cleanPlaceLabel(c.name);
+    // "Downtown Dubai (Dubai)" and "Downtown Dubai" are one place.
+    if (cleanCity) {
+      const suffix = new RegExp(`\\s*\\(${cleanCity.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)$`, 'i');
+      clean = clean.replace(suffix, '').trim() || clean;
+    }
+    // "Sydney CBD" and "Sydney Central Business District" are one place.
+    const key = clean.toLowerCase().replace(/\bcentral\s+business\s+district\b/g, 'cbd').replace(/[^a-z0-9]/g, '');
     if (!key || clean.toLowerCase() === cleanCity) continue;
 
     const prev = byKey.get(key);
@@ -112,6 +118,40 @@ function addOuterGapSectors(zones, { cityName, center, bounds, geojson, radiusKm
     });
   }
 
+  return list;
+}
+
+/**
+ * Last-resort coverage: real places are empty or too few (4-9 zones). Add a
+ * ring of named sectors around the city centre so the sweep can always start.
+ * Only used when the real list is below the floor, so real names always win.
+ */
+function addRingSectors(zones, { cityName, center, minZones = 20 }) {
+  const list = [...zones];
+  if (list.length >= minZones || !center || !Number.isFinite(center.lat) || !Number.isFinite(center.lng)) return list;
+  const used = new Set(list.map((z) => String(z.name || '').toLowerCase()));
+  const safeCity = String(cityName || 'City').split(',')[0].trim();
+  for (const km of [1.6, 3.0, 4.5]) {
+    for (let i = 0; i < 8 && list.length < minZones; i += 1) {
+      const ang = (i * 2 * Math.PI) / 8;
+      const lat = center.lat + (km / 111) * Math.cos(ang);
+      const lng = center.lng + (km / (111 * Math.max(0.25, Math.cos((center.lat * Math.PI) / 180)))) * Math.sin(ang);
+      const base = `${safeCity} · ${km} km Sector ${i + 1}`;
+      let label = base;
+      let n = 2;
+      while (used.has(label.toLowerCase())) label = `${base} ${n++}`;
+      used.add(label.toLowerCase());
+      list.push({
+        name: label,
+        lat: Number(lat.toFixed(5)),
+        lng: Number(lng.toFixed(5)),
+        radiusKm: 1.2,
+        placeTag: 'sector',
+        source: 'polygon_grid'
+      });
+    }
+    if (list.length >= minZones) break;
+  }
   return list;
 }
 
@@ -203,10 +243,35 @@ function buildCityZonePlan({ cityName, center, bounds, geojson, candidates, othe
   const smartList = selectSmartCoverage(allClean, center);
   const deepList = dedupeByRadius(allClean, allClean.length > 600 ? 0.35 : 0.25, center, 2500);
 
-  const smartZones = smartList.map(({ weight, ...rest }) => rest);
-  const allZones = deepList.map(({ weight, ...rest }) => rest);
+  const smartZones = addRingSectors(assignSpacingRadius(smartList, center).map(({ weight, ...rest }) => rest), { cityName, center, minZones: 20 });
+  let allZones = assignSpacingRadius(deepList, center).map(({ weight, ...rest }) => rest);
+  // Sweep floor: every resolved city must have enough zones to run a plan.
+  // Tiny towns used to resolve to 0-9 zones, so the sweep had nowhere to go.
+  allZones = addRingSectors(allZones, { cityName, center, minZones: 20 });
 
   return { allZones, smartZones };
+}
+
+/**
+ * Radius follows the gap to the next zone, so two sweeps do not both cover the
+ * same shops. Clamped to 1.2-3.5 km: small enough to stay local, wide enough
+ * that a zone alone still fills the Maps page.
+ */
+function assignSpacingRadius(zones, center) {
+  if (!Array.isArray(zones) || zones.length < 2) return zones;
+  if (zones.length > 1500) {
+    return zones.map((z) => ({ ...z, radiusKm: 2.2 }));
+  }
+  return zones.map((z) => {
+    let nearest = Infinity;
+    for (const o of zones) {
+      if (o === z) continue;
+      const d = haversineKm(z.lat, z.lng, o.lat, o.lng);
+      if (d < nearest) nearest = d;
+    }
+    const r = Number.isFinite(nearest) ? nearest / 2 : (Number(z.radiusKm) || 2.2);
+    return { ...z, radiusKm: Number(Math.max(1.2, Math.min(3.5, r)).toFixed(2)) };
+  });
 }
 
 module.exports = { buildCityZonePlan };

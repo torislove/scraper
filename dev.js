@@ -330,6 +330,7 @@ async function main() {
   console.log('├──────────────────────────────────────────────────────────┤');
   console.log('│  Backend Engine : http://localhost:5002/api/health       │');
   console.log('│  TLS Sidecar    : http://127.0.0.1:5003/health           │');
+  console.log('│  Live Dashboard : http://127.0.0.1:5055/status          │');
   console.log('│  Client Scraper : http://localhost:5173/command          │');
   if (!skipMaster) {
     console.log('│  Master Scraper : http://localhost:5174/command (5 Sov.) │');

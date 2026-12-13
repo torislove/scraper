@@ -6,10 +6,16 @@
  * Physically separate from Railway deployment: scrapes locally and streams ONLY leads to live server.
  */
 
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const express = require('../server/node_modules/express');
 const { getLocalSystemRamProfile } = require('./hardwareProfile');
 const { LocalZoneRunner } = require('./zoneRunner');
 const { probeAllEngines } = require('./engineProbe');
+const { buildPractoStatus, buildSessions } = require('./practoStatus');
+const leadStore = require('./leadStore');
+
 
 function createLocalEngineApp() {
   const app = express();
@@ -36,6 +42,103 @@ function createLocalEngineApp() {
   app.get('/health', (req, res) => {
     const profile = getLocalSystemRamProfile();
     res.json({ ok: true, status: 'online', engines: app.get('startupEngineProbe') || null, ...profile });
+  });
+
+  // No local page. The main app reads this JSON.
+  app.get('/', (req, res) => res.redirect('/api/status'));
+  app.get('/status', (req, res) => res.redirect('/api/status'));
+  app.get('/api/status', (req, res) => {
+    let practo = null;
+    try { practo = buildPractoStatus(); } catch (err) { practo = { error: String(err.message || err) }; }
+    const profile = getLocalSystemRamProfile();
+    res.json({
+      ok: true,
+      generatedAt: new Date().toISOString(),
+      engine: {
+        tier: profile.tier,
+        heapTargetMb: profile.heapTargetMb,
+        zoneConcurrency: profile.zoneConcurrency,
+        rssMb: Math.round(process.memoryUsage().rss / 1048576),
+        heapUsedMb: Math.round(process.memoryUsage().heapUsed / 1048576),
+        heapTotalMb: Math.round(process.memoryUsage().heapTotal / 1048576),
+        osTotalGb: profile.osTotalGb,
+        osFreeGb: Number((os.freemem() / 1073741824).toFixed(1)),
+        cpuCores: profile.cpuCores,
+        uptimeSec: Math.round(process.uptime()),
+        nodeVersion: process.version
+      },
+      practo,
+      sessions: buildSessions(runner)
+    });
+  });
+
+  // Every lead on disk, searchable and paged (light rows; detail on demand).
+  app.get('/api/leads', (req, res) => {
+    try {
+      const data = leadStore.query({
+        q: req.query.q,
+        state: req.query.state,
+        kind: req.query.kind,
+        offset: req.query.offset,
+        limit: req.query.limit
+      });
+      res.json({ ok: true, ...data });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err.message || err) });
+    }
+  });
+
+  app.get('/api/lead', (req, res) => {
+    const lead = leadStore.getLead(req.query.file, req.query.line);
+    if (!lead) return res.status(404).json({ ok: false, error: 'Lead not found' });
+    res.json({ ok: true, lead });
+  });
+
+  // Downloads: clean export (JSONL + CSV) and any single lead file.
+  const EXPORT_DIR = path.join(__dirname, 'data', 'practo', 'export');
+  const LEADS_DIR = path.join(__dirname, 'data', 'practo', 'leads');
+  const safeChild = (base, rel) => {
+    const root = path.resolve(base);
+    const full = path.resolve(root, String(rel || ''));
+    return full.startsWith(root + path.sep) ? full : null;
+  };
+
+  app.get('/api/download/export', (req, res) => {
+    const file = path.join(EXPORT_DIR, 'practo-all-leads.jsonl');
+    if (!fs.existsSync(file)) return res.status(404).json({ ok: false, error: 'No export yet' });
+    res.download(file, 'practo-all-leads.jsonl');
+  });
+
+  app.get('/api/download/export.csv', (req, res) => {
+    const file = path.join(EXPORT_DIR, 'practo-all-leads.jsonl');
+    if (!fs.existsSync(file)) return res.status(404).json({ ok: false, error: 'No export yet' });
+    const cols = ['id', 'name', 'phone', 'phones', 'email', 'website', 'address', 'area', 'city', 'state', 'pincode', 'category', 'entityType', 'practoUrl', 'rating', 'reviewsCount', 'experience', 'consultationFee', 'source'];
+    const cell = (v) => {
+      let s;
+      if (Array.isArray(v)) s = v.join(' | ');
+      else if (v && typeof v === 'object') s = String(v.name || v.label || v.title || '');
+      else s = (v == null ? '' : String(v));
+      if (/[",\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
+      return s;
+    };
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="practo-all-leads.csv"');
+    res.write(cols.join(',') + '\n');
+    const rl = require('readline').createInterface({ input: fs.createReadStream(file) });
+    rl.on('line', (line) => {
+      if (!line.trim()) return;
+      let lead;
+      try { lead = JSON.parse(line); } catch (_) { return; }
+      res.write(cols.map((c) => cell(lead[c])).join(',') + '\n');
+    });
+    rl.on('close', () => res.end());
+    rl.on('error', () => res.end());
+  });
+
+  app.get('/api/download/lead', (req, res) => {
+    const file = safeChild(LEADS_DIR, req.query.path);
+    if (!file || !fs.existsSync(file)) return res.status(404).json({ ok: false, error: 'File not found' });
+    res.download(file, path.basename(file));
   });
 
   app.post('/api/local-engine/start', async (req, res) => {

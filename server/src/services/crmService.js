@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { sanitizePublicLead } = require('./leadSanitizer');
 
 const SANDBOX_SLUG = String(process.env.SANDBOX_USER_ID || '').replace(/[^a-zA-Z0-9_-]/g, '');
 const DB_DIR = process.env.STORAGE_ROOT
@@ -100,6 +101,66 @@ const CRM_CONNECTORS = [
     defaultMap: { name: 'name', phone: 'phone', mobilePhone: 'mobilePhone', whatsappLink: 'whatsappLink', email: 'email', website: 'website', address: 'address', zone: 'zone', district: 'district', city: 'city', country: 'country' }
   },
   {
+    id: 'gohighlevel',
+    name: 'GoHighLevel (GHL)',
+    category: 'CRM',
+    authType: 'bearer',
+    defaultEndpoint: 'https://services.leadconnectorhq.com/contacts/',
+    requiredFields: ['apiKey'],
+    docsHint: 'Paste your GoHighLevel Private Integration Token (contacts.write) and optional Location ID in Secret.',
+    defaultMap: { name: 'name', phone: 'phone', email: 'email', address1: 'address', city: 'city', state: 'state', country: 'country', website: 'website', source: 'source' }
+  },
+  {
+    id: 'airtable',
+    name: 'Airtable',
+    category: 'Database',
+    authType: 'bearer',
+    defaultEndpoint: 'https://api.airtable.com/v0/YOUR_BASE_ID/Leads',
+    requiredFields: ['endpointUrl', 'apiKey'],
+    docsHint: 'Paste your Airtable Base/Table REST URL and Personal Access Token (data.records:write).',
+    defaultMap: { Name: 'name', Category: 'category', Phone: 'phone', Mobile: 'mobilePhone', Email: 'email', Website: 'website', Zone: 'zone', City: 'city', Country: 'country' }
+  },
+  {
+    id: 'monday',
+    name: 'Monday.com',
+    category: 'CRM',
+    authType: 'monday_token',
+    defaultEndpoint: 'https://api.monday.com/v2',
+    requiredFields: ['apiKey'],
+    docsHint: 'Paste your Monday.com API v2 token (and Board ID in Secret) to create lead items automatically.',
+    defaultMap: { name: 'name', phone: 'phone', email: 'email', website: 'website', city: 'city', category: 'category' }
+  },
+  {
+    id: 'notion',
+    name: 'Notion Database',
+    category: 'Workspace',
+    authType: 'notion_bearer',
+    defaultEndpoint: 'https://api.notion.com/v1/pages',
+    requiredFields: ['apiKey', 'apiSecret'],
+    docsHint: 'Paste your Notion Integration Token in API Key and target Database ID in Secret.',
+    defaultMap: { Name: 'name', Phone: 'phone', Email: 'email', Website: 'website', City: 'city', Category: 'category' }
+  },
+  {
+    id: 'bitrix24',
+    name: 'Bitrix24 CRM',
+    category: 'CRM',
+    authType: 'webhook',
+    defaultEndpoint: 'https://your-portal.bitrix24.com/rest/1/YOUR_HOOK/crm.lead.add.json',
+    requiredFields: ['endpointUrl'],
+    docsHint: 'Create an Inbound Webhook in Bitrix24 with CRM permission and paste the crm.lead.add.json URL.',
+    defaultMap: { TITLE: 'name', COMPANY_TITLE: 'name', PHONE: 'phone', EMAIL: 'email', WEB: 'website', ADDRESS_CITY: 'city', SOURCE_DESCRIPTION: 'source' }
+  },
+  {
+    id: 'slack_teams',
+    name: 'Slack / Teams Alerts',
+    category: 'Alerts',
+    authType: 'webhook',
+    defaultEndpoint: 'https://hooks.slack.com/services/T00/B00/XXXX',
+    requiredFields: ['endpointUrl'],
+    docsHint: 'Paste a Slack Incoming Webhook or Microsoft Teams Webhook URL to receive instant lead batch summaries.',
+    defaultMap: { name: 'name', phone: 'phone', email: 'email', city: 'city', zone: 'zone', category: 'category' }
+  },
+  {
     id: 'custom_webhook',
     name: 'Custom CRM / REST API',
     category: 'Universal',
@@ -165,10 +226,21 @@ function validateOutboundEndpoint(rawUrl) {
   if (!['http:', 'https:'].includes(u.protocol)) {
     throw new Error('Only http/https CRM endpoints are permitted.');
   }
-  const host = u.hostname.toLowerCase();
-  const allowLocal = process.env.NODE_ENV !== 'production' || process.env.CRM_ALLOW_LOCALHOST === '1';
-  if (!allowLocal && (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host.startsWith('169.254.'))) {
-    throw new Error('Private/loopback endpoint URLs are blocked in production.');
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const allowLocal = process.env.CRM_ALLOW_LOCALHOST === '1';
+  const isPrivateOrLoopback = (
+    host === 'localhost' ||
+    host === '0.0.0.0' ||
+    host === '::1' ||
+    host.endsWith('.local') ||
+    /^127\./.test(host) ||
+    /^10\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^172\.(?:1[6-9]|2\d|3[01])\./.test(host)
+  );
+  if (!allowLocal && isPrivateOrLoopback) {
+    throw new Error('Private/loopback/metadata endpoint URLs are blocked for security.');
   }
   return u.toString();
 }
@@ -263,8 +335,49 @@ function buildDeliveryPayload(conn, mappedLeads, meta = {}) {
   if (conn.connectorId === 'zoho') {
     return { data: mappedLeads.map((r) => ({ ...r, Lead_Source: r.Lead_Source || 'Scraper (https://scraper.co.in)' })) };
   }
-  if (conn.connectorId === 'salesforce' || conn.connectorId === 'pipedrive' || conn.connectorId === 'freshsales') {
-    return mappedLeads.length === 1 ? mappedLeads[0] : { contact: mappedLeads[0], records: mappedLeads, platform: 'Scraper', platformUrl: 'https://scraper.co.in' };
+  if (conn.connectorId === 'salesforce' || conn.connectorId === 'pipedrive' || conn.connectorId === 'freshsales' || conn.connectorId === 'gohighlevel') {
+    const first = mappedLeads[0] || {};
+    if (conn.connectorId === 'gohighlevel' && conn.apiSecret && !first.locationId) {
+      first.locationId = conn.apiSecret;
+    }
+    return mappedLeads.length === 1 ? first : { contact: first, records: mappedLeads, platform: 'Scraper', platformUrl: 'https://scraper.co.in' };
+  }
+  if (conn.connectorId === 'airtable') {
+    return { records: mappedLeads.slice(0, 10).map((fields) => ({ fields })) };
+  }
+  if (conn.connectorId === 'bitrix24') {
+    const lead = mappedLeads[0] || {};
+    return {
+      fields: {
+        TITLE: lead.TITLE || lead.name || 'New Lead',
+        COMPANY_TITLE: lead.COMPANY_TITLE || lead.name || '',
+        PHONE: lead.PHONE ? [{ VALUE: String(lead.PHONE), VALUE_TYPE: 'WORK' }] : [],
+        EMAIL: lead.EMAIL ? [{ VALUE: String(lead.EMAIL), VALUE_TYPE: 'WORK' }] : [],
+        ADDRESS_CITY: lead.ADDRESS_CITY || '',
+        SOURCE_DESCRIPTION: lead.SOURCE_DESCRIPTION || 'Scraper'
+      }
+    };
+  }
+  if (conn.connectorId === 'slack_teams') {
+    const preview = mappedLeads.slice(0, 5).map((l) => `• *${l.name || 'Lead'}* — ${l.phone || 'no phone'} (${l.zone || l.city || ''})`).join('\n');
+    return {
+      text: `Scraper CRM Sync: ${mappedLeads.length} lead(s) for ${meta.query || 'search'} in ${meta.city || 'territory'}\n${preview}`
+    };
+  }
+  if (conn.connectorId === 'monday') {
+    const lead = mappedLeads[0] || {};
+    const boardId = Number(conn.apiSecret) || 0;
+    const itemName = String(lead.name || 'New Lead').replace(/"/g, '\\"');
+    return { query: `mutation { create_item (board_id: ${boardId}, item_name: "${itemName}") { id } }` };
+  }
+  if (conn.connectorId === 'notion') {
+    const lead = mappedLeads[0] || {};
+    return {
+      parent: { database_id: String(conn.apiSecret || '').trim() },
+      properties: {
+        Name: { title: [{ text: { content: String(lead.Name || lead.name || 'New Lead').slice(0, 120) } }] }
+      }
+    };
   }
   return {
     event: 'leads.pushed',
@@ -282,7 +395,7 @@ function buildDeliveryPayload(conn, mappedLeads, meta = {}) {
 
 async function deliverBatch(conn, rawLeads, meta = {}) {
   const t0 = Date.now();
-  const mapped = rawLeads.map((l) => mapLeadForConnector(l, conn.fieldMap, conn.connectorId));
+  const mapped = rawLeads.map((l) => mapLeadForConnector(sanitizePublicLead(l), conn.fieldMap, conn.connectorId));
   const bodyObj = buildDeliveryPayload(conn, mapped, meta);
   const bodyStr = JSON.stringify(bodyObj);
   const headers = { 'Content-Type': 'application/json', 'User-Agent': 'Scraper-CRM-Sync/1.0' };
@@ -297,6 +410,14 @@ async function deliverBatch(conn, rawLeads, meta = {}) {
   } else if (conn.connectorId === 'leadsquared' && conn.apiKey) {
     headers['x-lsq-accesskey'] = conn.apiKey;
     if (conn.apiSecret) headers['x-lsq-secretkey'] = conn.apiSecret;
+  } else if (conn.connectorId === 'monday' && conn.apiKey) {
+    headers.Authorization = conn.apiKey;
+  } else if (conn.connectorId === 'notion' && conn.apiKey) {
+    headers.Authorization = `Bearer ${conn.apiKey}`;
+    headers['Notion-Version'] = '2022-06-28';
+  } else if (conn.connectorId === 'gohighlevel' && conn.apiKey) {
+    headers.Authorization = `Bearer ${conn.apiKey}`;
+    headers.Version = '2021-07-28';
   } else if (conn.apiKey) {
     headers.Authorization = `Bearer ${conn.apiKey}`;
   }

@@ -265,13 +265,22 @@ export function useLeadsVault({ country = 'IN' } = {}) {
     let list = vendors;
     const q = safeStr(searchQuery).toLowerCase();
     if (q) {
+      // Live search over everything a scraped lead carries: 21 fields.
       list = list.filter((v) => {
-        const name = safeStr(v.title || v.name).toLowerCase();
-        const address = safeStr(v.address || v.formatted_address).toLowerCase();
-        const category = safeStr(v.category || v.primary_type || v.matchedSubcategory).toLowerCase();
-        const phone = safeStr(v.phone || v.mobilePhone || v.international_phone_number).toLowerCase();
-        const zone = safeStr(v.zone || v.locality).toLowerCase();
-        return name.includes(q) || address.includes(q) || category.includes(q) || phone.includes(q) || zone.includes(q);
+        const dual = getAllDisplayPhones(v, resolveLeadCountry(v, country));
+        const haystack = safeStr([
+          v.title, v.name,
+          v.phone, v.mobilePhone, v.landlinePhone, v.international_phone_number,
+          dual.mobile?.display, dual.landline?.display,
+          v.email, v.website, v.url,
+          v.address, v.formatted_address, v.area, v.locality, v.zone,
+          v.city, v.state, v.pincode, v.postalCode,
+          v.category, v.primary_type, v.subcategory, v.matchedSubcategory,
+          v.instagram, v.facebook, v.linkedin,
+          v.decisionMaker?.name, v.proprietor, v.owner,
+          Array.isArray(v.specialities) ? v.specialities.join(' ') : v.specialities
+        ].map((part) => safeStr(part)).join(' ')).toLowerCase();
+        return haystack.includes(q);
       });
     }
     if (mobileOnly) {
@@ -327,7 +336,9 @@ export function useLeadsVault({ country = 'IN' } = {}) {
           return (Number(b.reviewsCount || b.reviews || b.user_ratings_total || 0) - Number(a.reviewsCount || a.reviews || a.user_ratings_total || 0));
         }
         if (sortOrder === 'quality') {
-          return (scoreLead(b) - scoreLead(a)) || (Number(b.rating || 0) - Number(a.rating || 0));
+          const qa = Number(a.qualityScore || 0) || scoreLead(a);
+          const qb = Number(b.qualityScore || 0) || scoreLead(b);
+          return (qb - qa) || (Number(b.rating || 0) - Number(a.rating || 0));
         }
         if (sortOrder === 'area') {
           const az = safeStr(a.zone || a.locality || a.address).toLowerCase();
