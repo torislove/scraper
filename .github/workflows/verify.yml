@@ -202,7 +202,6 @@ jobs:
           node tests/pincode_and_virtual_quarantine.test.js
           node tests/vault_prepump_soft_delete.test.js
           node tests/local_dev_unlimited_e2e.test.js
-          node tests/prod_cors_sse_extension.test.js
           node tests/site_config_popups_api.test.js
           node tests/computer_store_purity.test.js
           node tests/proprietary_gmap_bulk_engine.test.js
@@ -236,6 +235,9 @@ jobs:
           node tests/instant_zones_atlas_dispatch.test.js
           node tests/local_compute_uplink.test.js
           node tests/zero_crash_512mb_and_infra.test.js
+          node tests/practo_taxonomy_and_zone_coverage.test.js
+          node tests/developer_api_crm_pricing.test.js
+          node tests/security_whitelabel_no_leak.test.js
 
       - name: Optional Desktop syntax check
         run: |

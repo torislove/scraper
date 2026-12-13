@@ -15,6 +15,8 @@ const { STARTER_CLIENT_SEARCHES, STARTER_MASTER_SAMPLES, STARTER_TRIAL_DAYS } = 
 const { registerSiteConfigRoutes } = require('../server/src/routes/siteConfigRoutes');
 
 async function main() {
+  // Enable 5 Client + 1 Master trial quota in this isolated temp test store
+  siteConfigStore.updatePricing({ freeQuota: { clientScrapes: 5, masterScrapes: 1 } });
   // 1. Strict 5 Client + 1 Master free limits & NO 15-day trial clock
   assert.strictEqual(STARTER_CLIENT_SEARCHES, 5, 'Client free scrapes must be strictly 5');
   assert.strictEqual(STARTER_MASTER_SAMPLES, 1, 'Master free scrapes must be strictly 1');

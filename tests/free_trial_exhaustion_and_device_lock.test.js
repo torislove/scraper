@@ -59,6 +59,8 @@ async function httpJson(baseUrl, method, urlPath, { headers = {}, body = null } 
 }
 
 async function main() {
+  const siteConfigStore = require('../server/src/services/siteConfigStore');
+  siteConfigStore.updatePricing({ freeQuota: { clientScrapes: 5, masterScrapes: 1 } });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });

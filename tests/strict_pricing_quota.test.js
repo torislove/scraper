@@ -15,7 +15,9 @@ process.env.STORAGE_ROOT = tempRoot;
 process.env.SANDBOX_USER_ID = 'quota_test_suite';
 process.env.ENFORCE_LOCAL_QUOTA = '1';
 
+const siteConfigStore = require('../server/src/services/siteConfigStore');
 const searchUsage = require('../server/src/services/searchUsage');
+siteConfigStore.updatePricing({ freeQuota: { clientScrapes: 5, masterScrapes: 1 } });
 
 try {
   // 1. Starter trial stops cleanly after 5 client sweeps
