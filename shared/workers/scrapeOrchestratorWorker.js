@@ -22,7 +22,7 @@ const activeReaders = new Set();
 
 function leadKey(l) {
   if (!l) return '';
-  if (l.placeId) return `pid:${l.placeId}`;
+  if (l.fp || l.placeId) return `fp:${l.fp || l.placeId}`;
   const mob = String(l.mobilePhone || l.phone || '').replace(/\D/g, '').slice(-10);
   const slugName = String(l.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   if (mob.length >= 10) {
@@ -127,8 +127,14 @@ async function runOrchestration(cfg) {
       query: cfg.query, city: cfg.city, country: cfg.country, batchSize, signal: AbortSignal.timeout(8000),
       ...payload
     }),
-    onAck: (zoneIndices) => {
-      self.postMessage({ type: 'INGEST_ACK', sessionId: cfg.sessionId, folderId: cfg.folderId, zoneIndices });
+    onAck: (zoneIndices, meta) => {
+      self.postMessage({
+        type: 'INGEST_ACK',
+        sessionId: cfg.sessionId,
+        folderId: cfg.folderId,
+        zoneIndices,
+        ...(Number.isFinite(meta?.folderTotalLeads) ? { folderTotalLeads: meta.folderTotalLeads } : {})
+      });
     },
     onWarn: (error) => {
       self.postMessage({ type: 'INGEST_WARN', sessionId: cfg.sessionId, error });

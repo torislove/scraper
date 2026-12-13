@@ -11,7 +11,8 @@ import {
   appendWalLeads,
   readUnsyncedWal,
   markWalSynced,
-  saveJobCheckpoint
+  saveJobCheckpoint,
+  readJobCheckpoint
 } from './idbLeadVault';
 import { getDeviceHeaders } from './deviceFingerprint';
 import { resolveUserHardwareProfile, probeBrowserStorageQuota } from './hardwareProfile';
@@ -22,15 +23,26 @@ function shouldAllowLocalProbe() {
   return h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
 }
 
-function mergeLeadsUnique(serverLeads = [], localLeads = []) {
+export function mergeLeadsUnique(serverLeads = [], localLeads = []) {
   const out = [];
   const seen = new Set();
+  const keysForItem = (item) => {
+    const keys = [];
+    const fp = String(item?.fp || item?.placeId || '').trim();
+    if (fp) keys.push(`fp:${fp}`);
+    const mob = String(item?.mobilePhone || item?.phone || '').replace(/\D/g, '').slice(-10);
+    if (mob.length >= 10) keys.push(`m:${mob}`);
+    const namePart = String(item?.name || item?.title || '').toLowerCase().trim();
+    const locPart = String(item?.state || item?.city || '').toLowerCase().trim();
+    if (namePart) keys.push(`n:${namePart}|${locPart}`);
+    if (item?.id) keys.push(`id:${item.id}`);
+    return keys;
+  };
   const pushItem = (item) => {
     if (!item || (!item.name && !item.title)) return;
-    const mob = String(item.mobilePhone || item.phone || '').replace(/\D/g, '').slice(-10);
-    const key = item.id || (mob.length >= 10 ? `m:${mob}` : `n:${String(item.name).toLowerCase()}|${String(item.state || item.city || '').toLowerCase()}`);
-    if (seen.has(key)) return;
-    seen.add(key);
+    const keys = keysForItem(item);
+    if (keys.length === 0 || keys.some((k) => seen.has(k))) return;
+    for (const k of keys) seen.add(k);
     out.push(item);
   };
   for (const l of serverLeads) pushItem(l);
@@ -50,11 +62,14 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
   let initAbortCtrl = null;
   let destroyed = false;
   let cancelled = false;
+  let isDrainingOnDetach = false;
+  let detachResolve = null;
 
   const stopSessionServerSide = (sid, fid = '') => {
     if (!sid && !fid) return;
     fetch(`${base}/api/scrape/jobs/stop-all`, {
       method: 'POST',
+      keepalive: true,
       credentials: 'include',
       headers: authHeaders(),
       body: JSON.stringify({ ...(sid ? { sessionId: sid } : {}), ...(fid ? { folderId: fid } : {}) })
@@ -72,10 +87,21 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
     worker = new Worker(new URL('../workers/scrapeOrchestratorWorker.js', import.meta.url), { type: 'module' });
     worker.onmessage = async (ev) => {
       const msg = ev.data || {};
-      if (msg.type === 'ZONE_DONE') {
+      if (msg.type === 'ZONE_PARTIAL') {
         const fid = msg.folderId || activeFolderId;
         const sid = msg.sessionId || activeSessionId;
-        if (Array.isArray(msg.leads) && msg.leads.length > 0 && fid) {
+        if (Array.isArray(msg.leads) && msg.leads.length > 0) {
+          if (fid) spillLeadsToVault(fid, msg.leads).catch(() => {});
+          if (sid) {
+            appendWalLeads(sid, msg.leads)
+              .then((keys) => { if (keys.length) pendingWalKeys.push(...keys); })
+              .catch(() => {});
+          }
+        }
+      } else if (msg.type === 'ZONE_DONE') {
+        const fid = msg.folderId || activeFolderId;
+        const sid = msg.sessionId || activeSessionId;
+        if (Array.isArray(msg.leads) && msg.leads.length > 0 && fid && !msg.alreadyEmittedLeads) {
           spillLeadsToVault(fid, msg.leads).catch(() => {});
           appendWalLeads(sid, msg.leads)
             .then((keys) => { if (keys.length) pendingWalKeys.push(...keys); })
@@ -89,13 +115,14 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
             status: 'running'
           }).catch(() => {});
         }
-      } else if (msg.type === 'INGEST_ACK' && pendingWalKeys.length > 0) {
-        const syncedBatch = pendingWalKeys.splice(0, pendingWalKeys.length);
-        markWalSynced(syncedBatch).catch(() => {});
       } else if (msg.type === 'COMPLETE') {
         if (forceKillTimer) {
           clearTimeout(forceKillTimer);
           forceKillTimer = null;
+        }
+        if (pendingWalKeys.length > 0) {
+          const syncedBatch = pendingWalKeys.splice(0, pendingWalKeys.length);
+          markWalSynced(syncedBatch).catch(() => {});
         }
         const fid = msg.folderId || activeFolderId;
         if (fid) {
@@ -107,8 +134,14 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
             completed: msg.status === 'complete' || msg.status === 'target_reached'
           }).catch(() => {});
         }
+        if (isDrainingOnDetach) {
+          try { worker?.terminate(); } catch (_) {}
+          worker = null;
+          detachResolve?.();
+          detachResolve = null;
+        }
       }
-      onEvent?.(msg);
+      if (!isDrainingOnDetach) onEvent?.(msg);
     };
     worker.onerror = (err) => {
       onEvent?.({ type: 'ERROR', error: String(err?.message || 'Worker error') });
@@ -281,9 +314,21 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
       storageQuotaGb: quota.quotaGb || 2.0
     };
 
-    const cachedLocalLeads = await readVaultLeads(activeFolderId).catch(() => []);
-    const restoredLeads = mergeLeadsUnique(data.existingLeads || [], cachedLocalLeads);
-    void flushUnsyncedWalForSession(activeSessionId, data);
+    const [cachedLocalLeads, walItems, localCp] = await Promise.all([
+      readVaultLeads(activeFolderId).catch(() => []),
+      readUnsyncedWal(activeSessionId).catch(() => []),
+      readJobCheckpoint(activeFolderId).catch(() => null)
+    ]);
+    const walLeads = Array.isArray(walItems) ? walItems.map((x) => x.lead).filter(Boolean) : [];
+    const restoredLeads = mergeLeadsUnique(data.existingLeads || [], [...cachedLocalLeads, ...walLeads]);
+    const mergedDoneIndices = Array.from(new Set([
+      ...(Array.isArray(data.completedZoneIndices) ? data.completedZoneIndices : []),
+      ...((localCp?.sessionId === activeSessionId && Array.isArray(localCp.completedZoneIndices)) ? localCp.completedZoneIndices : [])
+    ])).map(Number).filter((n) => Number.isInteger(n) && n >= 0).sort((a, b) => a - b);
+    await Promise.race([
+      flushUnsyncedWalForSession(activeSessionId, data),
+      new Promise((r) => setTimeout(r, 2500))
+    ]);
     if (allowLocal && activeSessionId) {
       await fetch('http://127.0.0.1:5055/api/local-engine/resume-clear', {
         method: 'POST',
@@ -318,7 +363,7 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
         scope: data.scope,
         isMaster: Boolean(data.isMaster),
         zones: data.zonesSnapshot || [],
-        completedZoneIndices: data.completedZoneIndices || [],
+        completedZoneIndices: mergedDoneIndices,
         existingLeadsCount: restoredLeads.length,
         preSeedLeads: restoredLeads,
         policy: data.policy || {},
@@ -353,19 +398,28 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
         forceKillTimer = null;
         try { worker?.terminate(); } catch (_) {}
         worker = null;
-      }, 4500);
+      }, 12000);
     },
     clearWal: (fid) => clearVaultFolder(fid || activeFolderId),
     destroy: () => {
       destroyed = true;
       cancelled = true;
+      isDrainingOnDetach = true;
       try { initAbortCtrl?.abort(); } catch (_) {}
       if (forceKillTimer) {
         clearTimeout(forceKillTimer);
         forceKillTimer = null;
       }
-      try { worker?.terminate(); } catch (_) {}
-      worker = null;
+      if (!worker) return;
+      try { worker.postMessage({ type: 'STOP' }); } catch (_) {}
+      stopSessionServerSide(activeSessionId, activeFolderId);
+      forceKillTimer = setTimeout(() => {
+        forceKillTimer = null;
+        try { worker?.terminate(); } catch (_) {}
+        worker = null;
+        detachResolve?.();
+        detachResolve = null;
+      }, 8000);
     }
   };
 }

@@ -95,8 +95,10 @@ export function createCoalescedUploader({ batchSize = 100, uploadSlots = 2, send
       inFlight += 1;
       Promise.resolve()
         .then(() => sendChunk({ leads, completedZoneIndices, status: status || undefined }))
-        .then(() => {
-          if (completedZoneIndices.length > 0) onAck?.(completedZoneIndices);
+        .then((res) => {
+          if (completedZoneIndices.length > 0 || Number.isFinite(res?.folderTotalLeads)) {
+            onAck?.(completedZoneIndices, res || {});
+          }
         })
         .catch((err) => {
           onWarn?.(String(err?.message || 'Background save delayed'));

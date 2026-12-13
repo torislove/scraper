@@ -55,6 +55,7 @@ export async function ingestBatch({
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
   const chunkCap = Math.max(10, Math.min(100, Number(batchSize) || 100));
   const list = Array.isArray(leads) ? leads : [];
+  let lastData = { ok: true };
   for (let i = 0; i < Math.max(1, list.length); i += chunkCap) {
     const chunk = list.slice(i, i + chunkCap);
     const isLast = i + chunkCap >= list.length;
@@ -74,7 +75,9 @@ export async function ingestBatch({
       })
     }, signal, 2);
     if (!res.ok) throw new Error(`Ingest HTTP ${res.status}`);
+    lastData = await res.json().catch(() => ({ ok: true }));
   }
+  return lastData;
 }
 
 export async function fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, headers, payload, signal }) {

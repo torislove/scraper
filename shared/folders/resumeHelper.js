@@ -1,11 +1,94 @@
 /**
  * shared/folders/resumeHelper.js
  * Unified Client & Master Folder Hydrate + Fail-Proof Resume Helper.
- * Keeps zone counts, prior leads, and live SSE session bindings 100% in sync.
+ * Keeps zone counts, prior leads, IDB WAL/checkpoint state, and live SSE session bindings 100% in sync.
  */
+
+import { readVaultLeads, readUnsyncedWal, readJobCheckpoint } from '../utils/idbLeadVault';
+import { mergeLeadsUnique } from '../utils/userRamOrchestrator';
 
 export const LAST_COCKPIT_SESSION_KEY = 'lp_cockpit_last_session';
 export const LAST_COCKPIT_FOLDER_KEY = 'lp_cockpit_last_folder';
+
+export async function hydrateDetailWithLocalVault(folderId, detail, fallbackSid = '') {
+  if (!detail?.folder) return detail;
+  const f = detail.folder;
+  const targetFid = String(folderId || f.id || '').trim();
+  const sessionIds = Array.isArray(f.sessionIds) ? f.sessionIds.filter(Boolean) : [];
+  const latestSid = sessionIds.length ? sessionIds[sessionIds.length - 1] : String(fallbackSid || '');
+  const [vaultLeads, walItems, localCp] = await Promise.all([
+    targetFid ? readVaultLeads(targetFid).catch(() => []) : Promise.resolve([]),
+    latestSid ? readUnsyncedWal(latestSid).catch(() => []) : Promise.resolve([]),
+    targetFid ? readJobCheckpoint(targetFid).catch(() => null) : Promise.resolve(null)
+  ]);
+  const walLeads = Array.isArray(walItems) ? walItems.map((item) => item?.lead).filter(Boolean) : [];
+  const serverLeads = Array.isArray(detail.leads) ? detail.leads : [];
+  const mergedLeads = mergeLeadsUnique(serverLeads, [...vaultLeads, ...walLeads]);
+  const serverDone = Array.isArray(f.completedZoneIndices) ? f.completedZoneIndices : [];
+  const cpMatchesSession = localCp && (!latestSid || !localCp.sessionId || String(localCp.sessionId) === String(latestSid));
+  const cpDone = cpMatchesSession && Array.isArray(localCp.completedZoneIndices) ? localCp.completedZoneIndices : [];
+  const mergedDone = Array.from(new Set([...serverDone, ...cpDone]))
+    .map((idx) => Number(idx))
+    .filter((idx) => Number.isInteger(idx) && idx >= 0)
+    .sort((a, b) => a - b);
+  return {
+    ...detail,
+    folder: {
+      ...f,
+      completedZoneIndices: mergedDone,
+      completedZones: Math.max(Number(f.completedZones || 0), mergedDone.length),
+      totalLeads: Math.max(Number(f.totalLeads || 0), mergedLeads.length)
+    },
+    leads: mergedLeads
+  };
+}
+
+export async function reconcileFolderOrSessionLeads({
+  sid = '',
+  folderId = '',
+  apiUrl = '',
+  getToken = null,
+  getVendors = null,
+  isActive = null,
+  onVendorReceived = null
+} = {}) {
+  if (!sid && !folderId) return [];
+  try {
+    let serverLeads = null;
+    const cleanBase = String(apiUrl || '').replace(/\/api\/?$/, '').replace(/\/+$/, '');
+    if (folderId && cleanBase && typeof fetch === 'function') {
+      try {
+        const token = typeof getToken === 'function' ? getToken() : '';
+        const res = await fetch(`${cleanBase}/api/folders/${encodeURIComponent(folderId)}/leads`, {
+          method: 'GET',
+          credentials: 'include',
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          if (Array.isArray(data?.leads)) serverLeads = data.leads;
+        }
+      } catch (_) {}
+    }
+    if (!Array.isArray(serverLeads) && sid && typeof getVendors === 'function') {
+      const list = await getVendors({ session: sid }).catch(() => []);
+      if (Array.isArray(list)) serverLeads = list;
+    }
+    const [vaultLeads, walItems] = await Promise.all([
+      folderId ? readVaultLeads(folderId).catch(() => []) : Promise.resolve([]),
+      sid ? readUnsyncedWal(sid).catch(() => []) : Promise.resolve([])
+    ]);
+    const walLeads = Array.isArray(walItems) ? walItems.map((item) => item?.lead).filter(Boolean) : [];
+    const merged = mergeLeadsUnique(Array.isArray(serverLeads) ? serverLeads : [], [...vaultLeads, ...walLeads]);
+    if (typeof isActive === 'function' && !isActive()) return [];
+    for (const lead of merged) {
+      onVendorReceived?.(lead, sid);
+    }
+    return merged;
+  } catch (_) {
+    return [];
+  }
+}
 
 export function persistLastCockpitRun({ sessionId = '', folderId = '' } = {}) {
   try {
@@ -177,7 +260,8 @@ export async function openFolderFromRoute({
   setActiveTab,
   isMaster = false
 }) {
-  const detail = await scrapedFolders.loadFolderScope(folderId, {});
+  const rawDetail = await scrapedFolders.loadFolderScope(folderId, {});
+  const detail = await hydrateDetailWithLocalVault(folderId, rawDetail);
   applyLoadedFolderState({
     detail, isLiveSession: false, setQuery, setCity, setCountry,
     resetAllFilters, vault, stream, activeSessionIdRef, activeFolderIdRef,
@@ -227,7 +311,9 @@ export async function restoreLastCockpitRun({
   const targetFolderId = storedFid || saved?.folderId || '';
   if (targetFolderId && typeof scrapedFolders?.loadFolderScope === 'function') {
     try {
-      const detail = await scrapedFolders.loadFolderScope(targetFolderId, {});
+      const rawDetail = await scrapedFolders.loadFolderScope(targetFolderId, {});
+      if (typeof shouldAbort === 'function' && shouldAbort()) return false;
+      const detail = await hydrateDetailWithLocalVault(targetFolderId, rawDetail, storedSid);
       if (typeof shouldAbort === 'function' && shouldAbort()) return false;
       if (detail?.folder && Boolean(detail.folder.isMaster) === Boolean(isMaster)) {
         return applyLoadedFolderState({

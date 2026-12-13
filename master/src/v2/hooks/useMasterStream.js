@@ -9,6 +9,7 @@ import { createLiveStream } from '../liveStream';
 import { API_URL } from '../../apiConfig';
 import { getToken } from '../auth';
 import { createWorkerStreamBridge, isUserRamWorkerSupported, stopSessionWorkerDirect } from '@shared/utils/userRamStreamBridge';
+import { reconcileFolderOrSessionLeads } from '@shared/folders/resumeHelper';
 import { streamUrl, fallbackStreamUrl, getHealth, getScrapeJobs, getVendors, setActiveStreamSessionId, getActiveStreamSessionId } from '../api';
 import { getMasterJobStatus, startMasterSweepApi, stopMasterSweepApi } from '../apiMaster';
 
@@ -34,17 +35,20 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
   const lastDoneKeyRef = useRef('');
   const wasConnectedRef = useRef(false);
   const workerBridgeRef = useRef(null);
+  const activeFolderIdRef = useRef('');
   const callbacksRef = useRef({ onVendorReceived, onActivePoint, onSweepFinished });
   callbacksRef.current = { onVendorReceived, onActivePoint, onSweepFinished };
 
-  const reconcileSessionLeads = useCallback(async (sid) => {
-    if (!sid) return;
-    try {
-      const list = await getVendors({ session: sid });
-      if (mountedRef.current && String(sid) === activeSessionIdRef.current && Array.isArray(list)) {
-        for (const lead of list) callbacksRef.current.onVendorReceived?.(lead, sid);
-      }
-    } catch (_) {}
+  const reconcileSessionLeads = useCallback(async (sid, folderId = '') => {
+    await reconcileFolderOrSessionLeads({
+      sid,
+      folderId: folderId || activeFolderIdRef.current,
+      apiUrl: API_URL,
+      getToken,
+      getVendors,
+      isActive: () => mountedRef.current && String(sid) === activeSessionIdRef.current,
+      onVendorReceived: (lead, s) => callbacksRef.current.onVendorReceived?.(lead, s)
+    });
   }, []);
 
   const finalizeIfTerminal = useCallback((payload) => {
@@ -59,7 +63,9 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
     if (lastDoneKeyRef.current === doneKey) return;
     lastDoneKeyRef.current = doneKey;
     const sid = payload?.sessionId || activeSessionIdRef.current;
-    if (sid) void reconcileSessionLeads(sid);
+    const fid = payload?.folderId || activeFolderIdRef.current;
+    if (payload?.folderId) activeFolderIdRef.current = String(payload.folderId);
+    if (sid || fid) void reconcileSessionLeads(sid, fid);
     callbacksRef.current.onSweepFinished?.(payload);
   }, [reconcileSessionLeads]);
 
@@ -344,6 +350,7 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
         const sid = res.sessionId || res.runId;
         const doneCount = Number(res.completedZones ?? startZoneIndex ?? 0);
         activeSessionIdRef.current = String(sid);
+    if (res?.folderId) activeFolderIdRef.current = String(res.folderId);
         setActiveStreamSessionId(sid);
         setSweepProgress((prev) => ({
           ...prev,
@@ -420,6 +427,7 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
     setActivePoint(null);
     setCurrentRun(isRunning ? patch : null);
     activeSessionIdRef.current = sessionId;
+    activeFolderIdRef.current = String(patch.folderId || '');
     terminalSessionIdRef.current = isRunning ? '' : sessionId;
     lastDoneKeyRef.current = '';
     setActiveStreamSessionId(sessionId);
@@ -436,6 +444,7 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
     setScanning(true);
     setActivePoint(null);
     activeSessionIdRef.current = String(sid);
+    if (res?.folderId) activeFolderIdRef.current = String(res.folderId);
     terminalSessionIdRef.current = '';
     setActiveStreamSessionId(sid);
     const doneCount = Number(res.completedZones ?? 0);

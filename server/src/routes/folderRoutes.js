@@ -49,7 +49,18 @@ function registerFolderRoutes(app, orchestrator) {
     });
     if (!detail) return res.status(404).json({ ok: false, error: 'Folder not found' });
     if (!canAccess(req, detail.folder)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
-    res.json({ ok: true, ...detail, leads: sanitizePublicLeads(detail.leads || []) });
+    const rawSnap = (Array.isArray(detail.folder.zonesSnapshot) && detail.folder.zonesSnapshot.length > 0)
+      ? detail.folder.zonesSnapshot
+      : (typeof folderStore.getFolderZonesSnapshot === 'function' ? folderStore.getFolderZonesSnapshot(detail.folder.id) : []);
+    res.json({
+      ok: true,
+      ...detail,
+      folder: {
+        ...detail.folder,
+        zonesSnapshot: sanitizePublicZones(rawSnap)
+      },
+      leads: sanitizePublicLeads(detail.leads || [])
+    });
   });
 
   // Scoped CSV export (whole folder OR specific sub-category / ward / segment / run)

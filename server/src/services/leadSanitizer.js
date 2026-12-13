@@ -1,5 +1,7 @@
 'use strict';
 
+const crypto = require('crypto');
+
 /**
  * server/src/services/leadSanitizer.js
  * 100% White-Label Lead & Zone Sanitizer + CSV Formula-Injection Guard.
@@ -61,6 +63,9 @@ function scrubEngineTokens(text = '') {
 function sanitizePublicLead(raw) {
   if (!raw || typeof raw !== 'object') return raw;
   const clean = { ...raw };
+  if (raw.placeId && !clean.fp) {
+    clean.fp = crypto.createHash('sha1').update(String(raw.placeId)).digest('hex').slice(0, 12);
+  }
   for (const field of INTERNAL_FIELDS) {
     if (field in clean) delete clean[field];
   }

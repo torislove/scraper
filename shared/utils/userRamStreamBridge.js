@@ -79,6 +79,7 @@ export function createWorkerStreamBridge({
   let lastCompletedZones = 0;
   let lastTotalZones = 1;
   let stopIssued = false;
+  let stopFallbackTimer = null;
   let queuedLeads = [];
 
   const maybeRefreshFolders = (force = false) => {
@@ -111,7 +112,7 @@ export function createWorkerStreamBridge({
       onEvent: (msg) => {
         if (!mountedRef?.current || !msg) return;
         const sid = String(msg.sessionId || activeSessionIdRef?.current || '');
-        if (stopIssued && msg.type !== 'COMPLETE' && msg.type !== 'ERROR') return;
+        if (stopIssued && msg.type !== 'COMPLETE' && msg.type !== 'ERROR' && msg.type !== 'INGEST_ACK') return;
         if (msg.type === 'STARTED') {
           startedAtMs = Date.now();
           lastCompletedZones = Number(msg.completedZones || 0);
@@ -203,13 +204,25 @@ export function createWorkerStreamBridge({
             activeWorkers: msg.activeWorkers || [],
             name: w0?.name || prev?.name || ''
           }));
+        } else if (msg.type === 'INGEST_ACK') {
+          if (Number.isFinite(msg.folderTotalLeads)) {
+            setSweepProgress?.((prev) => ({
+              ...prev,
+              vendorsFound: Math.max(0, Number(msg.folderTotalLeads))
+            }));
+          }
+          maybeRefreshFolders(false);
         } else if (msg.type === 'COMPLETE') {
+          if (stopFallbackTimer) {
+            clearTimeout(stopFallbackTimer);
+            stopFallbackTimer = null;
+          }
           flushLeadQueue(sid);
-          const status = msg.status || 'complete';
+          const status = stopIssued ? 'stopped' : (msg.status || 'complete');
           setSweepProgress?.((prev) => ({
             ...prev,
             sessionId: sid,
-            folderId: msg.folderId || prev.folderId || '',
+            folderId: msg.folderId || currentFolderId || prev.folderId || '',
             status,
             overallCompletedMandals: Number(msg.completedZones ?? prev.overallCompletedMandals ?? 0),
             totalMandalsAcrossAll: Number(msg.totalZones ?? prev.totalMandalsAcrossAll ?? 1),
@@ -218,7 +231,7 @@ export function createWorkerStreamBridge({
           }));
           finalizeIfTerminal?.({
             sessionId: sid,
-            folderId: msg.folderId,
+            folderId: msg.folderId || currentFolderId,
             status,
             vendorsFound: Number(msg.totalSaved || 0),
             overallCompletedMandals: Number(msg.completedZones || 0),
@@ -230,6 +243,10 @@ export function createWorkerStreamBridge({
           activeOrchestrator = null;
           setStopping?.(false);
         } else if (msg.type === 'ERROR') {
+          if (stopFallbackTimer) {
+            clearTimeout(stopFallbackTimer);
+            stopFallbackTimer = null;
+          }
           flushLeadQueue(sid);
           setScanning?.(false);
           setStopping?.(false);
@@ -242,6 +259,7 @@ export function createWorkerStreamBridge({
 
   async function startSweepWithWorker(opts = {}) {
     activeOrchestrator?.destroy?.();
+    if (stopFallbackTimer) { clearTimeout(stopFallbackTimer); stopFallbackTimer = null; }
     if (leadFlushTimer) { clearTimeout(leadFlushTimer); leadFlushTimer = null; }
     queuedLeads = [];
     stopIssued = false;
@@ -313,6 +331,7 @@ export function createWorkerStreamBridge({
 
   async function resumeFolderWithWorker(folderId, opts = {}) {
     activeOrchestrator?.destroy?.();
+    if (stopFallbackTimer) { clearTimeout(stopFallbackTimer); stopFallbackTimer = null; }
     if (leadFlushTimer) { clearTimeout(leadFlushTimer); leadFlushTimer = null; }
     queuedLeads = [];
     stopIssued = false;
@@ -368,37 +387,52 @@ export function createWorkerStreamBridge({
     if (!activeOrchestrator) return false;
     stopIssued = true;
     const orch = activeOrchestrator;
-    activeOrchestrator = null;
-    if (leadFlushTimer) {
-      clearTimeout(leadFlushTimer);
-      leadFlushTimer = null;
+    const hasForceStop = typeof orch.forceStop === 'function';
+    const sid = String(activeSessionIdRef?.current || '');
+    const fid = String(currentFolderId || '');
+    flushLeadQueue(sid);
+    if (!hasForceStop) activeOrchestrator = null;
+    if (stopFallbackTimer) {
+      clearTimeout(stopFallbackTimer);
+      stopFallbackTimer = null;
     }
-    queuedLeads = [];
-    if (typeof orch.forceStop === 'function') orch.forceStop();
-    else orch.stop?.();
 
     const rawBase = String(apiUrl || '').replace(/\/api\/?$/, '').replace(/\/+$/, '');
     const base = rawBase || (typeof window !== 'undefined' ? window.location.origin : '');
     const token = (typeof getToken === 'function' ? getToken() : '') || resolveSessionAuthToken();
-    const sid = String(activeSessionIdRef?.current || '');
-    const fid = String(currentFolderId || '');
-    if (sid) activeBridgesBySession.delete(sid);
+    setStopping?.(hasForceStop);
+    setActivePoint?.((prev) => (prev ? { ...prev, activeWorkers: [], stage: hasForceStop ? 'Saving leads & pausing...' : 'Paused' } : null));
+    if (hasForceStop) orch.forceStop();
+    else orch.stop?.();
 
-    setActivePoint?.((prev) => (prev ? { ...prev, activeWorkers: [], stage: 'Paused' } : null));
-    setSweepProgress?.((prev) => ({ ...prev, status: 'stopped' }));
-    finalizeIfTerminal?.({
-      sessionId: sid,
-      folderId: fid,
-      status: 'stopped',
-      overallCompletedMandals: lastCompletedZones,
-      totalMandalsAcrossAll: lastTotalZones,
-      serverConfirmed: true
-    });
+    const emitStoppedFallback = () => {
+      stopFallbackTimer = null;
+      if (activeOrchestrator === orch) activeOrchestrator = null;
+      if (sid) activeBridgesBySession.delete(sid);
+      setStopping?.(false);
+      setActivePoint?.((prev) => (prev ? { ...prev, activeWorkers: [], stage: 'Paused' } : null));
+      setSweepProgress?.((prev) => ({ ...prev, status: 'stopped' }));
+      finalizeIfTerminal?.({
+        sessionId: sid,
+        folderId: fid,
+        status: 'stopped',
+        overallCompletedMandals: lastCompletedZones,
+        totalMandalsAcrossAll: lastTotalZones,
+        serverConfirmed: true
+      });
+    };
+
+    if (hasForceStop) {
+      stopFallbackTimer = setTimeout(emitStoppedFallback, 12500);
+    } else {
+      emitStoppedFallback();
+    }
 
     if (sid || fid) {
       fetch(`${base}/api/scrape/jobs/stop-all`, {
         method: 'POST',
         credentials: 'include',
+        keepalive: true,
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ ...(sid ? { sessionId: sid } : {}), ...(fid ? { folderId: fid } : {}) })
       }).catch(() => {});
@@ -415,9 +449,12 @@ export function createWorkerStreamBridge({
   }
 
   function destroy() {
-    if (leadFlushTimer) clearTimeout(leadFlushTimer);
-    queuedLeads = [];
     const sid = String(activeSessionIdRef?.current || '');
+    if (stopFallbackTimer) {
+      clearTimeout(stopFallbackTimer);
+      stopFallbackTimer = null;
+    }
+    flushLeadQueue(sid);
     if (sid && activeBridgesBySession.get(sid) === bridgeApi) {
       activeBridgesBySession.delete(sid);
     }

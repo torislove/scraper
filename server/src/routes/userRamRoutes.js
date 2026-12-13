@@ -544,12 +544,19 @@ function registerUserRamRoutes(app) {
       folderStore.scheduleSave?.(true);
       if (typeof store.flushAdminVaultSync === 'function') store.flushAdminVaultSync().catch(() => {});
 
+      const syncedFolder = updatedFolder || existingFolder || (folderStore.resolveFolder ? folderStore.resolveFolder(sid) : null);
+      const sidsForCount = Array.isArray(syncedFolder?.sessionIds) && syncedFolder.sessionIds.length ? syncedFolder.sessionIds : [sid];
+      const folderTotalLeads = typeof store.getVendorsBySessionIds === 'function'
+        ? store.getVendorsBySessionIds(sidsForCount).length
+        : ingested;
+
       res.json({
         ok: true,
         ingested,
         received: rawItems.length,
         dropped,
         sessionId: sid,
+        folderTotalLeads,
         completedZoneIndices: Array.isArray(updatedFolder?.completedZoneIndices)
           ? updatedFolder.completedZoneIndices
           : completedIndices
