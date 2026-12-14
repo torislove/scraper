@@ -63,13 +63,13 @@ function applyResourceProfile(profile = {}) {
   const isLocal10Gb = profile.tier === 'local_10gb_ultraturbo';
   const isLocalTurbo = isLocal10Gb || profile.tier === 'local_6gb_ultraturbo';
   const gmapCap = isCompact512 || profile.isThrottled
-    ? Math.max(2, Math.min(3, Number(profile.gmapDirectConcurrency) || 2))
+    ? Math.max(1, Math.min(2, Number(profile.gmapDirectConcurrency) || 2))
     : (isLocal10Gb ? 16 : (isLocalTurbo ? 12 : Math.max(4, Number(profile.gmapDirectConcurrency) || 4)));
   gmapRpcSemaphore.setLimit(gmapCap);
-  // Bulk zone engine: scale concurrency cleanly by hardware tier (2 on 512MB cloud to avoid single-sweep head-of-line stalling,
-  // 4 on 2-4GB cloud, 10 on 6-8GB local turbo, 16 on 10GB local ultra).
+  // Bulk zone engine: strict 1 on 512MB cloud to stay within container RAM headroom,
+  // 2 on 1GB compact, 4 on 2-4GB cloud, 10 on 6-8GB local turbo, 16 on 10GB local ultra.
   const bulkLimit = isCompact512 || profile.isThrottled
-    ? 2
+    ? 1
     : (isLocal10Gb ? 16 : (isLocalTurbo ? 10 : (isCompact ? 2 : 4)));
   gmapBulkSemaphore.setLimit(bulkLimit);
   rescueRpcSemaphore.setLimit(isCompact512 || profile.isThrottled ? 1 : Math.max(2, Number(profile.huntWorkers) || 4));
