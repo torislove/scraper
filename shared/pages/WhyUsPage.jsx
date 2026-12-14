@@ -4,6 +4,7 @@ import {
   CheckCircle2, XCircle, Cpu, Zap, ArrowRight, Server, DollarSign, Layers, Search, Gauge
 } from 'lucide-react';
 import { CompetitorBadge, COMPETITOR_LIST } from '../components/CompetitorBadges';
+import OutscraperCostCalculator from '../components/OutscraperCostCalculator';
 import SingleScreenShell from '../ui/SingleScreenShell';
 import SeoHead from '../seo/SeoHead';
 
@@ -168,6 +169,8 @@ export default function WhyUsPage() {
           )}
 
           {tab === 'compare' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <OutscraperCostCalculator country="IN" />
             <section style={{ background: '#ffffff', borderRadius: 16, border: '1px solid #e2e8f0', padding: 16, overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 780, fontSize: 12.5 }}>
                 <thead>
@@ -201,6 +204,7 @@ export default function WhyUsPage() {
                 </tbody>
               </table>
             </section>
+            </div>
           )}
         </div>
 

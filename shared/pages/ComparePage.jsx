@@ -4,7 +4,8 @@ import { ArrowRight, CheckCircle2, Code2, Cpu, HelpCircle, PhoneCall, ShieldChec
 import SingleScreenShell from '../ui/SingleScreenShell';
 import LiquidButton from '../ui/LiquidButton';
 import SeoHead from '../seo/SeoHead';
-import { COMPARE_PAGES, PILLAR_PAGES, getComparePage, getPillarPage } from '../data/seoPages';
+import { COMPARE_PAGES, PILLAR_PAGES, USE_CASE_PAGES, getComparePage, getPillarPage, getUseCasePage } from '../data/seoPages';
+import OutscraperCostCalculator from '../components/OutscraperCostCalculator';
 
 const DEFAULT_MATRIX = [
   ['Pricing Model', '1 Free Client + 1 Free Master · From ₹299 / $9 (unlimited leads)', 'Per-lead or compute-unit billing + enrichment upsells'],
@@ -16,38 +17,42 @@ const DEFAULT_MATRIX = [
 ];
 
 export default function ComparePage({ pillarSlug = '' }) {
-  const { slug = '' } = useParams();
+  const { slug = '', useCaseSlug = '' } = useParams();
   const navigate = useNavigate();
   const pillar = pillarSlug ? getPillarPage(pillarSlug) : null;
-  const compare = !pillar ? (getComparePage(slug) || COMPARE_PAGES[0]) : null;
+  const useCase = !pillar && useCaseSlug ? (getUseCasePage(useCaseSlug) || USE_CASE_PAGES[0]) : null;
+  const activeFeature = pillar || useCase;
+  const compare = !activeFeature ? (getComparePage(slug) || COMPARE_PAGES[0]) : null;
 
-  const title = pillar ? pillar.title : compare.title;
-  const description = pillar ? pillar.description : compare.description;
-  const path = pillar ? pillar.path : compare.path;
-  const faqs = pillar ? pillar.faqs : compare.faqs;
+  const title = activeFeature ? activeFeature.title : compare.title;
+  const description = activeFeature ? activeFeature.description : compare.description;
+  const path = activeFeature ? activeFeature.path : compare.path;
+  const faqs = activeFeature ? activeFeature.faqs : compare.faqs;
   const matrixRows = compare?.matrixRows || DEFAULT_MATRIX;
   const breadcrumbs = pillar
     ? [{ name: 'Scraper', path: '/' }, { name: pillar.headline, path }]
-    : [{ name: 'Scraper', path: '/' }, { name: 'Compare', path: '/why-us' }, { name: `${compare.competitor} Alternative`, path }];
+    : useCase
+      ? [{ name: 'Scraper', path: '/' }, { name: 'Use Cases', path: '/why-us' }, { name: useCase.audience, path }]
+      : [{ name: 'Scraper', path: '/' }, { name: 'Compare', path: '/why-us' }, { name: `${compare.competitor} Alternative`, path }];
 
   return (
     <SingleScreenShell
-      title={pillar ? pillar.headline : `Scraper vs ${compare.competitor}`}
+      title={activeFeature ? activeFeature.headline : `Scraper vs ${compare.competitor}`}
       subtitle="Zero-Chromium ~80 MB User-RAM Engine · 5 Sovereign Markets"
-      badge={pillar ? 'Pillar Guide' : 'Compare'}
+      badge={pillar ? 'Pillar Guide' : useCase ? useCase.audience : 'Compare'}
     >
       <SeoHead title={title} description={description} path={path} faqs={faqs} breadcrumbs={breadcrumbs} />
 
       <div className="max-w-5xl mx-auto py-4 space-y-6 ceramic-enter">
         <section className="ceramic-card-3d p-6 sm:p-8 space-y-4">
           <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-3 py-1">
-            <Zap size={12} /> {pillar ? 'Flagship Capability' : `${compare.competitor} Alternative`}
+            <Zap size={12} /> {pillar ? 'Flagship Capability' : useCase ? `Use Case · ${useCase.audience}` : `${compare.competitor} Alternative`}
           </span>
           <h1 className="text-2xl sm:text-4xl font-black text-slate-900 leading-tight">
-            {pillar ? pillar.headline : `Why Teams Switch From ${compare.competitor} to Scraper`}
+            {activeFeature ? activeFeature.headline : `Why Teams Switch From ${compare.competitor} to Scraper`}
           </h1>
           <p className="text-sm sm:text-base text-slate-600 max-w-3xl leading-relaxed">
-            {pillar ? pillar.summary : compare.scraperWin}
+            {activeFeature ? activeFeature.summary : compare.scraperWin}
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <LiquidButton variant="primary" size="lg" iconRight={ArrowRight} onClick={() => navigate('/signup')}>
@@ -62,9 +67,9 @@ export default function ComparePage({ pillarSlug = '' }) {
           </div>
         </section>
 
-        {pillar && Array.isArray(pillar.highlights) && (
+        {activeFeature && Array.isArray(activeFeature.highlights) && (
           <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {pillar.highlights.map((text, idx) => (
+            {activeFeature.highlights.map((text, idx) => (
               <div key={idx} className="ceramic-card-3d p-5 space-y-2 border-emerald-200/70">
                 <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700">
                   <CheckCircle2 size={15} /> Core Capability {idx + 1}
@@ -116,6 +121,8 @@ export default function ComparePage({ pillarSlug = '' }) {
           </table>
         </section>
 
+        <OutscraperCostCalculator country="US" />
+
         {Array.isArray(faqs) && faqs.length > 0 && (
           <section className="ceramic-card-3d p-5 sm:p-6 space-y-3">
             <h2 className="text-base font-extrabold text-slate-900 inline-flex items-center gap-2">
@@ -157,6 +164,15 @@ export default function ComparePage({ pillarSlug = '' }) {
                 className="text-xs font-bold px-3 py-1.5 rounded-full bg-slate-900 text-white hover:bg-slate-800"
               >
                 {p.headline.split(' ')[0]} {p.headline.split(' ')[1]}
+              </Link>
+            ))}
+            {USE_CASE_PAGES.map((u) => (
+              <Link
+                key={u.slug}
+                to={u.path}
+                className="text-xs font-bold px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100"
+              >
+                {u.audience}
               </Link>
             ))}
           </div>

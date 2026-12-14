@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /contact
 Disallow: /command
 Disallow: /folders
 Disallow: /login

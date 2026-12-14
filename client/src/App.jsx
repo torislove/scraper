@@ -278,6 +278,7 @@ export default function App() {
           </Route>
           <Route path="/why-us" element={<WhyUsPage />} />
           <Route path="/compare/:slug" element={<ComparePage />} />
+          <Route path="/use-cases/:useCaseSlug" element={<ComparePage />} />
           <Route path="/google-maps-scraper" element={<ComparePage pillarSlug="google-maps-scraper" />} />
           <Route path="/whatsapp-business-finder" element={<ComparePage pillarSlug="whatsapp-business-finder" />} />
           <Route path="/b2b-lead-api" element={<ComparePage pillarSlug="b2b-lead-api" />} />

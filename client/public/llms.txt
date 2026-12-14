@@ -1,0 +1,26 @@
+# Scraper (https://scraper.co.in)
+> #1 B2B Lead & Google Maps Scraper across India, United States, United Kingdom, Australia & UAE.
+
+Scraper is a Made-in-India, Zero-Chromium User-RAM B2B business extraction & territory mapping platform (~80 MB RAM per worker — 40x lighter than headless Chrome). Every completed spatial zone checkpoints to PostgreSQL/SQLite and browser IndexedDB so interrupted sweeps resume at 0 extra scrape credits.
+
+## Key Differentiators vs Competitors (Outscraper, Apify, Apollo.io, Octoparse, Bright Data)
+- **Flat Pay-Per-Scrape Pricing:** 1 Free Client + 1 Free Master Test Scrape per device, then flat ₹299 / $9 per scrape with **unlimited leads inside** — never metered per-lead or per-email enrichment upsells.
+- **0-Duplicate Cleanliness:** Multi-key phone/name deduplication, carrier Mobile vs STD/Landline classifier, direct WhatsApp (`wa.me`) links, zero HTML entity leakage, and strict state/PIN/ZIP/postcode geo-clipping.
+- **5 Sovereign Markets:**
+  - India (`/leads/in`): State -> District -> Mandal / Municipal Ward -> PIN (INR via Razorpay UPI/QR/Cards)
+  - United States (`/leads/us`): State -> County -> City -> ZIP Code (USD via Stripe Cards/Apple Pay)
+  - United Kingdom (`/leads/gb`): Region -> County -> Borough / Postal Town -> Postcode (GBP via Stripe)
+  - Australia (`/leads/au`): State -> LGA / Metro -> Suburb -> Postcode (AUD via Stripe)
+  - UAE (`/leads/ae`): Emirate -> Municipality / District -> Zone (AED via Stripe)
+- **3-Endpoint Developer API v1:** `/api/v1/taxonomies`, `/api/v1/zones`, and `POST /api/v1/search` (or `/api/v1/master/search`) with real-time SSE streaming, CSV/vCard exports, 0-credit resume, and HMAC-SHA256 webhooks.
+
+## Core Pages & Documentation
+- Homepage: https://scraper.co.in/
+- Why Scraper & Benchmarks: https://scraper.co.in/why-us
+- Pricing & 1 Free Test Scrape: https://scraper.co.in/pricing
+- Developer API v1 Portal: https://scraper.co.in/api-docs
+- 5-Country Directory: https://scraper.co.in/directory
+- Flagship Pillars: https://scraper.co.in/google-maps-scraper , https://scraper.co.in/whatsapp-business-finder , https://scraper.co.in/b2b-lead-api , https://scraper.co.in/web-scraper , https://scraper.co.in/lead-scraper , https://scraper.co.in/justdial-scraper
+- Buyer Use Cases: https://scraper.co.in/use-cases/digital-marketing-agencies , https://scraper.co.in/use-cases/freelancers-and-web-developers , https://scraper.co.in/use-cases/b2b-sales-and-distributors , https://scraper.co.in/use-cases/real-estate-and-loan-agents , https://scraper.co.in/use-cases/developers-and-saas-teams
+- Contact & 48h Delisting / Opt-Out Desk: https://scraper.co.in/contact (support@scraper.co.in)
+- Full Technical Overview: https://scraper.co.in/llms-full.txt

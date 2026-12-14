@@ -84,7 +84,7 @@ function buildHtml(size, { maskable = false } = {}) {
   </svg></body></html>`;
 }
 
-async function renderPng(browser, html, size, outPath) {
+async function renderPng(browser, html, width, height, outPath) {
   const tmpHtml = path.join(os.tmpdir(), `pwa_icon_${Date.now()}_${Math.random().toString(36).slice(2)}.html`);
   fs.writeFileSync(tmpHtml, html, 'utf8');
   try {
@@ -94,13 +94,18 @@ async function renderPng(browser, html, size, outPath) {
       '--hide-scrollbars',
       '--default-background-color=ffffffff',
       '--force-device-scale-factor=1',
-      `--window-size=${size},${size}`,
+      `--window-size=${width},${height}`,
       `--screenshot=${outPath}`,
       `file:///${tmpHtml.replace(/\\/g, '/')}`
     ], { timeout: 20000 });
   } finally {
     try { fs.unlinkSync(tmpHtml); } catch (_) {}
   }
+}
+
+function buildOgHtml(svgPath) {
+  const rawSvg = fs.readFileSync(svgPath, 'utf8');
+  return `<!doctype html><html><body style="margin:0;padding:0;width:1200px;height:630px;overflow:hidden;background:#ffffff;display:grid;place-items:center;">${rawSvg}</body></html>`;
 }
 
 async function main() {
@@ -117,10 +122,14 @@ async function main() {
     fs.mkdirSync(outDir, { recursive: true });
     for (const s of specs) {
       const outPath = path.join(outDir, s.file);
-      await renderPng(browser, buildHtml(s.size, { maskable: s.maskable }), s.size, outPath);
+      await renderPng(browser, buildHtml(s.size, { maskable: s.maskable }), s.size, s.size, outPath);
       const bytes = fs.statSync(outPath).size;
       console.log(`[pwa-icons] Generated ${path.relative(ROOT, outPath)} (${bytes} bytes)`);
     }
+    const ogSvg = path.join(ROOT, edition, 'public', 'og-image.svg');
+    const ogPng = path.join(ROOT, edition, 'public', 'og-image.png');
+    await renderPng(browser, buildOgHtml(ogSvg), 1200, 630, ogPng);
+    console.log(`[pwa-icons] Generated ${path.relative(ROOT, ogPng)} (${fs.statSync(ogPng).size} bytes)`);
   }
 }
 

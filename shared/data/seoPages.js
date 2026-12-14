@@ -1,5 +1,6 @@
 import { COMPARE_PAGES } from './seo/compareCatalog.js';
 import { PILLAR_PAGES } from './seo/pillarCatalog.js';
+import { USE_CASE_PAGES } from './seo/useCaseCatalog.js';
 import {
   GLOBAL_CITY_MATRIX,
   CORE_CATEGORIES,
@@ -16,6 +17,7 @@ const pagesByPath = new Map(SEO_PAGES.map((p) => [p.path, p]));
 export {
   COMPARE_PAGES,
   PILLAR_PAGES,
+  USE_CASE_PAGES,
   GLOBAL_CITY_MATRIX,
   CORE_CATEGORIES,
   slugify,
@@ -52,4 +54,9 @@ export function getComparePage(slug) {
 export function getPillarPage(slug) {
   const clean = String(slug || '').toLowerCase().trim();
   return PILLAR_PAGES.find((p) => p.slug === clean) || null;
+}
+
+export function getUseCasePage(slug) {
+  const clean = String(slug || '').toLowerCase().trim();
+  return USE_CASE_PAGES.find((p) => p.slug === clean) || null;
 }

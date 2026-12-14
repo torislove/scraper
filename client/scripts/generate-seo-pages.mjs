@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COUNTRIES } from '../../shared/data/countries.js';
-import { SEO_PAGES, COMPARE_PAGES, PILLAR_PAGES, buildLocationFaqs } from '../../shared/data/seoPages.js';
+import { SEO_PAGES, COMPARE_PAGES, PILLAR_PAGES, USE_CASE_PAGES, buildLocationFaqs } from '../../shared/data/seoPages.js';
 import { API_ENDPOINTS } from '../../shared/pages/apiDocsData.js';
 
 const clientRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -97,6 +97,7 @@ const footerLinksHtml = `
   <hr style="margin:32px 0;border:0;border-top:1px solid #e2e8f0" />
   <p><strong>Explore All 5 Markets:</strong> <a href="/leads/in">India</a> · <a href="/leads/us">United States</a> · <a href="/leads/gb">United Kingdom</a> · <a href="/leads/au">Australia</a> · <a href="/leads/ae">UAE / Dubai</a></p>
   <p><strong>Flagship Scrapers:</strong> <a href="/google-maps-scraper">Google Maps Scraper</a> · <a href="/whatsapp-business-finder">WhatsApp Business Finder</a> · <a href="/web-scraper">Web Scraper</a> · <a href="/lead-scraper">Lead Scraper</a> · <a href="/justdial-scraper">India / Justdial Scraper</a> · <a href="/b2b-lead-api">Developer API v1</a></p>
+  <p><strong>Use Cases:</strong> ${USE_CASE_PAGES.map((u) => `<a href="${escapeHtml(u.path)}">${escapeHtml(u.audience)}</a>`).join(' · ')}</p>
   <p><strong>Compare:</strong> ${COMPARE_PAGES.map((c) => `<a href="${escapeHtml(c.path)}">vs ${escapeHtml(c.competitor)}</a>`).join(' · ')}</p>`;
 
 const coreEntries = [];
@@ -325,6 +326,27 @@ for (const page of PILLAR_PAGES) {
   }));
 }
 
+for (const page of USE_CASE_PAGES) {
+  const content = `<main id="seo-page" class="seo-static-page">
+    <nav aria-label="Breadcrumb"><a href="/">Scraper</a> / <a href="/why-us">Use Cases</a> / ${escapeHtml(page.audience)}</nav>
+    <h1>${escapeHtml(page.headline)}</h1>
+    <p>${escapeHtml(page.summary)}</p>
+    ${dualCtaBar('IN')}
+    <ul>${(page.highlights || []).map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>
+    ${renderFaqsHtml(page.faqs || [])}
+    ${footerLinksHtml}
+  </main>${pageCss}`;
+  coreEntries.push(await writeStaticPage(page.path, {
+    title: page.title,
+    description: page.description,
+    content,
+    priority: '0.9',
+    changefreq: 'weekly',
+    breadcrumbs: [{ name: 'Scraper', path: '/' }, { name: 'Use Cases', path: '/why-us' }, { name: page.audience, path: page.path }],
+    faqs: page.faqs || []
+  }));
+}
+
 for (const country of COUNTRIES) {
   const countrySlug = country.code.toLowerCase();
   const countryPages = SEO_PAGES.filter((page) => page.countryCode === country.code);
@@ -394,14 +416,14 @@ for (const page of SEO_PAGES) {
       ${dualCtaBar(page.countryCode)}
       <p><a href="${escapeHtml(workspace)}">Launch Pre-Filled Workspace for ${escapeHtml(page.category)} in ${escapeHtml(page.city)} →</a></p>
     </article>
+    <h2>Sample CSV Output Schema Preview (${escapeHtml(page.category)} in ${escapeHtml(page.city)})</h2>
     <table class="seo-table">
-      <thead><tr><th>Output Column</th><th>Included in Export</th></tr></thead>
+      <thead><tr><th>Business Name</th><th>Category</th><th>Verified Mobile</th><th>WhatsApp</th><th>Email &amp; Web</th><th>Zone / Ward</th><th>Dupes</th></tr></thead>
       <tbody>
-        <tr><td>Primary Mobile &amp; WhatsApp</td><td>Validated ${escapeHtml(cInfo?.phone || '')} carrier mobile + one-click wa.me link</td></tr>
-        <tr><td>Emails, Website &amp; Socials</td><td>Domain email discovery, website URL, Instagram/Facebook/LinkedIn</td></tr>
-        <tr><td>Location &amp; Export Formats</td><td>Zone/Ward, State &amp; Postal validation · CSV, vCard (.vcf), Google Sheets TSV &amp; 15 CRMs</td></tr>
+        ${[1, 2, 3, 4, 5].map((n) => `<tr><td>${escapeHtml(page.city)} ${escapeHtml(page.category.split(' ')[0])} #${n}</td><td>${escapeHtml(page.category)}</td><td>${escapeHtml(cInfo?.phone || '+1')} ••••• •••${n}</td><td>wa.me link</td><td>contact@biz${n}.com</td><td>Zone ${n} (${escapeHtml(page.city)})</td><td>0</td></tr>`).join('')}
       </tbody>
     </table>
+    <p><a href="${escapeHtml(workspace)}">Run Full Live Scrape in ${escapeHtml(page.city)} →</a></p>
     ${renderFaqsHtml(faqs)}
     <section>
       <h2>Other Sectors in ${escapeHtml(page.city)}</h2>
@@ -437,7 +459,7 @@ await writeFile(path.join(distRoot, 'sitemap.xml'), renderUrlset(allEntries), 'u
 const sitemapIndex = `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <sitemap><loc>${siteOrigin}/sitemap-core.xml</loc><lastmod>${buildDate}</lastmod></sitemap>\n  <sitemap><loc>${siteOrigin}/sitemap-locations.xml</loc><lastmod>${buildDate}</lastmod></sitemap>\n</sitemapindex>\n`;
 await writeFile(path.join(distRoot, 'sitemap-index.xml'), sitemapIndex, 'utf8');
 
-const robotsTxt = `User-agent: *\nAllow: /\nDisallow: /command\nDisallow: /folders\nDisallow: /login\nDisallow: /signup\nSitemap: ${siteOrigin}/sitemap.xml\nSitemap: ${siteOrigin}/sitemap-index.xml\n`;
+const robotsTxt = `User-agent: *\nAllow: /\nAllow: /llms.txt\nAllow: /llms-full.txt\nAllow: /contact\nDisallow: /command\nDisallow: /folders\nDisallow: /login\nDisallow: /signup\nSitemap: ${siteOrigin}/sitemap.xml\nSitemap: ${siteOrigin}/sitemap-index.xml\n`;
 await writeFile(path.join(distRoot, 'robots.txt'), robotsTxt, 'utf8');
 
 console.log(`Generated ${allEntries.length} static SEO pages (${coreEntries.length} core/compare/pillar/market, ${locationEntries.length} city-category) + sitemap.xml + sitemap-index.xml.`);

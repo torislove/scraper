@@ -7,9 +7,11 @@ import { COUNTRIES } from '../shared/data/countries.js';
 import {
   COMPARE_PAGES,
   PILLAR_PAGES,
+  USE_CASE_PAGES,
   SEO_PAGES,
   getComparePage,
   getPillarPage,
+  getUseCasePage,
   getSeoPage,
   getSeoPagesForCountry,
   resolveSeoLocationGuide
@@ -90,6 +92,17 @@ test('all 8 competitor comparison pages and 6 flagship pillar pages are register
   ]) {
     assert.ok(getPillarPage(slug), `Missing pillar page ${slug}`);
   }
+
+  assert.equal(USE_CASE_PAGES.length, 5);
+  for (const slug of [
+    'digital-marketing-agencies',
+    'freelancers-and-web-developers',
+    'b2b-sales-and-distributors',
+    'real-estate-and-loan-agents',
+    'developers-and-saas-teams'
+  ]) {
+    assert.ok(getUseCasePage(slug), `Missing use case page ${slug}`);
+  }
 });
 
 test('JSON-LD schema emits 5-country ContactPoint, FAQPage, and BreadcrumbList cleanly', () => {
@@ -112,4 +125,18 @@ test('white-background favicons and 1-free-scrape popup host are properly config
   }
   const popupHost = fs.readFileSync(path.join(ROOT, 'shared/popups/AdminSitePopupHost.jsx'), 'utf8');
   assert.ok(popupHost.includes('Try 1 Free Live Scrape') && popupHost.includes('TRIAL_DISMISS_KEY'), 'AdminSitePopupHost must render 1-free-scrape popup');
+
+  for (const rel of [
+    'client/public/og-image.png',
+    'master/public/og-image.png',
+    'client/public/llms.txt',
+    'client/public/llms-full.txt',
+    'client/public/9f4c2a8b1d6e4f039b7c12a5d8e4017b.txt',
+    'client/scripts/ping-indexnow.mjs',
+    'shared/components/OutscraperCostCalculator.jsx'
+  ]) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing SEO growth asset ${rel}`);
+  }
+  const indexHtml = fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8');
+  assert.ok(indexHtml.includes('https://scraper.co.in/og-image.png'), 'client/index.html must reference PNG OG image');
 });

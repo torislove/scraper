@@ -1,0 +1,39 @@
+# Scraper — Full Technical & Commercial Overview (https://scraper.co.in)
+
+## Product Overview
+Scraper (`scraper.co.in` for city/client workflows, `master.scraper.co.in` for state/district fleet workflows) extracts publicly listed commercial B2B leads, mobile phones, WhatsApp outreach links, emails, websites, social profiles, ratings, and zone metadata across India, United States, United Kingdom, Australia, and UAE.
+
+## Architecture: Zero-Chromium User-RAM Web Workers (~80 MB vs 2.6–3.4 GB Headless Chrome)
+1. **Stateless API Gateway:** Thin API routes handle zone manifest planning (`/api/scrape/job-init`), single-zone execution (`/api/scrape/zone-fetch`), chunked lead validation (`/api/scrape/client-ingest`), and 0-credit resume plans (`/api/folders/:id/resume-plan`).
+2. **User-RAM Web Worker Orchestrator (`scrapeOrchestratorWorker.js`):** Runs directly inside Chrome, Edge, Firefox, Safari, and Android/iOS PWA (~80 MB RAM) scaling across CPU lanes without browser extensions or session cookie risks.
+3. **Dual Persistence & Exact Zone Resume:** Completed zone indices commit atomically to backend PostgreSQL/SQLite folder vaults and browser IndexedDB WAL, resuming interrupted sweeps from the exact uncompleted zones at 0 extra scrape credits.
+4. **0-Duplicate & Geo-Clipped Output:** Normalizes primary mobiles, STD landlines, verified `wa.me` links, and rejects neighboring-state pincode drift before CSV, Excel TSV, vCard (`.vcf`), Google Sheets, Custom Share Portal (`contacts.scraper.co.in`), or CRM export (HubSpot, Zoho, Salesforce, Pipedrive, GoHighLevel).
+
+## Competitor Comparison
+- **vs Outscraper (`/compare/outscraper-alternative`):** Flat pay-per-scrape (`₹299` / `$9` pack with unlimited leads inside) vs `$20–$22` per 1,000 enriched metered records + separate email fees.
+- **vs Apify (`/compare/apify-alternative`):** Plain-English Category + City input vs custom JSON Actors, proxy pools, and 2.6 GB Playwright containers.
+- **vs Apollo.io (`/compare/apollo-alternative`):** Live zone-by-zone local SMB/clinic/contractor extraction vs static corporate contact database and per-seat billing.
+- **vs PhantomBuster (`/compare/phantombuster-alternative`):** Zero browser extensions or session cookies vs session-cookie Phantoms and strict time slots.
+- **vs Instant Data Scraper (`/compare/instant-data-scraper-alternative`):** Exhaustive all-ward/town/ZIP sweeps vs manual single-tab DOM pagination.
+- **vs Octoparse (`/compare/octoparse-alternative`):** Zero XPath template setup across 5 countries vs brittle selector trees.
+- **vs Bright Data (`/compare/bright-data-alternative`):** Clean sales-ready leads & built-in CRM/CSV UI vs raw proxy/HTML pipelines with $500+ minimums.
+- **vs Justdial Extractors (`/compare/justdial-extractor-alternative`):** Multi-engine fusion (Google Maps + Indian directories + registries) with strict District/Mandal/PIN clipping vs fragile single-site DOM extensions.
+
+## Supported Geographies & Currency Rails
+- India (`en-IN`): Hyderabad, Bengaluru, Mumbai, Delhi, Chennai, Kolkata, Pune, Ahmedabad, Jaipur, Bhopal, Indore, Surat, Lucknow, Chandigarh, Kochi, Visakhapatnam, Vijayawada, Guntur, Agra, Coimbatore, Nagpur, Patna, Bhubaneswar, Guwahati, Gangtok (`INR` via Razorpay UPI/QR/Cards).
+- United States (`en-US`): New York, Los Angeles, Chicago, Houston, Dallas, Austin, Miami, Atlanta, Phoenix, Seattle, San Francisco, Denver, Boston, Orlando, Charlotte (`USD` via Stripe).
+- United Kingdom (`en-GB`): London, Manchester, Birmingham, Leeds, Glasgow, Bristol, Liverpool, Edinburgh, Sheffield, Cardiff (`GBP` via Stripe).
+- Australia (`en-AU`): Sydney, Melbourne, Brisbane, Perth, Adelaide, Gold Coast, Canberra, Hobart (`AUD` via Stripe).
+- UAE (`en-AE`): Dubai, Abu Dhabi, Sharjah, Ajman, Ras Al Khaimah (`AED` via Stripe).
+
+## Buyer Use Cases
+- Digital Marketing Agencies (`/use-cases/digital-marketing-agencies`)
+- Freelancers & Web Developers (`/use-cases/freelancers-and-web-developers`)
+- B2B Sales & Distributors (`/use-cases/b2b-sales-and-distributors`)
+- Real Estate & Loan Agents (`/use-cases/real-estate-and-loan-agents`)
+- Developers & SaaS Teams (`/use-cases/developers-and-saas-teams`)
+
+## Compliance, Privacy & Contact
+- Email: `support@scraper.co.in`
+- Contact Portal: `https://scraper.co.in/contact`
+- Grievance & Opt-Out SLA: 48-hour public listing delisting & DMCA compliance (`https://scraper.co.in/opt-out`), adhering to India DPDP Act 2023, US CFAA/TCPA/CAN-SPAM, UK GDPR/PECR, AU Privacy Act/Spam Act, and UAE PDPL/TDRA.

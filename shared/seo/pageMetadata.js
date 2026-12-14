@@ -10,7 +10,7 @@ export function buildPageMetadata({
   description = 'Scrape verified B2B leads, mobile numbers, WhatsApp links, emails & socials across every ward, ZIP & postcode in India, US, UK, Australia & UAE. Proprietary Zero-Chromium ~80 MB RAM engine, 0 duplicates, flat pay-per-scrape.',
   path = '/',
   robots = 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1',
-  image = `${SITE_ORIGIN}/og-image.svg`,
+  image = `${SITE_ORIGIN}/og-image.png`,
   keywords = 'scraper, scrape, web scraper, lead scraper, business scraper, google maps scraper, b2b lead scraper, phone number scraper, whatsapp number scraper, google maps scraper india, justdial data extractor, justdial scraper, outscraper alternative, apify google maps alternative, apollo alternative, business scraper api'
 } = {}) {
   const canonical = absoluteCanonical(path);

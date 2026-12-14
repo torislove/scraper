@@ -7,6 +7,7 @@ import { formatPlanPrice, PAY_PER_SCRAPE_PACKS, TIME_PASSES, CITY_SCRAPE_PROOFS,
 import { API_URL } from '../utils/apiConfig';
 import { getDeviceHeaders } from '../utils/deviceFingerprint';
 import SingleScreenShell from '../ui/SingleScreenShell';
+import OutscraperCostCalculator from '../components/OutscraperCostCalculator';
 import SeoHead from '../seo/SeoHead';
 
 const MARKET_NAMES = { IN: 'India', US: 'United States', GB: 'United Kingdom', AU: 'Australia', AE: 'UAE' };
@@ -467,29 +468,22 @@ export default function PricingPage() {
             </div>
           )}
           {billingMode === 'proof' && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 14 }}>
-              {CITY_SCRAPE_PROOFS.map((proof) => (
-                <div key={proof.city} style={{ padding: 18, borderRadius: 16, background: '#ffffff', border: '1px solid #e2e8f0' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 14.5, color: '#0b1220' }}>
-                      <MapPin size={15} color="#059669" /> {proof.query} in {proof.city}
-                    </span>
-                    <span style={{ padding: '2px 8px', borderRadius: 999, background: '#ecfdf5', color: '#047857', fontSize: 11, fontWeight: 800 }}>
-                      {proof.estimatedCount} leads
-                    </span>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                    <div style={{ padding: 12, borderRadius: 10, background: '#ecfdf5', border: '1px solid #a7f3d0' }}>
-                      <div style={{ fontSize: 10.5, fontWeight: 800, color: '#047857' }}>SCRAPER (1 SCRAPE)</div>
-                      <div style={{ fontSize: 20, fontWeight: 900, color: '#0b1220', marginTop: 2 }}>{proof.ourCost[country] || proof.ourCost.US}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <OutscraperCostCalculator country={country} />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 14 }}>
+                {CITY_SCRAPE_PROOFS.map((proof) => (
+                  <div key={proof.city} style={{ padding: 16, borderRadius: 16, background: '#ffffff', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: 14, color: '#0b1220' }}>{proof.query} in {proof.city}</div>
+                      <div style={{ fontSize: 11.5, color: '#047857', fontWeight: 700 }}>{proof.estimatedCount} leads</div>
                     </div>
-                    <div style={{ padding: 12, borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca' }}>
-                      <div style={{ fontSize: 10.5, fontWeight: 800, color: '#b91c1c' }}>OUTSCRAPER / APOLLO</div>
-                      <div style={{ fontSize: 20, fontWeight: 900, color: '#64748b', textDecoration: 'line-through', marginTop: 2 }}>{proof.competitorCost[country] || proof.competitorCost.US}</div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: 16, fontWeight: 900, color: '#0b1220' }}>{proof.ourCost[country] || proof.ourCost.US}</div>
+                      <div style={{ fontSize: 11, color: '#b91c1c', textDecoration: 'line-through' }}>{proof.competitorCost[country] || proof.competitorCost.US}</div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
         </div>

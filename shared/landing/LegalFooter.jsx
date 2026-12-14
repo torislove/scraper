@@ -19,6 +19,9 @@ const PRODUCT_LINKS = [
   { to: '/lead-scraper', label: 'B2B Lead Scraper' },
   { to: '/justdial-scraper', label: 'India / Justdial Scraper' },
   { to: '/api-docs', label: 'Developer API v1' },
+  { to: '/use-cases/digital-marketing-agencies', label: 'For Marketing Agencies' },
+  { to: '/use-cases/freelancers-and-web-developers', label: 'For Freelancers & Web Devs' },
+  { to: '/use-cases/b2b-sales-and-distributors', label: 'For B2B Sales Teams' },
   { to: '/directory', label: '5-Country Directory' }
 ];
 

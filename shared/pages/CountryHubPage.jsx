@@ -321,6 +321,35 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
 
         {/* Localized FAQs */}
         <section className="lp-glass-subtle" style={{ padding: 24 }}>
+          <h2 style={{ margin: '0 0 10px', fontSize: 16, fontWeight: 800, color: 'var(--lp-ink)' }}>
+            Sample Export Schema — {query} in {city} ({country.code})
+          </h2>
+          <div style={{ overflowX: 'auto', marginBottom: 18 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, background: '#ffffff', borderRadius: 10, overflow: 'hidden' }}>
+              <thead>
+                <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                  <th style={{ padding: '8px 10px' }}>Business Name</th>
+                  <th style={{ padding: '8px 10px' }}>Verified Mobile</th>
+                  <th style={{ padding: '8px 10px' }}>WhatsApp</th>
+                  <th style={{ padding: '8px 10px' }}>Zone / Ward</th>
+                  <th style={{ padding: '8px 10px' }}>Email &amp; Web</th>
+                  <th style={{ padding: '8px 10px' }}>Dupes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <tr key={n} style={{ borderBottom: '1px solid #f1f5f9', color: '#1e293b' }}>
+                    <td style={{ padding: '7px 10px', fontWeight: 700 }}>{city} {query.split(' ')[0]} Center #{n}</td>
+                    <td style={{ padding: '7px 10px' }}>{country.phone} ••••• •••{n}</td>
+                    <td style={{ padding: '7px 10px', color: '#047857', fontWeight: 700 }}>wa.me link</td>
+                    <td style={{ padding: '7px 10px' }}>Zone {n} · {city}</td>
+                    <td style={{ padding: '7px 10px' }}>contact@domain{n}.com</td>
+                    <td style={{ padding: '7px 10px', color: '#059669', fontWeight: 700 }}>0</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <h2 style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 800, color: 'var(--lp-ink)' }}>
             Frequently Asked Questions ({country.name})
           </h2>
