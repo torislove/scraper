@@ -25,6 +25,7 @@ export default function SeoHead(props) {
     upsertMeta('name', 'twitter:card', 'summary_large_image');
     upsertMeta('name', 'twitter:title', meta.title);
     upsertMeta('name', 'twitter:description', meta.description);
+    upsertMeta('name', 'twitter:image', meta.image);
     let canonical = document.head.querySelector('link[rel="canonical"]');
     if (!canonical) {
       canonical = document.createElement('link');
@@ -38,10 +39,15 @@ export default function SeoHead(props) {
     const script = document.createElement('script');
     script.id = id;
     script.type = 'application/ld+json';
-    script.text = serializeJsonLd(buildDefaultJsonLd(meta, props.schema || null));
+    script.text = serializeJsonLd(
+      buildDefaultJsonLd(meta, props.schema || null, {
+        faqs: props.faqs || null,
+        breadcrumbs: props.breadcrumbs || null
+      })
+    );
     document.head.appendChild(script);
     return () => { document.getElementById(id)?.remove(); };
-  }, [props.title, props.description, props.keywords, props.path, props.robots, props.image, props.schema]);
+  }, [props.title, props.description, props.keywords, props.path, props.robots, props.image, props.schema, props.faqs, props.breadcrumbs]);
 
   return null;
 }

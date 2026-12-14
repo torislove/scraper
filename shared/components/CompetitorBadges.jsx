@@ -73,6 +73,41 @@ const BRAND_SPECS = {
         <path d="M4 10h16M10 4v16" />
       </svg>
     )
+  },
+  octoparse: {
+    name: 'Octoparse',
+    bg: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
+    fg: '#ffffff',
+    ring: 'rgba(37,99,235,0.35)',
+    glyph: (
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="11" r="6" />
+        <path d="M8 16l-2 4M12 17v4M16 16l2 4" />
+      </svg>
+    )
+  },
+  brightdata: {
+    name: 'Bright Data',
+    bg: 'linear-gradient(135deg, #0f172a, #1e293b)',
+    fg: '#38bdf8',
+    ring: 'rgba(56,189,248,0.35)',
+    glyph: (
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="8" />
+        <path d="M2 12h20M12 4a11 11 0 010 16M12 4a11 11 0 000 16" />
+      </svg>
+    )
+  },
+  justdial: {
+    name: 'Justdial Plugins',
+    bg: 'linear-gradient(135deg, #ea580c, #c2410c)',
+    fg: '#ffffff',
+    ring: 'rgba(234,88,12,0.35)',
+    glyph: (
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 6h16M4 12h10M4 18h14" />
+      </svg>
+    )
   }
 };
 
@@ -106,4 +141,4 @@ export function CompetitorBadge({ brand = 'scraper', size = 34, showLabel = true
   );
 }
 
-export const COMPETITOR_LIST = ['apollo', 'outscraper', 'apify', 'phantombuster', 'instantdata'];
+export const COMPETITOR_LIST = ['apollo', 'outscraper', 'apify', 'phantombuster', 'instantdata', 'octoparse', 'brightdata', 'justdial'];

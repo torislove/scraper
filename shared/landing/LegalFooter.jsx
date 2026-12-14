@@ -10,10 +10,24 @@ import { OPERATOR_DETAILS, LEGAL_VERSION } from '../data/legal/termsData';
 
 const PRODUCT_LINKS = [
   { to: '/command', label: 'Lead Cockpit' },
-  { to: '/pricing', label: 'Pricing & Plans' },
+  { to: '/pricing', label: 'Pricing & 1 Free Scrape' },
   { to: '/why-us', label: 'Why Scraper' },
-  { to: '/api-docs', label: 'Developer API' },
+  { to: '/compare/outscraper-alternative', label: 'Scraper vs Outscraper' },
+  { to: '/google-maps-scraper', label: 'Google Maps Scraper' },
+  { to: '/whatsapp-business-finder', label: 'WhatsApp Number Finder' },
+  { to: '/web-scraper', label: 'Web Scraper Engine' },
+  { to: '/lead-scraper', label: 'B2B Lead Scraper' },
+  { to: '/justdial-scraper', label: 'India / Justdial Scraper' },
+  { to: '/api-docs', label: 'Developer API v1' },
   { to: '/directory', label: '5-Country Directory' }
+];
+
+const MARKET_HUB_LINKS = [
+  { to: '/leads/in', label: 'India Business Leads (en-IN)' },
+  { to: '/leads/us', label: 'United States Leads (en-US)' },
+  { to: '/leads/gb', label: 'United Kingdom Leads (en-GB)' },
+  { to: '/leads/au', label: 'Australia Leads (en-AU)' },
+  { to: '/leads/ae', label: 'Dubai & UAE Leads (en-AE)' }
 ];
 
 const LEGAL_LINKS = [
@@ -75,6 +89,19 @@ export default function LegalFooter({ isMaster = false }) {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
               {LEGAL_LINKS.map((item) => (
+                <Link key={item.to} to={item.to} style={{ fontSize: 12.5, fontWeight: 600, color: '#475569', textDecoration: 'none' }}>
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div style={{ fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#0f172a', marginBottom: 10 }}>
+              5 Sovereign Markets
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+              {MARKET_HUB_LINKS.map((item) => (
                 <Link key={item.to} to={item.to} style={{ fontSize: 12.5, fontWeight: 600, color: '#475569', textDecoration: 'none' }}>
                   {item.label}
                 </Link>

@@ -281,6 +281,9 @@ export default function App() {
           <Route path="/google-maps-scraper" element={<ComparePage pillarSlug="google-maps-scraper" />} />
           <Route path="/whatsapp-business-finder" element={<ComparePage pillarSlug="whatsapp-business-finder" />} />
           <Route path="/b2b-lead-api" element={<ComparePage pillarSlug="b2b-lead-api" />} />
+          <Route path="/web-scraper" element={<ComparePage pillarSlug="web-scraper" />} />
+          <Route path="/lead-scraper" element={<ComparePage pillarSlug="lead-scraper" />} />
+          <Route path="/justdial-scraper" element={<ComparePage pillarSlug="justdial-scraper" />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/api-docs" element={<ApiDocsPage />} />
           <Route path="/api-docs/:section" element={<ApiDocsPage />} />

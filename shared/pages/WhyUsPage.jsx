@@ -47,12 +47,15 @@ const RAM_BENCHMARKS = [
 ];
 
 const COMPARISON_ROWS = [
-  { brand: 'scraper', highlight: true, price: '$69 / $179 / $349 mo', per1k: 'Per Scrape · Client + Master', ram: '~80 MB (Zero Chromium)', freshness: 'Live Multi-Engine SSE', enrichment: 'Phone + Email + CSV Share + CRM', zeroInstall: 'Yes (System RAM)' },
-  { brand: 'apollo', price: '$99 – $447+/mo', per1k: 'Credit-gated seats', ram: 'Static DB (Stale)', freshness: 'Months-old DB', enrichment: 'Extra export credits', zeroInstall: 'Web only (no live zones)' },
-  { brand: 'outscraper', price: 'Metered + $299+ agency', per1k: '$20–$22 / 1k enriched', ram: 'Heavy cloud queue', freshness: 'Batch queue wait', enrichment: 'Paid add-on per field', zeroInstall: 'Cloud queue only' },
+  { brand: 'scraper', highlight: true, price: '1 Free + From ₹299 / $9', per1k: 'Per Scrape (Unlimited leads)', ram: '~80 MB (Zero Chromium)', freshness: 'Live Multi-Engine SSE', enrichment: 'Phone + WhatsApp + Email + CSV + CRM', zeroInstall: 'Yes (User RAM Web Workers)' },
+  { brand: 'outscraper', price: 'Metered + $299+ agency', per1k: '$20–$22 / 1k enriched', ram: '3.4 GB Heavy Chrome Farm', freshness: 'Batch queue wait', enrichment: 'Paid add-on per field', zeroInstall: 'Cloud queue only' },
   { brand: 'apify', price: '$49 – $999/mo', per1k: 'Compute + Proxy fees', ram: '2.6 GB+ Playwright', freshness: 'Actor-dependent', enrichment: 'Separate Actors', zeroInstall: 'Cloud actors only' },
+  { brand: 'apollo', price: '$99 – $447+/mo', per1k: 'Credit-gated seats', ram: 'Static DB (Stale)', freshness: 'Months-old DB', enrichment: 'Extra export credits', zeroInstall: 'Web only (no live zones)' },
   { brand: 'phantombuster', price: '$69 – $439/mo', per1k: 'Time-slot limited', ram: '1.8 GB+ Cloud Chrome', freshness: 'Slot-throttled', enrichment: '3rd-party', zeroInstall: 'Needs session cookies' },
-  { brand: 'instantdata', price: 'Free / Manual', per1k: 'Manual clicking', ram: '950 MB+ Local Tab', freshness: 'Single page only', enrichment: 'None (raw DOM)', zeroInstall: 'Browser add-on required' }
+  { brand: 'octoparse', price: '$89 – $249+/mo', per1k: 'XPath Workflow Templates', ram: 'Heavy Desktop Electron', freshness: 'Brittle DOM Breakage', enrichment: 'Manual RegEx cleanup', zeroInstall: 'Requires Desktop App' },
+  { brand: 'brightdata', price: '$500+ proxy minimums', per1k: 'Raw Proxy / Unlocker GB', ram: 'Custom Code Required', freshness: 'Raw HTML payloads', enrichment: 'Build parser yourself', zeroInstall: 'Infra-only SDKs' },
+  { brand: 'instantdata', price: 'Free / Manual', per1k: 'Single viewport tab', ram: '950 MB+ Local Tab', freshness: 'Manual scrolling', enrichment: 'None (raw DOM)', zeroInstall: 'Chrome extension only' },
+  { brand: 'justdial', price: 'Single-site plugin', per1k: 'India directory only', ram: 'Dom-locked browser plugin', freshness: 'No multi-engine fusion', enrichment: 'No global/state clipping', zeroInstall: 'Chrome extension only' }
 ];
 
 export default function WhyUsPage() {
@@ -203,15 +206,31 @@ export default function WhyUsPage() {
 
         <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: '10px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, flexShrink: 0 }}>
           <span style={{ fontSize: 12.5, fontWeight: 700, color: '#0b1220' }}>
-            Made in India · 5 Free Client + 1 Free Master Scrape · 100% Free Checkpointed Resumes · Paid Plans Coming Soon
+            Made in India · 1 Free Client + 1 Free Master Scrape (1 per device) · 100% Free Checkpointed Resumes · Razorpay &amp; Stripe Live
           </span>
-          <button
-            type="button"
-            onClick={() => navigate('/pricing')}
-            style={{ height: 32, padding: '0 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#f8fafc', color: '#0b1220', fontSize: 12, fontWeight: 750, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
-          >
-            Compare Pricing <ArrowRight size={13} />
-          </button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => navigate('/signup')}
+              style={{ height: 32, padding: '0 14px', borderRadius: 8, border: 'none', background: '#059669', color: '#ffffff', fontSize: 12, fontWeight: 750, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
+            >
+              Start 1 Free Scrape <ArrowRight size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/pricing')}
+              style={{ height: 32, padding: '0 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#f8fafc', color: '#0b1220', fontSize: 12, fontWeight: 750, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
+            >
+              Compare Pricing
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/contact')}
+              style={{ height: 32, padding: '0 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#ffffff', color: '#0f172a', fontSize: 12, fontWeight: 750, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
+            >
+              Contact Sales
+            </button>
+          </div>
         </div>
       </div>
     </SingleScreenShell>

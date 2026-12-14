@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * scripts/build-pwa-icons.mjs
- * Generates antialiased 192x192, 512x512 (any & maskable), and 180x180 PNG PWA icons
- * for both Client (Emerald/Gold Pin) and Master (Obsidian/Gold Pin) using headless Chrome.
+ * Generates crisp antialiased 192x192, 512x512 (any & maskable), and 180x180 Apple touch PNG icons
+ * using the exact existing 24k Gold Map-Pin "S" logo artwork centered on a pure white (#FFFFFF) canvas.
  */
 
 import fs from 'node:fs';
@@ -27,35 +27,61 @@ function findBrowser() {
   throw new Error('Chrome/Edge executable not found for PNG icon generation');
 }
 
-function buildHtml(size, { maskable = false, isMaster = false } = {}) {
-  const accentA = isMaster ? '#F59E0B' : '#10B981';
-  const accentB = isMaster ? '#FBBF24' : '#38BDF8';
-  const padPct = maskable ? '18%' : '6%';
-  const bg = maskable
-    ? `radial-gradient(circle at 26% 18%, ${accentA}44, transparent 58%), radial-gradient(circle at 82% 88%, ${accentB}33, transparent 55%), linear-gradient(155deg, #0b1324 0%, #05070c 100%)`
-    : 'transparent';
-  const rxStyle = maskable ? '' : 'border-radius:24%;box-shadow:inset 0 2px 0 rgba(255,255,255,0.22);background:radial-gradient(circle at 28% 18%, ' + accentA + '30, transparent 60%), linear-gradient(155deg, #0e172a 0%, #060911 100%);border:2px solid rgba(255,255,255,0.14);';
+function buildHtml(size, { maskable = false } = {}) {
+  // Maskable & Apple icons keep safe inset inside the white canvas; standard icons use balanced 10% breathing room.
+  const transform = maskable
+    ? 'translate(10.88, 10.88) scale(0.66)'
+    : 'translate(6.4, 6.4) scale(0.8)';
 
-  return `<!doctype html><html><body style="margin:0;padding:0;width:${size}px;height:${size}px;overflow:hidden;background:${bg};display:grid;place-items:center;">
-  <div style="width:100%;height:100%;box-sizing:border-box;padding:${padPct};display:grid;place-items:center;${rxStyle}">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="100%" height="100%">
-      <defs>
-        <linearGradient id="pinBody" x1="15%" y1="0%" x2="85%" y2="100%">
-          <stop offset="0%" stop-color="#FDE68A" />
-          <stop offset="28%" stop-color="#F59E0B" />
-          <stop offset="70%" stop-color="#D97706" />
-          <stop offset="100%" stop-color="#92400E" />
-        </linearGradient>
-        <linearGradient id="rimRing" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="${accentA}" />
-          <stop offset="100%" stop-color="${accentB}" />
-        </linearGradient>
-      </defs>
-      <circle cx="32" cy="32" r="29" fill="none" stroke="url(#rimRing)" stroke-width="2.2" opacity="0.55" />
-      <path d="M32 6C20.5 6 11.2 15.3 11.2 26.8C11.2 37.8 21.3 47.4 32 58C42.7 47.4 52.8 37.8 52.8 26.8C52.8 15.3 43.5 6 32 6Z" fill="url(#pinBody)" stroke="#FEF3C7" stroke-opacity="0.45" stroke-width="1.2" />
-      <path d="M39.2 19.6C37.9 17.2 35.3 16.1 32 16.1C27.5 16.1 24.4 18.3 24.4 21.5C24.4 24.8 27.4 26.1 32 27C36.6 27.9 39.8 29.3 39.8 32.6C39.8 35.9 36.5 38.2 32 38.2C28.4 38.2 25.6 36.9 24.2 34.4" fill="none" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" />
-    </svg>
-  </div></body></html>`;
+  return `<!doctype html><html><body style="margin:0;padding:0;width:${size}px;height:${size}px;overflow:hidden;background:#ffffff;display:grid;place-items:center;">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}">
+    <defs>
+      <linearGradient id="goldPinBody" x1="15%" y1="0%" x2="85%" y2="100%">
+        <stop offset="0%" stop-color="#FDE68A" />
+        <stop offset="25%" stop-color="#F59E0B" />
+        <stop offset="65%" stop-color="#D97706" />
+        <stop offset="100%" stop-color="#92400E" />
+      </linearGradient>
+      <linearGradient id="goldSheen" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.85" />
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+      </linearGradient>
+      <radialGradient id="goldVignette" cx="62%" cy="40%" r="70%">
+        <stop offset="58%" stop-color="#78350F" stop-opacity="0" />
+        <stop offset="100%" stop-color="#78350F" stop-opacity="0.32" />
+      </radialGradient>
+      <filter id="goldPinShadow" x="-28%" y="-22%" width="156%" height="156%" filterUnits="userSpaceOnUse">
+        <feDropShadow dx="0" dy="2.8" stdDeviation="3.2" flood-color="#78350F" flood-opacity="0.45" />
+        <feDropShadow dx="0" dy="1" stdDeviation="1.1" flood-color="#451A03" flood-opacity="0.35" />
+      </filter>
+      <clipPath id="goldPinClip">
+        <path d="M32 4.4C19.5 4.4 9.3 14.6 9.3 27.1C9.3 39 20.3 49.4 32 60.6C43.7 49.4 54.7 39 54.7 27.1C54.7 14.6 44.5 4.4 32 4.4Z" />
+      </clipPath>
+    </defs>
+    <rect width="64" height="64" fill="#FFFFFF" />
+    <g transform="${transform}">
+      <path
+        d="M32 4.4C19.5 4.4 9.3 14.6 9.3 27.1C9.3 39 20.3 49.4 32 60.6C43.7 49.4 54.7 39 54.7 27.1C54.7 14.6 44.5 4.4 32 4.4Z"
+        fill="url(#goldPinBody)"
+        stroke="#78350F"
+        stroke-width="1.3"
+        filter="url(#goldPinShadow)"
+      />
+      <g clip-path="url(#goldPinClip)">
+        <ellipse cx="22.5" cy="12.5" rx="14" ry="8" fill="url(#goldSheen)" opacity="0.75" />
+        <path d="M12.4 27.5C12.6 19.4 17.6 12.8 25.4 10.2" fill="none" stroke="#FEF3C7" stroke-width="1.7" stroke-linecap="round" opacity="0.65" />
+        <rect x="0" y="0" width="64" height="64" fill="url(#goldVignette)" />
+      </g>
+      <path
+        d="M39.8 19.4C38.4 16.8 35.6 15.6 32 15.6C27.1 15.6 23.8 18 23.8 21.4C23.8 25 27 26.4 32 27.4C37 28.4 40.4 29.9 40.4 33.4C40.4 37 36.9 39.4 32 39.4C28.1 39.4 25.1 38 23.6 35.4"
+        fill="none"
+        stroke="#FFFFFF"
+        stroke-width="5.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </g>
+  </svg></body></html>`;
 }
 
 async function renderPng(browser, html, size, outPath) {
@@ -66,7 +92,8 @@ async function renderPng(browser, html, size, outPath) {
       '--headless=new',
       '--disable-gpu',
       '--hide-scrollbars',
-      '--default-background-color=00000000',
+      '--default-background-color=ffffffff',
+      '--force-device-scale-factor=1',
       `--window-size=${size},${size}`,
       `--screenshot=${outPath}`,
       `file:///${tmpHtml.replace(/\\/g, '/')}`
@@ -90,7 +117,7 @@ async function main() {
     fs.mkdirSync(outDir, { recursive: true });
     for (const s of specs) {
       const outPath = path.join(outDir, s.file);
-      await renderPng(browser, buildHtml(s.size, { maskable: s.maskable, isMaster: edition === 'master' }), s.size, outPath);
+      await renderPng(browser, buildHtml(s.size, { maskable: s.maskable }), s.size, outPath);
       const bytes = fs.statSync(outPath).size;
       console.log(`[pwa-icons] Generated ${path.relative(ROOT, outPath)} (${bytes} bytes)`);
     }
@@ -98,6 +125,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('[pwa-icons] ERROR:', err);
+  console.error('[pwa-icons] Failed:', err.message);
   process.exit(1);
 });

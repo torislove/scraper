@@ -5,3 +5,4 @@ Disallow: /folders
 Disallow: /login
 Disallow: /signup
 Sitemap: https://scraper.co.in/sitemap.xml
+Sitemap: https://scraper.co.in/sitemap-index.xml

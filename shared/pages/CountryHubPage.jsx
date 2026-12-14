@@ -12,7 +12,8 @@ import {
   MapPin, Phone, Clock, Globe2, ArrowRight, Play, Rocket, CheckCircle2, Shield
 } from 'lucide-react';
 import { COUNTRIES, getCountryByCode } from '../data/countries';
-import { getSeoPage, getSeoPagesForCountry } from '../data/seoPages';
+import { getSeoPagesForCountry, resolveSeoLocationGuide, buildLocationFaqs } from '../data/seoPages';
+import SeoHead from '../seo/SeoHead';
 import FlagChip, { FlagSphere } from '../ui/FlagChip';
 import LiquidButton from '../ui/LiquidButton';
 import { Skeleton } from '../ui/Primitives';
@@ -31,10 +32,15 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
   const navigate = useNavigate();
   const country = getCountryByCode(countryCode);
   const supportedCountry = COUNTRIES.some((item) => item.code.toLowerCase() === String(countryCode).toLowerCase());
-  const seoPage = stateSlug && citySlug && subvectorSlug
-    ? getSeoPage(country.code, stateSlug, citySlug, subvectorSlug)
+  const hasNestedSegments = Boolean(stateSlug || citySlug || subvectorSlug);
+  const seoPage = hasNestedSegments
+    ? resolveSeoLocationGuide({ countryCode: country.code, stateSlug, citySlug, categorySlug: subvectorSlug })
     : null;
-  const unsupportedNestedRoute = !supportedCountry || (Boolean(stateSlug || citySlug || subvectorSlug) && !seoPage);
+  const unsupportedNestedRoute = !supportedCountry || (hasNestedSegments && !seoPage);
+  const faqs = seoPage ? buildLocationFaqs(seoPage) : [
+    { q: `What geographic areas are covered in ${country.name}?`, a: `Scraper resolves every business zone across ${country.name} following ${country.adminHierarchy}.` },
+    { q: `How do I pay for full scrapes in ${country.name}?`, a: `Start with 1 Free Client + 1 Free Master scrape per device, then pay flat per scrape in ${country.currency} via ${country.paymentRail}.` }
+  ];
   const hasNativeLang = Boolean(country.localizedCopy);
 
   const [useNativeLang, setUseNativeLang] = useState(hasNativeLang);
@@ -49,28 +55,8 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
     setPreview({ loading: false, error: '', leads: [] });
   }, [country.code, citySlug, subvectorSlug, seoPage]);
 
-  // Route-specific metadata stays aligned with the generated static SEO pages.
+  // Bidirectional hreflang alternates for the 5 supported markets (SeoHead manages title/meta/canonical/JSON-LD).
   useEffect(() => {
-    const canonicalUrl = `https://scraper.co.in${seoPage?.path || `/leads/${country.code.toLowerCase()}`}`;
-    const title = seoPage?.title || `${country.name} Business Search Markets — Scraper`;
-    const description = seoPage?.description || `Explore supported business-search locations, local industry terminology and search workflows for ${country.name}. Results depend on available public sources and are not guaranteed to be complete or independently verified.`;
-    const previousTitle = document.title;
-    document.title = title;
-
-    const setMeta = (selector, attribute, value) => {
-      const element = document.querySelector(selector);
-      const previous = element?.getAttribute(attribute) || '';
-      element?.setAttribute(attribute, value);
-      return () => element?.setAttribute(attribute, previous);
-    };
-    const restoreDescription = setMeta('meta[name="description"]', 'content', description);
-    const restoreRobots = setMeta('meta[name="robots"]', 'content', unsupportedNestedRoute ? 'noindex,follow' : 'index,follow');
-    const restoreCanonical = setMeta('link[rel="canonical"]', 'href', canonicalUrl);
-    const restoreOgTitle = setMeta('meta[property="og:title"]', 'content', title);
-    const restoreOgDescription = setMeta('meta[property="og:description"]', 'content', description);
-    const restoreOgUrl = setMeta('meta[property="og:url"]', 'content', canonicalUrl);
-    const restoreTwitterTitle = setMeta('meta[name="twitter:title"]', 'content', title);
-    const restoreTwitterDescription = setMeta('meta[name="twitter:description"]', 'content', description);
     const injected = [];
     for (const c of COUNTRIES) {
       const link = document.createElement('link');
@@ -81,14 +67,10 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
       document.head.appendChild(link);
       injected.push(link);
     }
-
     return () => {
-      document.title = previousTitle;
-      restoreDescription(); restoreRobots(); restoreCanonical(); restoreOgTitle(); restoreOgDescription();
-      restoreOgUrl(); restoreTwitterTitle(); restoreTwitterDescription();
       injected.forEach((el) => el.remove());
     };
-  }, [country, seoPage, unsupportedNestedRoute]);
+  }, [country.code]);
 
   const runPreview = useCallback(
     async (qInput, cInput) => {
@@ -212,14 +194,36 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
 
           <div style={{ display: 'flex', gap: 10, marginTop: 20, flexWrap: 'wrap', justifyContent: 'center' }}>
             <LiquidButton variant="gold" size="lg" icon={Rocket} onClick={openWorkspace}>
-              {copy ? copy.ctaWorkspace : `Open ${country.name} Workspace`}
+              {copy ? copy.ctaWorkspace : `Start Free Scrape in ${country.name}`}
             </LiquidButton>
             <LiquidButton variant="glass-gold" size="lg" icon={Play} disabled={preview.loading} onClick={() => runPreview(query, city)}>
               {copy ? copy.ctaPreview : `Run Live Preview in ${city}`}
             </LiquidButton>
+            <Link
+              to={`/contact?country=${encodeURIComponent(country.code)}`}
+              style={{ height: 42, padding: '0 16px', borderRadius: 12, background: '#ffffff', border: '1px solid rgba(15,23,42,0.14)', color: '#0f172a', fontSize: 13, fontWeight: 750, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+            >
+              Contact Sales / Custom City Scrape
+            </Link>
           </div>
+          <p style={{ margin: '10px 0 0', fontSize: 11.5, color: 'var(--lp-ink-4)', fontWeight: 600 }}>
+            Local Currency: {country.currency} · Structure: {country.adminHierarchy} · Billing: {country.paymentRail}
+          </p>
         </section>
 
+        <SeoHead
+          title={seoPage?.title || `${country.name} Business Search Markets | Scraper`}
+          description={seoPage?.description || `Extract verified B2B leads, phones, WhatsApp links & emails across ${country.name} (${country.adminHierarchy}). Test 1 Free Scrape today.`}
+          path={seoPage?.path || `/leads/${country.code.toLowerCase()}`}
+          robots={unsupportedNestedRoute ? 'noindex,follow' : 'index,follow'}
+          faqs={faqs}
+          breadcrumbs={[
+            { name: 'Scraper', path: '/' },
+            { name: 'Markets', path: '/directory' },
+            { name: country.name, path: `/leads/${country.code.toLowerCase()}` },
+            ...(seoPage ? [{ name: `${seoPage.category} in ${seoPage.city}`, path: seoPage.path }] : [])
+          ]}
+        />
         {/* Live Preview Results */}
         {(preview.loading || preview.error || preview.leads.length > 0) && (
           <section className="lp-glass" style={{ padding: 20 }}>
@@ -302,10 +306,30 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
             These guides are based on the product's curated market vocabulary and supported search locations. They are not generated from individual user searches, and they do not represent live lead counts.
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
-            {getSeoPagesForCountry(country.code).map((page) => (
+            {getSeoPagesForCountry(country.code).slice(0, 36).map((page) => (
               <Link key={page.path} to={page.path} style={{ padding: '10px 12px', borderRadius: 10, background: '#fff', border: '1px solid rgba(15,23,42,0.08)', color: '#0369a1', fontSize: 12.5, fontWeight: 700, textDecoration: 'none' }}>
                 {page.category} in {page.city}
               </Link>
+            ))}
+          </div>
+          <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 12, fontWeight: 700 }}>
+            <Link to="/directory" style={{ color: '#047857', textDecoration: 'none' }}>View All {country.name} Guides →</Link>
+            <Link to="/compare/outscraper-alternative" style={{ color: '#0369a1', textDecoration: 'none' }}>Compare vs Outscraper</Link>
+            <Link to={`/contact?country=${country.code}`} style={{ color: '#0f172a', textDecoration: 'none' }}>Contact {country.name} Sales</Link>
+          </div>
+        </section>
+
+        {/* Localized FAQs */}
+        <section className="lp-glass-subtle" style={{ padding: 24 }}>
+          <h2 style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 800, color: 'var(--lp-ink)' }}>
+            Frequently Asked Questions ({country.name})
+          </h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {faqs.map((item) => (
+              <div key={item.q} style={{ padding: 14, borderRadius: 12, background: '#ffffff', border: '1px solid rgba(15,23,42,0.08)' }}>
+                <h3 style={{ margin: '0 0 4px', fontSize: 13.5, fontWeight: 800, color: 'var(--lp-ink)' }}>{item.q}</h3>
+                <p style={{ margin: 0, fontSize: 12.5, color: 'var(--lp-ink-2)', lineHeight: 1.55 }}>{item.a}</p>
+              </div>
             ))}
           </div>
         </section>

@@ -6,18 +6,43 @@ export function absoluteCanonical(path = '/') {
 }
 
 export function buildPageMetadata({
-  title = 'Scraper — Global B2B Lead Extraction & Hyperlocal Map Scraper (IN, US, GB, AU, AE)',
-  description = 'Zero-Chromium ~80 MB User-RAM engine (40x lighter than headless Chrome). Full ward, town, mandal & district lead extraction across India, US, UK, Australia & UAE. Pay-per-scrape from ₹299 / $9 with free checkpoint resumes & Developer API v1.',
+  title = 'Scraper — #1 B2B Lead & Google Maps Scraper | Scrape Any City (IN, US, UK, AU, UAE)',
+  description = 'Scrape verified B2B leads, mobile numbers, WhatsApp links, emails & socials across every ward, ZIP & postcode in India, US, UK, Australia & UAE. Proprietary Zero-Chromium ~80 MB RAM engine, 0 duplicates, flat pay-per-scrape.',
   path = '/',
-  robots = 'index,follow',
+  robots = 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1',
   image = `${SITE_ORIGIN}/og-image.svg`,
-  keywords = 'Scraper, business lead scraper, Google Maps scraper, B2B contact extractor, WhatsApp business finder, Outscraper alternative, Apollo alternative, Apify alternative, developer lead API'
+  keywords = 'scraper, scrape, web scraper, lead scraper, business scraper, google maps scraper, b2b lead scraper, phone number scraper, whatsapp number scraper, google maps scraper india, justdial data extractor, justdial scraper, outscraper alternative, apify google maps alternative, apollo alternative, business scraper api'
 } = {}) {
   const canonical = absoluteCanonical(path);
   return { title, description, canonical, robots, image, keywords };
 }
 
-export function buildDefaultJsonLd(meta, extra = null) {
+export function buildBreadcrumbSchema(items = []) {
+  if (!Array.isArray(items) || !items.length) return null;
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: item.name,
+      item: absoluteCanonical(item.path || '/')
+    }))
+  };
+}
+
+export function buildFaqSchema(faqs = []) {
+  if (!Array.isArray(faqs) || !faqs.length) return null;
+  return {
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a }
+    }))
+  };
+}
+
+export function buildDefaultJsonLd(meta, extra = null, { faqs = null, breadcrumbs = null } = {}) {
   const graph = [
     {
       '@type': 'Organization',
@@ -26,7 +51,16 @@ export function buildDefaultJsonLd(meta, extra = null) {
       url: SITE_ORIGIN,
       logo: `${SITE_ORIGIN}/icons/icon-512.png`,
       foundingLocation: { '@type': 'Country', name: 'India' },
-      description: 'Global hyperlocal & enterprise B2B lead intelligence platform covering India, US, UK, Australia & UAE.'
+      description: 'Global hyperlocal & enterprise B2B lead extraction platform covering India, US, UK, Australia & UAE.',
+      contactPoint: [
+        {
+          '@type': 'ContactPoint',
+          contactType: 'customer service',
+          email: 'support@scraper.co.in',
+          areaServed: ['IN', 'US', 'GB', 'AU', 'AE'],
+          availableLanguage: ['English']
+        }
+      ]
     },
     {
       '@type': 'WebSite',
@@ -49,13 +83,19 @@ export function buildDefaultJsonLd(meta, extra = null) {
       url: SITE_ORIGIN,
       countryOfOrigin: 'IN',
       description: meta.description,
+      featureList: [
+        'Zero-Chromium ~80 MB User-RAM Web Worker Extraction Engine',
+        'All-Zones City & District Splitting (Wards, Towns, Mandals, ZIP, Postcode)',
+        '0-Duplicate Deduplication & Verified Mobile vs Landline Classifier',
+        'WhatsApp Links, Email Enrichment, CSV/vCard Export & 3-Endpoint Developer API'
+      ],
       offers: {
         '@type': 'AggregateOffer',
         lowPrice: '299',
         highPrice: '39999',
         priceCurrency: 'INR',
         offerCount: '12',
-        description: 'Pay-Per-Scrape starting at ₹299 / $9 (unlimited leads inside, never expires, free checkpoint resume) plus Time Passes, Subscriptions & Developer API v1.'
+        description: '1 Free Client + 1 Free Master Test Scrape per device, then Pay-Per-Scrape from ₹299 / $9 with unlimited leads and free checkpoint resume.'
       }
     },
     {
@@ -65,7 +105,14 @@ export function buildDefaultJsonLd(meta, extra = null) {
       url: meta.canonical
     }
   ];
-  if (extra && typeof extra === 'object') graph.push(extra);
+
+  const bc = buildBreadcrumbSchema(breadcrumbs);
+  if (bc) graph.push(bc);
+  const fq = buildFaqSchema(faqs);
+  if (fq) graph.push(fq);
+  if (Array.isArray(extra)) graph.push(...extra.filter(Boolean));
+  else if (extra && typeof extra === 'object') graph.push(extra);
+
   return { '@context': 'https://schema.org', '@graph': graph };
 }
 

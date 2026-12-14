@@ -3,11 +3,14 @@
  * Dedicated Contact Us, Billing Support, Compliance & India Grievance Officer page.
  */
 
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Mail, ShieldCheck, Scale, Clock, MapPin, Send, CreditCard, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Mail, ShieldCheck, Scale, Clock, MapPin, Send, CreditCard, Trash2, Globe2 } from 'lucide-react';
 import SeoHead from '../seo/SeoHead';
 import { OPERATOR_DETAILS, LEGAL_VERSION } from '../data/legal/termsData';
+import { getCountryByCode } from '../data/countries';
+
+const SUPPORTED_COUNTRY_CODES = new Set(['IN', 'US', 'GB', 'AU', 'AE']);
 
 const DESK_CARDS = [
   {
@@ -50,11 +53,24 @@ const DESK_CARDS = [
 
 export default function ContactPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [topic, setTopic] = useState('support');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [country, setCountry] = useState('IN');
+  const [country, setCountry] = useState(() => {
+    const raw = new URLSearchParams(location.search || '').get('country') || '';
+    const cc = raw.toUpperCase().trim();
+    return SUPPORTED_COUNTRY_CODES.has(cc) ? cc : 'IN';
+  });
   const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    const raw = new URLSearchParams(location.search || '').get('country') || '';
+    const cc = raw.toUpperCase().trim();
+    if (SUPPORTED_COUNTRY_CODES.has(cc)) setCountry(cc);
+  }, [location.search]);
+
+  const market = getCountryByCode(country);
 
   function handleDraftEmail(e) {
     e.preventDefault();
@@ -74,9 +90,22 @@ export default function ContactPage() {
   return (
     <div style={{ minHeight: '100dvh', background: '#f8fafc', color: '#0f172a', padding: '32px 16px 64px', fontFamily: 'Inter, system-ui, sans-serif' }}>
       <SeoHead
-        title="Contact Us, Billing Support & Grievance Officer | Scraper"
-        description="Contact Scraper support, Razorpay/Stripe billing desk, India DPDP & IT Rules Grievance Officer, and 48-hour Opt-Out / DMCA takedown team across IN, US, GB, AU & AE."
+        title="Contact Us, Billing Support & Grievance Officer (IN, US, UK, AU, UAE) | Scraper"
+        description="Contact Scraper sales, custom city scrape desk, Razorpay/Stripe billing support, India DPDP & IT Rules Grievance Officer, and 48-hour Opt-Out / DMCA takedown team across India, US, UK, Australia & UAE."
         path="/contact"
+        breadcrumbs={[{ name: 'Scraper', path: '/' }, { name: 'Contact Us', path: '/contact' }]}
+        schema={{
+          '@type': 'ContactPage',
+          name: 'Contact Scraper',
+          url: 'https://scraper.co.in/contact',
+          mainEntity: {
+            '@type': 'ContactPoint',
+            contactType: 'sales and customer service',
+            email: OPERATOR_DETAILS.supportEmail,
+            areaServed: ['IN', 'US', 'GB', 'AU', 'AE'],
+            availableLanguage: ['English']
+          }
+        }}
       />
 
       <div style={{ maxWidth: 960, margin: '0 auto' }}>
@@ -180,6 +209,14 @@ export default function ContactPage() {
                 <div>
                   <strong>Operating Hours</strong>
                   <div>{OPERATOR_DETAILS.supportHours}</div>
+                </div>
+              </div>
+              <div style={{ padding: 12, borderRadius: 12, background: '#ecfdf5', border: '1px solid #a7f3d0', fontSize: 12.2, color: '#065f46' }}>
+                <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Globe2 size={14} /> {market.name} Market Desk ({market.currency})
+                </strong>
+                <div style={{ marginTop: 4 }}>
+                  Coverage: {market.adminHierarchy}. Payment Support: {market.paymentRail}.
                 </div>
               </div>
               <div style={{ padding: 12, borderRadius: 12, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: 12.2 }}>
