@@ -55,7 +55,7 @@ const PRODUCT_TO_STORE_REGISTRY = [
     key: 'electrical_lighting_products',
     matchRe: /\b(electricals?|electrical\s*(?:goods|suppl(?:y|ies)|stores?|shops?|showrooms?|dealers?)|cables?\s*(?:and|&)?\s*wires?|switchgears?|mcbs?|led\s*lights?|chandeliers?|inverters?|ups\s*batter(?:y|ies)|solar\s*panels?|generators?|ceiling\s*fans?|electric\s*motors?|lighting\s*(?:stores?|shops?|showrooms?))\b/i,
     label: 'Electrical, Lighting & Power Supply Stores',
-    strictFilterRe: /\b(electricals?|electrical\s*(?:goods|suppl\w*|stores?|shops?|showrooms?|wholesal\w*)|lightings?|led\s*lights?|chandeliers?|lamps?|cables?|wires?|switchgears?|mcbs?|inverters?|ups\s*batter(?:y|ies)|solar\s*panels?|generators?|ceiling\s*fans?|electric\s*motors?|havells|polycab|finolex|anchor|luminous|legrand|schneider)\b/i,
+    strictFilterRe: /\b(electricals?|electrical\s*(?:goods|suppl\w*|stores?|shops?|showrooms?|wholesal\w*)|lightings?|led\s*lights?|chandeliers?|lamps?|cables?|wires?|switchgears?|mcbs?|inverters?|ups\s*batter(?:y|ies)|solar(?:\s*(?:panels?|energy|power|systems?|equipment|solutions?))?|generators?|ceiling\s*fans?|electric\s*motors?|havells|polycab|finolex|anchor|luminous|legrand|schneider)\b/i,
     compatibleCategoryRe: /\b(hardware(?:\s*stores?|\s*shops?)?|electronics?(?:\s*stores?|\s*shops?)?|building\s*materials?(?:\s*stores?|\s*shops?)?)\b/i,
     rejectCategoryRe: NON_MALL_STORE_NOISE_CAT_RE,
     rejectCategorySoftRe: RETAIL_SOFT_NOISE_CAT_RE,

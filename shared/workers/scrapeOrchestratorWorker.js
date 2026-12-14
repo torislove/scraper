@@ -122,18 +122,32 @@ async function runOrchestration(cfg) {
   const uploader = createCoalescedUploader({
     batchSize,
     uploadSlots: hw.isMobile ? 1 : 2,
+    maxRetries: 3,
+    getCumulativeZones: () => Array.from(doneSet).sort((a, b) => a - b),
     sendChunk: (payload) => ingestBatch({
       apiBase, authToken, extraHeaders, jobToken: cfg.jobToken, sessionId: cfg.sessionId, folderId: cfg.folderId,
-      query: cfg.query, city: cfg.city, country: cfg.country, batchSize, signal: AbortSignal.timeout(8000),
+      query: cfg.query, city: cfg.city, country: cfg.country, batchSize, signal: AbortSignal.timeout(15000),
       ...payload
     }),
-    onAck: (zoneIndices, meta) => {
+    onAck: (zoneIndices, meta, sentLeads = []) => {
+      const ackedKeys = Array.isArray(sentLeads) ? sentLeads.map((item) => leadKey(item)).filter(Boolean) : [];
       self.postMessage({
         type: 'INGEST_ACK',
         sessionId: cfg.sessionId,
         folderId: cfg.folderId,
         zoneIndices,
+        ackedKeys,
         ...(Number.isFinite(meta?.folderTotalLeads) ? { folderTotalLeads: meta.folderTotalLeads } : {})
+      });
+    },
+    onFail: (failedLeads, failedZones, err) => {
+      self.postMessage({
+        type: 'INGEST_FAIL',
+        sessionId: cfg.sessionId,
+        folderId: cfg.folderId,
+        failedCount: Array.isArray(failedLeads) ? failedLeads.length : 0,
+        failedZones: Array.isArray(failedZones) ? failedZones : [],
+        error: String(err?.message || 'Batch kept locally in IndexedDB WAL')
       });
     },
     onWarn: (error) => {
@@ -248,6 +262,7 @@ async function runOrchestration(cfg) {
                 leads: accepted,
                 activeWorkers: Array.from(activeWorkersMap.values()),
                 completedZones: doneSet.size,
+                completedZoneIndices: Array.from(doneSet).sort((a, b) => a - b),
                 totalZones: zones.length,
                 totalSaved,
                 sessionHarvested,

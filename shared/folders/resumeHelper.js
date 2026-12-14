@@ -15,18 +15,23 @@ export async function hydrateDetailWithLocalVault(folderId, detail, fallbackSid 
   const f = detail.folder;
   const targetFid = String(folderId || f.id || '').trim();
   const sessionIds = Array.isArray(f.sessionIds) ? f.sessionIds.filter(Boolean) : [];
-  const latestSid = sessionIds.length ? sessionIds[sessionIds.length - 1] : String(fallbackSid || '');
-  const [vaultLeads, walItems, localCp] = await Promise.all([
+  const candidateSids = Array.from(new Set([...sessionIds, fallbackSid].filter(Boolean)));
+  const [vaultLeads, walLists, localCp] = await Promise.all([
     targetFid ? readVaultLeads(targetFid).catch(() => []) : Promise.resolve([]),
-    latestSid ? readUnsyncedWal(latestSid).catch(() => []) : Promise.resolve([]),
+    candidateSids.length
+      ? Promise.all(candidateSids.map((sid) => readUnsyncedWal(sid).catch(() => []))).then((arr) => arr.flat())
+      : Promise.resolve([]),
     targetFid ? readJobCheckpoint(targetFid).catch(() => null) : Promise.resolve(null)
   ]);
-  const walLeads = Array.isArray(walItems) ? walItems.map((item) => item?.lead).filter(Boolean) : [];
+  const walLeads = Array.isArray(walLists) ? walLists.map((item) => item?.lead).filter(Boolean) : [];
   const serverLeads = Array.isArray(detail.leads) ? detail.leads : [];
   const mergedLeads = mergeLeadsUnique(serverLeads, [...vaultLeads, ...walLeads]);
   const serverDone = Array.isArray(f.completedZoneIndices) ? f.completedZoneIndices : [];
-  const cpMatchesSession = localCp && (!latestSid || !localCp.sessionId || String(localCp.sessionId) === String(latestSid));
-  const cpDone = cpMatchesSession && Array.isArray(localCp.completedZoneIndices) ? localCp.completedZoneIndices : [];
+  const cpMatchesFolder = localCp && (!localCp.folderId || String(localCp.folderId) === targetFid);
+  const cpDone = cpMatchesFolder && Array.isArray(localCp.completedZoneIndices) ? localCp.completedZoneIndices : [];
+  const cpZonesSnap = cpMatchesFolder && Array.isArray(localCp.zonesSnapshot) && localCp.zonesSnapshot.length > 0 ? localCp.zonesSnapshot : [];
+  const serverZonesSnap = Array.isArray(f.zonesSnapshot) ? f.zonesSnapshot : [];
+  const zonesSnapshot = serverZonesSnap.length >= cpZonesSnap.length ? serverZonesSnap : cpZonesSnap;
   const mergedDone = Array.from(new Set([...serverDone, ...cpDone]))
     .map((idx) => Number(idx))
     .filter((idx) => Number.isInteger(idx) && idx >= 0)
@@ -35,8 +40,10 @@ export async function hydrateDetailWithLocalVault(folderId, detail, fallbackSid 
     ...detail,
     folder: {
       ...f,
+      ...(zonesSnapshot.length ? { zonesSnapshot } : {}),
       completedZoneIndices: mergedDone,
       completedZones: Math.max(Number(f.completedZones || 0), mergedDone.length),
+      totalZones: Math.max(Number(f.totalZones || 1), zonesSnapshot.length),
       totalLeads: Math.max(Number(f.totalLeads || 0), mergedLeads.length)
     },
     leads: mergedLeads

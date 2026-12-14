@@ -296,3 +296,329 @@ body:has(.os-sheet-root) .mbn-bar {
   align-items: center;
   justify-content: center;
 }
+
+/* ── Apple-Style Frosted Ceramic Centered Scrape Confirmation Modal ── */
+@keyframes appleConfirmPop {
+  from { opacity: 0; transform: scale(0.95) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.apple-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.apple-confirm-card {
+  width: min(100%, 460px);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-radius: 24px;
+  padding: 20px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 28px 70px -18px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(148, 163, 184, 0.24), inset 0 1px 0 #ffffff;
+  color: #0f172a;
+  animation: appleConfirmPop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.apple-confirm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.apple-confirm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: #f0f9ff;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+
+.apple-confirm-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.apple-confirm-title {
+  margin: 12px 0 4px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #0b1220;
+  line-height: 1.25;
+}
+
+.apple-confirm-sub {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.apple-confirm-summary {
+  border-radius: 16px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.apple-confirm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.apple-confirm-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.apple-confirm-val {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0b1220;
+  text-align: right;
+  word-break: break-word;
+}
+
+.apple-confirm-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.apple-confirm-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0369a1;
+}
+
+.apple-confirm-credit-note {
+  margin-top: 12px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  font-size: 12px;
+  line-height: 1.4;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.apple-confirm-resume-box {
+  margin-top: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.apple-confirm-resume-box b {
+  display: block;
+  font-size: 12.5px;
+  color: #065f46;
+}
+
+.apple-confirm-resume-box small {
+  display: block;
+  font-size: 11.5px;
+  color: #047857;
+}
+
+.apple-confirm-actions {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.apple-confirm-btn {
+  width: 100%;
+  justify-content: center;
+  min-height: 46px;
+}
+
+@media (max-width: 460px) {
+  .apple-confirm-card { padding: 16px; border-radius: 20px; }
+  .apple-confirm-actions { grid-template-columns: 1fr; }
+}
+
+/* ── Desktop vs Mobile Shell Scrolling & CRM / API Portal Mobile Responsiveness ── */
+.ss-shell {
+  height: 100dvh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ss-shell-header {
+  padding: calc(8px + env(safe-area-inset-top)) 14px 8px;
+}
+
+.ss-shell-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12px 16px;
+}
+
+.ss-mobile-quicknav {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .ss-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: visible;
+  }
+
+  .ss-shell-scroll {
+    padding: 10px 10px calc(24px + env(safe-area-inset-bottom));
+    overflow: visible;
+  }
+
+  .ss-mobile-quicknav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex-shrink: 0;
+  }
+  .ss-mobile-quicknav::-webkit-scrollbar { display: none; }
+
+  .ss-mobile-nav-pill {
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+  }
+  .ss-mobile-nav-pill.is-active {
+    background: #0f172a;
+    color: #ffffff;
+    border-color: #0f172a;
+  }
+
+  /* CRM Studio Mobile Stack + Popover Containment */
+  .crm-studio-page {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .crm-studio-hero {
+    flex-direction: column;
+    align-items: flex-start !important;
+    gap: 10px;
+    padding: 12px;
+  }
+  .crm-studio-workspace,
+  .crm-studio-send {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+  .crm-studio-form {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .crm-studio-form-footer,
+  .crm-studio-send-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .crm-studio-form-actions,
+  .crm-studio-send-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  .crm-studio-popover {
+    left: auto !important;
+    right: 0 !important;
+    width: min(250px, calc(100vw - 36px)) !important;
+    max-width: calc(100vw - 36px) !important;
+  }
+  .crm-studio-navbutton,
+  .crm-studio-secondary,
+  .crm-studio-provider {
+    min-height: 42px !important;
+  }
+
+  /* API Portal Mobile Drawer + Command Bar */
+  .dap-command-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px;
+  }
+  .dap-drawer-panel {
+    width: 100vw;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .dap-code-box {
+    max-height: 240px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Prevent iOS Safari / WKWebView auto-zoom on form input focus */
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+}

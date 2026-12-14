@@ -33,6 +33,7 @@ import PlanExhaustedBanner from '@shared/components/PlanExhaustedBanner';
 import MobileBottomNav from '@shared/mobile/MobileBottomNav';
 import ZonesSidePanel from '@shared/cockpit/ZonesSidePanel';
 import { openPublishContactsModal } from '@shared/ui/PublishContactsModal';
+import { ScrapeConfirmModal, takePendingLaunch } from '@shared/ui/ScrapeConfirmModal';
 import { fetchPostScrapeQuotaInfo } from '@shared/utils/quotaReminder';
 
 export default function CommandCenter() {
@@ -58,6 +59,7 @@ export default function CommandCenter() {
   const [mobileZonesOpen, setMobileZonesOpen] = useState(false);
   const [activeSubcategories, setActiveSubcategories] = useState(undefined);
   const [upgradeMessage, setUpgradeMessage] = useState(null);
+  const [confirmDraft, setConfirmDraft] = useState(null);
 
   const hasExecutedRef = useRef(hasExecutedSearch);
   const scanningRef = useRef(false);
@@ -286,27 +288,17 @@ export default function CommandCenter() {
   }, [query, city, country, targetLeads, masterZones, activeSubcategories, stream, scrapedFolders, handleResetFilters, vault]);
 
   useEffect(() => {
-    if (autoStartRef.current || searchParams.get('autoStart') !== '1') return;
+    if (autoStartRef.current) return;
+    const draft = takePendingLaunch(searchParams, setSearchParams, country);
+    if (!draft) return;
     autoStartRef.current = true;
     userLaunchedRef.current = true;
     restoredLastRef.current = true;
-    let pending = null;
-    try {
-      const raw = sessionStorage.getItem('lp_pending_launch');
-      if (raw) pending = JSON.parse(raw);
-      sessionStorage.removeItem('lp_pending_launch');
-    } catch { /* ignore */ }
-    const qUrl = pending?.query || searchParams.get('q') || '';
-    const cUrl = pending?.city || searchParams.get('city') || '';
-    const ccUrl = (pending?.country || searchParams.get('country') || country).toUpperCase();
-    if (qUrl) setQuery(qUrl);
-    if (cUrl) setCity(cUrl);
-    if (ccUrl) setCountry(ccUrl);
-    setSearchParams((prev) => { const next = new URLSearchParams(prev); next.delete('autoStart'); return next; }, { replace: true });
-    if (qUrl && cUrl) {
-      handleStartSweep(pending?.subcategories, pending?.selectedZones, { query: qUrl, city: cUrl, country: ccUrl, locationMeta: pending?.locationMeta });
-    }
-  }, [searchParams, setSearchParams, country, handleStartSweep]);
+    setQuery(draft.query);
+    setCity(draft.city);
+    setCountry(draft.country);
+    setConfirmDraft(draft);
+  }, [searchParams, setSearchParams, country]);
 
   const handleLoadFolderScope = useCallback(async (folderId, scope = {}) => {
     const detail = await scrapedFolders.loadFolderScope(folderId, scope);
@@ -487,10 +479,11 @@ export default function CommandCenter() {
         onOpenFolder={() => setIsFoldersModalOpen(true)}
         onClose={() => setMissionCompleteRun(null)}
       />
-      <MobileBottomNav
-        mode="cockpit" tone="pearl" activeTab={activeTab} leadsCount={vault.metrics.total} zonesCount={masterZones?.zones?.length || 0}
-        onSelectTab={setActiveTab} onOpenZones={() => setMobileZonesOpen(true)} onOpenFolders={() => setIsFoldersModalOpen(true)}
-        onFocusSearch={() => navigate('/')}
+      <MobileBottomNav mode="cockpit" tone="pearl" activeTab={activeTab} leadsCount={vault.metrics.total} zonesCount={masterZones?.zones?.length || 0} onSelectTab={setActiveTab} onOpenZones={() => setMobileZonesOpen(true)} onOpenFolders={() => setIsFoldersModalOpen(true)} onFocusSearch={() => navigate('/')} />
+      <ScrapeConfirmModal
+        draft={confirmDraft} isMaster zonesCount={masterZones?.zones?.length || 0} folders={scrapedFolders.folders} onCancel={() => setConfirmDraft(null)}
+        onConfirm={(d) => { setConfirmDraft(null); void handleStartSweep(d.subcategories, d.explicitZones, { query: d.query, city: d.city, country: d.country, locationMeta: d.locationMeta }); }}
+        onResumeExisting={async (fId) => { setConfirmDraft(null); const r = await executeFolderResume({ folderId: fId, scrapedFolders, setQuery, setCity, setCountry, resetAllFilters: handleResetFilters, vault, stream, activeSessionIdRef, activeFolderIdRef, setHasExecutedSearch, setActiveTab }); if (r?.ok) toast.success(`Resuming Master folder (${r.existingLeadsCount || 0} leads restored, 0 extra credit).`); }}
       />
       <AdminSitePopupHost isMaster />
     </div>

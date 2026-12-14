@@ -26,9 +26,9 @@ import PromoTopBar from '@shared/search/PromoTopBar';
 import PlanExhaustedBanner from '@shared/components/PlanExhaustedBanner';
 import MobileBottomNav from '@shared/mobile/MobileBottomNav';
 import { openPublishContactsModal } from '@shared/ui/PublishContactsModal';
+import { ScrapeConfirmModal, takePendingLaunch } from '@shared/ui/ScrapeConfirmModal';
 import { fetchPostScrapeQuotaInfo } from '@shared/utils/quotaReminder';
 
-const PENDING_LAUNCH_KEY = 'lp_pending_launch';
 export default function CommandCenter({ edition = EDITION_CONFIG }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -52,6 +52,7 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
   const [mobileZonesOpen, setMobileZonesOpen] = useState(false);
   const [showLeadMetrics, setShowLeadMetrics] = useState(false);
   const [upgradeState, setUpgradeState] = useState(null);
+  const [confirmDraft, setConfirmDraft] = useState(null);
   const autoStartRef = useRef(false);
   const userLaunchedRef = useRef(false);
   const hasExecutedRef = useRef(hasExecutedSearch);
@@ -233,38 +234,19 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
     }
   }, [query, city, country, strategy, targetLeads, cityZones, stream, vault, scrapedFolders]);
 
-  // Auto-launch sweep cleanly when navigated directly from Landing Search Bar (?autoStart=1)
+  // Show centered Apple-style scrape confirmation when arriving from Search or Login (?autoStart=1)
   useEffect(() => {
     if (autoStartRef.current) return;
-    if (searchParams.get('autoStart') !== '1') return;
-
+    const draft = takePendingLaunch(searchParams, setSearchParams, country);
+    if (!draft) return;
     autoStartRef.current = true;
     userLaunchedRef.current = true;
-    let pending = null;
-    try {
-      const raw = sessionStorage.getItem(PENDING_LAUNCH_KEY);
-      if (raw) pending = JSON.parse(raw);
-      sessionStorage.removeItem(PENDING_LAUNCH_KEY);
-    } catch (_) { /* ignore */ }
-
-    const qUrl = pending?.query || searchParams.get('q') || '';
-    const cUrl = pending?.city || searchParams.get('city') || '';
-    const ccUrl = (pending?.country || searchParams.get('country') || 'IN').toUpperCase();
-    const modeUrl = pending?.zoneMode || (searchParams.get('zoneMode') === 'smart' ? 'smart' : 'all');
-
-    if (qUrl) setQuery(qUrl);
-    if (cUrl) setCity(cUrl);
-    if (ccUrl) setCountry(ccUrl);
-    if (modeUrl) cityZones.setZoneMode(modeUrl);
-    const cleanParams = new URLSearchParams(searchParams);
-    cleanParams.delete('autoStart');
-    setSearchParams(cleanParams, { replace: true });
-    if (qUrl && cUrl) {
-      handleStartSweep(pending?.subcategories, pending?.selectedZones, {
-        query: qUrl, city: cUrl, country: ccUrl, zoneMode: modeUrl, locationMeta: pending?.locationMeta
-      });
-    }
-  }, [searchParams, setSearchParams, cityZones, handleStartSweep]);
+    setQuery(draft.query);
+    setCity(draft.city);
+    setCountry(draft.country);
+    cityZones.setZoneMode(draft.zoneMode || 'all');
+    setConfirmDraft(draft);
+  }, [searchParams, setSearchParams, country, cityZones]);
 
   const handleStopSweep = useCallback(async () => {
     if (Date.now() < stopCooldownUntilRef.current) return;
@@ -490,6 +472,22 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
       {missionCompleteRun && (
         <MissionCompleteDrawer isOpen={Boolean(missionCompleteRun)} completionType={missionCompleteRun.completionType} leadsCount={missionCompleteRun.leadsCount} mobilesCount={missionCompleteRun.mobilesCount} whatsappCount={vault.metrics.whatsapps} quotaInfo={missionCompleteRun.quotaInfo} onUpgradePlan={() => { setMissionCompleteRun(null); navigate('/pricing?upgrade=1'); }} onExportCsv={handleExportCsv} onOpenFolder={() => { setMissionCompleteRun(null); setIsFoldersModalOpen(true); }} onClose={() => setMissionCompleteRun(null)} />
       )}
+      <ScrapeConfirmModal
+        draft={confirmDraft}
+        isMaster={Boolean(edition.isMaster)}
+        zonesCount={cityZones?.zones?.length || 0}
+        folders={scrapedFolders.folders}
+        onCancel={() => setConfirmDraft(null)}
+        onConfirm={(d) => {
+          setConfirmDraft(null);
+          void handleStartSweep(d.subcategories, d.explicitZones, { query: d.query, city: d.city, country: d.country, zoneMode: d.zoneMode, locationMeta: d.locationMeta });
+        }}
+        onResumeExisting={async (fId) => {
+          setConfirmDraft(null);
+          const r = await executeFolderResume({ folderId: fId, scrapedFolders, setQuery, setCity, setCountry, resetAllFilters: handleResetFilters, vault, stream, activeSessionIdRef, activeFolderIdRef, setHasExecutedSearch, setActiveTab });
+          if (r?.ok) toast.success(`Resuming existing folder (${r.existingLeadsCount || 0} leads restored, 0 extra credit).`);
+        }}
+      />
       <MobileBottomNav mode="cockpit" tone="pearl" activeTab={activeTab} leadsCount={vault.metrics.total} zonesCount={cityZones?.zones?.length || 0} onSelectTab={setActiveTab} onOpenZones={() => setMobileZonesOpen(true)} onOpenFolders={() => setIsFoldersModalOpen(true)} onFocusSearch={() => navigate('/')} />
       <AdminSitePopupHost isMaster={Boolean(edition.isMaster)} />
     </div>

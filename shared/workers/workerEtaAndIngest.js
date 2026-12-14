@@ -64,52 +64,82 @@ export function createWorkerEtaTracker({ totalZones = 0, concurrency = 4, comple
  * Coalescing multi-slot lead uploader: batches streaming chunks up to `batchSize` (<= 100)
  * and runs up to `uploadSlots` (default 2) concurrent HTTP POSTs to eliminate serial lag.
  */
-export function createCoalescedUploader({ batchSize = 100, uploadSlots = 2, sendChunk, onAck, onWarn }) {
+export function createCoalescedUploader({
+  batchSize = 100,
+  uploadSlots = 2,
+  maxRetries = 3,
+  sendChunk,
+  getCumulativeZones = null,
+  onAck,
+  onWarn,
+  onFail
+}) {
   const maxBatch = Math.max(10, Math.min(100, Number(batchSize) || 100));
   const slots = Math.max(1, Math.min(4, Number(uploadSlots) || 2));
+  const retryLimit = Math.max(0, Math.min(5, Number(maxRetries) || 3));
   const leadQueue = [];
-  const zoneQueue = [];
+  const zoneSet = new Set();
   let pendingStatus = '';
   let inFlight = 0;
   let flushTimer = null;
+  const retryTimers = new Set();
   const idleWaiters = [];
 
   const notifyIdle = () => {
-    if (inFlight === 0 && leadQueue.length === 0 && zoneQueue.length === 0 && !pendingStatus) {
+    if (inFlight === 0 && leadQueue.length === 0 && zoneSet.size === 0 && !pendingStatus && retryTimers.size === 0) {
       while (idleWaiters.length > 0) idleWaiters.shift()();
     }
   };
 
   const pump = () => {
-    if (flushTimer && (leadQueue.length >= maxBatch || zoneQueue.length > 0 || pendingStatus)) {
+    if (flushTimer && (leadQueue.length >= maxBatch || zoneSet.size > 0 || pendingStatus)) {
       clearTimeout(flushTimer);
       flushTimer = null;
     }
-    while (inFlight < slots && (leadQueue.length > 0 || zoneQueue.length > 0 || pendingStatus)) {
+    while (inFlight < slots && (leadQueue.length > 0 || zoneSet.size > 0 || pendingStatus)) {
       const leads = leadQueue.splice(0, maxBatch);
-      const completedZoneIndices = zoneQueue.splice(0, zoneQueue.length);
-      const status = (leadQueue.length === 0 && zoneQueue.length === 0) ? pendingStatus : '';
+      const batchZones = Array.from(zoneSet).sort((a, b) => a - b);
+      zoneSet.clear();
+      const cumulZones = typeof getCumulativeZones === 'function' ? getCumulativeZones() : [];
+      const mergedZones = Array.from(new Set([...batchZones, ...(Array.isArray(cumulZones) ? cumulZones : [])])).sort((a, b) => a - b);
+      const status = (leadQueue.length === 0 && zoneSet.size === 0) ? pendingStatus : '';
       if (status) pendingStatus = '';
-      if (leads.length === 0 && completedZoneIndices.length === 0 && !status) break;
+      if (leads.length === 0 && mergedZones.length === 0 && !status) break;
+
+      const sendWithRetry = (attempt) => {
+        Promise.resolve()
+          .then(() => sendChunk({ leads, completedZoneIndices: mergedZones, status: status || undefined }))
+          .then((res) => {
+            if (mergedZones.length > 0 || Number.isFinite(res?.folderTotalLeads) || leads.length > 0) {
+              onAck?.(mergedZones, res || {}, leads);
+            }
+            inFlight -= 1;
+            pump();
+            notifyIdle();
+          })
+          .catch((err) => {
+            if (attempt < retryLimit) {
+              const delayMs = Math.min(4500, 600 * (2 ** attempt));
+              const timer = setTimeout(() => {
+                retryTimers.delete(timer);
+                sendWithRetry(attempt + 1);
+              }, delayMs);
+              retryTimers.add(timer);
+              return;
+            }
+            for (const z of mergedZones) zoneSet.add(z);
+            onFail?.(leads, mergedZones, err);
+            onWarn?.(String(err?.message || 'Background save delayed'));
+            inFlight -= 1;
+            pump();
+            notifyIdle();
+          });
+      };
 
       inFlight += 1;
-      Promise.resolve()
-        .then(() => sendChunk({ leads, completedZoneIndices, status: status || undefined }))
-        .then((res) => {
-          if (completedZoneIndices.length > 0 || Number.isFinite(res?.folderTotalLeads)) {
-            onAck?.(completedZoneIndices, res || {});
-          }
-        })
-        .catch((err) => {
-          onWarn?.(String(err?.message || 'Background save delayed'));
-        })
-        .finally(() => {
-          inFlight -= 1;
-          pump();
-          notifyIdle();
-        });
+      sendWithRetry(0);
     }
-    if (leadQueue.length > 0 && inFlight < slots && !flushTimer) {
+    if ((leadQueue.length > 0 || zoneSet.size > 0) && inFlight < slots && !flushTimer) {
       flushTimer = setTimeout(() => { flushTimer = null; pump(); }, 220);
     }
     notifyIdle();
@@ -119,10 +149,13 @@ export function createCoalescedUploader({ batchSize = 100, uploadSlots = 2, send
     enqueue({ leads = [], completedZoneIndices = [], status = '' } = {}) {
       if (Array.isArray(leads) && leads.length > 0) leadQueue.push(...leads);
       if (Array.isArray(completedZoneIndices) && completedZoneIndices.length > 0) {
-        zoneQueue.push(...completedZoneIndices);
+        for (const z of completedZoneIndices) {
+          const n = Number(z);
+          if (Number.isInteger(n) && n >= 0) zoneSet.add(n);
+        }
       }
       if (status) pendingStatus = status;
-      if (leadQueue.length >= maxBatch || zoneQueue.length > 0 || pendingStatus) {
+      if (leadQueue.length >= maxBatch || zoneSet.size > 0 || pendingStatus) {
         pump();
       } else if (!flushTimer) {
         flushTimer = setTimeout(() => { flushTimer = null; pump(); }, 220);
@@ -131,7 +164,7 @@ export function createCoalescedUploader({ batchSize = 100, uploadSlots = 2, send
     drain() {
       if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
       pump();
-      if (inFlight === 0 && leadQueue.length === 0 && zoneQueue.length === 0 && !pendingStatus) {
+      if (inFlight === 0 && leadQueue.length === 0 && zoneSet.size === 0 && !pendingStatus && retryTimers.size === 0) {
         return Promise.resolve();
       }
       return new Promise((resolve) => idleWaiters.push(resolve));

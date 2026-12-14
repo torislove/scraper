@@ -200,8 +200,60 @@ async function testCompactRamFolderRehydrationAndMultiSessionTotal() {
     assert.strictEqual(resumeAfterBack.status, 200);
     assert.deepStrictEqual(resumeAfterBack.data.completedZoneIndices, [0, 1, 2, 3, 4]);
     assert.deepStrictEqual(resumeAfterBack.data.remainingZoneIndices, [5, 6, 7, 8, 9]);
+
+    // Verify POST /api/folders/:id/resume-plan unions browser IndexedDB knownCompletedZoneIndices [5, 6, 7]
+    const postResume = await reqJson(baseUrl, 'POST', `/api/folders/${encodeURIComponent(folder.id)}/resume-plan`, {
+      knownCompletedZoneIndices: [5, 6, 7, 999]
+    });
+    assert.strictEqual(postResume.status, 200);
+    assert.deepStrictEqual(postResume.data.completedZoneIndices, [0, 1, 2, 3, 4, 5, 6, 7]);
+    assert.deepStrictEqual(postResume.data.remainingZoneIndices, [8, 9]);
   } finally {
     await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+async function testUploaderRetryAndUniversalSearch() {
+  const { createCoalescedUploader } = await import('../shared/workers/workerEtaAndIngest.js');
+  const { getOrLearnCategory } = require('../server/src/taxonomy/adaptiveLearner');
+  const { classifyQuery, passesUniversalPurityGate } = require('../server/src/taxonomy/classifier');
+
+  // 1. Uploader must retry failed batches and deliver 100% of leads + cumulative zones on recovery
+  let attempts = 0;
+  let ackedLeadsLen = 0;
+  let ackedZones = [];
+  const uploader = createCoalescedUploader({
+    batchSize: 50,
+    uploadSlots: 1,
+    maxRetries: 3,
+    getCumulativeZones: () => [0, 1, 2],
+    sendChunk: async ({ leads }) => {
+      attempts += 1;
+      if (attempts <= 2) throw new Error('Simulated transient HTTP 503');
+      return { ok: true, ingested: leads.length, folderTotalLeads: 99 };
+    },
+    onAck: (zones, _meta, sentLeads) => {
+      ackedZones = zones;
+      ackedLeadsLen += Array.isArray(sentLeads) ? sentLeads.length : 0;
+    }
+  });
+  uploader.enqueue({ leads: [{ id: 'r_1', name: 'Apollo Lab' }, { id: 'r_2', name: 'MedPlus Lab' }], completedZoneIndices: [2] });
+  await uploader.drain();
+  assert.strictEqual(attempts, 3, 'Uploader must retry transient failures automatically');
+  assert.strictEqual(ackedLeadsLen, 2, 'Zero leads dropped after retry recovery');
+  assert.deepStrictEqual(ackedZones, [0, 1, 2], 'Cumulative completed zones synced cleanly');
+
+  // 2. Arbitrary capitalized 2-word categories ("Cold Storage", "Solar Panels") must learn & accept valid primary leads across 5 countries
+  const learnedCold = getOrLearnCategory('Cold Storage', 'IN');
+  assert(learnedCold && Array.isArray(learnedCold.subvectors) && learnedCold.subvectors.length >= 2, 'Cold Storage must learn semantic subvectors');
+  for (const cc of ['IN', 'US', 'GB', 'AU', 'AE']) {
+    const spec = classifyQuery('Solar Panels', cc);
+    assert(passesUniversalPurityGate({
+      name: 'SunPower Renewable Solutions',
+      category: 'Solar energy equipment supplier',
+      source: 'gmap_bulk_rpc',
+      country: cc
+    }, spec), `Expected custom Solar Panels lead to pass in ${cc}`);
   }
 }
 
@@ -210,7 +262,8 @@ async function testCompactRamFolderRehydrationAndMultiSessionTotal() {
     await testOpaqueFingerprintAndSanitizer();
     await testUploaderOnAckWithFolderTotalLeads();
     await testCompactRamFolderRehydrationAndMultiSessionTotal();
-    console.log('✅ All navigation Back, WAL drain, compact-RAM folder rehydration, and exact resume tests PASSED.');
+    await testUploaderRetryAndUniversalSearch();
+    console.log('✅ All navigation Back, WAL drain, retry recovery, universal search & exact resume tests PASSED.');
     process.exit(0);
   } catch (err) {
     console.error('❌ navigation_back_wal_zero_drop_resume.test.js FAILED:', err);

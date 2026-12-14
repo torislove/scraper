@@ -142,10 +142,10 @@ function isLikelyBrandOrFranchise(cleanQuery = '') {
   if (/^(?:starbucks|lenskart|apollo|medplus|domino'?s|pizza\s*hut|mcdonald'?s|kfc|subway|walmart|target|costco|tesco|boots|specsavers|carrefour|lulu)$/i.test(s)) {
     return true;
   }
-  const hasCommercialNoun = /\b(?:store|stores|shop|shops|clinic|clinics|hospital|hospitals|doctor|doctors|dentist|dentists|service|services|contractor|contractors|dealer|dealers|agency|agencies|center|centre|mills?|studio|company|companies|firm|firms|lab|labs|institute|college|school|hotel|restaurant|salon)\b/i.test(s);
+  const hasCommercialNoun = /\b(?:store|stores|shop|shops|clinic|clinics|hospital|hospitals|doctor|doctors|dentist|dentists|service|services|contractor|contractors|dealer|dealers|agency|agencies|center|centre|mills?|studio|studios|company|companies|firm|firms|lab|labs|institute|institutes|college|colleges|school|schools|hotel|hotels|restaurant|restaurants|salon|salons|storage|warehouses?|panels?|chargers?|kitchens?|interiors?|planners?|decorators?|purifiers?|logistics|packers?|movers?|installers?|roofers?|landscapers?|boarding|caterers?|printing|packaging|exports?|imports?|brokers?|consultants?|vendors?|suppliers?)\b/i.test(s);
   const words = s.split(/\s+/).filter(Boolean);
-  // Proper-noun phrase with no generic category noun is likely a specific business/brand name
-  if (words.length <= 2 && !hasCommercialNoun && /^[A-Z]/.test(s)) return true;
+  // Single capitalized singular token with no commercial noun/plural is likely a proper brand (e.g. "Zomato", "Cred")
+  if (words.length === 1 && !hasCommercialNoun && /^[A-Z]/.test(s) && !/s$/i.test(s)) return true;
   return false;
 }
 

@@ -233,6 +233,10 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
   }
 
   // Never include echoed matchedSubcategory here; match strictly against authentic business name + category
+  // For dynamically learned custom categories on structured primary sources with a valid non-noise category, preserve synonyms cleanly.
+  if (specificity?.isLearned && isStructuredSourceLead(lead) && rawCat && !UNIVERSAL_NOISE_CATEGORY_RE.test(rawCat)) {
+    return true;
+  }
   if (specificity?.strictFilterRe && !specificity.strictFilterRe.test(purityText) && !specificity.strictFilterRe.test(coreOf(purityText) || purityText)) return false;
 
   return true;

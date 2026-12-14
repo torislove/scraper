@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { LayoutDashboard, FolderArchive, Share2, Webhook, Code2, Search } from 'lucide-react';
 import HeroBrandLockup from './HeroBrandLockup';
 import '../design/workspacePolish.css';
+import '../mobile/mobileApp.css';
 
 const QUICK_LINKS = [
   { to: '/command', label: 'Cockpit', icon: LayoutDashboard },
@@ -33,11 +34,6 @@ export default function SingleScreenShell({
         width: '100%',
         maxWidth: '100vw',
         boxSizing: 'border-box',
-        height: '100dvh',
-        minHeight: '100dvh',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
         background: '#f8fafc',
         color: '#0b1220'
       }}
@@ -51,7 +47,6 @@ export default function SingleScreenShell({
           flexShrink: 0,
           background: '#ffffff',
           borderBottom: '1px solid #e2e8f0',
-          padding: '8px 12px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -146,18 +141,29 @@ export default function SingleScreenShell({
         </div>
       </header>
 
+      <nav className="ss-mobile-quicknav lg:hidden" aria-label="Workspace sections">
+        {QUICK_LINKS.map((item) => {
+          const Icon = item.icon;
+          const active = location.pathname.startsWith(item.to);
+          return (
+            <button key={item.to} type="button" onClick={() => navigate(item.to)} className={`ss-mobile-nav-pill${active ? ' is-active' : ''}`}>
+              <Icon size={13} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
       <div
+        className="ss-shell-scroll"
         style={{
           flex: 1,
           minHeight: 0,
           minWidth: 0,
           width: '100%',
           boxSizing: 'border-box',
-          overflowY: 'auto',
-          overflowX: 'hidden',
           display: 'flex',
-          flexDirection: 'column',
-          padding: '12px 16px'
+          flexDirection: 'column'
         }}
       >
         <div

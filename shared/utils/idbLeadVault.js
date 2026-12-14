@@ -158,18 +158,66 @@ export async function markWalSynced(walKeys = []) {
   } catch (_) {}
 }
 
-export async function saveJobCheckpoint(folderId, checkpoint = {}) {
-  if (!folderId) return;
+function uniqSortedIndices(...lists) {
+  const set = new Set();
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const raw of list) {
+      const n = Number(raw);
+      if (Number.isInteger(n) && n >= 0) set.add(n);
+    }
+  }
+  return Array.from(set).sort((a, b) => a - b);
+}
+
+export async function mergeJobCheckpoint(folderId, checkpoint = {}) {
+  if (!folderId) return null;
   try {
     const db = await openVaultDb();
-    await new Promise((resolve) => {
+    const fid = String(folderId);
+    const merged = await new Promise((resolve) => {
       const tx = db.transaction(CHECKPOINT_STORE, 'readwrite');
-      tx.objectStore(CHECKPOINT_STORE).put({ folderId: String(folderId), updatedAt: Date.now(), ...checkpoint });
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
+      const store = tx.objectStore(CHECKPOINT_STORE);
+      const getReq = store.get(fid);
+      let nextRecord = null;
+      getReq.onsuccess = () => {
+        const prev = getReq.result || {};
+        const mergedIndices = uniqSortedIndices(prev.completedZoneIndices, checkpoint.completedZoneIndices);
+        const zonesSnap = Array.isArray(checkpoint.zonesSnapshot) && checkpoint.zonesSnapshot.length > 0
+          ? checkpoint.zonesSnapshot
+          : (Array.isArray(prev.zonesSnapshot) ? prev.zonesSnapshot : []);
+        const prevSids = Array.isArray(prev.sessionIds) ? prev.sessionIds : [];
+        const nextSids = Array.isArray(checkpoint.sessionIds) ? checkpoint.sessionIds : [];
+        const sessionIds = Array.from(new Set([...prevSids, prev.sessionId, ...nextSids, checkpoint.sessionId].filter(Boolean)));
+        const doneCount = Math.max(Number(prev.completedZones || 0), Number(checkpoint.completedZones || 0), mergedIndices.length);
+        const totalZones = Math.max(1, Number(prev.totalZones || 1), Number(checkpoint.totalZones || 1), zonesSnap.length);
+        nextRecord = {
+          ...prev,
+          ...checkpoint,
+          folderId: fid,
+          sessionId: String(checkpoint.sessionId || prev.sessionId || sessionIds[sessionIds.length - 1] || ''),
+          sessionIds,
+          zonesSnapshot: zonesSnap,
+          completedZoneIndices: mergedIndices,
+          completedZones: Math.min(totalZones, doneCount),
+          totalZones,
+          totalLeads: Math.max(Number(prev.totalLeads || 0), Number(checkpoint.totalLeads || 0)),
+          updatedAt: Date.now()
+        };
+        store.put(nextRecord);
+      };
+      tx.oncomplete = () => resolve(nextRecord);
+      tx.onerror = () => resolve(null);
     });
     db.close();
-  } catch (_) {}
+    return merged;
+  } catch (_) {
+    return null;
+  }
+}
+
+export async function saveJobCheckpoint(folderId, checkpoint = {}) {
+  return mergeJobCheckpoint(folderId, checkpoint);
 }
 
 export async function readJobCheckpoint(folderId) {

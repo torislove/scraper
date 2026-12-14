@@ -384,7 +384,7 @@ function initFolderStore() {
       } catch (_) {}
     }
     if (loadedRecords.length > 0) {
-      const list = loadedRecords;
+      const list = loadedRecords.sort((a, b) => Number(a?.updatedAt || a?.createdAt || 0) - Number(b?.updatedAt || b?.createdAt || 0));
       for (const f of list) {
         if (!f || !f.query) continue;
         // Keep run-scoped folder ids stable across restarts; only legacy records

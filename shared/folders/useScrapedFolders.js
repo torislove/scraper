@@ -7,7 +7,7 @@ import {
   deleteScrapedFolder
 } from '../utils/foldersGeoApi';
 import { API_URL, getAuthToken } from '../utils/apiConfig';
-import { listJobCheckpoints, readVaultLeads, saveJobCheckpoint, spillLeadsToVault } from '../utils/idbLeadVault';
+import { listJobCheckpoints, mergeJobCheckpoint, readVaultLeads, spillLeadsToVault } from '../utils/idbLeadVault';
 import { getAutoOpenGoogleSheets, launchCsvInGoogleSheets, parseCsvMatrix } from '../utils/googleSheetsLauncher';
 import { getLeadDisplayTaxonomy } from '../data/leadDisplayTaxonomy.js';
 
@@ -51,9 +51,9 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
       setLoading(true);
       let list = await getScrapedFolders();
       if (Array.isArray(list) && list.length > 0) {
-        // Mirror active folders into browser IndexedDB for zero-loss post-deploy survival
+        // Monotonically merge active folders into browser IndexedDB without overwriting local zones
         for (const f of list.slice(0, 30)) {
-          if (f?.id) void saveJobCheckpoint(f.id, f);
+          if (f?.id) void mergeJobCheckpoint(f.id, f);
         }
       } else {
         // Ephemeral deploy recovery: re-hydrate saved folders & leads from IndexedDB back to server
@@ -103,7 +103,7 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
   const loadFolderScope = useCallback(async (folderId, { subcategory = '', sublocation = '', segment = '', runSessionId = '' } = {}) => {
     const detail = await getFolderLeads(folderId, { subcategory, sublocation, segment, runSessionId });
     if (detail?.ok) {
-      if (detail.folder?.id) void saveJobCheckpoint(detail.folder.id, detail.folder);
+      if (detail.folder?.id) void mergeJobCheckpoint(detail.folder.id, detail.folder);
       if (Array.isArray(detail.leads) && detail.leads.length > 0) void spillLeadsToVault(folderId, detail.leads);
       setActiveSelection({
         folderId,

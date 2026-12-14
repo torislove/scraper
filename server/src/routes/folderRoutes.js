@@ -106,8 +106,8 @@ function registerFolderRoutes(app, orchestrator) {
     res.send('\ufeff' + csv);
   });
 
-  // Exact 0-credit Resume Plan for User-RAM Web Worker Orchestrator (returns fresh HMAC jobToken + remainingZoneIndices)
-  app.get('/api/folders/:id/resume-plan', async (req, res) => {
+  // Exact 0-credit Resume Plan for User-RAM Web Worker Orchestrator (accepts optional client IDB zone checkpoint union)
+  async function handleResumePlan(req, res) {
     try {
       const detail = folderStore.getFolderDetail(req.params.id);
       if (!detail?.folder) return res.status(404).json({ ok: false, error: 'Folder not found' });
@@ -115,9 +115,14 @@ function registerFolderRoutes(app, orchestrator) {
       const f = detail.folder;
       const uid = viewerId(req) || 'default';
       const lastRunSid = Array.isArray(f.sessionIds) && f.sessionIds.length ? f.sessionIds[f.sessionIds.length - 1] : f.id;
+      const bodyZones = Array.isArray(req.body?.zonesSnapshot) ? req.body.zonesSnapshot : [];
       let zonesSnapshot = typeof folderStore.getFolderZonesSnapshot === 'function'
         ? folderStore.getFolderZonesSnapshot(f.id)
         : (Array.isArray(f.zonesSnapshot) ? f.zonesSnapshot : []);
+      if (bodyZones.length > zonesSnapshot.length) {
+        zonesSnapshot = bodyZones;
+        folderStore.updateFolderProgress(lastRunSid, { zonesSnapshot, totalZones: zonesSnapshot.length });
+      }
       if (zonesSnapshot.length === 0 && f.city) {
         try {
           const { prepareCategoryZoneDispatch } = require('../services/dispatchPlanner');
@@ -137,6 +142,11 @@ function registerFolderRoutes(app, orchestrator) {
       }
       const totalZones = Math.max(zonesSnapshot.length, Number(f.totalZones || 0));
       const completedSet = new Set(Array.isArray(f.completedZoneIndices) ? f.completedZoneIndices.map(Number).filter((n) => Number.isInteger(n) && n >= 0) : []);
+      const clientKnown = Array.isArray(req.body?.knownCompletedZoneIndices) ? req.body.knownCompletedZoneIndices : [];
+      for (const rawIdx of clientKnown) {
+        const idx = Number(rawIdx);
+        if (Number.isInteger(idx) && idx >= 0 && (totalZones <= 0 || idx < totalZones)) completedSet.add(idx);
+      }
       if (completedSet.size === 0 && Number(f.completedZones || 0) > 0 && totalZones > 0) {
         const capped = Math.min(totalZones, Math.max(0, Math.floor(Number(f.completedZones))));
         for (let i = 0; i < capped; i += 1) completedSet.add(i);
@@ -156,7 +166,11 @@ function registerFolderRoutes(app, orchestrator) {
         });
       }
       clearStoppedSession(lastRunSid);
-      folderStore.updateFolderProgress(lastRunSid, { status: 'running', stopReason: '' });
+      folderStore.updateFolderProgress(lastRunSid, {
+        ...(completedZoneIndices.length > 0 ? { completedZoneIndices } : {}),
+        status: 'running',
+        stopReason: ''
+      });
       folderStore.scheduleSave?.(true);
       const resumeStateName = String(f.stateName || zonesSnapshot.find((z) => z.stateName)?.stateName || '').trim();
       const resumeBounds = f.bounds || null;
@@ -198,7 +212,9 @@ function registerFolderRoutes(app, orchestrator) {
     } catch (err) {
       res.status(err.statusCode || 400).json({ ok: false, error: err.message });
     }
-  });
+  }
+  app.get('/api/folders/:id/resume-plan', handleResumePlan);
+  app.post('/api/folders/:id/resume-plan', handleResumePlan);
 
   // Resume a paused/interrupted/stopped folder from its uncompleted zones into the SAME folder (0 extra scrape credits)
   app.post('/api/folders/:id/resume', async (req, res) => {

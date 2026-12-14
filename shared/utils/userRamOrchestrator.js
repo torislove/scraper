@@ -11,7 +11,7 @@ import {
   appendWalLeads,
   readUnsyncedWal,
   markWalSynced,
-  saveJobCheckpoint,
+  mergeJobCheckpoint,
   readJobCheckpoint
 } from './idbLeadVault';
 import { getDeviceHeaders } from './deviceFingerprint';
@@ -56,7 +56,7 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
   let worker = null;
   let activeFolderId = '';
   let activeSessionId = '';
-  let pendingWalKeys = [];
+  const pendingWalByKey = new Map();
   let latestHardware = null;
   let forceKillTimer = null;
   let initAbortCtrl = null;
@@ -82,6 +82,32 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
     ...(token ? { Authorization: `Bearer ${token}` } : {})
   });
 
+  function workerLeadKey(l) {
+    if (!l) return '';
+    if (l.fp || l.placeId) return `fp:${l.fp || l.placeId}`;
+    const mob = String(l.mobilePhone || l.phone || '').replace(/\D/g, '').slice(-10);
+    const slugName = String(l.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (mob.length >= 10) {
+      if (l.entityType === 'doctor' || /^dr\b/i.test(String(l.name || '').trim())) return `doc:${mob}:${slugName.slice(0, 24)}`;
+      return `m:${mob}`;
+    }
+    const lat = Number(l.lat), lng = Number(l.lng);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0) && slugName) {
+      return `geo:${slugName}|${Math.round(lat * 20)}_${Math.round(lng * 20)}`;
+    }
+    return `n:${slugName}|${String(l.state || l.city || '').toLowerCase().trim()}`;
+  }
+
+  function trackWalKeys(leads = [], walKeys = []) {
+    for (let i = 0; i < walKeys.length; i += 1) {
+      const wk = walKeys[i];
+      const lk = workerLeadKey(leads[i]) || wk;
+      const list = pendingWalByKey.get(lk) || [];
+      list.push(wk);
+      pendingWalByKey.set(lk, list);
+    }
+  }
+
   function ensureWorker() {
     if (worker) return worker;
     worker = new Worker(new URL('../workers/scrapeOrchestratorWorker.js', import.meta.url), { type: 'module' });
@@ -94,9 +120,17 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
           if (fid) spillLeadsToVault(fid, msg.leads).catch(() => {});
           if (sid) {
             appendWalLeads(sid, msg.leads)
-              .then((keys) => { if (keys.length) pendingWalKeys.push(...keys); })
+              .then((keys) => trackWalKeys(msg.leads, keys))
               .catch(() => {});
           }
+        }
+        if (fid && Array.isArray(msg.completedZoneIndices) && msg.completedZoneIndices.length > 0) {
+          mergeJobCheckpoint(fid, {
+            sessionId: sid,
+            completedZoneIndices: msg.completedZoneIndices,
+            totalZones: msg.totalZones || 0,
+            status: 'running'
+          }).catch(() => {});
         }
       } else if (msg.type === 'ZONE_DONE') {
         const fid = msg.folderId || activeFolderId;
@@ -104,15 +138,35 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
         if (Array.isArray(msg.leads) && msg.leads.length > 0 && fid && !msg.alreadyEmittedLeads) {
           spillLeadsToVault(fid, msg.leads).catch(() => {});
           appendWalLeads(sid, msg.leads)
-            .then((keys) => { if (keys.length) pendingWalKeys.push(...keys); })
+            .then((keys) => trackWalKeys(msg.leads, keys))
             .catch(() => {});
         }
         if (fid) {
-          saveJobCheckpoint(fid, {
+          mergeJobCheckpoint(fid, {
             sessionId: sid,
             completedZoneIndices: msg.completedZoneIndices || [],
             totalZones: msg.totalZones || 0,
             status: 'running'
+          }).catch(() => {});
+        }
+      } else if (msg.type === 'INGEST_ACK') {
+        if (Array.isArray(msg.ackedKeys) && msg.ackedKeys.length > 0) {
+          const syncedBatch = [];
+          for (const lk of msg.ackedKeys) {
+            const list = pendingWalByKey.get(lk);
+            if (Array.isArray(list) && list.length > 0) {
+              syncedBatch.push(...list);
+              pendingWalByKey.delete(lk);
+            }
+          }
+          if (syncedBatch.length > 0) markWalSynced(syncedBatch).catch(() => {});
+        }
+        const fid = msg.folderId || activeFolderId;
+        if (fid && Array.isArray(msg.zoneIndices) && msg.zoneIndices.length > 0) {
+          mergeJobCheckpoint(fid, {
+            sessionId: msg.sessionId || activeSessionId,
+            syncedZoneIndices: msg.zoneIndices,
+            completedZoneIndices: msg.zoneIndices
           }).catch(() => {});
         }
       } else if (msg.type === 'COMPLETE') {
@@ -120,13 +174,9 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
           clearTimeout(forceKillTimer);
           forceKillTimer = null;
         }
-        if (pendingWalKeys.length > 0) {
-          const syncedBatch = pendingWalKeys.splice(0, pendingWalKeys.length);
-          markWalSynced(syncedBatch).catch(() => {});
-        }
         const fid = msg.folderId || activeFolderId;
         if (fid) {
-          saveJobCheckpoint(fid, {
+          mergeJobCheckpoint(fid, {
             sessionId: msg.sessionId || activeSessionId,
             completedZoneIndices: msg.completedZoneIndices || [],
             totalZones: msg.totalZones || 0,
@@ -170,7 +220,7 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
             city: meta.city,
             country: meta.country,
             leads: chunk.map((c) => c.lead).filter(Boolean),
-            completedZoneIndices: []
+            completedZoneIndices: Array.isArray(meta?.completedZoneIndices) ? meta.completedZoneIndices : []
           })
         });
         if (res.ok) syncedKeys.push(...chunk.map((c) => c.walKey));
@@ -233,7 +283,19 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
 
     activeFolderId = data.folderId || data.sessionId;
     activeSessionId = data.sessionId || '';
-    pendingWalKeys = [];
+    pendingWalByKey.clear();
+    void mergeJobCheckpoint(activeFolderId, {
+      sessionId: activeSessionId,
+      query: data.query,
+      city: data.cityName,
+      country: data.country,
+      scope: data.scope,
+      isMaster: Boolean(data.isMaster),
+      zonesSnapshot: data.zones || [],
+      completedZoneIndices: data.completedZoneIndices || [],
+      totalZones: data.totalZones || (data.zones?.length || 1),
+      status: 'running'
+    });
     const [allowLocal, quota] = [shouldAllowLocalProbe(), await probeBrowserStorageQuota().catch(() => ({ quotaGb: 2.0 }))];
     latestHardware = {
       ...resolveUserHardwareProfile({
@@ -277,12 +339,22 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
     cancelled = false;
     initAbortCtrl = new AbortController();
     const devHeaders = getDeviceHeaders();
+    const [preCp, preCachedLeads] = await Promise.all([
+      readJobCheckpoint(folderId).catch(() => null),
+      readVaultLeads(folderId).catch(() => [])
+    ]);
     let res;
     try {
+      const knownCompletedZoneIndices = Array.isArray(preCp?.completedZoneIndices) ? preCp.completedZoneIndices : [];
+      const knownZonesSnapshot = Array.isArray(preCp?.zonesSnapshot) && preCp.zonesSnapshot.length > 0 ? preCp.zonesSnapshot : undefined;
       res = await fetch(`${base}/api/folders/${encodeURIComponent(folderId)}/resume-plan`, {
-        method: 'GET',
+        method: 'POST',
         credentials: 'include',
         headers: authHeaders(),
+        body: JSON.stringify({
+          knownCompletedZoneIndices,
+          ...(knownZonesSnapshot ? { zonesSnapshot: knownZonesSnapshot } : {})
+        }),
         signal: initAbortCtrl.signal
       });
     } catch (err) {
@@ -303,7 +375,7 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
 
     activeFolderId = data.folderId || folderId;
     activeSessionId = data.sessionId || '';
-    pendingWalKeys = [];
+    pendingWalByKey.clear();
     const allowLocal = shouldAllowLocalProbe();
     const quota = await probeBrowserStorageQuota().catch(() => ({ quotaGb: 2.0 }));
     latestHardware = {
@@ -314,19 +386,19 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
       storageQuotaGb: quota.quotaGb || 2.0
     };
 
-    const [cachedLocalLeads, walItems, localCp] = await Promise.all([
-      readVaultLeads(activeFolderId).catch(() => []),
-      readUnsyncedWal(activeSessionId).catch(() => []),
-      readJobCheckpoint(activeFolderId).catch(() => null)
-    ]);
+    const candidateSids = Array.from(new Set([activeSessionId, ...(Array.isArray(preCp?.sessionIds) ? preCp.sessionIds : []), preCp?.sessionId].filter(Boolean)));
+    const walLists = await Promise.all(candidateSids.map((sid) => readUnsyncedWal(sid).catch(() => [])));
+    const walItems = walLists.flat();
+    const cachedLocalLeads = preCachedLeads.length ? preCachedLeads : await readVaultLeads(activeFolderId).catch(() => []);
+    const localCp = await readJobCheckpoint(activeFolderId).catch(() => preCp);
     const walLeads = Array.isArray(walItems) ? walItems.map((x) => x.lead).filter(Boolean) : [];
     const restoredLeads = mergeLeadsUnique(data.existingLeads || [], [...cachedLocalLeads, ...walLeads]);
     const mergedDoneIndices = Array.from(new Set([
       ...(Array.isArray(data.completedZoneIndices) ? data.completedZoneIndices : []),
-      ...((localCp?.sessionId === activeSessionId && Array.isArray(localCp.completedZoneIndices)) ? localCp.completedZoneIndices : [])
+      ...(Array.isArray(localCp?.completedZoneIndices) ? localCp.completedZoneIndices : [])
     ])).map(Number).filter((n) => Number.isInteger(n) && n >= 0).sort((a, b) => a - b);
     await Promise.race([
-      flushUnsyncedWalForSession(activeSessionId, data),
+      Promise.allSettled(candidateSids.map((sid) => flushUnsyncedWalForSession(sid, { ...data, completedZoneIndices: mergedDoneIndices }))),
       new Promise((r) => setTimeout(r, 2500))
     ]);
     if (allowLocal && activeSessionId) {

@@ -127,7 +127,7 @@ export default function DeveloperApiPortal() {
               size="md"
               icon={Building2}
               onClick={() => switchEdition('client')}
-              className="min-w-[160px]"
+              className="dap-edition-btn"
             >
               Client API
             </LiquidButton>
@@ -136,7 +136,7 @@ export default function DeveloperApiPortal() {
               size="md"
               icon={Zap}
               onClick={() => switchEdition('master')}
-              className="min-w-[160px]"
+              className="dap-edition-btn"
             >
               Master API
             </LiquidButton>
