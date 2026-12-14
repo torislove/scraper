@@ -58,8 +58,14 @@ module.exports = {
       ],
       doctors: [
         'Private GP & Medical Practices',
+        'Cardiologists & Heart Specialists',
+        'Orthopaedic Surgeons & Bone Specialists',
+        'Gynaecologists & Obstetricians',
+        'Dermatologists & Skin Specialists',
+        'Paediatricians & Child Doctors',
+        'ENT & Ophthalmology Consultants',
         'Physiotherapy & Osteopathy Clinics',
-        'Opticians & Eye Care Specialists'
+        'Psychiatrists & Clinical Psychologists'
       ]
     },
     'Professional & Legal': {

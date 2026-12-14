@@ -41,10 +41,16 @@ module.exports = {
         'Emergency Dental Care Clinics'
       ],
       doctors: [
-        'Primary Care & Family Medicine Clinics',
-        'Urgent Care & Walk-in Medical Centers',
-        'Orthopedic & Physical Therapy Clinics',
-        'Dermatology & Skin Care Centers'
+        'Primary Care & Family Medicine Physicians',
+        'Cardiologists & Heart Doctors',
+        'Orthopedic Surgeons & Sports Medicine',
+        'OB-GYN & Women\'s Health Doctors',
+        'Pediatricians & Child Specialists',
+        'Dermatologists & Skin Care Specialists',
+        'Neurologists & Neurosurgeons',
+        'Gastroenterologists & Urologists',
+        'Endocrinologists & Diabetes Doctors',
+        'Psychiatrists & Behavioral Therapists'
       ]
     },
     'Trade & Home Improvement': {

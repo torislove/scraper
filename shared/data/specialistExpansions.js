@@ -1,7 +1,7 @@
 /**
  * shared/data/specialistExpansions.js
- * All 16 Medical Doctor & Allied Specialist Niche Expansions across 11 Sovereign Nations
- * (IN, US, GB, AU, CA, DE, FR, AE, SG, NZ, IE). Strictly <= 250 lines.
+ * Complete Medical Doctor, Surgical & Allied Specialist Niche Expansions
+ * across IN, US, GB, AU, AE & global markets. Must remain <= 350 lines.
  */
 
 export const DOCTOR_16_BY_COUNTRY = {
@@ -11,31 +11,78 @@ export const DOCTOR_16_BY_COUNTRY = {
     'Neurologen & Neurochirurgie', 'Augenärzte & Augenheilkunde', 'HNO-Ärzte',
     'Gastroenterologie & Innere Medizin', 'Urologen', 'Onkologie & Krebszentren',
     'Diabetologie & Endokrinologie', 'Lungenärzte & Pneumologie', 'Nephrologie & Dialyse',
-    'Psychiatrie & Psychotherapie'
+    'Psychiatrie & Psychotherapie', 'Allgemeinchirurgie & Gefäßchirurgie', 'Rheumatologie & Schmerztherapie',
+    'Physiotherapie & Rehabilitation', 'Ernährungsberatung & Homöopathie'
   ],
   FR: [
     'Médecins Généralistes', 'Chirurgiens Orthopédistes', 'Cardiologues',
     'Dermatologues', 'Gynécologues Obstétriciens', 'Pédiatres',
-    'Neurologues', 'Ophtalmologues', 'Médecins ORL',
+    'Neurologues & Neurochirurgiens', 'Ophtalmologues', 'Médecins ORL',
     'Gastro-Entérologues', 'Urologues', 'Oncologues',
     'Diabétologues & Endocrinologues', 'Pneumologues', 'Néphrologues',
-    'Psychiatres & Psychothérapeutes'
+    'Psychiatres & Psychothérapeutes', 'Chirurgiens Plasticiens & Esthétiques', 'Rhumatologues',
+    'Kinésithérapeutes & Ostéopathes', 'Nutritionnistes & Allergologues'
   ],
   GB: [
-    'General Practitioners & Private GPs', 'Orthopaedic Surgeons & Bone Clinics', 'Cardiologists & Heart Clinics',
-    'Dermatologists & Skin Specialists', 'Gynaecologists & Women Health', 'Paediatricians',
-    'Neurologists', 'Ophthalmologists & Eye Specialists', 'ENT Consultants',
-    'Gastroenterologists', 'Urologists', 'Oncologists',
-    'Endocrinologists & Diabetes Clinics', 'Respiratory & Chest Consultants', 'Nephrologists',
-    'Psychiatrists & Mental Health Clinics'
+    'General Practitioners & Private GPs', 'Orthopaedic Surgeons & Bone Specialists', 'Cardiologists & Heart Specialists',
+    'Dermatologists & Skin Specialists', 'Gynaecologists & Obstetricians', 'Paediatricians & Child Doctors',
+    'Neurologists & Neurosurgeons', 'Ophthalmologists & Eye Doctors', 'ENT Consultants & Otolaryngologists',
+    'Gastroenterologists & Hepatologists', 'Urologists & Andrologists', 'Oncologists & Cancer Specialists',
+    'Endocrinologists & Diabetes Doctors', 'Respiratory & Chest Physicians', 'Nephrologists & Renal Consultants',
+    'Psychiatrists & Clinical Psychologists', 'General & Laparoscopic Surgeons', 'Plastic & Cosmetic Surgeons',
+    'Rheumatologists & Pain Specialists', 'Haematologists & Immunologists', 'Physiotherapists & Osteopaths',
+    'Sports Medicine & Rehabilitation Doctors', 'Allergists & Sleep Specialists', 'Dietitians & Nutritionists',
+    'Geriatricians & Elderly Care Doctors', 'Vascular & Bariatric Surgeons', 'Fertility & IVF Doctors'
+  ],
+  IN: [
+    'General Physicians & Family Doctors', 'Internal Medicine Specialists', 'Orthopedic Doctors & Bone Specialists',
+    'Cardiologists & Heart Specialists', 'Dermatologists & Skin Specialists', 'Gynecologists & Obstetricians',
+    'Pediatricians & Neonatologists', 'Neurologists & Brain Specialists', 'Neurosurgeons & Spine Surgeons',
+    'Ophthalmologists & Eye Doctors', 'ENT Specialists (Ear Nose Throat)', 'Gastroenterologists & Liver Doctors',
+    'Urologists & Andrologists', 'Oncologists & Cancer Specialists', 'Diabetologists & Endocrinologists',
+    'Pulmonologists & Chest Physicians', 'Nephrologists & Kidney Doctors', 'Psychiatrists & Mental Health Doctors',
+    'General & Laparoscopic Surgeons', 'Plastic, Burns & Cosmetic Surgeons', 'Bariatric & Vascular Surgeons',
+    'Pediatric Surgeons', 'Rheumatologists & Arthritis Doctors', 'Hematologists & Immunologists',
+    'Fertility, IVF & Infertility Doctors', 'Sexologists & Andrology Doctors', 'Dentists & Orthodontists',
+    'Endodontists & Prosthodontists', 'Periodontists & Oral Surgeons', 'Physiotherapists & Rehab Specialists',
+    'Ayurveda Doctors & Panchakarma Clinics', 'Homeopathy Doctors & Clinics', 'Naturopathy, Siddha & Unani Doctors',
+    'Dietitians & Clinical Nutritionists', 'Clinical Psychologists & Therapists', 'Speech Therapists & Audiologists',
+    'Pain Management & Sports Medicine Doctors', 'Allergists & Asthma Specialists', 'Geriatricians & Preventive Doctors',
+    'Radiologists, Pathologists & Anesthesiologists'
+  ],
+  US: [
+    'Primary Care & Family Medicine Physicians', 'Internal Medicine Doctors', 'Orthopedic Surgeons & Sports Medicine',
+    'Cardiologists & Electrophysiologists', 'Dermatologists & Mohs Surgeons', 'OB-GYN & Maternal-Fetal Doctors',
+    'Pediatricians & Neonatologists', 'Neurologists & Neurosurgeons', 'Ophthalmologists & Retina Specialists',
+    'Otolaryngologists & ENT Doctors', 'Gastroenterologists & Hepatologists', 'Urologists & Urogynecologists',
+    'Oncologists & Hematologists', 'Endocrinologists & Diabetes Doctors', 'Pulmonologists & Critical Care Doctors',
+    'Nephrologists & Hypertension Doctors', 'Psychiatrists & Addiction Specialists', 'General, Robotic & Bariatric Surgeons',
+    'Plastic & Reconstructive Surgeons', 'Vascular & Colorectal Surgeons', 'Rheumatologists & Immunologists',
+    'Allergists & Asthma Doctors', 'Physical Medicine & Pain Management Doctors', 'Podiatrists & Foot Surgeons',
+    'Chiropractors & Physical Therapists', 'Geriatricians & Palliative Doctors', 'Registered Dietitians & Nutritionists',
+    'Psychologists & Behavioral Therapists', 'Reproductive Endocrinologists & IVF Doctors', 'Radiologists, Pathologists & Anesthesiologists'
+  ],
+  AE: [
+    'General Practitioners & Family Medicine Doctors', 'Internal Medicine Consultants', 'Orthopedic Specialists & Surgeons',
+    'Cardiologists & Interventional Heart Doctors', 'Dermatologists & Aesthetic Doctors', 'Obstetrics & Gynecology Specialists',
+    'Pediatricians & Neonatology Doctors', 'Neurologists & Neurosurgeons', 'Ophthalmologists & LASIK Surgeons',
+    'ENT Specialists & Sinus Surgeons', 'Gastroenterologists & Endoscopy Doctors', 'Urologists & Andrologists',
+    'Oncologists & Hematology Consultants', 'Endocrinologists & Diabetologists', 'Pulmonologists & Sleep Medicine Doctors',
+    'Nephrologists & Dialysis Consultants', 'Psychiatrists & Behavioral Health Doctors', 'General, Laparoscopic & Bariatric Surgeons',
+    'Plastic & Cosmetic Surgery Consultants', 'Rheumatologists & Sports Medicine Doctors', 'Fertility & IVF Doctors',
+    'Dentists, Orthodontists & Prosthodontists', 'Physiotherapists & Chiropractors', 'Dietitians & Clinical Nutritionists',
+    'Homeopathy, Ayurveda & Holistic Doctors'
   ],
   default: [
-    'General Physicians & Family Doctors', 'Orthopedic Doctors & Bone Surgeons', 'Cardiologists & Heart Specialists',
-    'Dermatologists & Skin Clinics', 'Gynecologists & Maternity Doctors', 'Pediatricians & Child Specialists',
-    'Neurologists & Brain Spine Doctors', 'Ophthalmologists & Eye Doctors', 'ENT Specialists (Ear Nose Throat)',
-    'Gastroenterologists & Liver Doctors', 'Urologists & Kidney Doctors', 'Oncologists & Cancer Specialists',
-    'Diabetologists & Endocrinologists', 'Pulmonologists & Chest Physicians', 'Nephrologists & Dialysis Doctors',
-    'Psychiatrists & Mental Health Doctors'
+    'General Physicians & Family Doctors', 'Internal Medicine Specialists', 'Orthopedic Doctors & Bone Surgeons',
+    'Cardiologists & Heart Specialists', 'Dermatologists & Skin Clinics', 'Gynecologists & Obstetricians',
+    'Pediatricians & Child Specialists', 'Neurologists & Neurosurgeons', 'Ophthalmologists & Eye Doctors',
+    'ENT Specialists (Ear Nose Throat)', 'Gastroenterologists & Liver Doctors', 'Urologists & Andrologists',
+    'Oncologists & Cancer Specialists', 'Diabetologists & Endocrinologists', 'Pulmonologists & Chest Physicians',
+    'Nephrologists & Dialysis Doctors', 'Psychiatrists & Psychologists', 'General & Laparoscopic Surgeons',
+    'Plastic & Cosmetic Surgeons', 'Rheumatologists & Arthritis Doctors', 'Fertility & IVF Specialists',
+    'Allergists & Pain Management Doctors', 'Physiotherapists & Chiropractors', 'Dietitians & Nutritionists',
+    'Ayurveda & Homeopathy Doctors'
   ]
 };
 DOCTOR_16_BY_COUNTRY.IE = DOCTOR_16_BY_COUNTRY.GB;
@@ -43,6 +90,12 @@ DOCTOR_16_BY_COUNTRY.AU = DOCTOR_16_BY_COUNTRY.GB;
 DOCTOR_16_BY_COUNTRY.NZ = DOCTOR_16_BY_COUNTRY.GB;
 
 export const SPECIALIST_NICHE_EXPANSIONS = [
+  {
+    key: 'general_physicians',
+    label: 'General Physicians, Family & Internal Medicine Doctors',
+    matchRe: /\b(general\s*physicians?|family\s*(?:doctors?|medicine|physicians?)|internal\s*medicine|primary\s*care\s*(?:doctors?|physicians?)|general\s*practitioners?|\bgp\s*(?:doctors?|clinics?))\b/i,
+    defaultSubs: ['General Physicians', 'Family Medicine Doctors', 'Internal Medicine Consultants', 'Walk-In & Primary Care Clinics']
+  },
   {
     key: 'orthopedic_doctors',
     label: 'Orthopedic Doctors & Bone Surgeons',
@@ -169,6 +222,36 @@ export const SPECIALIST_NICHE_EXPANSIONS = [
       FR: ['Kinésithérapeutes', 'Ostéopathes & Rééducation'],
       default: ['Physiotherapy Clinics', 'Sports Injury & Rehab Centers', 'Spine & Orthopedic Physiotherapy', 'Chiropractors & Manual Therapy']
     }
+  },
+  {
+    key: 'general_surgeons',
+    label: 'General, Laparoscopic, Plastic & Specialty Surgeons',
+    matchRe: /\b((?:general|laparoscopic|bariatric|plastic|cosmetic|reconstructive|vascular|colorectal|thoracic|pediatric|paediatric)\s*surgeons?|hair\s*transplant\s*(?:doctors?|surgeons?|clinics?)|mohs\s*surgeons?|podiatrists?)\b/i,
+    defaultSubs: ['General & Laparoscopic Surgeons', 'Plastic & Cosmetic Surgeons', 'Bariatric & Vascular Surgeons', 'Podiatrists & Foot Surgeons']
+  },
+  {
+    key: 'rheumatologists_allergists',
+    label: 'Rheumatologists, Allergists, Pain & Sports Medicine Doctors',
+    matchRe: /\b(rheumatolog\w*|arthritis\s*(?:doctors?|specialists?|clinics?)|allergists?|immunolog\w*|pain\s*(?:management|specialists?|doctors?|clinics?)|sports\s*medicine\s*(?:doctors?|clinics?)|geriatric\w*|sleep\s*medicine)\b/i,
+    defaultSubs: ['Rheumatologists & Arthritis Doctors', 'Allergists & Immunologists', 'Pain Management & Sports Medicine Doctors', 'Geriatricians']
+  },
+  {
+    key: 'allied_health_specialists',
+    label: 'Dietitians, Nutritionists, Audiologists & Allied Doctors',
+    matchRe: /\b(dietitians?|nutritionists?|clinical\s*nutrition\w*|speech\s*therap\w*|audiolog\w*|sexolog\w*|occupational\s*therap\w*)\b/i,
+    defaultSubs: ['Dietitians & Clinical Nutritionists', 'Speech Therapists & Audiologists', 'Sexologists & Wellness Specialists']
+  },
+  {
+    key: 'ayurveda_homeopathy_doctors',
+    label: 'Ayurveda, Homeopathy & Holistic Doctors',
+    matchRe: /\b(ayurved\w*|homeopath\w*|homoeopath\w*|naturopath\w*|panchakarma|siddha|unani|holistic\s*doctors?)\b/i,
+    defaultSubs: ['Ayurveda Doctors & Panchakarma Clinics', 'Homeopathy Doctors & Clinics', 'Naturopathy & Integrative Medicine']
+  },
+  {
+    key: 'diagnostic_physicians',
+    label: 'Radiologists, Pathologists, Anesthesiologists & Critical Care Doctors',
+    matchRe: /\b(radiologists?|pathologists?|anesthesiologists?|anaesthesiologists?|critical\s*care\s*(?:doctors?|specialists?)|addiction\s*specialists?)\b/i,
+    defaultSubs: ['Radiologists & Imaging Specialists', 'Clinical Pathologists', 'Anesthesiologists & Critical Care Doctors']
   }
 ];
 

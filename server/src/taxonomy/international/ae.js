@@ -22,15 +22,28 @@ module.exports = {
       ]
     },
     'Healthcare & Dental': {
+      hospitals: [
+        'Multi-Specialty Hospitals',
+        'JCI Accredited Medical Centers',
+        'Private & Government Hospitals',
+        'Maternity, Gynecology & IVF Hospitals',
+        '24/7 Emergency & Trauma Hospitals'
+      ],
       dental: [
         'Dental Clinics & Orthodontic Centers',
         'Cosmetic Dentistry & Implant Studios',
         'Pediatric Dental Specialists'
       ],
       doctors: [
-        'Multi-Specialty Medical Centers',
-        'Aesthetic & Dermatology Clinics',
-        'Day Surgery & Wellness Centers'
+        'General Practitioners & Family Medicine Doctors',
+        'Cardiologists & Interventional Heart Doctors',
+        'Orthopedic Specialists & Surgeons',
+        'Dermatologists & Aesthetic Doctors',
+        'Obstetrics & Gynecology Specialists',
+        'Pediatricians & Neonatology Doctors',
+        'Neurologists & Ophthalmologists',
+        'ENT & Gastroenterology Specialists',
+        'Physiotherapists & Wellness Specialists'
       ]
     },
     'Trade & Contracting': {

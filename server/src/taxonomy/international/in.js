@@ -72,11 +72,23 @@ module.exports = {
         'Eye Care Centers & Netralayas'
       ],
       doctors: [
-        'Multi-Speciality Hospitals',
-        'Ayurvedic & Homeopathic Clinics',
-        'Pediatric & Child Specialist Hospitals',
-        'Orthopedic & Trauma Care Centers',
-        'Maternity & IVF Fertility Hospitals'
+        'General Physicians & Family Doctors',
+        'Cardiologists & Heart Specialists',
+        'Orthopedic Doctors & Bone Specialists',
+        'Gynecologists & Obstetricians',
+        'Pediatricians & Neonatologists',
+        'Dermatologists & Skin Specialists',
+        'Neurologists & Neurosurgeons',
+        'Ophthalmologists & Eye Doctors',
+        'ENT Specialists',
+        'Gastroenterologists & Liver Doctors',
+        'Urologists & Nephrologists',
+        'Oncologists & Cancer Specialists',
+        'Diabetologists & Endocrinologists',
+        'Pulmonologists & Chest Physicians',
+        'Psychiatrists & Psychologists',
+        'Ayurvedic & Homeopathic Doctors',
+        'Physiotherapists & Rehab Specialists'
       ],
       pharmacy: [
         '24/7 Medical Stores & Chemists',
@@ -156,6 +168,16 @@ module.exports = {
         'Chartered Accountants (CA)',
         'GST & Income Tax Return Consultants',
         'Company Registration & Auditing Firms'
+      ]
+    },
+    'Real Estate & Property': {
+      realtor: [
+        'Residential Real Estate Agents & Brokers',
+        'Commercial Property & Office Space Consultants',
+        'Real Estate Developers & Builders',
+        'RERA Approved Property Advisors',
+        'Plot, Land & Layout Promoters',
+        'Property Management & Rental Agencies'
       ]
     }
   },

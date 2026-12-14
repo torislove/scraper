@@ -81,13 +81,30 @@ assert.strictEqual(
 // 4. Repair stays a service search, never a store expansion or fuzzy corruption ("retail").
 assert.strictEqual(normalizeScrapeIntent('computer repair', 'Hyderabad', 'IN').query, 'computer repair');
 assert.strictEqual(classifyQuery('computer repair', 'IN').intentType, 'service');
+assert.strictEqual(classifyQuery('computer repair', 'IN').key, 'computer_repair');
+assert.strictEqual(
+  passesUniversalPurityGate({ name: 'uBreakiFix by Asurion', category: 'Computer repair service', source: 'gmap_bulk_rpc' }, COMPUTER),
+  false
+);
+assert.strictEqual(
+  passesUniversalPurityGate({ name: 'Techy Computer Repair', category: 'Computer repair service', source: 'gmap_bulk_rpc' }, COMPUTER),
+  false
+);
+assert.strictEqual(
+  passesUniversalPurityGate({ name: 'Speedy Printer Repair Hub', category: 'Printer repair service', source: 'gmap_bulk_rpc' }, COMPUTER),
+  false
+);
+assert.strictEqual(
+  passesUniversalPurityGate({ name: 'BURAQA STAR COMPUTER TRADING LLC', category: 'Electronics store', source: 'gmap_bulk_rpc' }, COMPUTER),
+  true
+);
 
-// 5. Every enabled market expands within the same vertical.
+// 5. Every enabled market expands strictly within computer product retail stores (no repair/support/sibling leaks).
 for (const country of ['IN', 'US', 'GB', 'AU', 'AE']) {
   const vectors = getSubvectorsForQuery('computer stores', country);
   assert.ok(vectors.length > 0, `no subvectors for ${country}`);
   vectors.forEach((v) => {
-    assert.ok(!/mobile|smartphone|appliance|television|\btv\b|cctv/i.test(v), `${country} leaked sibling: ${v}`);
+    assert.ok(!/mobile|smartphone|appliance|television|\btv\b|cctv|repair|support/i.test(v), `${country} leaked sibling/service: ${v}`);
   });
 }
 

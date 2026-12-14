@@ -14,7 +14,7 @@ const { resolveQuerySync } = require('./universalBrain');
 const { SPECIALIST_NICHES } = require('./specialists');
 const { TRENDING_5_COUNTRY_NICHES } = require('./trendingNiches');
 const { resolveCommodity } = require('./commodities');
-const { detectIntentAndProduct, isServiceStoreMismatch, resolveIntentForUmbrellaKey, shouldRejectByCrossDomain } = require('./intentDifferentiator');
+const { detectIntentAndProduct, isServiceStoreMismatch, isStoreServiceMismatch, resolveIntentForUmbrellaKey, shouldRejectByCrossDomain } = require('./intentDifferentiator');
 const { isUnsafeLeadOrUrl } = require('./safetyFilter');
 
 const UNIVERSAL_NOISE_CATEGORY_RE = /\b(furniture\s*(?:maker|manufacturer|store|shop)|supermarket|grocery\s*store|kirana|atm\b|petrol\s*pump|gas\s*station|temple|church|mosque|bus\s*stop|auto\s*stand|metro\s*station|railway\s*station|jewelry\s*store|jeweller|clothing\s*store|apparel|shoe\s*store|hardware\s*(?:store|shop)|toy\s*store|canteen|cafeteria|apartment\s*building|housing\s*society|residential\s*society|training\s*cent(?:er|re)|corporate\s*office|publisher|warehouse|paint\s*store|tile\s*store|mirror\s*shop|electronics\s*store|home\s*goods\s*store|building\s*materials?\s*store|electric\s*motor\s*store|electrical\s*(?:supply\s*)?(?:store|shop)|public\s*bathroom|public\s*toilet|restroom|book\s*(?:store|shop)|stationery|sporting\s*goods|seed\s*(?:store|shop)|agricultural|auto\s*parts|car\s*wash|saw\s*mill|timber|computer\s*(?:store|shop)|mobile\s*phone\s*shop|appliance\s*store|bakery|salon|beauty\s*parlou?r)\b/i;
@@ -24,11 +24,11 @@ const isStructuredSourceLead = (lead) => Boolean(
 );
 const CONTAINER_CATEGORY_RE = /^(?:hospital|private\s*hospital|medical\s*cent(?:er|re)|medical\s*clinic|clinic|clinics|doctor|doctors|polyclinic|healthcare|health\s*cent(?:er|re))$/i;
 const HEALTHCARE_FAMILY_SET = new Set([
-  'healthcare', 'dental', 'eye', 'ortho', 'ent', 'cardiology', 'oncology', 'dermatology',
-  'pediatrics', 'gynecology', 'neurology', 'gastroenterology', 'urology', 'psychiatry',
-  'physiotherapy', 'ayurveda', 'homeopathy', 'hospitals', 'clinics', 'diagnostics',
-  'doctors', 'pharmacies', 'medical', 'nursing', 'maternity', 'ivf', 'radiology',
-  'pathology', 'veterinary'
+  'healthcare', 'dental', 'eye', 'ortho', 'ent', 'cardiology', 'cardiac', 'oncology', 'dermatology',
+  'pediatrics', 'pediatric', 'gynecology', 'maternity', 'neurology', 'gastroenterology', 'gastro',
+  'urology', 'psychiatry', 'physiotherapy', 'physio', 'ayurveda', 'homeopathy', 'hospitals',
+  'hospital_specific', 'clinics', 'diagnostics', 'doctors', 'pharmacies', 'medical', 'nursing',
+  'ivf', 'radiology', 'pathology', 'veterinary', 'diabetes', 'pulmonology'
 ]);
 const NON_MEDICAL_HEALTHCARE_NAME_RE = /\b(?:hospitals?|private\s*hospitals?|eye\s*(?:hospital|clinic|care|cent(?:er|re))|dental\s*(?:clinic|hospital|care|surgery)|dentist|orthodont\w*|diagnostics?|diagnostic\s*(?:cent(?:er|re)|lab|clinic)?|pathology|polyclinic|nursing\s*home|maternity\s*(?:home|hospital|clinic)|superspecialit?y|multi\s*specialit?y|ophthalmolog\w*|netralaya|medicity|cardiolog\w*|dermatolog\w*|gynecolog\w*|pediatric\w*|orthopedic\w*|ent\s*clinic|dialysis|blood\s*bank|clinics?)\b/i;
 const HEALTHCARE_CONTACT_DOMAIN_RE = /(?:hospital|clinic|dental|diagnostic|netralaya|eyecare|pathology|medicity|polyclinic|healthcare)/i;
@@ -80,6 +80,7 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
 
   if (shouldRejectByCrossDomain(lead, nameWithoutLandmark, specificity)) return false;
   if (isServiceStoreMismatch(lead, specificity)) return false;
+  if (isStoreServiceMismatch(lead, specificity)) return false;
 
   const purityText = `${nameWithoutLandmark} ${rawCat}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   // Generic retail nouns (store/shop/dealer...) must never be the only reason a
@@ -112,7 +113,7 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
     || specificity?.key === 'optical_eyewear_products'
     || HEALTHCARE_FAMILY_SET.has(specificity?.categoryFamily)
     || HEALTHCARE_FAMILY_SET.has(specificity?.key)
-    || /\b(hospital|clinic|doctor|dental|dentist|eye\s*care|diagnostic|pathology|pharma|medical|medic|healthcare|health\s*care|ayurved|homeo|physio|vet|veterinary|lab|imaging|scan)\b/i.test(String(specificity?.label || lead.query || ''))
+    || /\b(hospitals?|clinics?|doctors?|physicians?|surgeons?|dental|dentists?|eye\s*care|diagnostics?|pathology|pharma\w*|medical|medic\w*|healthcare|health\s*care|ayurved\w*|homeo\w*|physio\w*|vet\w*|veterinary|lab\w*|imaging|scan|cardio\w*|ortho\w*|dermat\w*|gynec\w*|gynaec\w*|pediatr\w*|paediatr\w*|neuro\w*|ophthalm\w*|gastro\w*|urolog\w*|nephrol\w*|oncolog\w*|diabet\w*|endocrin\w*|pulmon\w*|rheumat\w*|psychiatr\w*|psycholog\w*|dietitian\w*|nutrition\w*|radiolog\w*|patholog\w*)\b/i.test(String(specificity?.label || lead.query || ''))
   );
   if (!isMedicalSearch) {
     const contactText = `${lead.website || ''} ${lead.email || ''}`;
@@ -358,11 +359,6 @@ const PARTICULAR_NICHE_REGISTRY = [
     strictFilterRe: /\b(plumb\w*|plambar|plambing|pipe\s*(?:repair|fitter|fitting|leak\w*|work\w*)|drain\w*|sewer\w*|septic|leak\w*|water\s*leak\w*|boiler|gas\s*safe|rooter|water\s*works|sanitary\s*(?:inspection|service|contractor|fitting)|plombier\w*|canalisation|klempner|heizung|rohrreinig\w*)\b/i,
     rejectRe: /\b(real\s*estate|builder|apartment\s*(?:building|complex)|housing\s*society|hospital|clinic|dental|dentist|optician|beauty\s*salon|barber|lawyer|restaurant|hotel|training\s*cent\w*|artist|publisher|warehouse|corporate\s*office|electrician\w*|electrical\s*(?:shop|repair|install\w*|engineer|supply|product\w*)|appliance\s*repair|motor\s*repair|machine\s*repair|water\s*purifier|air\s*conditioning|house\s*painter\w*|paint\s*store|tile\s*(?:store|dealer|contractor|fixing)|mirror\s*shop|waterproof\w*|drilling\s*contractor|well\s*drilling|borewell\w*|water\s*tank\w*|pump\s*(?:supplier|dealer|repair)|water\s*pump|submersible|sanitary\s*ware|bathroom\s*(?:supply|fitting|accessory)|pipe\s*(?:supplier|dealer|wholesaler)|geyser|grouting|design\s*engineer|mep\s*design|civil\s*contractor|general\s*contractor|home\s*health|home\s*help|hardware|building\s*material\w*|wholesaler\w*|manufacturer\w*|supplier\w*|dealer\w*|showroom\w*|tools\s*on\s*rent|public\s*bathroom|public\s*toilet|restroom)\b|(?:تركيبات\s*كهربائية|كهربائي|متجر\s*مستلزمات)/i,
     synonyms: {
-      IN: [
-        'Plumbers', 'Plumbing Contractors', 'Emergency Plumbing Services',
-        'Drainage & Septic Tank Cleaning', 'Water Leak Detection Services',
-        'Bathroom & Kitchen Pipe Fitting'
-      ],
       US: [
         'Plumbers', 'Emergency Plumbing & Rooter', 'Drain Cleaning & Hydro Jetting',
         'Water Heater & Tankless Repair', 'Sewer Line & Trenchless Repair',
@@ -444,6 +440,24 @@ const PARTICULAR_NICHE_REGISTRY = [
       AU: ['ASIC Company Registration Agents', 'Business Setup & ABN Advisors'],
       AE: ['Dubai & Abu Dhabi PRO Services', 'Freezone & Mainland Business Setup', 'DED Licensing & Golden Visa Consultants'],
       default: ['Company Formation Consultants', 'Business Licensing & PRO Services']
+    }
+  },
+  // ── 8e. Computer, Laptop & Printer Repair Services (strictly service, separated from retail computer stores) ──
+  {
+    key: 'computer_repair',
+    patterns: [/\b((?:computer|laptop|desktop|macbook|pc|printer|notebook)\s*(?:repair\w*|service\s*cent(?:er|re)s?|fix|maintenance|upgrade)|computer\s*support|it\s*support\s*services?|data\s*recovery\s*(?:cent(?:er|re)s?|services?)|chip[\s-]*level\s*(?:repair|service))\b/i],
+    categoryFamily: 'it_repair',
+    intentType: 'service',
+    label: 'Computer, Laptop & Printer Repair Services',
+    strictFilterRe: /\b(repair|service\s*cent(?:er|re)|chip[\s-]*level|motherboard\s*repair|screen\s*replacement|data\s*recovery|it\s*support|computer\s*support|fix|troubleshooting|amc|ubreakifix|techy)\b/i,
+    rejectRe: /\b(shopping\s*mall|hospital|clinic|dental|pharmacy|grocery|supermarket|furniture|clothing|jewel|restaurant|hotel|training\s*institute|college|school|coaching|software\s*company|cyber\s*cafe)\b/i,
+    synonyms: {
+      IN: ['Computer & Laptop Repair Centers', 'Printer & Scanner Repair Services', 'Chip-Level Motherboard & Data Recovery', 'Desktop & MacBook Service Centers'],
+      US: ['Computer Repair Service', 'Laptop & MacBook Repair Shops', 'Printer Repair & IT Support', 'Data Recovery & Virus Removal'],
+      GB: ['Computer & Laptop Repair Shops', 'PC & MacBook Repair Specialists', 'IT Support & Data Recovery', 'Printer Repair Engineers'],
+      AU: ['Computer & Laptop Repairs', 'PC & Mac Repair Services', 'IT Support & Data Recovery', 'Printer & Tech Repair Shops'],
+      AE: ['Computer & Laptop Repair Centers', 'MacBook & Chip-Level Repair Services', 'IT Support & Printer Maintenance', 'Data Recovery Specialists'],
+      default: ['Computer Repair Service', 'Laptop & MacBook Repair Centers', 'Printer Repair & Data Recovery', 'IT Support & Maintenance']
     }
   },
   // ── 9. Electrical & Solar ──
@@ -655,6 +669,91 @@ const PARTICULAR_NICHE_REGISTRY = [
         'Teaching Hospitals',
         'Nursing Colleges'
       ]
+    }
+  },
+  {
+    key: 'law_colleges',
+    patterns: [/\b(law\s*colleges?|law\s*schools?|law\s*universit(?:y|ies)|llb\s*colleges?|legal\s*education\s*institutes?)\b/i],
+    categoryFamily: 'education',
+    label: 'Law Colleges & Legal Institutes',
+    strictFilterRe: /(law\s*college|law\s*school|law\s*university|llb|legal\s*studies|national\s*law)/i,
+    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college|law\s*firm\s*only|advocate\s*office)/i,
+    synonyms: {
+      IN: ['Law Colleges & LLB Institutes', 'National Law Universities & Colleges'],
+      default: ['Law Schools & Colleges', 'Faculties of Law']
+    }
+  },
+  {
+    key: 'mba_colleges',
+    patterns: [/\b(mba\s*(?:colleges?|institutes?)|b-schools?|pgdm\s*(?:colleges?|institutes?)|management\s*institutes?)\b/i],
+    categoryFamily: 'education',
+    label: 'Management & MBA Institutes',
+    strictFilterRe: /(mba|pgdm|business\s*school|management\s*(?:institute|college|school)|b-school|commerce\s*college)/i,
+    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college)/i,
+    synonyms: {
+      IN: ['MBA & PGDM Management Institutes', 'Business Schools & Management Colleges'],
+      default: ['Business Schools & MBA Programs', 'Management Colleges']
+    }
+  },
+  // ── 12b. Granular Real Estate Sub-Niches & Automotive Showrooms ──
+  {
+    key: 'real_estate_developers',
+    patterns: [/\b(real\s*estate\s*(?:developers?|builders?)|property\s*developers?|gated\s*community\s*(?:projects?|builders?)|plot\s*(?:promoters?|developers?)|layout\s*promoters?)\b/i],
+    categoryFamily: 'real_estate',
+    intentType: 'service',
+    label: 'Real Estate Developers, Builders & Plot Promoters',
+    strictFilterRe: /\b(developers?|builders?|promoters?|real\s*estate|housing|gated\s*community|villa\s*projects?|townships?|construction|rera)\b/i,
+    rejectRe: /\b(cement\s*(?:retail|store|dealer)|paint\s*shop|hardware\s*store|building\s*materials?\s*store|hospital|clinic|pharmacy|restaurant|hotel|pg\b|hostel|bank\s*atm)\b/i,
+    synonyms: {
+      IN: ['Real Estate Developers & Builders', 'Villa & Gated Community Promoters', 'Open Plot & DTCP/RERA Layout Promoters'],
+      default: ['Real Estate Developers & Home Builders', 'Residential & Mixed-Use Developers', 'Land & Subdivision Developers']
+    }
+  },
+  {
+    key: 'property_management',
+    patterns: [/\b(property\s*(?:management|managers?)|letting\s*agents?|rental\s*agenc(?:y|ies)|strata\s*(?:management|managers?)|hoa\s*management|facility\s*management\s*firms?|holiday\s*homes?\s*management)\b/i],
+    categoryFamily: 'real_estate',
+    intentType: 'service',
+    label: 'Property Management, Lettings & Strata Agencies',
+    strictFilterRe: /\b(property\s*management|property\s*managers?|letting\s*agents?|rental\s*agenc\w*|strata\w*|hoa\b|facility\s*management|holiday\s*homes?|real\s*estate|estate\s*agents?)\b/i,
+    rejectRe: /\b(cement\s*retail|paint\s*shop|hardware\s*store|hospital|clinic|pharmacy|restaurant|pg\b|hostel|self\s*storage)\b/i,
+    synonyms: {
+      IN: ['Property Management & Rental Agencies', 'Facility & Apartment Management Firms'],
+      US: ['Property Management Companies', 'Multi-Family & HOA Management', 'Residential Leasing Agencies'],
+      GB: ['Lettings Agents & Property Management', 'Block & Estate Management Companies'],
+      AU: ['Property Management & Rental Agencies', 'Strata & Body Corporate Managers'],
+      AE: ['Property Management & Holiday Homes', 'Community & Owners Association Management'],
+      default: ['Property Management Companies', 'Rental & Letting Agencies', 'Facility Management Firms']
+    }
+  },
+  {
+    key: 'commercial_real_estate',
+    patterns: [/\b(commercial\s*(?:real\s*estate|property\s*(?:agents?|brokers?|consultants?))|office\s*space\s*(?:brokers?|consultants?|agents?)|warehouse\s*leasing|industrial\s*real\s*estate)\b/i],
+    categoryFamily: 'real_estate',
+    intentType: 'service',
+    label: 'Commercial Real Estate & Office Space Brokers',
+    strictFilterRe: /\b(commercial\s*(?:real\s*estate|property|leasing)|office\s*space|retail\s*leasing|warehouse|industrial\s*property|realtors?|brokers?|real\s*estate)\b/i,
+    rejectRe: /\b(hardware\s*store|hospital|clinic|pharmacy|restaurant|pg\b|hostel|hotel)\b/i,
+    synonyms: {
+      IN: ['Commercial Property & Office Space Consultants', 'Retail, Warehouse & Industrial Leasing Brokers'],
+      default: ['Commercial Real Estate Brokers', 'Corporate Office & Retail Leasing Advisors']
+    }
+  },
+  {
+    key: 'car_dealerships',
+    patterns: [/\b(car\s*(?:dealerships?|dealers?|showrooms?)|auto\s*(?:dealerships?|dealers?|showrooms?)|used\s*car\s*(?:dealers?|lots?|showrooms?)|pre[\s-]*owned\s*car\s*dealers?|vehicle\s*dealerships?|franchised\s*car\s*dealers?)\b/i],
+    categoryFamily: 'automotive_store',
+    intentType: 'store',
+    label: 'New & Used Car Dealerships & Showrooms',
+    strictFilterRe: /\b(car\s*(?:dealer|dealership|showroom|sales)|auto\s*(?:dealer|dealership|sales)|used\s*car|pre[\s-]*owned|motors?|automobiles?|vehicle\s*dealer|maruti|hyundai|tata\s*motors|kia|toyota|honda|ford|chevrolet|bmw|mercedes|audi|mg\s*motor)\b/i,
+    rejectRe: /\b(car\s*wash|oil\s*change|tyre\s*puncture|hospital|clinic|pharmacy|driving\s*school|furniture|hardware|supermarket)\b/i,
+    synonyms: {
+      IN: ['Authorized Car Dealerships & Showrooms', 'Pre-Owned & Used Car Dealers', 'EV & SUV Showrooms'],
+      US: ['Auto Dealerships & New Car Showrooms', 'Used Car & Pre-Owned Dealers', 'Truck & SUV Dealerships'],
+      GB: ['Car Dealerships & Franchised Dealers', 'Approved Used Car Showrooms', 'EV & Fleet Vehicle Dealers'],
+      AU: ['New & Used Car Dealerships', '4x4 & Ute Dealerships', 'Certified Pre-Owned Car Yards'],
+      AE: ['Luxury & Exotic Car Dealerships', 'Official New Car Showrooms', 'Pre-Owned Vehicle Showrooms'],
+      default: ['New Car Dealerships & Showrooms', 'Used & Pre-Owned Car Dealers']
     }
   },
   {

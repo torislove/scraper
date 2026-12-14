@@ -108,12 +108,12 @@ export const PRODUCT_STORE_EXPANSIONS = [
     label: 'CCTV & Security System Dealers',
     matchRe: /\b(cctv|surveillance\s*(?:camera|system)?|security\s*(?:camera|system|dealer)|biometric|access\s*control|alarm\s*system)\b/i,
     byCountry: {
-      IN: ['CCTV & Security System Dealers', 'Surveillance Camera Installers', 'Biometric & Access Control Dealers'],
-      US: ['Security Camera & Smart Home Stores', 'CCTV & Alarm System Dealers', 'Access Control Installers'],
-      GB: ['CCTV & Alarm Supply Shops', 'Security System Installers', 'Access Control Specialists'],
-      AU: ['Security & CCTV Dealers', 'Alarm & Surveillance Installers', 'Access Control Suppliers'],
+      IN: ['CCTV & Security System Dealers', 'CCTV & Surveillance Camera Stores', 'Biometric & Access Control Dealers'],
+      US: ['Security Camera & Smart Home Stores', 'CCTV & Alarm System Dealers', 'Access Control Equipment Suppliers'],
+      GB: ['CCTV & Alarm Supply Shops', 'Security Camera & System Suppliers', 'Access Control Equipment Retailers'],
+      AU: ['Security & CCTV Dealers', 'Surveillance Camera Retailers', 'Access Control Hardware Suppliers'],
       AE: ['CCTV & Surveillance Dealers', 'Security Systems Trading', 'Access Control & Biometric Suppliers'],
-      default: ['CCTV & Security System Dealers', 'Surveillance Installers', 'Access Control Dealers']
+      default: ['CCTV & Security System Dealers', 'Surveillance Camera Stores', 'Access Control Dealers']
     }
   },
   {
@@ -171,7 +171,7 @@ export const PRODUCT_STORE_EXPANSIONS = [
   }
 ];
 
-const SERVICE_RE = /\b(services?|plumbers?|plumbing|electricians?|contractors?|repairs?|maintenance|mechanics?|installers?|cleaning|cleaners?|fitters?|pest\s*control|doctors?|dentists?|lawyers?|advocates?|solicitors?|attorneys?|accountants?|consultants?|agencies|packers|movers|removal\w*|salons?|spas?|med\s*spas?|borewell|pro\s*services|company\s*(?:setup|formation)|golden\s*visa|studios?|pilates|yoga|grooming|tradies|sparkies|chipp(?:y|ie|ies)|conveyanc\w*|physios?|physiotherap\w*|chiropractors?|towing|oil\s*change|lube|bail\s*bonds?|skip\s*hire|dumpster\s*rental|junk\s*removal|pressure\s*wash\w*|panel\s*beaters?|smash\s*repairs?|locksmiths?|glaziers?|typing\s*cent\w*|maids?|nann\w*)\b/i;
+const SERVICE_RE = /\b(services?|plumbers?|plumbing|electricians?|contractors?|repairs?|maintenance|mechanics?|installers?|cleaning|cleaners?|fitters?|pest\s*control|computer\s*support|it\s*support|data\s*recovery|doctors?|dentists?|lawyers?|advocates?|solicitors?|attorneys?|accountants?|consultants?|agencies|packers|movers|removal\w*|salons?|spas?|med\s*spas?|borewell|pro\s*services|company\s*(?:setup|formation)|golden\s*visa|studios?|pilates|yoga|grooming|tradies|sparkies|chipp(?:y|ie|ies)|conveyanc\w*|physios?|physiotherap\w*|chiropractors?|towing|oil\s*change|lube|bail\s*bonds?|skip\s*hire|dumpster\s*rental|junk\s*removal|pressure\s*wash\w*|panel\s*beaters?|smash\s*repairs?|locksmiths?|glaziers?|typing\s*cent\w*|maids?|nann\w*)\b/i;
 const SERVICE_SHOP_RE = /\b(?:oil\s*change|lube|auto\s*repair|car\s*repair|body|panel|tyre\s*repair|muffler|brake|barber|print(?:ing)?|xerox|photocopy|repair|tailor|tattoo)\s*shops?\b/i;
 const B2B_RE = /\b(wholesal\w*|distribut\w*|stockist\w*|manufactur\w*|factor(?:y|ies)|mills?|exporter\w*|importer\w*|bulk(?!\s*bill)|cold\s*(?:chain|storage))\b/i;
 const STORE_RE = /\b(stores?|shops?|showrooms?|dealers?|retail\w*|merchants?|malls?|supermarkets?|outlets?|boutiques?|mart\b|off[\s-]*licen[cs]es?|baqala|milk\s*bars?|dispensar(?:y|ies)|souks?)\b/i;

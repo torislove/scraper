@@ -65,8 +65,13 @@ module.exports = {
       doctors: [
         'Bulk Billing Medical Centres',
         'General Practitioners (GP Clinics)',
+        'Cardiologists & Heart Specialists',
+        'Orthopaedic Surgeons & Sports Medicine',
+        'Dermatologists & Skin Cancer Clinics',
+        'Gynaecologists & Obstetricians',
+        'Paediatricians & Child Doctors',
         'Physiotherapy & Allied Health Clinics',
-        'Skin Cancer & Dermatology Clinics'
+        'Psychiatrists & Psychologists'
       ]
     },
     'Professional & Legal': {

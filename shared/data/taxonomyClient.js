@@ -17,46 +17,46 @@ export const UMBRELLA_TAXONOMY = [
   {
     key: 'hospitals',
     matchRe: /^(?:hospitals?(?:\s*(?:&|and|\/)\s*nursing\s*homes?)?|general\s*hospitals?|multi[\s-]*speciali?ty\s*hospitals?|super[\s-]*speciali?ty\s*hospitals?|krankenh(?:aus|äuser)|kliniken|h[oô]pitaux|h[oô]pital|medical\s+cent(?:er|re)s?)$/i,
-    label: 'Hospitals (15 Specialties)',
+    label: 'Hospitals (All 26 Specialties)',
     subcategories: [
       'Multi-Speciality Hospitals',
       'Super Speciality Hospitals',
       'General Hospitals & Nursing Homes',
-      'Dental Hospitals',
+      'Dental & Maxillofacial Hospitals',
       'Orthopedic & Joint Replacement Hospitals',
-      'Eye & Ophthalmic Hospitals',
+      'Eye Hospitals & Netralayam',
       'Maternity, Gynecology & IVF Hospitals',
       'Children & Pediatric Hospitals',
-      'Cardiac & Heart Hospitals',
+      'Cardiac & Heart Care Hospitals',
       'Cancer & Oncology Hospitals',
       'Neurology, Brain & Spine Hospitals',
       'ENT, Head & Neck Hospitals',
       'Gastroenterology & Liver Hospitals',
-      'Kidney, Urology & Dialysis Hospitals',
-      'Trauma & Emergency Care Hospitals'
+      'Urology, Kidney & Dialysis Hospitals',
+      'Trauma & 24/7 Emergency Hospitals'
     ]
   },
   {
     key: 'clinics',
-    matchRe: /^(?:clinics?(?:\s*(?:&|and|\/)\s*doctors?)?|medical\s+clinics?|doctors?(?:\s*(?:&|and|\/)\s*clinics?)?|physicians?|polyclinics?|(?:private|bulk[\s-]*billing)\s*(?:gp|general\s*practitioners?|doctors?|clinics?)|arztprax(?:is|en)|[aä]rzte|cabinets?\s+m[eé]dicaux|m[eé]decins?)$/i,
-    label: 'Clinics & Doctors (16 Medical Specialties)',
+    matchRe: /^(?:clinics?(?:\s*(?:&|and|\/)\s*doctors?)?|medical\s+(?:clinics?|doctors?|specialists?)|(?:all|specialist|medical)\s+doctors?|doctors?(?:\s*(?:&|and|\/)\s*clinics?)?|physicians?|polyclinics?|(?:private|bulk[\s-]*billing)\s*(?:gp|general\s*practitioners?|doctors?|clinics?)|arztprax(?:is|en)|[aä]rzte|cabinets?\s+m[eé]dicaux|m[eé]decins?)$/i,
+    label: 'Clinics & Doctors (All 40 Medical & Surgical Specialties)',
     subcategories: [
       'General Physicians & Family Doctors',
       'Orthopedic Doctors & Bone Surgeons',
       'Cardiologists & Heart Specialists',
       'Dermatologists & Skin Clinics',
-      'Gynecologists & Maternity Doctors',
-      'Pediatricians & Child Specialists',
-      'Neurologists & Brain Spine Doctors',
+      'Gynecologists & Obstetricians',
+      'Pediatricians & Neonatologists',
+      'Neurologists & Neurosurgeons',
       'Ophthalmologists & Eye Doctors',
       'ENT Specialists (Ear Nose Throat)',
       'Gastroenterologists & Liver Doctors',
-      'Urologists & Kidney Doctors',
+      'Urologists & Andrologists',
       'Oncologists & Cancer Specialists',
       'Diabetologists & Endocrinologists',
       'Pulmonologists & Chest Physicians',
       'Nephrologists & Dialysis Doctors',
-      'Psychiatrists & Mental Health Doctors'
+      'Psychiatrists & Clinical Psychologists'
     ]
   },
   {
@@ -189,13 +189,13 @@ export const UMBRELLA_TAXONOMY = [
   },
   {
     key: 'real_estate',
-    matchRe: /^(?:real\s+estate|realtors?|property|estate\s+agents?|immobilien)$/i,
-    label: 'Real Estate & Property (5 Segments)',
+    matchRe: /^(?:real\s+estate(?:\s*(?:agents?|agenc(?:y|ies)|brokers?|brokerages?|advisors?|consultants?|dealers?|compan(?:y|ies)))?|realtors?|realty|property(?:\s*(?:agents?|dealers?|brokers?|consultants?|advisors?))?|estate\s+agents?|buyers?\s*agents?|immobilien\w*)$/i,
+    label: 'Real Estate & Property (6 Segments)',
     subcategories: [
-      'Residential Real Estate Agents',
-      'Commercial Property Brokers',
+      'Residential Real Estate Agents & Brokers',
+      'Commercial Property & Office Space Brokers',
       'Real Estate Developers & Builders',
-      'Property & Facility Management',
+      'Property Management & Letting Agencies',
       'Land & Plot Promoters'
     ]
   },

@@ -128,8 +128,8 @@ const EXTRA_PRODUCT_STORES = [
     matchRe: /\b(bike\s*(?:shops?|stores?|showrooms?|dealers?)|motorcycle\s*(?:dealers?|shops?|stores?|showrooms?)|two\s*wheeler\s*(?:dealers?|showrooms?|shops?)|scooter\s*(?:dealers?|showrooms?)|bicycle\s*(?:shops?|stores?)|fahrrad\w*)\b/i,
     label: 'Two-Wheeler, Motorcycle & Bicycle Showrooms',
     strictFilterRe: /\b(bikes?|bicycles?|cycles?|motorcycles?|motorbikes?|scooters?|two\s*wheelers?|mopeds?|ebikes?|e-bikes?|fahrrad\w*|honda|hero\s*motocorp|tvs\s*motors?|bajaj\s*auto|yamaha|royal\s*enfield|suzuki|ktm|ather|ola\s*electric|harley|ducati|triumph)\b/i,
-    rejectCategoryRe: new RegExp(`\\b(auto\\s*parts\\s*store|car\\s*parts|car\\s*repair|electronics?\\s*store|${COMMON_STORE_NOISE_CAT})\\b`, 'i'),
-    rejectRe: /\b(computer|laptop|mobile|hospital|clinic|pharmacy|grocery|supermarket|jewel|clothing|furniture|paint|car\s*accessor|electronics\s*repair)\b/i,
+    rejectCategoryRe: new RegExp(`\\b(auto\\s*parts\\s*store|car\\s*parts|car\\s*repair|motorcycle\\s*repair|bike\\s*(?:repair|mechanic)|electronics?\\s*store|${COMMON_STORE_NOISE_CAT})\\b`, 'i'),
+    rejectRe: /\b(computer|laptop|mobile|hospital|clinic|pharmacy|grocery|supermarket|jewel|clothing|furniture|paint|car\s*accessor|electronics\s*repair|bike\s*mechanic|motorcycle\s*repair)\b/i,
     byCountry: {
       IN: ['Two-Wheeler & Bike Showrooms', 'EV Scooter & Electric Bike Dealers', 'Bicycle & Kids Cycle Stores', 'Superbike & Motorcycle Dealers'],
       US: ['Motorcycle & Powersports Dealers', 'Bicycle & E-Bike Shops', 'Scooter & Vespa Dealerships'],

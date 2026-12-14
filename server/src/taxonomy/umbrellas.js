@@ -68,58 +68,55 @@ function resolveIntlUmbrellaSubs(key, code) {
 const HOSPITAL_SUBS_BY_COUNTRY = {
   IN: [
     'Multi-Speciality Hospitals', 'Super Speciality Hospitals', 'General Hospitals & Nursing Homes',
-    'Dental Clinics & Dental Hospitals', 'Eye Hospitals & Eye Clinics', 'Orthopedic Hospitals & Bone Joint Clinics',
-    'Maternity, Gynecology & IVF Centers', 'Children & Pediatric Hospitals & Clinics', 'Cardiac & Heart Care Hospitals',
-    'Cancer & Oncology Care Centers', 'Neurology, Brain & Spine Hospitals', 'ENT, Head & Neck Hospitals & Clinics',
-    'Gastroenterology & Liver Hospitals', 'Kidney, Urology & Dialysis Centers', 'Diagnostic Centers & Pathology Labs',
-    'Skin & Dermatology Clinics', 'Trauma & Emergency Care Hospitals',
-    'Psychiatry & Mental Health Hospitals', 'Pulmonology & Chest Hospitals',
-    'Physiotherapy & Rehabilitation Centers', 'Ayurveda & Homeopathy Hospitals',
-    'Plastic & Cosmetic Surgery Hospitals', 'Polyclinics & Multi-Speciality Clinics',
-    'Blood Banks & Dialysis Centers', 'Government & Medical College Hospitals'
+    'Dental & Maxillofacial Hospitals', 'Eye Hospitals & Netralayam', 'Orthopedic & Joint Replacement Hospitals',
+    'Maternity, Gynecology & IVF Hospitals', 'Children & Pediatric Hospitals', 'Cardiac & Heart Care Hospitals',
+    'Cancer & Oncology Hospitals', 'Neurology, Brain & Spine Hospitals', 'ENT, Head & Neck Hospitals',
+    'Gastroenterology & Liver Hospitals', 'Urology, Kidney & Dialysis Hospitals', 'Dermatology & Laser Surgery Hospitals',
+    'Trauma & 24/7 Emergency Hospitals', 'Psychiatry & Mental Health Hospitals', 'Pulmonology & Chest Hospitals',
+    'Plastic, Burns & Cosmetic Surgery Hospitals', 'Bariatric & Obesity Surgery Hospitals', 'Vascular & Diabetic Foot Hospitals',
+    'Geriatric, Rehab & Hospice Hospitals', 'Organ Transplant & Tertiary Institutes', 'Emergency, Critical Care & ICU Hospitals',
+    'Ayurveda & Homeopathy Hospitals', 'Government & Medical College Hospitals'
   ],
   US: [
     'Regional Medical Centers', 'Acute Care & General Hospitals', 'Multi-Specialty Health Systems',
-    'Dental & Oral Surgery Clinics', 'Orthopedic & Spine Centers', 'Ophthalmic & Eye Institutes',
-    'Women & Maternity Hospitals', 'Children\'s Hospitals & Clinics', 'Heart & Vascular Institutes',
-    'Cancer Treatment Centers', 'Neurology & Stroke Centers', 'ENT & Head-Neck Centers',
-    'Digestive & Liver Centers', 'Urology & Kidney Centers', 'Diagnostic & Imaging Centers',
-    'Dermatology & Skin Clinics', 'Level I Trauma & Emergency Hospitals'
+    'Orthopedic & Spine Hospitals', 'Ophthalmic & Eye Hospitals', 'Women & Maternity Hospitals',
+    'Children\'s Hospitals', 'Heart & Vascular Institutes', 'Cancer & Oncology Treatment Hospitals',
+    'Neurology & Stroke Hospitals', 'ENT & Head-Neck Hospitals', 'Digestive & Liver Hospitals',
+    'Urology & Renal Hospitals', 'Dental & Oral Surgery Hospitals', 'Dermatology & Reconstructive Surgery Hospitals',
+    'Psychiatric & Behavioral Health Hospitals', 'Level I Trauma & Emergency Hospitals', 'Academic & Teaching Medical Centers'
   ],
   GB: [
     'Multi-Speciality Private Hospital', 'NHS Trust & Acute Hospital', 'General Hospital & Infirmary',
-    'Dental Practices & Dental Hospitals', 'Orthopaedic & Spine Hospital', 'Ophthalmic & Eye Clinics',
+    'Dental & Maxillofacial Hospitals', 'Orthopaedic & Spine Hospital', 'Ophthalmic & Eye Hospitals',
     'Maternity & Women Hospital', 'Children & Paediatric Hospital', 'Cardiac & Heart Hospital',
-    'Cancer & Oncology Centre', 'Neurology & Neurosurgery Hospital', 'ENT & Audiology Clinics',
-    'Gastroenterology Hospital', 'Urology & Renal Hospital', 'Diagnostic & Medical Imaging Centres',
-    'Dermatology & Skin Clinics', 'Trauma & Urgent Care Hospital'
+    'Oncology & Cancer Hospital', 'Neurology & Neurosurgery Hospital', 'ENT & Head-Neck Hospital',
+    'Gastroenterology Hospital', 'Urology & Renal Hospital', 'Dermatology & Laser Surgery Hospital',
+    'Psychiatric & Mental Health Hospital', 'Plastic & Burns Surgery Hospital', 'Trauma & Urgent Care Hospital'
   ],
   AU: [
     'Public & Private Hospitals', 'Regional Base Hospitals', 'Day Surgery & Specialist Hospitals',
-    'Dental Surgeries & Dental Hospitals', 'Orthopaedic & Joint Replacement Hospitals', 'Eye & Ophthalmic Hospitals & Clinics',
+    'Dental & Oral Surgery Hospitals', 'Orthopaedic & Joint Replacement Hospitals', 'Eye & Ophthalmic Hospitals',
     'Maternity & Women\'s Hospitals', 'Children\'s & Paediatric Hospitals', 'Cardiac & Heart Hospitals',
-    'Oncology & Cancer Centres', 'Neurology & Spine Hospitals', 'ENT Hospitals & Clinics',
-    'Gastroenterology Hospitals', 'Urology & Renal Hospitals', 'Diagnostic Pathology & Imaging Centres',
-    'Dermatology Clinics', 'Emergency & Trauma Hospitals'
+    'Oncology & Cancer Hospitals', 'Neurology & Spine Hospitals', 'ENT & Head-Neck Hospitals',
+    'Gastroenterology & Liver Hospitals', 'Urology & Renal Hospitals', 'Dermatology & Skin Cancer Hospitals',
+    'Psychiatric & Mental Health Hospitals', 'Emergency & Trauma Hospitals', 'Rehabilitation & Teaching Hospitals'
   ],
   AE: [
     'Multi-Specialty Hospitals', 'JCI Accredited Medical Centers', 'Private & Government Hospitals',
-    'Dental Clinics & Surgical Centers', 'Orthopedic & Spine Centers', 'Eye & Ophthalmology Hospitals & Clinics',
-    'Maternity & IVF Hospitals', 'Pediatric Hospitals & Clinics', 'Cardiac & Heart Centers',
-    'Oncology & Cancer Hospitals', 'Neurology & Neurosurgery Centers', 'ENT & Sinus Hospitals',
-    'Gastroenterology Hospitals', 'Urology & Kidney Centers', 'Diagnostic Labs & Scan Centers',
-    'Dermatology & Laser Clinics', '24/7 Emergency & Trauma Hospitals'
+    'Dental & Maxillofacial Surgery Hospitals', 'Orthopedic, Spine & Trauma Hospitals', 'Eye & Ophthalmology Hospitals',
+    'Maternity, Gynecology & IVF Hospitals', 'Children & Pediatric Hospitals', 'Cardiac & Heart Hospitals',
+    'Oncology & Cancer Hospitals', 'Neurology & Neurosurgery Hospitals', 'ENT & Head-Neck Hospitals',
+    'Gastroenterology & Liver Hospitals', 'Urology & Kidney Hospitals', 'Dermatology & Cosmetic Surgery Hospitals',
+    'Psychiatry & Behavioral Health Hospitals', '24/7 Emergency & Trauma Hospitals'
   ],
   default: [
-    'Multi-Speciality Hospitals', 'Super Speciality Medical Centers', 'General Hospitals & Clinics',
-    'Dental Clinics & Hospitals', 'Orthopedic & Spine Hospitals', 'Eye & Ophthalmic Hospitals & Clinics',
-    'Maternity, Women & Fertility Hospitals', 'Children & Pediatric Hospitals', 'Cardiac & Heart Hospitals',
+    'Multi-Speciality Hospitals', 'Super Speciality Medical Centers', 'General Hospitals & Nursing Homes',
+    'Dental & Maxillofacial Hospitals', 'Orthopedic & Spine Hospitals', 'Eye & Ophthalmic Hospitals',
+    'Maternity, Women & IVF Hospitals', 'Children & Pediatric Hospitals', 'Cardiac & Heart Hospitals',
     'Cancer & Oncology Hospitals', 'Neurology & Neurosurgery Hospitals', 'ENT, Head & Neck Hospitals',
-    'Gastroenterology Hospitals', 'Kidney, Urology & Dialysis Centers', 'Diagnostic Centers & Labs',
-    'Skin & Dermatology Clinics', 'Trauma & Emergency Hospitals',
-    'Psychiatry & Mental Health Hospitals', 'Pulmonology & Chest Hospitals',
-    'Physiotherapy & Rehabilitation Centers', 'Plastic & Cosmetic Surgery Hospitals',
-    'Polyclinics & Multi-Speciality Clinics'
+    'Gastroenterology & Liver Hospitals', 'Urology & Dialysis Hospitals', 'Dermatology Surgery Hospitals',
+    'Trauma & Emergency Hospitals', 'Psychiatry & Mental Health Hospitals', 'Pulmonology & Chest Hospitals',
+    'Plastic & Cosmetic Surgery Hospitals', 'Government & Teaching Hospitals'
   ]
 };
 
@@ -128,16 +125,16 @@ const UMBRELLA_REGISTRY = [
     key: 'hospitals',
     label: 'Hospitals (All Specialties)',
     matchRe: /^(?:hospitals?(?:\s*(?:&|and|\/)\s*nursing\s*homes?)?|general\s*hospitals?|multi[\s-]*speciali?ty\s*hospitals?|super[\s-]*speciali?ty\s*hospitals?|krankenh(?:aus|äuser)|kliniken|h[oô]pitaux|h[oô]pital|medical\s+cent(?:er|re)s?)$/i,
-    strictFilterRe: /(hospital|nursing\s*home|super\s*special|multi\s*special|trauma|emergency\s*care|medical\s*cent(?:er|re)|health\s*cent(?:er|re)|medicity|clinic|polyclinic|doctor|physician|dental|dentist|eye|ophthalm|netralaya|maternity|fertility|ivf|pediatr|child|orthoped|cardio|heart|cancer|oncolog|neuro|brain|spine|ent\b|gastro|liver|kidney|urolog|nephrol|dialysis|blood\s*bank|diagnost|patholog|radiolog|scan\s*cent|dermatol|skin|psychiatr|psycholog|mental\s*health|pulmonol|chest|cosmetic\s*surg|plastic\s*surg|ayurved|homeopath|physio|rehab|infirmary|sanatorium|medical\s*college|krankenhaus|klinik|klinikum|h[oô]pital|clinique)/i,
-    rejectRe: /(optician|lenskart|spectacle|eyewear|sunglass|eye\s*care\s*opticals|\bopticals\b|apollo\s*pharmacy|medplus|medical\s*store|\bchemist\b|pet\s*hospital|animal\s*hospital|veterinary|\bvet\s*clinic\b|dog\s*clinic|medical\s*equipment\s*supplier)/i,
+    strictFilterRe: /(hospital|nursing\s*home|super\s*special|multi\s*special|trauma|emergency\s*care|medical\s*cent(?:er|re)|health\s*cent(?:er|re)|health\s*system|medicity|netralaya|heart\s*(?:hospital|institute)|cancer\s*(?:hospital|cent(?:er|re)|institute)|orthop[ae]dic\s*(?:hospital|cent(?:er|re))|maternity\s*(?:hospital|cent(?:er|re))|children'?s?\s*hospital|infirmary|sanatorium|medical\s*college|day\s*surgery|krankenhaus|klinik|klinikum|h[oô]pital|clinique)/i,
+    rejectRe: /(optician|lenskart|spectacle|eyewear|sunglass|eye\s*care\s*opticals|\bopticals\b|apollo\s*pharmacy|medplus|medical\s*store|\bchemist\b|\bpharmacy\b|\bpharmacies\b|\bdrugstore\b|pet\s*hospital|animal\s*hospital|veterinary|\bvet\s*clinic\b|dog\s*clinic|medical\s*equipment\s*supplier|blood\s*test\s*lab|pathology\s*lab(?!.*hospital)|dental\s*clinic(?!.*hospital)|physiotherapy\s*clinic(?!.*hospital))/i,
     subcategoriesByCountry: HOSPITAL_SUBS_BY_COUNTRY
   },
   {
     key: 'clinics',
     label: 'Medical Clinics & Doctors (All Specialties)',
-    matchRe: /^(?:clinics?(?:\s*(?:&|and|\/)\s*doctors?)?|medical\s+clinics?|doctors?(?:\s*(?:&|and|\/)\s*clinics?)?|physicians?|polyclinics?|(?:private|bulk[\s-]*billing)\s*(?:gp|general\s*practitioners?|doctors?|clinics?)|arztprax(?:is|en)|[aä]rzte|cabinets?\s+m[eé]dicaux|m[eé]decins?)$/i,
-    strictFilterRe: /(clinic|doctor|physician|surgeon|polyclinic|specialist|dent|ortho|eye|ophthalm|dermat|skin|pediatr|ent\b|gynec|cardio|neuro|gastro|urolog|oncolog|diabet|endocrin|pulmon|nephrol|rheumatol|psychiatr|psycholog|physio|ayurved|homeopath|dietitian|nutrition|sexolog|infertility|ivf|diagnostic|patholog|radiolog|praxis|arzt|cabinet|m[eé]decin)/i,
-    rejectRe: /(pet\s*clinic|animal\s*clinic|veterinary|lenskart|\bopticals\b|optician|eyewear|sunglass|medical\s*store|\bchemist\b)/i,
+    matchRe: /^(?:clinics?(?:\s*(?:&|and|\/)\s*doctors?)?|medical\s+(?:clinics?|doctors?|specialists?)|(?:all|specialist|medical)\s+doctors?|doctors?(?:\s*(?:&|and|\/)\s*clinics?)?|physicians?|polyclinics?|(?:private|bulk[\s-]*billing)\s*(?:gp|general\s*practitioners?|doctors?|clinics?)|arztprax(?:is|en)|[aä]rzte|cabinets?\s+m[eé]dicaux|m[eé]decins?)$/i,
+    strictFilterRe: /(clinic|doctor|physician|surgeon|polyclinic|specialist|consultant|dent|ortho|eye|ophthalm|dermat|skin|pediatr|paediatr|ent\b|gynec|gynaec|ob[\s-]*gyn|obstetric|cardio|neuro|gastro|urolog|androlog|oncolog|hematol|haematol|diabet|endocrin|pulmon|respirat|nephrol|rheumatol|psychiatr|psycholog|physio|chiropract|osteo|podiatr|ayurved|homeopath|panchakarma|naturopath|dietitian|nutrition|sexolog|infertility|fertility|ivf|diagnostic|patholog|radiolog|general\s*practitioner|\bgp\b|family\s*medicine|primary\s*care|internal\s*medicine|bariatric|plastic|cosmetic|vascular|geriatr|anesthes|anaesthes|speech|audiol|rehab|pain|sports\s*medicine|allerg|immunol|mohs|hypertension|behavioral|praxis|arzt|cabinet|m[eé]decin)/i,
+    rejectRe: /(pet\s*clinic|animal\s*clinic|veterinary|\bvet\s*clinic\b|lenskart|\bopticals\b|optician|eyewear|sunglass|medical\s*store|\bchemist\b|\bpharmacy\b|\bpharmacies\b|\bdrugstore\b|beauty\s*salon|hair\s*salon)/i,
     subcategoriesByCountry: DOCTOR_16_BY_COUNTRY
   },
   {
@@ -258,9 +255,9 @@ const UMBRELLA_REGISTRY = [
   {
     key: 'real_estate',
     label: 'Real Estate & Property (All Sub-Categories)',
-    matchRe: /^(?:real\s+estate|realtors?|property|estate\s+agents?|immobilien)$/i,
-    strictFilterRe: /(real\s*estate|realtors?|property|estate\s*agents?|developers?|builders?|housing|commercial\s*leasing|immobilien|agence\s*immobili[eè]re)/i,
-    rejectRe: /(cement\s*retail|paint\s*shop|hardware\s*store|building\s*materials?\s*store|shopping\s*mall)/i,
+    matchRe: /^(?:real\s+estate(?:\s*(?:agents?|agenc(?:y|ies)|brokers?|brokerages?|advisors?|consultants?|dealers?|compan(?:y|ies)))?|realtors?|realty|property(?:\s*(?:agents?|dealers?|brokers?|consultants?|advisors?))?|estate\s+agents?|buyers?\s*agents?|immobilien\w*)$/i,
+    strictFilterRe: /\b(real\s*estate|realt(?:y|ors?)|brokers?|brokerages?|propert(?:y|ies)|estate\s*agents?|lettings?|leasing|strata|surveyors?|auctioneers?|developers?|builders?|housing|rera\b|mls\b|commercial\s*(?:real\s*estate|leasing|property)|residential\s*(?:sales|property|real\s*estate)|buying\s*agents?|holiday\s*homes|land\s*(?:agents?|promoters?)|immobilien\w*|agence\s*immobili[eè]re|makler)\b/i,
+    rejectRe: /\b(cement\s*(?:retail|store|dealer)|paint\s*(?:shop|store)|hardware\s*store|building\s*materials?\s*store|shopping\s*mall|hospital|clinic|pharmacy|chemist|restaurant|hotel|pg\b|paying\s*guest|hostels?|bank\s*atm|\batm\b|salon|supermarket|grocery|driving\s*school)\b/i,
     subcategoriesByCountry: REAL_ESTATE_SUBS_BY_COUNTRY
   },
   {
@@ -353,7 +350,7 @@ const UMBRELLA_REGISTRY = [
     key: 'events',
     label: 'Events, Weddings & Event Planners',
     matchRe: /^(?:events?|event\s*management|weddings?|wedding\s*planners?|events?\s*planners?|corporate\s*events?)$/i,
-    strictFilterRe: /(event|wedding\s*planner|decorator|florist|mandap|tent\s*house|shamiana|sound\s*system|stage\s*lighting|corporate\s*event)/i,
+    strictFilterRe: /(event|wedding\s*planner|wedding\s*coordinator|decorator|florist|floral|corporate\s*event|exhibition|conference\s*producer|av\s*production|stage\s*lighting|sound\s*system)/i,
     rejectRe: /(photo\s*xerox|passport\s*photo\s*booth|stationery\s*shop|photographer|photo\s*studio)/i,
     subcategoriesByCountry: EVENTS_SUBS_BY_COUNTRY
   },

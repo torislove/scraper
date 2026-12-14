@@ -127,19 +127,19 @@ const REAL_ESTATE_SUBS_BY_COUNTRY = {
     'Property Management & Rental Agencies'
   ],
   US: [
-    'Residential Real Estate Brokerages', 'Commercial Real Estate Brokers', 'Property Management Companies',
-    'Luxury Home Realtors', 'Multi-Family & Investment Real Estate', 'Land & Development Real Estate'
+    'Residential Real Estate Agents & Brokerages', 'Commercial Real Estate Brokers', 'Property Management Companies',
+    'Luxury & Buyer Agent Realtors', 'Multi-Family & Investment Real Estate', 'Land & Development Real Estate Brokers'
   ],
   GB: [
-    'Estate Agents & Residential Sales', 'Lettings Agents & Property Management', 'Commercial Property Consultants',
-    'Chartered Surveyors & Land Agents', 'New Homes & Development Specialists'
+    'Estate Agents & Residential Sales', 'Lettings Agents & Property Management', 'Commercial Property Agents & Consultants',
+    'Chartered Surveyors & Land Agents', 'New Homes & Property Developers'
   ],
   AU: [
-    'Licensed Real Estate Agencies & Auctions', 'Property Management & Rental Agents', 'Commercial Real Estate Brokers',
+    'Licensed Real Estate Agents & Auctioneers', 'Property Management & Rental Agencies', 'Commercial Real Estate Brokers',
     'Buyer\'s Agents & Property Advisors', 'Strata Management & Project Marketing'
   ],
   AE: [
-    'RERA Licensed Real Estate Brokerages', 'Off-Plan & Luxury Property Advisors', 'Commercial Leasing & Office Brokerages',
+    'RERA Licensed Real Estate Agents & Brokerages', 'Off-Plan & Luxury Property Advisors', 'Commercial Leasing & Office Brokerages',
     'Property Management & Holiday Homes', 'Real Estate Developers & Investment Consultants'
   ],
   default: [
@@ -341,28 +341,28 @@ const FITNESS_SUBS_BY_COUNTRY = {
 
 const EVENTS_SUBS_BY_COUNTRY = {
   IN: [
-    'Wedding Planners & Event Coordinators', 'Stage Decoration, Flowers & Mandap Design', 'Sound, DJ, Stage Lighting & LED Screens',
-    'Tent House, Shamiana & Seating Rentals', 'Corporate Event & Exhibition Organizers', 'Mehendi & Bridal Styling Services'
+    'Wedding Planners & Event Coordinators', 'Destination Wedding & Reception Organizers', 'Corporate Event & Exhibition Organizers',
+    'Stage Styling, Floral & Event Designers', 'Sound, DJ, Stage Lighting & AV Event Production'
   ],
   US: [
-    'Event & Wedding Planners', 'Audio Visual & Event Production', 'Party Rental & Event Decor',
-    'Corporate Event & Conference Producers', 'DJ, Lighting & Entertainment'
+    'Event & Wedding Planners', 'Corporate Event & Conference Producers', 'Audio Visual & Stage Event Production',
+    'Exhibition & Trade Show Event Managers', 'Private Party & Gala Event Coordinators'
   ],
   GB: [
-    'Wedding Planners & Coordinators', 'Marquee Hire & Event Production', 'Sound, Lighting & AV Hire',
-    'Corporate Event Organisers', 'Event Styling & Floristry'
+    'Wedding Planners & Coordinators', 'Corporate Event & Conference Organisers', 'Event Styling & Bespoke Floristry',
+    'Sound, Lighting & AV Event Production', 'Exhibition & Gala Event Planners'
   ],
   AU: [
-    'Wedding Planners & Stylists', 'Audio Visual & Event Hire', 'Party Hire & Marquee Equipment',
-    'Corporate Event Managers', 'DJ & Entertainment Services'
+    'Wedding Planners & Stylists', 'Corporate Event & Conference Managers', 'Audio Visual & Event Production',
+    'Exhibition & Festival Event Organisers', 'Private Party & Celebration Planners'
   ],
   AE: [
-    'Luxury Wedding Planners & Designers', 'AV Production & Stage Lighting', 'Exhibition & Conference Stand Builders',
-    'Corporate Event Organizers', 'Gala Dinner & Event Production'
+    'Luxury Wedding Planners & Designers', 'Corporate Event & Conference Organizers', 'AV Production & Stage Lighting Events',
+    'Exhibition & Gala Dinner Event Managers', 'VIP Celebration & Event Coordinators'
   ],
   default: [
-    'Wedding Planners & Coordinators', 'Event Audio Visual & Lighting', 'Party & Event Equipment Rentals',
-    'Corporate Event Organizers'
+    'Wedding Planners & Event Coordinators', 'Corporate Event & Exhibition Organizers', 'Event Audio Visual & Stage Lighting',
+    'Private Party & Gala Planners'
   ]
 };
 

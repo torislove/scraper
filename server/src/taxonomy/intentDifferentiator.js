@@ -20,8 +20,8 @@ const RETAIL_SOFT_NOISE_CAT_RE = /\b(general\s*stores?|kirana|convenience\s*stor
 
 const EXPLICIT_B2B_RE = /\b(wholesal\w*|distribut\w*|stockist\w*|manufactur\w*|factor(?:y|ies)|mills?|exporter\w*|importer\w*|supplier\w*|bulk(?!\s*bill)|b2b|industrial\s*unit|gro[sß]handel|grossiste|usine|tooling|machin\w*|cnc|equipment|equipamento\w*|min(?:ing|eraç\w*)|processing\s*unit|cold\s*(?:chain|storage))\b/i;
 const EXPLICIT_STORE_RE = /\b(stores?|shops?|showrooms?|dealers?|retail\w*|merchants?|malls?|shopping\s*cent(?:er|re)s?|plazas?|supermarkets?|hypermarkets?|mart\b|emporium|outlets?|boutiques?|supply|supplies|warehaus|fachhandel|gesch[aä]ft|kaufhaus|einkaufszentrum|magasin|boutique|centre\s*commercial|off[\s-]*licen[cs]es?|baqala|milk\s*bars?|dispensar(?:y|ies)|souks?)\b/i;
-const EXPLICIT_HEALTHCARE_RE = /\b(hospitals?|clinics?|polyclinics?|nursing\s*homes?|medical\s*cent(?:er|re)s?|multi[\s-]*speciali?ty|super[\s-]*speciali?ty|doctors?|physicians?|dentists?|dental|surgeons?|diagnostics?|pathology|scan\s*cent(?:er|re)s?|maternity|ivf|cardiac|oncology|orthoped\w*|ophthalm\w*|neuro\w*|dermatol\w*|pediatr\w*|urgent\s*care|private\s*gp|bulk\s*billing\s*(?:gp|doctor|clinic)|podiatrist\w*|chiropodist\w*|krankenhaus|klinik|kliniken|h[oô]pital|h[oô]pitaux)\b/i;
-const EXPLICIT_SERVICE_RE = /\b(services?|plumbers?|plumbing|electricians?|contractors?|repairs?|maintenance|mechanics?|installers?|installation|cleaning|cleaners?|fitters?|pest\s*control|termite|doctors?|physicians?|dentists?|surgeons?|orthodontists?|lawyers?|advocates?|attorneys?|solicitors?|conveyanc\w*|accountants?|consultants?|agencies|agency|packers|movers|removal\w*|salons?|parlours?|spas?|med\s*spas?|architects?|therapists?|chiropractors?|physiotherap\w*|physios?|photographers?|catering|tiffin|technicians?|engineers?|studios?|pilates|yoga|grooming|roasters?|artists?|operators?|instructors?|sweeps?|directors?|inspectors?|glaziers?|locksmiths?|drilling|borewell|renovation|fit[\s-]*out|tradies|sparkies|chipp(?:y|ie|ies)|towing|oil\s*change|lube|bail\s*bonds?|skip\s*hire|dumpster\s*rental|junk\s*removal|pressure\s*wash\w*|panel\s*beaters?|smash\s*repairs?|coaching|tuitions?|typing\s*cent\w*|pro\s*services|company\s*(?:setup|formation)|golden\s*visa|charter|xerox|printing|daycare|tattoo|arborist\w*|tree\s*lopp\w*|fencing|concret\w*|maids?|nann\w*|klempner|elektriker|plombier|[eé]lectricien)\b/i;
+const EXPLICIT_HEALTHCARE_RE = /\b(hospitals?|clinics?|polyclinics?|nursing\s*homes?|medical\s*cent(?:er|re)s?|multi[\s-]*speciali?ty|super[\s-]*speciali?ty|doctors?|physicians?|dentists?|dental|surgeons?|diagnostics?|pathology|radiolog\w*|patholog\w*|anesthesiolog\w*|scan\s*cent(?:er|re)s?|maternity|ivf|cardiac|cardiolog\w*|oncology|oncolog\w*|orthoped\w*|orthop[ae]d\w*|ophthalm\w*|neuro\w*|dermatol\w*|pediatr\w*|paediatr\w*|gynec\w*|gynaec\w*|obstetric\w*|ob[\s-]*gyn|gastro\w*|urolog\w*|nephrol\w*|pulmon\w*|diabet\w*|endocrin\w*|psychiatr\w*|psycholog\w*|rheumat\w*|allergist\w*|immunolog\w*|dietitian\w*|nutritionist\w*|ayurved\w*|homeopath\w*|urgent\s*care|private\s*gp|bulk\s*billing\s*(?:gp|doctor|clinic)|podiatrist\w*|chiropodist\w*|physiotherap\w*|chiropractor\w*|krankenhaus|klinik|kliniken|h[oô]pital|h[oô]pitaux)\b/i;
+const EXPLICIT_SERVICE_RE = /\b(services?|plumbers?|plumbing|electricians?|contractors?|repairs?|maintenance|mechanics?|installers?|installation|cleaning|cleaners?|fitters?|pest\s*control|termite|computer\s*support|it\s*support|data\s*recovery|doctors?|physicians?|dentists?|surgeons?|orthodontists?|lawyers?|advocates?|attorneys?|solicitors?|conveyanc\w*|accountants?|consultants?|agencies|agency|packers|movers|removal\w*|salons?|parlours?|spas?|med\s*spas?|architects?|therapists?|chiropractors?|physiotherap\w*|physios?|photographers?|catering|tiffin|technicians?|engineers?|studios?|pilates|yoga|grooming|roasters?|artists?|operators?|instructors?|sweeps?|directors?|inspectors?|glaziers?|locksmiths?|drilling|borewell|renovation|fit[\s-]*out|tradies|sparkies|chipp(?:y|ie|ies)|towing|oil\s*change|lube|bail\s*bonds?|skip\s*hire|dumpster\s*rental|junk\s*removal|pressure\s*wash\w*|panel\s*beaters?|smash\s*repairs?|coaching|tuitions?|typing\s*cent\w*|pro\s*services|company\s*(?:setup|formation)|golden\s*visa|charter|xerox|printing|daycare|tattoo|arborist\w*|tree\s*lopp\w*|fencing|concret\w*|maids?|nann\w*|klempner|elektriker|plombier|[eé]lectricien)\b/i;
 const SERVICE_SHOP_RE = /\b(?:oil\s*change|lube|auto\s*repair|car\s*repair|body|panel|tyre\s*repair|muffler|brake|transmission|tint|detailing|barber|print(?:ing)?|xerox|photocopy|copy|repair|tailor|tattoo|alteration|shoe\s*repair|watch\s*repair)\s*shops?\b/i;
 const EXPLICIT_VENUE_RE = /\b(schools?|colleges?|universit(?:y|ies)|hotels?|resorts?|restaurants?|cafes?|gyms?|fitness|banquet|schule|[eé]cole)\b/i;
 
@@ -126,18 +126,18 @@ const PRODUCT_TO_STORE_REGISTRY = [
     key: 'computer_it_products',
     matchRe: /\b(computers?|computer\s*(?:store|stores|shop|shops|showroom|showrooms|hardware|accessories|parts?|peripherals?|sales)|laptops?|notebooks?|macbooks?|desktops?|\bpc\b|pcs\b|gaming\s*pcs?|custom\s*pcs?|printers?|scanners?|monitors?|motherboards?|graphics\s*cards?|\bit\s*(?:store|stores|shop|shops|hardware)|computer\s*it)\b/i,
     label: 'Computer, Laptop & IT Hardware Stores',
-    strictFilterRe: /\b(computers?|laptops?|notebooks?|macbooks?|desktops?|\bpcs?\b|gaming\s*pcs?|workstations?|it\s*(?:store|shop|hardware|equipment)s?|computer\s*(?:hardware|store|shop|repair\s*service|accessories|wholesaler|trading)|peripherals?|printers?|scanners?|monitors?|motherboards?|graphics\s*cards?|processors?|\bram\b|\bssd\b|\bgpu\b|routers?|servers?|dell|lenovo|acer|asus|hp\s*world|thinkpad|apple(?:\s*store|\s*somerset)?|best\s*buy|micro\s*center|currys|jb\s*hi-?fi|harvey\s*norman|sharaf\s*dg|emax|jumbo\s*electronics|ubreakifix|techy|electronic\s*parts)\b/i,
-    compatibleCategoryRe: /\b(electronics?(?:\s*store|\s*shop)?|electronic\s*parts\s*supplier|computer\s*(?:repair\s*service|accessories\s*store|hardware\s*manufacturer|wholesaler)|printer\s*repair\s*service|mobile\s*phone\s*repair\s*shop)\b/i,
-    rejectCategoryRe: /\b(computer\s*(?:support|networking|security|software\s*store)|software\s*(?:company|training)|computer\s*training|training\s*(?:institute|school|centre|center)|educational\s*(?:institution|centre|center)|academy|institute|electronics\s*repair|electronics\s*wholesaler|electrical\s*(?:supply\s*)?(?:store|shop|wholesaler)|lighting\s*store|school|college|shopping\s*mall|hypermarket|internet\s*cafe|cyber\s*cafe|mobile\s*phone\s*store)\b/i,
+    strictFilterRe: /\b(computers?|laptops?|notebooks?|macbooks?|desktops?|\bpcs?\b|gaming\s*pcs?|workstations?|it\s*(?:store|shop|hardware|equipment)s?|computer\s*(?:hardware|store|shop|accessories|wholesaler|trading|sales|dealer)|peripherals?|printers?|scanners?|monitors?|motherboards?|graphics\s*cards?|processors?|\bram\b|\bssd\b|\bgpu\b|routers?|servers?|dell|lenovo|acer|asus|hp\s*world|thinkpad|apple(?:\s*store|\s*somerset)?|best\s*buy|micro\s*center|currys|jb\s*hi-?fi|harvey\s*norman|sharaf\s*dg|emax|jumbo\s*electronics|electronic\s*parts)\b/i,
+    compatibleCategoryRe: /\b(electronics?(?:\s*store|\s*shop)?|electronic\s*parts\s*supplier|computer\s*(?:accessories\s*store|hardware\s*manufacturer|wholesaler|retailer))\b/i,
+    rejectCategoryRe: /\b(computer\s*(?:repair\s*service|support\s*and\s*services|support|networking|security|software\s*store|service\s*cent(?:er|re))|printer\s*repair(?:\s*service)?|laptop\s*repair(?:\s*service)?|mobile\s*phone\s*repair\s*shop|data\s*recovery\s*service|it\s*(?:support|consulting|services?)|managed\s*service\s*provider|software\s*(?:company|training)|computer\s*training|training\s*(?:institute|school|centre|center)|educational\s*(?:institution|centre|center)|academy|institute|electronics\s*repair|electronics\s*wholesaler|electrical\s*(?:supply\s*)?(?:store|shop|wholesaler)|lighting\s*store|school|college|shopping\s*mall|hypermarket|internet\s*cafe|cyber\s*cafe|mobile\s*phone\s*store)\b/i,
     rejectCategorySoftRe: /(?:\b(?:general\s*store|kirana|convenience\s*store|grocery|supermarket|sanitary|plywood|bike\s*repair)\b|(?<!computer\s)\bhardware(?:\s*store)?\b)/i,
-    rejectRe: /\b(electricals?|electrician|cables?\s*(?:and|&)?\s*wires?|switchgear|mcb\b|lighting|led\s*lights?|chandeliers?|inverters?|transformers?|generators?|motor\s*winding|refrigerator|washing\s*machine|air\s*conditioner|furniture|hospital|clinic|pharmacy|chemist|grocery|supermarket|shopping\s*mall|hypermarket|clothing|shoe|jewel|croma|reliance\s*digital|bajaj\s*electronics|sangeetha|poorvika|airtel|jio|vodafone|computer\s*(?:education|institute|academy|training)|internet\s*cafe|cyber\s*cafe)\b/i,
+    rejectRe: /\b(electricals?|electrician|cables?\s*(?:and|&)?\s*wires?|switchgear|mcb\b|lighting|led\s*lights?|chandeliers?|inverters?|transformers?|generators?|motor\s*winding|refrigerator|washing\s*machine|air\s*conditioner|furniture|hospital|clinic|pharmacy|chemist|grocery|supermarket|shopping\s*mall|hypermarket|clothing|shoe|jewel|croma|reliance\s*digital|bajaj\s*electronics|sangeetha|poorvika|airtel|jio|vodafone|computer\s*(?:education|institute|academy|training)|internet\s*cafe|cyber\s*cafe|repair\s*shop|repair\s*service|computer\s*repair|laptop\s*repair|printer\s*repair|data\s*recovery|ubreakifix|techy)\b/i,
     byCountry: {
-      IN: ['Computer & Laptop Stores', 'Computer Hardware & Peripheral Shops', 'Computer Repair & IT Support Stores', 'Electronics & Laptop Showrooms'],
-      US: ['Computer Store', 'Electronics Store', 'Computer Repair Service', 'Custom PC & IT Hardware Stores'],
-      GB: ['Computer & Laptop Shops', 'Electronics Store', 'Computer Repair & Support', 'PC Components & Networking Stores'],
-      AU: ['Computer Store', 'Electronics Store', 'Computer Repair & IT Shops', 'PC Parts & Networking Suppliers'],
-      AE: ['Computer Store', 'Electronics Store', 'Computer & Laptop Showrooms', 'Computer Repair & IT Support'],
-      default: ['Computer Store', 'Computer & Laptop Stores', 'Computer Repair Service', 'Electronics Store']
+      IN: ['Computer & Laptop Stores', 'Computer Hardware & Peripheral Shops', 'Gaming PC & Custom Build Stores', 'Electronics & Laptop Showrooms'],
+      US: ['Computer Store', 'Laptop & Desktop Retailers', 'Custom PC & Gaming Builders', 'Computer Parts & Peripheral Stores'],
+      GB: ['Computer & Laptop Shops', 'PC Components & Peripheral Stores', 'Gaming PC & Workstation Shops', 'IT Hardware & Accessories Stores'],
+      AU: ['Computer Store', 'Laptop & Desktop Retailers', 'PC Parts & Gaming PC Stores', 'IT Hardware & Peripheral Shops'],
+      AE: ['Computer Store', 'Computer & Laptop Showrooms', 'IT Hardware & Peripheral Stores', 'Gaming PC & Workstation Showrooms'],
+      default: ['Computer Store', 'Computer & Laptop Stores', 'Computer Hardware & Peripheral Shops', 'Gaming PC & Custom Build Stores']
     }
   },
   {
@@ -186,12 +186,12 @@ const PRODUCT_TO_STORE_REGISTRY = [
     rejectCategorySoftRe: RETAIL_SOFT_NOISE_CAT_RE,
     rejectRe: /\b(computer|laptop|desktop|\bpc\b|mobile\s*phone|smartphone|appliance|refrigerator|washing\s*machine|television|\btv\b|furniture|hospital|clinic|pharmacy|croma|shopping\s*mall|repair\s*shop)\b/i,
     byCountry: {
-      IN: ['CCTV & Security System Dealers', 'Surveillance Camera Installers', 'Biometric & Access Control Dealers'],
-      US: ['Security Camera & Smart Home Stores', 'CCTV & Alarm System Dealers', 'Access Control Installers'],
-      GB: ['CCTV & Alarm Supply Shops', 'Security System Installers', 'Access Control Specialists'],
-      AU: ['Security & CCTV Dealers', 'Alarm & Surveillance Installers', 'Access Control Suppliers'],
+      IN: ['CCTV & Security System Dealers', 'CCTV & Surveillance Camera Stores', 'Biometric & Access Control Dealers'],
+      US: ['Security Camera & Smart Home Stores', 'CCTV & Alarm System Dealers', 'Access Control Equipment Suppliers'],
+      GB: ['CCTV & Alarm Supply Shops', 'Security Camera & System Suppliers', 'Access Control Equipment Retailers'],
+      AU: ['Security & CCTV Dealers', 'Surveillance Camera Retailers', 'Access Control Hardware Suppliers'],
       AE: ['CCTV & Surveillance Dealers', 'Security Systems Trading', 'Access Control & Biometric Suppliers'],
-      default: ['CCTV & Security System Dealers', 'Surveillance Installers', 'Access Control Dealers']
+      default: ['CCTV & Security System Dealers', 'Surveillance Camera Stores', 'Access Control Dealers']
     }
   },
   {
@@ -369,6 +369,25 @@ function isServiceStoreMismatch(lead, specificity) {
   return false;
 }
 
+const STORE_PURE_SERVICE_CAT_RE = /\b(?:repair\s*(?:service|shop|cent(?:er|re))|support\s*(?:and|&)?\s*services?|it\s*(?:support|consulting|services?)|managed\s*service\s*provider|installation\s*service|contractor|consultant|academy|training\s*(?:institute|school|cent(?:er|re))|data\s*recovery|networking\s*service|maintenance\s*service)\b/i;
+const STORE_PURE_SERVICE_NAME_RE = /\b(?:repair\s*cent(?:er|re)|repairs?\b|service\s*cent(?:er|re)|it\s*support|data\s*recovery|ubreakifix|techy\b)\b/i;
+const STORE_SALES_SIGNAL_RE = /\b(?:stores?|shops?|showrooms?|sales|retail\w*|dealers?|outlets?|suppliers?|emporium|mart)\b/i;
+
+function isStoreServiceMismatch(lead, specificity) {
+  if (!lead || specificity?.intentType !== 'store' || specificity?.key === 'medical_pharma_products') return false;
+  const cat = String(lead.category || '').trim();
+  const name = String(lead.name || '').trim();
+  if (cat && STORE_PURE_SERVICE_CAT_RE.test(cat)) {
+    const hasRetailCat = STORE_SALES_SIGNAL_RE.test(cat) && !/\brepair\s*shops?\b/i.test(cat);
+    if (!hasRetailCat) return true;
+  }
+  if (STORE_PURE_SERVICE_NAME_RE.test(name) && (!cat || /\belectronics?\s*store\b/i.test(cat))) {
+    const explicitlySellsProducts = /\b(?:sales?\s*(?:&|and)\s*service|stores?|shops?|showrooms?|dealers?|outlets?|mart)\b/i.test(name);
+    if (!explicitlySellsProducts) return true;
+  }
+  return false;
+}
+
 function shouldRejectByCrossDomain(lead, nameWithoutLandmark, specificity) {
   if (!specificity?.rejectRe) return false;
   const rawName = String(lead?.name || '').trim();
@@ -404,5 +423,6 @@ module.exports = {
   detectIntentAndProduct,
   resolveIntentForUmbrellaKey,
   isServiceStoreMismatch,
+  isStoreServiceMismatch,
   shouldRejectByCrossDomain
 };

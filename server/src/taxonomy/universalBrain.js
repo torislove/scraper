@@ -27,13 +27,13 @@ const MASTER_ENTRIES = [
   { key: 'hospitals', sector: 'healthcare', intentType: 'service',
     label: 'Hospitals & Medical Centers',
     aliases: ['hospital','hospitals','nursing home','nursing homes','medical center','medicity','health center','multi speciality hospital','super speciality hospital','general hospital','trauma hospital','private hospital','krankenhaus','hopital'],
-    subvectors: { IN: ['Multi-Speciality Hospitals','Super Speciality Hospitals','General Hospitals & Nursing Homes','Orthopedic & Joint Replacement Hospitals','Eye Hospitals & Netralayam','Maternity & IVF Hospitals','Children & Pediatric Hospitals','Cardiac & Heart Hospitals','Cancer & Oncology Hospitals','Neurology & Spine Hospitals','Gastroenterology & Liver Hospitals','Chest & Pulmonology Hospitals','Psychiatry & Mental Health Hospitals','Skin & Dermatology Hospitals','ENT Hospitals','Kidney & Dialysis Hospitals','Government & Urban Health Centers'], US: ['Regional Medical Centers','Acute Care Hospitals','Multi-Specialty Health Systems','Orthopedic & Spine Centers','Children\'s Hospitals','Heart & Vascular Institutes','Cancer Treatment Centers'], default: ['Multi-Speciality Hospitals','Orthopedic & Spine Hospitals','Eye & Ophthalmic Hospitals','Maternity & IVF Hospitals','Children & Pediatric Hospitals','Cardiac Hospitals','Cancer & Oncology Hospitals'] }
+    subvectors: { IN: ['Multi-Speciality Hospitals','Super Speciality Hospitals','General Hospitals & Nursing Homes','Dental & Maxillofacial Hospitals','Orthopedic & Joint Replacement Hospitals','Eye Hospitals & Netralayam','Maternity, Gynecology & IVF Hospitals','Children & Pediatric Hospitals','Cardiac & Heart Care Hospitals','Cancer & Oncology Hospitals','Neurology, Brain & Spine Hospitals','ENT, Head & Neck Hospitals','Gastroenterology & Liver Hospitals','Urology, Kidney & Dialysis Hospitals','Dermatology & Laser Surgery Hospitals','Trauma & 24/7 Emergency Hospitals','Psychiatry & Mental Health Hospitals','Pulmonology & Chest Hospitals','Plastic, Burns & Cosmetic Surgery Hospitals','Ayurveda & Homeopathy Hospitals','Government & Medical College Hospitals'], US: ['Regional Medical Centers','Acute Care & General Hospitals','Multi-Specialty Health Systems','Orthopedic & Spine Hospitals','Ophthalmic & Eye Hospitals','Women & Maternity Hospitals','Children\'s Hospitals','Heart & Vascular Institutes','Cancer & Oncology Treatment Hospitals','Neurology & Stroke Hospitals','Level I Trauma & Emergency Hospitals'], default: ['Multi-Speciality Hospitals','Orthopedic & Spine Hospitals','Eye & Ophthalmic Hospitals','Maternity & IVF Hospitals','Children & Pediatric Hospitals','Cardiac Hospitals','Cancer & Oncology Hospitals','Neurology & Neurosurgery Hospitals','ENT, Head & Neck Hospitals','Gastroenterology & Liver Hospitals','Urology & Dialysis Hospitals'] }
   },
 
   { key: 'clinics', sector: 'healthcare', intentType: 'service',
     label: 'Clinics & Doctors',
     aliases: ['clinic','clinics','doctor','doctors','physician','physicians','polyclinic','medical clinic','gp','general practitioner','arzt','medecin'],
-    subvectors: { IN: ['General Physicians & Family Doctors','Orthopedic Doctors','Cardiologists','Dermatologists & Skin Clinics','Gynecologists','Pediatricians','Neurologists','Ophthalmologists','ENT Specialists','Gastroenterologists','Urologists','Oncologists','Diabetologists'], default: ['General Physicians & Family Doctors','Orthopedic Specialists','Cardiologists','Dermatologists','Gynecologists','Pediatricians','Neurologists','Ophthalmologists','ENT Specialists'] }
+    subvectors: { IN: ['General Physicians & Family Doctors','Internal Medicine Specialists','Orthopedic Doctors & Bone Specialists','Cardiologists & Heart Specialists','Dermatologists & Skin Specialists','Gynecologists & Obstetricians','Pediatricians & Neonatologists','Neurologists & Brain Specialists','Neurosurgeons & Spine Surgeons','Ophthalmologists & Eye Doctors','ENT Specialists (Ear Nose Throat)','Gastroenterologists & Liver Doctors','Urologists & Andrologists','Oncologists & Cancer Specialists','Diabetologists & Endocrinologists','Pulmonologists & Chest Physicians','Nephrologists & Kidney Doctors','Psychiatrists & Mental Health Doctors','General & Laparoscopic Surgeons','Plastic, Burns & Cosmetic Surgeons','Rheumatologists & Arthritis Doctors','Fertility, IVF & Infertility Doctors','Physiotherapists & Rehab Specialists','Ayurveda & Homeopathy Doctors','Dietitians & Clinical Nutritionists'], default: ['General Physicians & Family Doctors','Orthopedic Specialists','Cardiologists','Dermatologists','Gynecologists & Obstetricians','Pediatricians','Neurologists & Neurosurgeons','Ophthalmologists','ENT Specialists','Gastroenterologists','Urologists & Andrologists','Oncologists','Endocrinologists & Diabetologists','Pulmonologists','Nephrologists','Psychiatrists & Psychologists','General & Cosmetic Surgeons','Rheumatologists','Physiotherapists & Dietitians'] }
   },
 
   { key: 'dental', sector: 'healthcare', intentType: 'service',
@@ -267,6 +267,12 @@ const MASTER_ENTRIES = [
     subvectors: { IN: ['Computer & Laptop Stores','Computer Hardware & Peripheral Shops','Gaming PC & Custom Build Stores','IT & Networking Equipment Stores'], default: ['Computer & Laptop Stores','Computer Hardware & Peripheral Shops','IT & Networking Equipment Stores'] }
   },
 
+  { key: 'computer_repair', sector: 'retail', intentType: 'service', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Computer, Laptop & Printer Repair Services',
+    aliases: ['computer repair','laptop repair','pc repair','macbook repair','printer repair','computer support','data recovery'],
+    subvectors: { IN: ['Computer & Laptop Repair Centers','Printer & Scanner Repair Services','Chip-Level Motherboard & Data Recovery','Desktop & MacBook Service Centers'], default: ['Computer Repair Service','Laptop & MacBook Repair Centers','Printer Repair & Data Recovery','IT Support & Maintenance'] }
+  },
+
   { key: 'mobile_phone_products', sector: 'retail', intentType: 'store', isParticular: true, mode: 'product_store_purity',
     label: 'Mobile Phone & Smartphone Stores',
     aliases: ['mobile shop','mobile store','phone shop','smartphone','mobile phone','iphone store'],
@@ -404,8 +410,8 @@ const MASTER_ENTRIES = [
 
   { key: 'real_estate', sector: 'professional', intentType: 'service',
     label: 'Real Estate Agents & Property Developers',
-    aliases: ['real estate','realtor','realtors','property','plots','villas','apartments','flats','estate agent','property dealer','house for sale','land sale','immobilien'],
-    subvectors: { IN: ['Residential Real Estate Brokerages','Commercial Property & Plots','Villas & Gated Community Projects','Property Management & Rental Agencies'], default: ['Residential Real Estate Agents','Commercial Property Brokers','Property Developers'] }
+    aliases: ['real estate','real estate agent','real estate agents','real estate broker','real estate agency','realtor','realtors','property','property dealer','property consultant','estate agent','estate agents','letting agent','strata manager','plots','villas','apartments','flats','house for sale','land sale','immobilien'],
+    subvectors: { IN: ['Residential Real Estate Agents & Brokers','Commercial Property & Office Space Consultants','Real Estate Developers & Builders','RERA Approved Property Advisors','Plot, Land & Layout Promoters','Property Management & Rental Agencies'], default: ['Residential Real Estate Agents','Commercial Property & Office Brokers','Real Estate Developers & Builders','Property Management Companies'] }
   },
 
   { key: 'it_software', sector: 'professional', intentType: 'service',
