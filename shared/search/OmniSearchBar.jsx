@@ -79,7 +79,7 @@ export default function OmniSearchBar({
     input, open, groups, flatItems, activeIndex, activeItem,
     loading, error, notice, noticeCountry, clearRecents,
     onInputChange, openPanel, closePanel, moveActive, setActiveIndex,
-    select, sweep, clear
+    select, sweep, resolveSweepIntent, applyMasterCheck, clear
   } = search;
 
   const activeCountry = getCountryByCode(country);
@@ -183,12 +183,12 @@ export default function OmniSearchBar({
       return;
     }
 
-    const effective = result.country;
+    await resolveSweepIntent?.(result);
     if (isMasterEdition) {
       try {
         const check = typeof validateLocation === 'function'
-          ? await validateLocation(result.city, effective)
-          : await fetch(`${API_URL}/master/geo/validate?location=${encodeURIComponent(result.city)}&country=${encodeURIComponent(effective)}`)
+          ? await validateLocation(result.city, result.country)
+          : await fetch(`${API_URL}/master/geo/validate?location=${encodeURIComponent(result.city)}&country=${encodeURIComponent(result.country)}`)
               .then((r) => r.json())
               .catch(() => ({ ok: true }));
         if (check && check.ok === false) {
@@ -197,9 +197,10 @@ export default function OmniSearchBar({
           inputRef.current?.focus();
           return;
         }
-        if (check?.canonicalName) result.city = check.canonicalName;
+        applyMasterCheck?.(result, check);
       } catch (_) { /* fallback safely to server validation */ }
     }
+    const effective = result.country;
 
     setInputHint('');
     setFixLocations([]);

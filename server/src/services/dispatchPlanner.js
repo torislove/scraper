@@ -243,14 +243,32 @@ function buildCategoryPlan(rawQuery, country = 'IN', explicitSubcategories = [])
   return { cleanQuery, specificity, queriesToRun: unique };
 }
 
-async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zoneMode = 'all', isMaster = false } = {}) {
+function territoryMatchesMeta(territory, locationMeta) {
+  if (!territory || !locationMeta) return Boolean(territory);
+  const metaLat = Number(locationMeta.lat);
+  const metaLng = Number(locationMeta.lng);
+  if (Number.isFinite(metaLat) && Number.isFinite(metaLng) && territory.center?.lat && territory.center?.lng) {
+    if (haversineKm(metaLat, metaLng, territory.center.lat, territory.center.lng) > 120) return false;
+  }
+  const mState = String(locationMeta.state || '').trim().toLowerCase();
+  const tState = String(territory.stateName || '').trim().toLowerCase();
+  if (mState && tState && !tState.includes(mState) && !mState.includes(tState)) return false;
+  return true;
+}
+
+async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zoneMode = 'all', isMaster = false, locationMeta = null } = {}) {
   const cc = assertCountryEnabled(country || 'IN');
   const cleanLoc = String(location || '').trim();
   if (!cleanLoc) throw Object.assign(new Error('location is required'), { statusCode: 400 });
+  const mState = String(locationMeta?.state || '').trim();
+  const qualifiedLoc = (mState && !cleanLoc.includes(',') && mState.toLowerCase() !== cleanLoc.toLowerCase())
+    ? `${cleanLoc}, ${mState}`
+    : cleanLoc;
 
   const normalizedScope = String(scope || 'auto').toLowerCase();
   if (normalizedScope === 'district' || normalizedScope === 'state' || isMaster) {
-    const master = await resolveMasterTerritoryAsync(cleanLoc, cc, { instantStateFast: true });
+    const masterQuery = normalizedScope === 'district' ? qualifiedLoc : cleanLoc;
+    const master = await resolveMasterTerritoryAsync(masterQuery, cc, { instantStateFast: true });
     if (master?.ok) {
       return withCoverageGuarantee({
         scope: master.scope || normalizedScope,
@@ -295,7 +313,9 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
     // City first: an emirate like Dubai is also a city, and users searching
     // "Dubai" want Dubai zones, not the whole emirate. A name that only exists
     // as a state/district (Andhra Pradesh, Harris County) still resolves below.
-    const cityHit = zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: cleanLoc });
+    const rawCityHit = zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: qualifiedLoc })
+      || zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: cleanLoc });
+    const cityHit = territoryMatchesMeta(rawCityHit, locationMeta) ? rawCityHit : null;
     const isAdminArea = ADMIN_AREA_NAMES.has(String(cleanLoc || '').toLowerCase().trim());
     if (!isAdminArea && cityHit?.allZones?.length > 0) {
       return withCoverageGuarantee({
@@ -353,7 +373,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
     }
   }
 
-  const cityRes = await geo.resolveZonesAsync(cleanLoc, cc, { zoneMode, lockCountry: true });
+  const cityRes = await geo.resolveZonesAsync(qualifiedLoc, cc, { zoneMode, lockCountry: true, locationMeta });
   return withCoverageGuarantee({
     scope: 'city',
     country: cc,
@@ -379,6 +399,7 @@ async function prepareCategoryZoneDispatch({
   zoneMode = 'all',
   selectedZones = [],
   isMaster: explicitMaster = false,
+  locationMeta = null,
   maxZones = 0
 } = {}) {
   const t0 = Date.now();
@@ -388,7 +409,7 @@ async function prepareCategoryZoneDispatch({
   const cleanLoc = norm.location || String(location || '').trim();
   const cleanCatInput = norm.query || String(query || '').trim();
 
-  const target = await resolveTargetZones({ location: cleanLoc, country: cc, scope, zoneMode, isMaster: Boolean(explicitMaster) });
+  const target = await resolveTargetZones({ location: cleanLoc, country: cc, scope, zoneMode, isMaster: Boolean(explicitMaster), locationMeta });
   const baseZones = maxZones > 0 ? target.zones.slice(0, maxZones) : target.zones;
   const selNames = Array.isArray(selectedZones) && selectedZones.length > 0
     ? new Set(selectedZones.map((z) => String(typeof z === 'string' ? z : (z?.name || '')).trim().toLowerCase()).filter(Boolean))

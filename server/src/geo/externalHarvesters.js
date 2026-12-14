@@ -9,7 +9,15 @@
 
 const { qleverQuery, overpassQuery, geoUserAgent } = require('./geoFetch');
 
-const STRICT_NOISE_RE = /\b(constituency|assembly|lok\s*sabha|rajya\s*sabha|mandal|district|tehsil|taluka|fire|loco\s*shed|workshop|railway|airport|academy|stadium|ground|tower|statue|temple|church|mosque|masjid|hospital|college|school|university|bridge|lake|pond|canal|dam|bhavan|highway|bus\s*stand|depot|rly|bpc|oldage\s*home|old\s*age|office|gate|junction|jn|police)\b/i;
+const STRICT_NOISE_RE = /\b(constituency|assembly|lok\s*sabha|rajya\s*sabha|mandal|district|tehsil|taluka|fire|loco\s*shed|workshop|railway|airport|academy|stadium|ground|tower|statue|temple|church|mosque|masjid|hospital|college|school|university|bridge|lake|pond|canal|dam|bhavan|highway|bus\s*stand|depot|rly|bpc|oldage\s*home|old\s*age|office|gate|junction|jn|police|battle\s+of|siege\s+of|treaty\s+of|massacre\s+of|castle|palace|cathedral|museum|entertainment\s+cent(?:er|re)|power\s+station|goods\s+yard|sewage|graveyard)\b/i;
+
+function stripCensusSuffixes(str) {
+  return String(str || '')
+    .replace(/\s+\bcum\b\s+.+$/i, '')
+    .replace(/\b(?:M\s*Corp|M\.?\s*C\.?|N\s*P|N\.?\s*A\.?\s*C\.?|P\s*S|C\s*T|O\s*G|Cantt)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 const PLACE_WEIGHTS = {
   suburb: 96,
@@ -31,7 +39,7 @@ function stripDiacritics(str) {
 }
 
 function cleanPlaceLabel(name) {
-  return stripDiacritics(String(name || '').replace(/\s*,\s*[^,]+$/, ''));
+  return stripCensusSuffixes(stripDiacritics(String(name || '').replace(/\s*,\s*[^,]+$/, '')));
 }
 
 function splitCompositePlaceNames(rawName, cityAliases = []) {
@@ -182,6 +190,8 @@ module.exports = {
   cleanPlaceLabel,
   splitCompositePlaceNames,
   isCleanPlaceName,
+  STRICT_NOISE_RE,
+  stripCensusSuffixes,
   fetchQleverOsmZones,
   fetchOverpassWards,
   fetchWikipediaPlaces

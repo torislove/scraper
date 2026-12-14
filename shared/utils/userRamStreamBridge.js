@@ -299,6 +299,7 @@ export function createWorkerStreamBridge({
       selectedZones: opts.selectedZones,
       maxZones: opts.maxZones || 0,
       targetLeads: opts.targetLeads || 0,
+      locationMeta: opts.locationMeta || null,
       idempotencyKey: opts.idempotencyKey
     });
 

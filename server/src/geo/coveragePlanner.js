@@ -13,7 +13,7 @@
  */
 
 const { haversineKm, isPointInGeoJson } = require('./osmPolygon');
-const { stripDiacritics, cleanPlaceLabel } = require('./externalHarvesters');
+const { stripDiacritics, cleanPlaceLabel, STRICT_NOISE_RE } = require('./externalHarvesters');
 
 function cleanSectorBaseName(rawName = '') {
   const first = String(rawName || '').split(',')[0].trim();
@@ -40,9 +40,12 @@ function dedupeZones(candidates, cityName) {
       const suffix = new RegExp(`\\s*\\(${cleanCity.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)$`, 'i');
       clean = clean.replace(suffix, '').trim() || clean;
     }
+    const lowClean = clean.toLowerCase();
     // "Sydney CBD" and "Sydney Central Business District" are one place.
-    const key = clean.toLowerCase().replace(/\bcentral\s+business\s+district\b/g, 'cbd').replace(/[^a-z0-9]/g, '');
-    if (!key || clean.toLowerCase() === cleanCity) continue;
+    const key = lowClean.replace(/\bcentral\s+business\s+district\b/g, 'cbd').replace(/[^a-z0-9]/g, '');
+    if (!key || lowClean === cleanCity) continue;
+    if (cleanCity && (lowClean === `${cleanCity} district` || lowClean === `${cleanCity} city`)) continue;
+    if (STRICT_NOISE_RE && STRICT_NOISE_RE.test(clean)) continue;
 
     const prev = byKey.get(key);
     if (!prev || (c.weight || 0) > (prev.weight || 0)) {
@@ -322,4 +325,4 @@ function assignSpacingRadius(zones, center) {
   });
 }
 
-module.exports = { buildCityZonePlan };
+module.exports = { buildCityZonePlan, dedupeZones };

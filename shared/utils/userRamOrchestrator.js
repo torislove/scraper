@@ -232,7 +232,7 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
   async function startPaidJob({
     query, location, country = 'IN', scope = 'auto', isMaster = false,
     zoneMode = 'all', subcategories = [], selectedZones, maxZones = 0,
-    targetLeads = 0, idempotencyKey
+    targetLeads = 0, locationMeta = null, idempotencyKey
   } = {}) {
     cancelled = false;
     initAbortCtrl = new AbortController();
@@ -255,7 +255,8 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
           zoneMode,
           subcategories,
           selectedZones: Array.isArray(selectedZones) && selectedZones.length > 0 ? selectedZones : undefined,
-          maxZones
+          maxZones,
+          locationMeta: locationMeta || undefined
         }),
         signal: initAbortCtrl.signal
       });

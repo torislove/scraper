@@ -75,12 +75,18 @@ export const CLIENT_CITY_GAZETTEER = [
   { name: 'Gold Coast', label: 'Gold Coast', state: 'Queensland', district: 'City of Gold Coast', country: 'AU', aliases: [] },
   { name: 'Geelong', label: 'Geelong', state: 'Victoria', district: 'City of Greater Geelong', country: 'AU', aliases: [] },
   { name: 'Hobart', label: 'Hobart', state: 'Tasmania', district: 'Greater Hobart', country: 'AU', aliases: [] },
+  { name: 'Darwin', label: 'Darwin', state: 'Northern Territory', district: 'City of Darwin', country: 'AU', aliases: [] },
+  { name: 'Townsville', label: 'Townsville', state: 'Queensland', district: 'City of Townsville', country: 'AU', aliases: [] },
+  { name: 'Toowoomba', label: 'Toowoomba', state: 'Queensland', district: 'Toowoomba Region', country: 'AU', aliases: [] },
 
   { name: 'Dubai', label: 'Dubai', state: 'Dubai Emirate', district: 'Dubai Emirate', country: 'AE', aliases: ['dubay', 'business bay', 'jafza', 'deira', 'jumeirah', 'marina'] },
-  { name: 'Abu Dhabi', label: 'Abu Dhabi', state: 'Abu Dhabi Emirate', district: 'Abu Dhabi Region', country: 'AE', aliases: ['al ain', 'mussafah'] },
+  { name: 'Abu Dhabi', label: 'Abu Dhabi', state: 'Abu Dhabi Emirate', district: 'Abu Dhabi Region', country: 'AE', aliases: ['mussafah'] },
+  { name: 'Al Ain', label: 'Al Ain', state: 'Abu Dhabi Emirate', district: 'Al Ain Region', country: 'AE', aliases: ['al-ain', 'al ayn', "al 'ayn"] },
   { name: 'Sharjah', label: 'Sharjah', state: 'Sharjah Emirate', district: 'Sharjah Emirate', country: 'AE', aliases: [] },
   { name: 'Ajman', label: 'Ajman', state: 'Ajman Emirate', district: 'Ajman Emirate', country: 'AE', aliases: [] },
-  { name: 'Ras Al Khaimah', label: 'Ras Al Khaimah', state: 'Ras Al Khaimah Emirate', district: 'Ras Al Khaimah Emirate', country: 'AE', aliases: ['rak'] }
+  { name: 'Fujairah', label: 'Fujairah', state: 'Fujairah Emirate', district: 'Fujairah Emirate', country: 'AE', aliases: [] },
+  { name: 'Ras Al Khaimah', label: 'Ras Al Khaimah', state: 'Ras Al Khaimah Emirate', district: 'Ras Al Khaimah Emirate', country: 'AE', aliases: ['rak'] },
+  { name: 'Umm Al Quwain', label: 'Umm Al Quwain', state: 'Umm Al Quwain Emirate', district: 'Umm Al Quwain Emirate', country: 'AE', aliases: ['uaq'] }
 ];
 
 const MASTER_EXTRA_TOKENS = [

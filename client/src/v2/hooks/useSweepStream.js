@@ -337,7 +337,7 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
       if (isUserRamWorkerSupported()) {
         const bridge = ensureWorkerBridge();
         const res = await bridge[resumeFolderId ? 'resumeFolderWithWorker' : 'startSweepWithWorker'](
-          resumeFolderId ? resumeFolderId : { query, city, country, scope: isMaster ? 'district' : 'city', isMaster, zoneMode, selectedZones, subcategories, targetLeads, idempotencyKey },
+          resumeFolderId ? resumeFolderId : { query, city, country, scope: isMaster ? 'district' : 'city', isMaster, zoneMode, selectedZones, subcategories, targetLeads, locationMeta, idempotencyKey },
           resumeFolderId ? { targetLeads } : undefined
         );
         return res;

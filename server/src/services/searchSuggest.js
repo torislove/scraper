@@ -96,8 +96,12 @@ const SOVEREIGN_PLACES = [
 
   { name: 'Dubai', label: 'Dubai', country: 'AE', state: 'Dubai Emirate', district: 'Dubai Emirate' },
   { name: 'Abu Dhabi', label: 'Abu Dhabi', country: 'AE', state: 'Abu Dhabi Emirate', district: 'Abu Dhabi Region' },
+  { name: 'Al Ain', label: 'Al Ain', country: 'AE', state: 'Abu Dhabi Emirate', district: 'Al Ain Region' },
   { name: 'Sharjah', label: 'Sharjah', country: 'AE', state: 'Sharjah Emirate', district: 'Sharjah Emirate' },
   { name: 'Ajman', label: 'Ajman', country: 'AE', state: 'Ajman Emirate', district: 'Ajman Emirate' },
+  { name: 'Fujairah', label: 'Fujairah', country: 'AE', state: 'Fujairah Emirate', district: 'Fujairah Emirate' },
+  { name: 'Ras Al Khaimah', label: 'Ras Al Khaimah', country: 'AE', state: 'Ras Al Khaimah Emirate', district: 'Ras Al Khaimah Emirate' },
+  { name: 'Umm Al Quwain', label: 'Umm Al Quwain', country: 'AE', state: 'Umm Al Quwain Emirate', district: 'Umm Al Quwain Emirate' },
 
   // Specific areas & localities within major cities
   { name: 'Kukatpally', label: 'Kukatpally, Hyderabad', city: 'Hyderabad', parentCity: 'Hyderabad', locality: 'Kukatpally', country: 'IN', state: 'Telangana', district: 'Hyderabad Urban' },
@@ -166,16 +170,20 @@ function resolvePlaces5Meta(locRaw = '', countryCode = 'IN') {
   const clean = String(locRaw || '').trim();
   if (!clean || clean.length < 2) return null;
   const cc = String(countryCode || 'IN').toUpperCase();
-  const hit = findPlaceCoords5(clean, cc) || findBestFuzzyPlace5(clean, cc);
+  const exactHit = findPlaceCoords5(clean, cc);
+  const hit = exactHit || findBestFuzzyPlace5(clean, cc);
   if (!hit || !hit.name) return null;
+  // Never mix a foreign fuzzy hit (e.g. Indian 'Arain') onto another active country ('AE').
+  if (!exactHit && hit.country && hit.country !== cc) return null;
+  const hitCc = hit.country || cc;
   const distClean = hit.district && !/district|county|borough/i.test(hit.district)
-    ? `${hit.district}${cc === 'IN' ? ' District' : ''}`
+    ? `${hit.district}${hitCc === 'IN' ? ' District' : ''}`
     : (hit.district || '');
   return {
     name: hit.name,
     label: hit.name,
     city: hit.name,
-    country: hit.country || cc,
+    country: hitCc,
     state: hit.state || '',
     district: distClean,
     lat: hit.lat,
@@ -417,21 +425,23 @@ async function suggest(input = {}, countryFallback = 'IN') {
   // 1. Direct matched parsed intent with full City + State + Country context (or District/State only in Master)
   if (!purePlaceMatch && !foreignPlaceMatched && suggestions.length < 4 && (!isMasterMode || !locationPart || Boolean(fullDisplayLoc))) {
     const directText = fullDisplayLoc ? `${primaryLabel} in ${fullDisplayLoc}` : primaryLabel;
+    const directCc = matchedPlace?.country || effectiveCountry;
+    const directCcName = COUNTRY_FLAGS[directCc]?.name || directCc;
     suggestions.push({
       type: locationPart ? (masterLocationPromotion?.scope || 'location') : 'intent',
       scope: masterLocationPromotion?.scope || undefined,
       text: directText,
       category: primaryLabel,
       city: isMasterMode ? fullDisplayLoc : (matchedPlace ? matchedPlace.name : (locationPart || '')),
-      country: effectiveCountry,
+      country: directCc,
       badge: isMasterMode && masterLocationPromotion
         ? masterLocationPromotion.badge
         : (matchedPlace
           ? `${matchedPlace.label} · ${matchedPlace.state}`
-          : (isDirectPassthrough ? 'Direct Engine Search' : (COUNTRY_FLAGS[effectiveCountry]?.name || effectiveCountry))),
+          : (isDirectPassthrough ? 'Direct Engine Search' : directCcName)),
       subtitle: isMasterMode && masterLocationPromotion
         ? masterLocationPromotion.subtitle
-        : (matchedPlace ? `${matchedPlace.label}, ${matchedPlace.state} · ${COUNTRY_FLAGS[effectiveCountry]?.name || effectiveCountry}` : undefined),
+        : (matchedPlace ? `${matchedPlace.label}, ${matchedPlace.state} · ${directCcName}` : undefined),
       mode: classification?.mode || 'niche',
       autoSwitchCountry: Boolean(mismatch),
       entityType: entityInfo.entityType,

@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { strictParseSearchIntent, autoCorrectTypedQuery } from '../data/searchNormalize';
-import { detectCountryForText } from '../data/sovereignPlaces';
+import { detectCountryForText, findSovereignPlace } from '../data/sovereignPlaces';
 import { getCountryByCode } from '../data/countries';
 import { buildSuggestionGroups } from './suggestionGroups';
 import { readRecentSearches, saveRecentSearch, clearRecentSearches } from './searchRecent';
@@ -65,6 +65,7 @@ export default function useOmniSearch({
   const locationMetaRef = useRef(null);
   const pickedCountryRef = useRef(null);
   const detectedMismatchRef = useRef(null);
+  const lastBackendRef = useRef(null);
   const suggestRef = useRef(suggestFn);
   const recentsRef = useRef(recents);
 
@@ -123,6 +124,7 @@ export default function useOmniSearch({
     try {
       const data = await suggestRef.current?.({ q: value, country: cc, signal: controller.signal });
       if (requestId !== requestIdRef.current || controller.signal.aborted) return;
+      lastBackendRef.current = { key: `${cc}:${value.toLowerCase()}`, data };
 
       let effectiveCountry = cc;
       const mismatch = data?.detectedCountryMismatch;
@@ -367,6 +369,64 @@ export default function useOmniSearch({
     };
   }, [city, country, input, query, setCity, setCountry, setQuery]);
 
+  const resolveSweepIntent = useCallback(async (result) => {
+    if (!result?.ok || isMaster || result.locationMeta?.lat || findSovereignPlace(result.city)) return result;
+    const rawKey = `${result.country}:${String(input || '').trim().toLowerCase()}`;
+    let data = lastBackendRef.current?.key === rawKey ? lastBackendRef.current.data : null;
+    if (!data && suggestRef.current) {
+      try {
+        data = await Promise.race([
+          suggestRef.current({ q: `${result.query} in ${result.city}`, country: result.country }),
+          new Promise((r) => setTimeout(() => r(null), 600))
+        ]);
+      } catch (_) {}
+    }
+    const mm = data?.detectedCountryMismatch?.detectedCountry;
+    if (mm && mm !== result.country) {
+      result.country = mm;
+      setCountry?.(mm);
+    }
+    const sug = (data?.suggestions || []).find((s) => s?.coordinates && cityMatches(s, result.city)) || data?.suggestions?.find((s) => s?.country && cityMatches(s, result.city));
+    if (sug) {
+      if (sug.country && sug.country !== result.country && !sug.countryDisabled) {
+        result.country = sug.country;
+        setCountry?.(sug.country);
+      }
+      result.locationMeta = {
+        city: sug.city || result.city,
+        name: sug.city || result.city,
+        state: sug.state || '',
+        district: sug.district || '',
+        lat: sug.coordinates?.lat,
+        lng: sug.coordinates?.lng,
+        country: sug.country || result.country
+      };
+    }
+    return result;
+  }, [input, isMaster, setCountry]);
+
+  const applyMasterCheck = useCallback((result, check) => {
+    if (!result || !check) return result;
+    if (check.country && check.country !== result.country) {
+      result.country = check.country;
+      setCountry?.(check.country);
+    }
+    if (check.canonicalName) {
+      result.city = check.canonicalName;
+      result.locationMeta = {
+        ...(result.locationMeta || {}),
+        name: check.canonicalName,
+        state: check.stateName || result.locationMeta?.state || '',
+        district: check.districtName || (check.scope === 'district' ? check.canonicalName : result.locationMeta?.district || ''),
+        lat: check.center?.lat ?? result.locationMeta?.lat,
+        lng: check.center?.lng ?? result.locationMeta?.lng,
+        scope: check.scope || result.locationMeta?.scope,
+        country: check.country || result.country
+      };
+    }
+    return result;
+  }, [setCountry]);
+
   const clear = useCallback(() => {
     abortRef.current?.abort();
     lastEmitRef.current = { q: '', c: '' };
@@ -414,6 +474,8 @@ export default function useOmniSearch({
     clearRecents,
     select,
     sweep,
+    resolveSweepIntent,
+    applyMasterCheck,
     clear,
     parsed: useMemo(() => strictParseSearchIntent(input, city), [input, city])
   };

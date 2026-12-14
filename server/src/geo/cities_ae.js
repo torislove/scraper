@@ -129,5 +129,44 @@ module.exports = {
       { name: 'Hamad Bin Abdulla Road Fujairah', lat: 25.1235, lng: 56.3320, radiusKm: 2.0 },
       { name: 'Al Faseel Fujairah', lat: 25.1370, lng: 56.3480, radiusKm: 2.0 }
     ]
+  },
+
+  alain: {
+    city: 'Al Ain',
+    state: 'Abu Dhabi',
+    country: 'AE',
+    center: { lat: 24.2075, lng: 55.7447 },
+    bounds: { minLat: 24.10, maxLat: 24.30, minLng: 55.62, maxLng: 55.86 },
+    rejectTerms: ['dubai', 'sharjah', 'ajman', 'rajasthan', 'arain'],
+    zones: [
+      { name: 'Al Ain Town Centre', lat: 24.2230, lng: 55.7680, radiusKm: 2.2 },
+      { name: 'Al Jimi', lat: 24.2520, lng: 55.7360, radiusKm: 2.5 },
+      { name: 'Al Muwaiji', lat: 24.2220, lng: 55.7240, radiusKm: 2.2 },
+      { name: 'Al Sarooj', lat: 24.2020, lng: 55.7420, radiusKm: 2.2 },
+      { name: 'Al Jahili', lat: 24.2160, lng: 55.7520, radiusKm: 2.0 },
+      { name: 'Al Towayya', lat: 24.2440, lng: 55.7100, radiusKm: 2.2 },
+      { name: 'Zakher', lat: 24.1600, lng: 55.6960, radiusKm: 2.5 },
+      { name: 'Hili', lat: 24.2810, lng: 55.7690, radiusKm: 2.5 },
+      { name: 'Al Maqam', lat: 24.2030, lng: 55.6750, radiusKm: 2.5 },
+      { name: 'Sanaiya Industrial Area', lat: 24.1910, lng: 55.7890, radiusKm: 2.8 }
+    ]
+  },
+
+  rasalkhaimah: {
+    city: 'Ras Al Khaimah',
+    state: 'Ras Al Khaimah',
+    country: 'AE',
+    center: { lat: 25.7895, lng: 55.9432 },
+    bounds: { minLat: 25.67, maxLat: 25.86, minLng: 55.86, maxLng: 56.04 },
+    rejectTerms: ['dubai', 'abu dhabi'],
+    zones: [
+      { name: 'Al Nakheel', lat: 25.7920, lng: 55.9630, radiusKm: 2.2 },
+      { name: 'Corniche Al Qawasim', lat: 25.7810, lng: 55.9440, radiusKm: 2.0 },
+      { name: 'Al Dhait', lat: 25.7260, lng: 55.9320, radiusKm: 2.8 },
+      { name: 'Khuzam', lat: 25.7640, lng: 55.9570, radiusKm: 2.2 },
+      { name: 'Al Hamra Village', lat: 25.6910, lng: 55.7860, radiusKm: 2.5 },
+      { name: 'Mina Al Arab', lat: 25.7210, lng: 55.8390, radiusKm: 2.5 },
+      { name: 'Al Rams', lat: 25.8810, lng: 56.0260, radiusKm: 2.5 }
+    ]
   }
 };

@@ -232,11 +232,13 @@ function findBestFuzzyPlace5(rawLocation, countryCode = 'IN', enabledCountries =
   }
 
   if (!firstPart || firstPart.length < 4) return null;
+  const searchMarkets = cc === 'IN' ? order : [cc];
   const allFuzzy = [];
-  for (const market of order) {
+  for (const market of searchMarkets) {
     const hits = lookupPlaces5Fuzzy(firstPart, market, 3);
     for (const h of hits) {
-      if (h.fuzzyDist <= 2 && (market === cc || (h.pop || 0) >= 15000)) {
+      const crossThreshold = market === cc ? 0 : 50000;
+      if (h.fuzzyDist <= 2 && (market === cc || (h.pop || 0) >= crossThreshold)) {
         allFuzzy.push({ ...h, activeBoost: market === cc ? 0 : 1 });
       }
     }

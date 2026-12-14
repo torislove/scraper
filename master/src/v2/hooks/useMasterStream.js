@@ -326,7 +326,7 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
           ? await bridge.resumeFolderWithWorker(resumeFolderId, { targetLeads })
           : await bridge.startSweepWithWorker({
               query, location, country, scope, isMaster: true, zoneMode: 'all',
-              selectedZones, subcategories, targetLeads,
+              selectedZones, subcategories, targetLeads, locationMeta,
               idempotencyKey: `master:${sessionId || Date.now()}`
             });
         return wRes;

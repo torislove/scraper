@@ -142,8 +142,16 @@ async function loadAlphaShard(letterKey) {
         list.push(obj);
       }
       const shard = { byKey, rows };
-      // District results are cached separately; retain only a few name shards in RAM.
-      if (_shardCache.size >= 3) {
+      // Retain 3 shards in compact 512 MB cloud containers; cache all 27 shards on high-RAM hosts.
+      const envMb = Number(process.env.MEMORY_LIMIT_MB || 0);
+      let shardLimit = 3;
+      if (envMb > 768) shardLimit = 27;
+      else if (!envMb) {
+        try {
+          if (require('os').totalmem() > 1536 * 1024 * 1024) shardLimit = 27;
+        } catch (_) {}
+      }
+      if (_shardCache.size >= shardLimit) {
         const oldestKey = _shardCache.keys().next().value;
         _shardCache.delete(oldestKey);
       }

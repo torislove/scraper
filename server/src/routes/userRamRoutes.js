@@ -170,6 +170,7 @@ function registerUserRamRoutes(app) {
         });
       }
 
+      const locationMeta = b.locationMeta && typeof b.locationMeta === 'object' ? b.locationMeta : null;
       const plan = await prepareCategoryZoneDispatch({
         query: rawQuery,
         subcategories: Array.isArray(b.subcategories) ? b.subcategories : [],
@@ -179,6 +180,7 @@ function registerUserRamRoutes(app) {
         zoneMode,
         selectedZones: Array.isArray(b.selectedZones) ? b.selectedZones : undefined,
         isMaster,
+        locationMeta,
         maxZones: Math.max(0, Number(b.maxZones) || 0)
       });
 

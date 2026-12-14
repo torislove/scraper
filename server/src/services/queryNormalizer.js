@@ -130,14 +130,14 @@ const CITY_ALIASES = {
   fujairah: 'Fujairah', fujaira: 'Fujairah', fujair: 'Fujairah', fujara: 'Fujairah',
   rasalkhaimah: 'Ras Al Khaimah', rasalhaymah: 'Ras Al Khaimah', rasalkaimah: 'Ras Al Khaimah', ralalkhaimah: 'Ras Al Khaimah', rak: 'Ras Al Khaimah',
   ummualquwain: 'Umm Al Quwain', ummalquwain: 'Umm Al Quwain', ummulquwain: 'Umm Al Quwain', ummalkiwain: 'Umm Al Quwain', umlqaiwin: 'Umm Al Quwain',
-  alain: 'Al Ain', alainah: 'Al Ain',
+  alain: 'Al Ain', alayn: 'Al Ain', alainah: 'Al Ain',
   ballari: 'Ballari', bellary: 'Ballari', ballri: 'Ballari', beallri: 'Ballari', belary: 'Ballari', bellari: 'Ballari',
   tumkur: 'Tumakuru', tumakuru: 'Tumakuru', kalaburagi: 'Kalaburagi', gulbarga: 'Kalaburagi',
   vijayapura: 'Vijayapura', bijapur: 'Vijayapura', hosapete: 'Hosapete', hospet: 'Hosapete',
   belgaum: 'Belagavi', belagavi: 'Belagavi', hubli: 'Hubballi', hubballi: 'Hubballi',
   shivamogga: 'Shivamogga', shimoga: 'Shivamogga', mysuru: 'Mysuru', mysore: 'Mysuru',
   mangaluru: 'Mangaluru', mangalore: 'Mangaluru',
-  bnglr: 'Bengaluru', bengalooru: 'Bengaluru', bengaluruu: 'Bengaluru',
+  bnglr: 'Bengaluru', bngalore: 'Bengaluru', blore: 'Bengaluru', bengalooru: 'Bengaluru', bengaluruu: 'Bengaluru',
   chennai: 'Chennai', hyderabad: 'Hyderabad', tirupathi: 'Tirupati', vijayawada: 'Vijayawada'
 };
 

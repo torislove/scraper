@@ -29,7 +29,7 @@ function normalizeLocSafe(rawLocation, countryCode = '') {
 
 function resolveCityKey(rawLocation, countryCode = '') {
   if (!rawLocation) return null;
-  const rawStr = String(normalizeLocSafe(rawLocation) || rawLocation).trim();
+  const rawStr = String(normalizeLocSafe(rawLocation, countryCode) || rawLocation).trim();
   const firstSegment = rawStr.split(',')[0].trim();
   const firstClean = firstSegment.toLowerCase().replace(/[^a-z0-9]/g, '');
   const fullClean = rawStr.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -198,13 +198,16 @@ async function resolveZonesAsync(location, countryCode = 'IN', { zoneMode = 'sma
 
   const metaLat = Number(locationMeta?.lat);
   const metaLng = Number(locationMeta?.lng);
-  const gazMatch = findPlaceCoords5(cleanInputLoc, normCountry);
+  const stateQualLoc = (locationMeta?.state && !String(cleanInputLoc || '').includes(','))
+    ? `${cleanInputLoc}, ${locationMeta.state}`
+    : (String(location || '').includes(',') ? location : cleanInputLoc);
+  const gazMatch = findPlaceCoords5(stateQualLoc, normCountry) || findPlaceCoords5(cleanInputLoc, normCountry);
   if (!metaCc && (!matchedPack || matchedPack.isGeoNames) && gazMatch?.country && isCountryEnabled(gazMatch.country) && hasExplicitSuffix) {
     normCountry = gazMatch.country;
   }
   const pinCenter = (Number.isFinite(metaLat) && Number.isFinite(metaLng))
     ? { lat: metaLat, lng: metaLng }
-    : (gazMatch ? { lat: gazMatch.lat, lng: gazMatch.lng } : null);
+    : (gazMatch ? { lat: gazMatch.lat, lng: gazMatch.lng } : (matchedPack?.center || null));
   const resolvedState = String(locationMeta?.state || gazMatch?.state || matchedPack?.state || '').trim();
   const resolvedDistrict = String(locationMeta?.district || matchedPack?.district || gazMatch?.district || '').trim();
 
