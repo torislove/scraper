@@ -83,9 +83,10 @@ async function runOrchestration(cfg) {
   const localAvailable = localUrl ? await probeLocalEngine(localUrl) : false;
   const hwCap = Number(hw.lanes || cfg.maxLanes || 6);
   const policyCap = Number(cfg.policy?.maxLanes) || hwCap;
+  const serverFetchCap = Number(cfg.policy?.serverFetchLanes) || policyCap;
   const localTarget = hw.isMobile ? 4 : Math.max(8, Math.min(20, Number(hw.cpuCores || 12)));
-  const maxLanes = localAvailable ? localTarget : Math.max(2, Math.min(20, Math.min(policyCap, hwCap)));
-  const initialLanes = Math.min(Math.max(1, pendingIndices.length), maxLanes <= 8 ? maxLanes : 8);
+  const maxLanes = localAvailable ? localTarget : Math.max(2, Math.min(20, Math.min(serverFetchCap, policyCap, hwCap)));
+  const initialLanes = Math.min(Math.max(1, pendingIndices.length), localAvailable ? (maxLanes <= 8 ? maxLanes : 8) : Math.min(4, maxLanes));
   const targetLeads = Math.max(0, Number(cfg.targetLeads || 0));
   const etaTracker = createWorkerEtaTracker({
     totalZones: zones.length,
@@ -113,6 +114,7 @@ async function runOrchestration(cfg) {
   let targetReached = false;
   let aimdDelayMs = 0;
   let healthyStreak = 0;
+  let consecutiveFailures = 0;
   let spawnedLanes = 0;
   let lastEtaPushMs = 0;
   const activeWorkersMap = new Map();
@@ -213,7 +215,12 @@ async function runOrchestration(cfg) {
           await sleep(120 + Math.round(Math.random() * 120));
           fetched = await fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, headers, payload: fetchPayload, signal });
         } else if (fetched.res.ok) {
+          consecutiveFailures = 0;
           aimdDelayMs = Math.max(0, aimdDelayMs - 40);
+        } else if (fetched.res.status === 502 || fetched.res.status === 504) {
+          consecutiveFailures += 1;
+          aimdDelayMs = Math.min(2400, 600 * consecutiveFailures);
+          await sleep(Math.min(2800, 750 * consecutiveFailures + Math.round(Math.random() * 250)));
         }
 
         if (fetched.res.status === 409) {
@@ -323,6 +330,11 @@ async function runOrchestration(cfg) {
       } catch (err) {
         etaTracker.finish(zIdx);
         healthyStreak = 0;
+        consecutiveFailures += 1;
+        if (!stopped && !signal.aborted && !localAvailable && consecutiveFailures >= 2) {
+          aimdDelayMs = Math.min(2400, 500 * consecutiveFailures);
+          await sleep(Math.min(2600, 700 * consecutiveFailures));
+        }
         activeWorkersMap.delete(workerId);
         if (!stopped && !signal.aborted) {
           self.postMessage({

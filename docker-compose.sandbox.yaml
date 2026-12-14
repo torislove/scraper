@@ -11,6 +11,9 @@ services:
     restart: unless-stopped
     networks:
       - sandbox_net
+    environment:
+      - TLS_SIDECAR_HOST=0.0.0.0
+      - TLS_SIDECAR_PORT=5003
     deploy:
       resources:
         limits:
@@ -35,6 +38,7 @@ services:
       - COMPUTE_MODE=hybrid
       - TLS_SIDECAR_URL=http://tls-sidecar:5003
       - NO_AUTOSPAWN_SIDECAR=1
+      - TLS_PRIMP_FALLBACK=0
       - STORAGE_ROOT=/storage
       - SANDBOX_USER_ID=${SANDBOX_ID:-demo}
       - MEMORY_LIMIT_MB=1024
@@ -42,6 +46,8 @@ services:
       - MAX_CONCURRENT_CLOUD_SWEEPS=${MAX_CONCURRENT_CLOUD_SWEEPS:-2}
       - "ADMIN_VAULT_SYNC_URL=${ADMIN_VAULT_SYNC_URL:?Set the central Admin API URL for protected lead replication}"
       - AUTH_REQUIRED=1
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-manojkadiyala8@gmail.com}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-sandbox-dev-admin-pass-123456}
       - JWT_SECRET=${JWT_SECRET:-sandbox-dev-jwt-secret-change-before-prod}
       - SESSION_SECRET=${SESSION_SECRET:-sandbox-secret-change-me}
       - "MASTER_KEY=${MASTER_KEY:?Set the shared server-to-server key used by the central Admin API}"

@@ -1,5 +1,4 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAnalytics, isSupported } from 'firebase/analytics';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -79,12 +78,13 @@ export async function firebaseLogout() {
 
 const canInitAnalytics =
   typeof window !== 'undefined' &&
+  import.meta.env.VITE_ENABLE_GA === '1' &&
   !IS_DESKTOP &&
   /^https?:$/.test(window.location?.protocol || '') &&
   !(window.chrome && window.chrome.runtime && window.chrome.runtime.id);
 
 export const analyticsPromise = canInitAnalytics
-  ? isSupported()
-      .then((supported) => (supported ? getAnalytics(firebaseApp) : null))
+  ? import('firebase/analytics')
+      .then(async ({ isSupported, getAnalytics }) => ((await isSupported()) ? getAnalytics(firebaseApp) : null))
       .catch(() => null)
   : Promise.resolve(null);

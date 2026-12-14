@@ -927,7 +927,9 @@ const handleStopScrape = (req, res) => {
   const folderIdHint = String(req.body?.folderId || req.query?.folderId || '').trim();
   const lookupKey = sessionId || folderIdHint;
   const { markSessionStopped } = require('./src/services/stoppedSessionGate');
+  const { finalizeScrapeSandbox } = require('./src/services/scrapeSandbox');
   const abortedInFlight = sessionId ? markSessionStopped(sessionId) : 0;
+  if (sessionId) finalizeScrapeSandbox(sessionId, 'stopped');
   const result = sessionId
     ? orchestrator.stopSweep(sessionId, {
         ownerUserId: requesterId(req),
@@ -941,6 +943,7 @@ const handleStopScrape = (req, res) => {
     if (folder) {
       const targetSid = sessionId || (Array.isArray(folder.sessionIds) && folder.sessionIds[folder.sessionIds.length - 1]) || folder.id;
       if (targetSid && targetSid !== sessionId) markSessionStopped(targetSid);
+      if (targetSid) finalizeScrapeSandbox(targetSid, 'stopped');
       folderStore.updateFolderProgress(targetSid, { status: 'stopped', stopReason: 'user_stopped' });
       folderStore.scheduleSave?.(true);
       try { require('./src/services/leadEnricher').abortSessionEnrichment?.(targetSid); } catch (_) {}

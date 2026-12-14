@@ -31,16 +31,17 @@ export async function fetchJsonWithRetry(url, init, signal, maxRetries = 2) {
     if (signal?.aborted) throw new Error('Aborted');
     try {
       const res = await fetch(url, { ...init, credentials: creds, signal });
-      if (res.status === 429 || res.status === 503) {
+      if (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) {
         if (attempt === maxRetries) return res;
-        await sleep(150 * (attempt + 1) + Math.round(Math.random() * 100));
+        const baseDelay = res.status === 429 ? 200 : 450;
+        await sleep(baseDelay * (attempt + 1) + Math.round(Math.random() * 180));
         attempt += 1;
         continue;
       }
       return res;
     } catch (err) {
       if (attempt === maxRetries || signal?.aborted) throw err;
-      await sleep(150 * (attempt + 1));
+      await sleep(450 * (attempt + 1) + Math.round(Math.random() * 150));
       attempt += 1;
     }
   }

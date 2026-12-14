@@ -1,0 +1,132 @@
+# ==============================================================================
+# Scraper.co.in — Full 5-Container Stack (Zero-Bottleneck Separated Sidecar)
+# Run: docker compose up -d --build
+# Bundle: node scripts/bundle-docker.mjs
+# ==============================================================================
+
+services:
+  tls-sidecar:
+    image: scraper-sidecar:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.sidecar
+    restart: unless-stopped
+    networks:
+      - scraper_net
+    ports:
+      - "${SIDECAR_PORT:-5003}:5003"
+    environment:
+      - TLS_SIDECAR_HOST=0.0.0.0
+      - TLS_SIDECAR_PORT=5003
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 768M
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5003/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+
+  server:
+    image: scraper-server:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    restart: unless-stopped
+    networks:
+      - scraper_net
+    ports:
+      - "${SERVER_PORT:-5002}:5002"
+    environment:
+      - PORT=5002
+      - NODE_ENV=production
+      - COMPUTE_MODE=hybrid
+      - TLS_SIDECAR_URL=http://tls-sidecar:5003
+      - NO_AUTOSPAWN_SIDECAR=1
+      - TLS_PRIMP_FALLBACK=0
+      - STORAGE_ROOT=/storage
+      - MEMORY_LIMIT_MB=${MEMORY_LIMIT_MB:-1024}
+      - NODE_OPTIONS=--max-old-space-size=${NODE_HEAP_MB:-512}
+      - MAX_CONCURRENT_CLOUD_SWEEPS=${MAX_CONCURRENT_CLOUD_SWEEPS:-4}
+      - AUTH_REQUIRED=${AUTH_REQUIRED:-0}
+      - ALLOW_LOCAL_OPEN_ENV=${ALLOW_LOCAL_OPEN_ENV:-1}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-manojkadiyala8@gmail.com}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-LocalDockerAdminPass123!}
+      - JWT_SECRET=${JWT_SECRET:-scraper-local-compose-jwt-secret}
+      - SESSION_SECRET=${SESSION_SECRET:-scraper-local-compose-session-secret}
+      - MASTER_KEY=${MASTER_KEY:-scraper-local-compose-master-key}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:8081,http://localhost:8082,http://localhost:8083,http://127.0.0.1:8081,http://127.0.0.1:8082,http://127.0.0.1:8083}
+    depends_on:
+      tls-sidecar:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1024M
+    volumes:
+      - scraper_storage:/storage
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5002/api/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+      start_period: 15s
+
+  client:
+    image: scraper-client:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+    restart: unless-stopped
+    networks:
+      - scraper_net
+    ports:
+      - "${CLIENT_PORT:-8081}:80"
+    environment:
+      - API_UPSTREAM=http://server:5002
+    depends_on:
+      server:
+        condition: service_healthy
+
+  master:
+    image: scraper-master:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.master
+    restart: unless-stopped
+    networks:
+      - scraper_net
+    ports:
+      - "${MASTER_PORT:-8082}:80"
+    environment:
+      - API_UPSTREAM=http://server:5002
+    depends_on:
+      server:
+        condition: service_healthy
+
+  admin:
+    image: scraper-admin:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.admin
+    restart: unless-stopped
+    networks:
+      - scraper_net
+    ports:
+      - "${ADMIN_PORT:-8083}:80"
+    environment:
+      - API_UPSTREAM=http://server:5002
+    depends_on:
+      server:
+        condition: service_healthy
+
+networks:
+  scraper_net:
+    driver: bridge
+
+volumes:
+  scraper_storage:

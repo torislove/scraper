@@ -19,7 +19,7 @@ const { classifyAndBuildGmapLead } = require('../gmapDirect');
 const { postSidecarJson: postSidecarJsonShared, getSidecarPostStats } = require('../sidecarPost');
 
 const ZONES_PER_CALL = 10;
-const DEFAULT_CHUNK_TIMEOUT_MS = 90000;
+const DEFAULT_CHUNK_TIMEOUT_MS = 22000;
 
 // Kept as a named export for existing call sites; now a busy-retrying transport.
 function postSidecarJson(pathName, payload, timeoutMs = DEFAULT_CHUNK_TIMEOUT_MS, signal = null) {

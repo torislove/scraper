@@ -159,6 +159,7 @@ function buildCorsOptions() {
       'x-device-id',
       'x-system-sig'
     ],
+    maxAge: 86400,
     optionsSuccessStatus: 204
   };
 }

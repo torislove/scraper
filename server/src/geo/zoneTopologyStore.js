@@ -151,10 +151,15 @@ function loadBundledCountryAtlas(country = 'IN') {
     map = null;
   }
   const result = map || new Map();
-  // Cap bundled atlas RAM cache to 4 countries (~4-8MB total)
-  while (_atlasCacheOrder.length >= 4) {
+  const isCompactRam = Number(process.env.MEMORY_LIMIT_MB || 512) <= 768;
+  const maxEntries = isCompactRam ? 1 : 4;
+  // Cap bundled atlas RAM cache strictly on compact <=768MB containers (SQLite serves repeat lookups in <2ms)
+  while (_atlasCacheOrder.length >= maxEntries) {
     const oldest = _atlasCacheOrder.shift();
     _atlasCountryCache.delete(oldest);
+    if (isCompactRam && typeof global.gc === 'function') {
+      try { global.gc(); } catch (_) {}
+    }
   }
   _atlasCountryCache.set(cc, result);
   _atlasCacheOrder.push(cc);

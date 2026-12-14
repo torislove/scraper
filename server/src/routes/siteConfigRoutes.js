@@ -89,7 +89,7 @@ function registerSiteConfigRoutes(app, { requireAdmin } = {}) {
         clearInterval(keepalive);
         liveEventClients.delete(res);
       }
-    }, 25_000);
+    }, 10_000);
 
     req.on?.('close', () => {
       clearInterval(keepalive);

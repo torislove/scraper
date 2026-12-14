@@ -26,6 +26,7 @@ const siteConfigStore = require('../services/siteConfigStore');
 const { passesGeoBoundaryGate, unpackCompactBounds, packCompactBounds } = require('../services/geoBoundaryGate');
 const { parseAddress } = require('../services/addressParser');
 const { runBoundedSecondary, claimUniqueHubForSession } = require('../services/zoneEngineSpeed');
+const scrapeSandbox = require('../services/scrapeSandbox');
 
 const { runGmapBulkZoneBatch } = require('../engines/gmapBulk');
 const { scrapeDirectGoogleMapsBatch } = require('../engines/gmapDirect');
@@ -56,12 +57,19 @@ function resolvePlanLanes(user) {
 
 function buildWorkerPolicy(req, edition) {
   const maxLanes = resolvePlanLanes(req.user);
+  const memMb = Number(process.env.MEMORY_LIMIT_MB || 512);
+  const hasSeparateSidecar = Boolean(process.env.TLS_SIDECAR_URL && !/127\.0\.0\.1|localhost/.test(process.env.TLS_SIDECAR_URL));
+  const isCompactServer = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV === 'production') && memMb <= 768 && !hasSeparateSidecar;
+  // Cap concurrent HTTP zone-fetch sockets hitting compact <=768MB containers (prevents 502/OOM storms)
+  // while keeping client-RAM dedupe & local-engine lanes uncapped.
+  const serverFetchLanes = isCompactServer ? Math.min(4, maxLanes) : Math.min(16, maxLanes);
   return {
     version: POLICY_VERSION,
     edition,
     source: 'plan-ram-lanes',
     maxLanes,
     lanes: maxLanes,
+    serverFetchLanes,
     paused: false
   };
 }
@@ -99,6 +107,7 @@ function registerUserRamRoutes(app) {
       const isMaster = Boolean(b.isMaster || scope === 'district' || scope === 'state');
       const edition = isMaster ? 'master' : 'client';
       const zoneMode = String(b.zoneMode || 'all').toLowerCase() === 'smart' ? 'smart' : 'all';
+      const executionMode = String(b.executionMode || 'user_ram').toLowerCase() === 'sandbox_server' ? 'sandbox_server' : 'user_ram';
 
       idempotencyKey = String(req.headers['idempotency-key'] || b.idempotencyKey || `uram_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`).trim();
       if (req.user && !req.user.isLocalDev) {
@@ -114,6 +123,48 @@ function registerUserRamRoutes(app) {
           }
         });
         idempotencyKey = reservation.idempotencyKey || idempotencyKey;
+      }
+
+      if (executionMode === 'sandbox_server') {
+        const srvRun = await scrapeSandbox.launchServerSandboxSweep({
+          ownerUserId: uid,
+          query: rawQuery,
+          location: rawLoc,
+          country: reqCc,
+          scope,
+          zoneMode,
+          subcategories: Array.isArray(b.subcategories) ? b.subcategories : undefined,
+          isMaster
+        });
+        const sid = srvRun?.sessionId || srvRun?.runId || `sbx_${Date.now().toString(36)}`;
+        const sandbox = scrapeSandbox.createScrapeSandbox({
+          ownerUserId: uid,
+          sessionId: sid,
+          folderId: srvRun?.folderId || '',
+          query: rawQuery,
+          location: rawLoc,
+          country: reqCc,
+          isMaster,
+          totalZones: Number(srvRun?.totalZones || srvRun?.zones?.length || 0),
+          executionMode: 'sandbox_server'
+        });
+        if (reservation) searchUsage.complete(uid, idempotencyKey, { sessionId: sid, folderId: srvRun?.folderId || '' });
+        return res.status(201).json({
+          ok: true,
+          executionMode: 'sandbox_server',
+          sandboxId: sandbox.sandboxId,
+          sessionId: sid,
+          runId: sid,
+          folderId: srvRun?.folderId || '',
+          query: srvRun?.query || rawQuery,
+          cityName: srvRun?.cityName || rawLoc,
+          country: reqCc,
+          scope,
+          isMaster,
+          totalZones: Number(srvRun?.totalZones || srvRun?.zones?.length || 0),
+          zones: sanitizePublicZones(srvRun?.zones || []),
+          policy: buildWorkerPolicy(req, edition)
+        });
       }
 
       const plan = await prepareCategoryZoneDispatch({
@@ -166,8 +217,22 @@ function registerUserRamRoutes(app) {
         isMaster: Boolean(isMaster || plan.scope === 'district' || plan.scope === 'state')
       });
 
+      const sandbox = scrapeSandbox.createScrapeSandbox({
+        ownerUserId: uid,
+        sessionId,
+        folderId: folder?.id || '',
+        query: plan.query || rawQuery,
+        location: plan.locationName || rawLoc,
+        country: plan.country || reqCc,
+        isMaster: Boolean(isMaster || plan.scope === 'district' || plan.scope === 'state'),
+        totalZones: plan.totalZones,
+        executionMode: 'user_ram'
+      });
+
       res.status(201).json({
         ok: true,
+        executionMode: 'user_ram',
+        sandboxId: sandbox.sandboxId,
         sessionId,
         folderId: folder?.id || '',
         jobToken,
@@ -540,6 +605,9 @@ function registerUserRamRoutes(app) {
           completedZoneIndices: completedIndices.length > 0 ? completedIndices : undefined,
           status: b.status || undefined
         });
+        if (['complete', 'completed', 'stopped', 'target_reached', 'error'].includes(String(b.status || '').toLowerCase())) {
+          scrapeSandbox.finalizeScrapeSandbox(sid, b.status);
+        }
       }
       folderStore.scheduleSave?.(true);
       if (typeof store.flushAdminVaultSync === 'function') store.flushAdminVaultSync().catch(() => {});

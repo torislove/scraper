@@ -229,6 +229,7 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
       toast.success(`Sweeping ${qRun} in ${cRun}…`);
     } catch (err) {
       pendingSweepResetRef.current = false;
+      scanningRef.current = false;
       if (err?.upgradeRequired) { setUpgradeState({ message: err.message, reason: err.upgradeReason }); return; }
       toast.error(err?.message || 'Failed to start sweep.');
     }

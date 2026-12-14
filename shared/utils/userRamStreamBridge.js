@@ -258,6 +258,12 @@ export function createWorkerStreamBridge({
   };
 
   async function startSweepWithWorker(opts = {}) {
+    const staleSid = String(activeSessionIdRef?.current || '');
+    if (staleSid && !stopIssued) {
+      try {
+        stopSessionWorkerDirect(staleSid, apiUrl, getToken, currentFolderId);
+      } catch (_) {}
+    }
     activeOrchestrator?.destroy?.();
     if (stopFallbackTimer) { clearTimeout(stopFallbackTimer); stopFallbackTimer = null; }
     if (leadFlushTimer) { clearTimeout(leadFlushTimer); leadFlushTimer = null; }
@@ -423,7 +429,7 @@ export function createWorkerStreamBridge({
     };
 
     if (hasForceStop) {
-      stopFallbackTimer = setTimeout(emitStoppedFallback, 12500);
+      stopFallbackTimer = setTimeout(emitStoppedFallback, 2200);
     } else {
       emitStoppedFallback();
     }

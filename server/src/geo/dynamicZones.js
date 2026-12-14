@@ -26,7 +26,7 @@ const CACHE_FILE = process.env.STORAGE_ROOT
   ? path.resolve(process.env.STORAGE_ROOT, 'cache/geo_zones.json')
   : path.resolve(__dirname, '../../../cache/geo_zones.json');
 const GEO_CACHE_VERSION = 11;
-const MAX_CACHE_ENTRIES = 32;
+const MAX_CACHE_ENTRIES = Number(process.env.MEMORY_LIMIT_MB || 512) <= 768 ? 10 : 32;
 
 const memoryCache = new Map();
 const inFlight = new Map();
@@ -233,16 +233,24 @@ async function resolveDynamicCity(
   }
 
   const task = (async () => {
-    const rawBoundary = await resolveCityBoundary(cleanCity, cc);
+    const p5Meta = findPlaceCoords5(cleanCity, cc) || (baseCityName !== cleanCity ? findPlaceCoords5(baseCityName, cc) : null);
+    const offlineFallbackHit = (!curatedCity?.center && !validPin)
+      ? (p5Meta || findPlaceByName(cleanCity, cc))
+      : null;
+    const hasOfflineAnchor = Boolean(curatedCity?.center || validPin || p5Meta || offlineFallbackHit);
+    // Offline-first <25ms geo resolution across IN, US, GB, AU, AE:
+    // Never block zone lookup on slow external Nominatim/Photon when bundled gazetteer already anchors the city!
+    const rawBoundary = hasOfflineAnchor
+      ? null
+      : await resolveCityBoundary(cleanCity, cc);
+    if (hasOfflineAnchor && !curatedCity) {
+      setTimeout(() => { resolveCityBoundary(cleanCity, cc).catch(() => {}); }, 250).unref?.();
+    }
     const boundaryTooFar = Boolean(
       rawBoundary?.center && validPin &&
       (Math.hypot((rawBoundary.center.lat - validPin.lat) * 111, (rawBoundary.center.lng - validPin.lng) * 111 * Math.cos((validPin.lat * Math.PI) / 180)) > 65)
     );
     const boundary = boundaryTooFar ? null : rawBoundary;
-    const p5Meta = findPlaceCoords5(cleanCity, cc) || (baseCityName !== cleanCity ? findPlaceCoords5(baseCityName, cc) : null);
-    const offlineFallbackHit = (!boundary?.center && !curatedCity?.center && !validPin)
-      ? (p5Meta || findPlaceByName(cleanCity, cc))
-      : null;
     const offlineCenter = offlineFallbackHit && Number.isFinite(Number(offlineFallbackHit.lat)) && Number.isFinite(Number(offlineFallbackHit.lng))
       ? { lat: Number(offlineFallbackHit.lat), lng: Number(offlineFallbackHit.lng) }
       : null;
