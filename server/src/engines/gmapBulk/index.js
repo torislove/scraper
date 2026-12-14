@@ -26,8 +26,13 @@ function postSidecarJson(pathName, payload, timeoutMs = DEFAULT_CHUNK_TIMEOUT_MS
   return postSidecarJsonShared(pathName, payload, timeoutMs, signal);
 }
 
-function buildZoneQuery(cleanQ, safeZoneName, safeBaseCity) {
-  if (!safeZoneName) return `${cleanQ} in ${safeBaseCity}`;
+function isSyntheticSectorName(zoneName = '') {
+  return /·|\bsector\b|\d+(?:\.\d+)?\s*km\s*sector/i.test(String(zoneName || ''));
+}
+
+function buildZoneQuery(cleanQ, safeZoneName, safeBaseCity, zoneMeta = null) {
+  const isSector = zoneMeta?.placeTag === 'sector' || zoneMeta?.source === 'polygon_grid' || isSyntheticSectorName(safeZoneName);
+  if (!safeZoneName || isSector) return `${cleanQ} in ${safeBaseCity}`;
   const zLow = safeZoneName.toLowerCase().trim();
   const bLow = String(safeBaseCity || '').toLowerCase().trim();
   if (!bLow || zLow.includes(bLow)) return `${cleanQ} in ${safeZoneName}`;
@@ -67,7 +72,7 @@ async function runGmapBulkZoneBatch({
   if (!(await isTlsSidecarHealthy())) return [];
 
   const zoneObjects = entries.map((e) => ({
-    q: buildZoneQuery(e.q, safeZoneName, safeBaseCity),
+    q: buildZoneQuery(e.q, safeZoneName, safeBaseCity, zone),
     variants: e.variants,
     lat: zone?.lat ?? null,
     lng: zone?.lng ?? null

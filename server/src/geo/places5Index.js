@@ -157,6 +157,95 @@ function lookupPlaces5Prefix(prefixKey, cc, limit = 8) {
   return matches.slice(0, limit);
 }
 
+function damerauDistBounded(a, b, maxD = 2) {
+  const n = a.length;
+  const m = b.length;
+  if (Math.abs(n - m) > maxD) return maxD + 1;
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = 0; i <= n; i++) dp[i][0] = i;
+  for (let j = 0; j <= m; j++) dp[0][j] = j;
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        dp[i][j] = Math.min(dp[i][j], dp[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return dp[n][m];
+}
+
+function lookupPlaces5Fuzzy(queryKey, cc, limit = 6) {
+  const rawClean = cleanAlphaNum(queryKey);
+  if (rawClean.length < 4) return [];
+  const code = String(cc || '').toUpperCase();
+  const { entriesByCountry } = loadPlaces5();
+  const entries = entriesByCountry.get(code) || [];
+  const maxD = rawClean.length >= 7 ? 2 : 1;
+  const candidates = [];
+  for (const e of entries) {
+    const k = e.key;
+    if (!k || Math.abs(k.length - rawClean.length) > maxD) continue;
+    const top = e.list[0];
+    if (!top || (top.pop || 0) < 20000) continue;
+    const sameFirst = rawClean[0] === k[0];
+    if (!sameFirst && rawClean.length < 5) continue;
+    const d = damerauDistBounded(rawClean, k, maxD);
+    if (d > maxD || (!sameFirst && d > 1)) continue;
+    let pref = 0;
+    while (pref < rawClean.length && pref < k.length && rawClean[pref] === k[pref]) pref++;
+    const popBoost = Math.log10(Math.max(10, top.pop || 10));
+    const score = d * 10 + (sameFirst ? 0 : 4) - pref * 1.4 - popBoost * 0.6;
+    candidates.push({ entry: top, dist: d, score });
+  }
+  candidates.sort((a, b) => a.score - b.score || (b.entry.pop || 0) - (a.entry.pop || 0));
+  return candidates.slice(0, limit).map((c) => ({ ...c.entry, fuzzyDist: c.dist }));
+}
+
+function findBestFuzzyPlace5(rawLocation, countryCode = 'IN', enabledCountries = DEFAULT_COUNTRIES) {
+  const exact = findPlaceCoords5(rawLocation, countryCode, enabledCountries);
+  if (exact) return exact;
+  const raw = String(rawLocation || '').trim();
+  const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  const firstPart = parts[0] || '';
+  const qualifier = parts.slice(1).join(' ');
+  const cityKey = cleanAlphaNum(firstPart);
+  const cc = String(countryCode || 'IN').toUpperCase();
+  const order = [cc, ...enabledCountries.filter((c) => c !== cc)];
+
+  // Never fuzzy-overwrite a State or District name (e.g. Sikkim, Goa, Texas) into a city
+  for (const market of order) {
+    if (findAdminInPlaces5(raw, market)) return null;
+  }
+
+  // Never fuzzy-overwrite a city that exists EXACTLY in another enabled market (e.g. Geelong AU != Gedling GB)
+  if (!qualifier && cityKey) {
+    const exactCross = [];
+    for (const market of order) {
+      for (const item of lookupPlaces5Exact(cityKey, market)) exactCross.push(item);
+    }
+    if (exactCross.length > 0) {
+      exactCross.sort((a, b) => (b.pop || 0) - (a.pop || 0));
+      return exactCross[0];
+    }
+  }
+
+  if (!firstPart || firstPart.length < 4) return null;
+  const allFuzzy = [];
+  for (const market of order) {
+    const hits = lookupPlaces5Fuzzy(firstPart, market, 3);
+    for (const h of hits) {
+      if (h.fuzzyDist <= 2 && (market === cc || (h.pop || 0) >= 15000)) {
+        allFuzzy.push({ ...h, activeBoost: market === cc ? 0 : 1 });
+      }
+    }
+  }
+  if (!allFuzzy.length) return null;
+  allFuzzy.sort((a, b) => (a.fuzzyDist - b.fuzzyDist) || (a.activeBoost - b.activeBoost) || ((b.pop || 0) - (a.pop || 0)));
+  return allFuzzy[0];
+}
+
 const STATE_ABBREV_MAP = STATE_ABBR_DEFAULT;
 
 function matchesStateOrDistrict(entry, qualifierRaw) {
@@ -347,7 +436,9 @@ module.exports = {
   loadPlaces5,
   lookupPlaces5Exact,
   lookupPlaces5Prefix,
+  lookupPlaces5Fuzzy,
   findPlaceCoords5,
+  findBestFuzzyPlace5,
   findAdminInPlaces5,
   getDistrictTownsFromPlaces5,
   getPlacesInBbox5,

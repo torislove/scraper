@@ -15,6 +15,7 @@ const { parsePhoneDetails } = require('../phoneUtils');
 const { RESULTS_URL, isJdMobileBlocked, httpsPost } = require('./mobileFetch');
 const { parseJustdialSsrPayload, buildJustdialSsrUrl, fetchJustdialDesktopSsrRows, fetchJustdialWebFallback } = require('./ssrFetch');
 const { NCAT_CACHE, lookupNcatId, prewarmNcatIds } = require('./ncatLookup');
+const { getLegacyDirectoryAlias } = require('../../geo/geoCanonical');
 
 const EMPTY_JD_CACHE = new Map(); // cacheKey -> expiresAt
 const EMPTY_JD_TTL_MS = 30 * 1000;
@@ -358,11 +359,11 @@ async function scrapeJustdialTurbo({ category, city, district = '', stateName = 
 
   // Wave 1: Mobile JSON burst (skips instantly if m.justdial.com returns 403 Akamai block)
   if (ncatid && !isJdMobileBlocked()) {
-    for (let pn = 1; pn <= 12; pn += 4) {
+    for (let pn = 1; pn <= 28; pn += 4) {
       if (signal?.aborted || isJdMobileBlocked()) break;
       let rowsInBatch = 0;
       await Promise.all([pn, pn + 1, pn + 2, pn + 3].map(async (pageNo) => {
-        if (signal?.aborted || pageNo > 12 || isJdMobileBlocked()) return;
+        if (signal?.aborted || pageNo > 28 || isJdMobileBlocked()) return;
         const body = `action=result&ncatid=${ncatid}&ccode=in&searchcity=${encodeURIComponent(queryCity)}${geoSuffix}&source=2&pn=${pageNo}`;
         const data = await httpsPost(RESULTS_URL, body, signal);
         const rows = data?.getResultData?.results?.data || [];
@@ -454,6 +455,22 @@ async function scrapeJustdialTurbo({ category, city, district = '', stateName = 
     }
 
     if (leads.length < 15 && !signal?.aborted) {
+      const legacyAlias = getLegacyDirectoryAlias(queryCity);
+      const aliasCity = legacyAlias ? legacyAlias.replace(/\b[a-z]/g, (ch) => ch.toUpperCase()) : '';
+      if (aliasCity && aliasCity.toLowerCase() !== queryCity.toLowerCase() && resolvedCats[0]) {
+        const aliasSsr = await fetchJustdialDesktopSsrRows({
+          category: resolvedCats[0].kw,
+          city: aliasCity,
+          ncatid: resolvedCats[0].nid,
+          maxPages: 8,
+          ownerUserId,
+          signal
+        });
+        ingestRows(aliasSsr, resolvedCats[0].kw);
+      }
+    }
+
+    if (leads.length < 15 && !signal?.aborted) {
       const fallbackRows = await fetchJustdialWebFallback({ category, city: queryCity, ncatid, maxPages: 4 });
       for (const r of fallbackRows) {
         const l = normalizeLead(r, 'justdial_tls');
@@ -508,7 +525,9 @@ async function scrapeJustdialSingleZone({ category, city = '', district = '', zo
     return true;
   };
 
-  const zoneEnc = encodeURIComponent(zoneName);
+  const isSyntheticSector = Boolean(zone?.placeTag === 'sector' || zone?.source === 'polygon_grid' || /·|\bsector\b/i.test(String(zoneName || '')));
+  const cleanJdZoneName = isSyntheticSector ? '' : zoneName;
+  const zoneEnc = encodeURIComponent(cleanJdZoneName);
   const cityEnc = encodeURIComponent(city);
   const primaryFallbackNcat = (await lookupNcatId(category, city)) || (hubs[0] ? await lookupNcatId(category, hubs[0]) : null);
 
@@ -545,11 +564,11 @@ async function scrapeJustdialSingleZone({ category, city = '', district = '', zo
         // Primary paginated SSR __NEXT_DATA__ path active across every zone
         if ((i === 0 && bIdx === 0) || useNcat) {
           const isPrimaryQuery = i === 0 && bIdx === 0;
-          const ssrPages = !useNcat ? 2 : (zoneIndex < 15 ? (isPrimaryQuery ? 4 : 2) : (isPrimaryQuery ? 2 : 1));
+          const ssrPages = !useNcat ? 3 : (zoneIndex < 15 ? (isPrimaryQuery ? 6 : 3) : (isPrimaryQuery ? 3 : 2));
           const ssrRows = await fetchJustdialDesktopSsrRows({
             category: cat,
             city,
-            zoneName,
+            zoneName: cleanJdZoneName,
             ncatid: useNcat,
             maxPages: ssrPages,
             ownerUserId,
@@ -563,7 +582,7 @@ async function scrapeJustdialSingleZone({ category, city = '', district = '', zo
         }
 
         if (!isJdMobileBlocked() && !zoneBudgetSig.aborted) {
-          const maxPages = useNcat ? 4 : 2;
+          const maxPages = useNcat ? 6 : 3;
           let lastPageSig = '';
           for (let pn = 1; pn <= maxPages; pn++) {
             if (zoneBudgetSig.aborted || isJdMobileBlocked()) break;

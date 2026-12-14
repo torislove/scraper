@@ -8,6 +8,7 @@
  */
 
 const { parseAddress, US_STATES } = require('./addressParser');
+const { resolveCityAliases } = require('../geo/geoCanonical');
 
 const COUNTRY_BOXES = {
   IN: { minLat: 6.5, maxLat: 35.8, minLng: 68.0, maxLng: 97.5 },
@@ -343,10 +344,12 @@ function passesGeoBoundaryGate(lead = {}, target = {}) {
       const bm = `${rawAddr} ${leadCity} ${leadState} ${leadNameClean} ${mediaUrls}`.match(IN_BORDER_SPILLOVER_RE);
       if (bm) return { ok: false, reason: `wb_border_spillover:${bm[1].toLowerCase()}` };
     }
+    const targetCityAliases = resolveCityAliases(targetCityLower);
     const isStateOrDistrictTarget = scope === 'state' || scope === 'district' || !targetCityLower || targetCityLower === targetStateCanon;
     for (const metro of IN_MAJOR_METROS) {
       const targetMatchesMetro = targetCityLower.includes(metro.city)
         || metro.re.test(targetCityLower)
+        || targetCityAliases.some((a) => a === metro.city || metro.re.test(a))
         || (isStateOrDistrictTarget && targetStateCanon && targetStateCanon === metro.state);
       if (targetMatchesMetro) continue;
       if (mediaUrls.includes(`/comp/${metro.city}/`) || platformLink.toLowerCase().includes(`/${metro.city}/`)) {

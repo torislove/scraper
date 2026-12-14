@@ -14,7 +14,7 @@
 const { photonSearch, nominatimSearch, geoConfig } = require('./geoFetch');
 const { loadCachedCountry } = require('./geonamesIndex');
 const { isCountryEnabled, getEnabledCountryCodes } = require('../countryRegistry');
-const { lookupPlaces5Exact, lookupPlaces5Prefix, loadPlaces5, cleanAlphaNum, findAdminInPlaces5, searchAdminInPlaces5 } = require('./places5Index');
+const { lookupPlaces5Exact, lookupPlaces5Prefix, lookupPlaces5Fuzzy, loadPlaces5, cleanAlphaNum, findAdminInPlaces5, searchAdminInPlaces5 } = require('./places5Index');
 const { foldGeoWords, resolveStateQualifier } = require('./geoCanonical');
 const { MASTER_ADMIN_PACK } = require('../master/adminRegistry');
 const {
@@ -698,6 +698,30 @@ async function disambiguateLocation(rawLocation = '', countryCode = 'IN', { allo
         pushUnique(c);
         if (results.length >= 10) break;
       }
+    }
+  }
+
+  // 3c. Typo / Damerau-Levenshtein fallback against 5-country places5 gazetteer (e.g. "ballri", "belary", "guntr", "sydny")
+  if (results.length === 0 && clean.length >= 4) {
+    const fuzzyPools = [];
+    for (const f of lookupPlaces5Fuzzy(clean, cc, 5)) {
+      fuzzyPools.push({ f, cc, activeBoost: 0 });
+    }
+    if (fuzzyPools.length === 0 || fuzzyPools[0].f.fuzzyDist > 1) {
+      for (const market of enabled) {
+        if (market === cc) continue;
+        for (const f of lookupPlaces5Fuzzy(clean, market, 3)) {
+          fuzzyPools.push({ f, cc: market, activeBoost: 1 });
+        }
+      }
+    }
+    fuzzyPools.sort((a, b) => (a.f.fuzzyDist - b.f.fuzzyDist) || (a.activeBoost - b.activeBoost) || ((b.f.pop || 0) - (a.f.pop || 0)));
+    for (const { f, cc: mCc } of fuzzyPools) {
+      const fallbackDistInfo = f.state ? null : resolveNearestParentCity(f.lat, f.lng, mCc);
+      const candidate = buildCandidateFromGeo(f, mCc, fallbackDistInfo);
+      if (qualifier && !matchesQualifier(candidate, qualifier)) continue;
+      pushUnique(candidate);
+      if (results.length >= 8) break;
     }
   }
   if (results.length > 0 || !allowSlowNetwork) return results.slice(0, 10);

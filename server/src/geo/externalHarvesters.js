@@ -34,6 +34,30 @@ function cleanPlaceLabel(name) {
   return stripDiacritics(String(name || '').replace(/\s*,\s*[^,]+$/, ''));
 }
 
+function splitCompositePlaceNames(rawName, cityAliases = []) {
+  const parts = String(rawName || '')
+    .split(/\s*[,/]\s*/)
+    .map((p) => stripDiacritics(p))
+    .filter(Boolean);
+  const aliasSet = (Array.isArray(cityAliases) ? cityAliases : [])
+    .map((a) => stripDiacritics(a).toLowerCase())
+    .filter((a) => a.length >= 3);
+  const out = [];
+  for (const part of parts) {
+    let clean = part;
+    for (const al of aliasSet) {
+      const re = new RegExp(`^${al.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+`, 'i');
+      const stripped = clean.replace(re, '').trim();
+      if (stripped.length >= 5) {
+        clean = stripped;
+        break;
+      }
+    }
+    if (clean && !out.includes(clean)) out.push(clean);
+  }
+  return out;
+}
+
 function isCleanPlaceName(name, cityName = '') {
   const clean = stripDiacritics(name);
   if (!clean || clean.length < 3 || clean.length > 42) return false;
@@ -156,6 +180,7 @@ async function fetchWikipediaPlaces(lat, lng, radiusKm = 12, cityName = '', time
 module.exports = {
   stripDiacritics,
   cleanPlaceLabel,
+  splitCompositePlaceNames,
   isCleanPlaceName,
   fetchQleverOsmZones,
   fetchOverpassWards,

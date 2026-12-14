@@ -157,8 +157,61 @@ const CITY_ALIAS_GROUPS = [
   ['cuddapah', 'kadapa'],
   ['gauhati', 'guwahati'],
   ['nasik', 'nashik'],
-  ['poona', 'pune']
+  ['poona', 'pune'],
+  ['bellary', 'ballari'],
+  ['tumkur', 'tumakuru'],
+  ['bijapur', 'vijayapura'],
+  ['hospet', 'hosapete'],
+  ['chikmagalur', 'chikkamagaluru'],
+  ['aurangabad', 'chhatrapati sambhajinagar', 'sambhajinagar'],
+  ['osmanabad', 'dharashiv'],
+  ['faizabad', 'ayodhya'],
+  ['rajahmundry', 'rajamahendravaram'],
+  ['st louis', 'saint louis'],
+  ['st paul', 'saint paul'],
+  ['st petersburg', 'saint petersburg'],
+  ['fort worth', 'ft worth'],
+  ['fort lauderdale', 'ft lauderdale'],
+  ['al ain', 'al ayn'],
+  ['ras al khaimah', 'rak'],
+  ['umm al quwain', 'uaq'],
+  ['hull', 'kingston upon hull']
 ];
+
+const LEGACY_DIRECTORY_ALIAS_MAP = {
+  ballari: 'bellary',
+  bengaluru: 'bangalore',
+  mysuru: 'mysore',
+  mangaluru: 'mangalore',
+  belagavi: 'belgaum',
+  hubballi: 'hubli',
+  shivamogga: 'shimoga',
+  kalaburagi: 'gulbarga',
+  tumakuru: 'tumkur',
+  vijayapura: 'bijapur',
+  hosapete: 'hospet',
+  chikkamagaluru: 'chikmagalur',
+  gurugram: 'gurgaon',
+  prayagraj: 'allahabad',
+  puducherry: 'pondicherry',
+  kochi: 'cochin',
+  kozhikode: 'calicut',
+  thiruvananthapuram: 'trivandrum',
+  tiruchirappalli: 'trichy',
+  chhatrapatisambhajinagar: 'aurangabad',
+  sambhajinagar: 'aurangabad',
+  dharashiv: 'osmanabad',
+  ayodhya: 'faizabad',
+  rajamahendravaram: 'rajahmundry',
+  mumbai: 'bombay',
+  kolkata: 'calcutta',
+  chennai: 'madras'
+};
+
+function getLegacyDirectoryAlias(city = '') {
+  const k = foldGeoKey(String(city || '').split(',')[0]);
+  return LEGACY_DIRECTORY_ALIAS_MAP[k] || '';
+}
 
 const CITY_ALIASES_MAP = new Map();
 for (const group of CITY_ALIAS_GROUPS) {
@@ -180,10 +233,12 @@ module.exports = {
   AU_STATE_ABBR_MAP,
   STATE_ABBR_BY_COUNTRY,
   STATE_ABBR_DEFAULT,
+  LEGACY_DIRECTORY_ALIAS_MAP,
   foldDiacritics,
   foldGeoKey,
   foldGeoWords,
   normalizeAdminNameKey,
   resolveStateQualifier,
-  resolveCityAliases
+  resolveCityAliases,
+  getLegacyDirectoryAlias
 };

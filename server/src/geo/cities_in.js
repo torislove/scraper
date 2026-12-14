@@ -443,5 +443,41 @@ module.exports = {
       { name: 'Tambaram', lat: 12.9240, lng: 80.1270, radiusKm: 3.0 },
       { name: 'Chromepet', lat: 12.9510, lng: 80.1410, radiusKm: 2.0 }
     ]
+  },
+
+  ballari: {
+    city: 'Ballari',
+    district: 'Ballari District',
+    state: 'Karnataka',
+    country: 'IN',
+    center: { lat: 15.1421, lng: 76.9240 },
+    bounds: { minLat: 15.06, maxLat: 15.22, minLng: 76.84, maxLng: 77.01 },
+    rejectTerms: ['mumbai', 'delhi', 'hyderabad', 'chennai', 'bengaluru', 'bangalore', 'hospet', 'hosapete', 'raichur', 'anantapur', 'kurnool'],
+    zones: [
+      { name: 'Brucepettah', lat: 15.1368, lng: 76.9275, radiusKm: 1.5 },
+      { name: 'Patel Nagar', lat: 15.1454, lng: 76.9415, radiusKm: 1.5 },
+      { name: 'Gandhi Nagar', lat: 15.1523, lng: 76.9349, radiusKm: 1.5 },
+      { name: 'Satyanarayanapet', lat: 15.1475, lng: 76.9529, radiusKm: 1.5 },
+      { name: 'Cantonment', lat: 15.1531, lng: 76.8914, radiusKm: 1.5 },
+      { name: 'Sanjay Gandhi Nagar', lat: 15.1536, lng: 76.9090, radiusKm: 1.5 },
+      { name: 'Cowl Bazar', lat: 15.1382, lng: 76.9027, radiusKm: 1.5 },
+      { name: 'Fort Area', lat: 15.1403, lng: 76.8992, radiusKm: 1.5 },
+      { name: 'Moka Road', lat: 15.1594, lng: 76.9459, radiusKm: 1.8 },
+      { name: 'Gaulihatti', lat: 15.1286, lng: 76.9107, radiusKm: 1.5 },
+      { name: 'Guggarahatti', lat: 15.1221, lng: 76.9105, radiusKm: 1.5 },
+      { name: 'Kakantota', lat: 15.1217, lng: 76.9184, radiusKm: 1.5 },
+      { name: 'Andrahalu', lat: 15.1227, lng: 76.9325, radiusKm: 1.5 },
+      { name: 'Manandikota', lat: 15.1586, lng: 76.9329, radiusKm: 1.8 },
+      { name: 'Bandehatti', lat: 15.1338, lng: 76.8886, radiusKm: 1.8 },
+      { name: 'Haladahalli', lat: 15.1311, lng: 76.8780, radiusKm: 2.0 },
+      { name: 'Gonahalu', lat: 15.1290, lng: 76.9495, radiusKm: 2.0 },
+      { name: 'Mundrigi Industrial Area', lat: 15.1034, lng: 76.9150, radiusKm: 2.2 },
+      { name: 'Allipuram', lat: 15.1646, lng: 76.8585, radiusKm: 2.5 },
+      { name: 'Bisalahalli', lat: 15.1398, lng: 76.9742, radiusKm: 2.5 },
+      { name: 'Haddinagundu', lat: 15.1520, lng: 76.9792, radiusKm: 2.5 },
+      { name: 'Sanganakallu', lat: 15.1737, lng: 76.9678, radiusKm: 2.5 },
+      { name: 'Kolagallu', lat: 15.1944, lng: 76.8659, radiusKm: 3.0 },
+      { name: 'Halakundi', lat: 15.0836, lng: 76.8863, radiusKm: 2.5 }
+    ]
   }
 };

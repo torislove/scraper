@@ -371,12 +371,16 @@ function registerUserRamRoutes(app) {
       };
 
       const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(Math.min(22000, hardTimeoutMs))]);
-      const radiusM = Math.max(2500, Math.min(12000, Math.round((Number(zone.radiusKm) || 2.5) * 1000)));
+      const radiusM = Math.max(1400, Math.min(12000, Math.round((Number(zone.radiusKm) || 2.2) * 1000)));
       const hardwareTier = String(b.hardwareTier || '');
       const compactServer = isCompactServerRuntime();
       const isUltraHardware = !compactServer && hardwareTier === 'desktop_ultra';
-      const bulkZoneQueries = rotateZoneQueries(queries, zoneIndex, compactServer ? 6 : (isUltraHardware ? 14 : 10));
-      const directZoneQueries = rotateZoneQueries(queries, zoneIndex, compactServer ? 5 : (isUltraHardware ? 10 : 8));
+      const isInnerCoreZone = zoneIndex < 16 || (Number.isFinite(Number(zone.radiusKm)) && Number(zone.radiusKm) <= 1.8);
+      const corePinned = isInnerCoreZone ? queries.slice(0, compactServer ? 3 : 4) : queries.slice(0, 1);
+      const bulkCap = compactServer ? 7 : (isUltraHardware ? 14 : 10);
+      const directCap = compactServer ? 6 : (isUltraHardware ? 10 : 8);
+      const bulkZoneQueries = Array.from(new Set([...corePinned, ...rotateZoneQueries(queries, zoneIndex, bulkCap)])).slice(0, bulkCap);
+      const directZoneQueries = Array.from(new Set([...corePinned, ...rotateZoneQueries(queries, zoneIndex, directCap)])).slice(0, directCap);
       const zoneHubCity = String(zone.searchLocation || zone.districtName || '').split(',')[0].replace(/\s+district$/i, '').trim() || city;
       const tasks = [
         runGmapBulkZoneBatch({
@@ -421,7 +425,9 @@ function registerUserRamRoutes(app) {
         runBoundedSecondary(zoneSid, 'socialDorks', zSignal, 3500, (sig, hit) =>
           scrapeSocialDorks({
             category: queries[zoneIndex % queries.length],
-            location: `${zone.name || zoneHubCity}, ${zoneHubCity}`,
+            location: (!zone.name || zone.placeTag === 'sector' || zone.source === 'polygon_grid' || /·|\bsector\b/i.test(zone.name))
+              ? zoneHubCity
+              : `${zone.name}, ${zoneHubCity}`,
             countryCode: cc,
             maxPages: 1,
             signal: sig,
@@ -467,14 +473,15 @@ function registerUserRamRoutes(app) {
                 onLead: (r) => { hit(); accept(r, 'directories'); }
               })
             ),
-            runBoundedSecondary(zoneSid, 'registries', zSignal, 8000, (sig, hit) =>
+            runBoundedSecondary(zoneSid, 'registries', zSignal, 18000, (sig, hit) =>
               scrapeSovereignRegistries({
                 category: claims.q || queries[0],
                 subcategories: queries,
                 city: zoneHubCity,
                 zones: [zone],
                 countryCode: cc,
-                maxResults: 120,
+                maxResults: 200,
+                maxPages: 12,
                 deep: false,
                 signal: sig,
                 onLead: (r) => { hit(); accept(r, 'registries'); }

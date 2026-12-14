@@ -36,11 +36,16 @@ function parseJustdialSsrHtml(html) {
   return parseJustdialSsrPayload(html).rows;
 }
 
+function isSectorZoneLabel(name = '') {
+  return /·|\bsector\b|\d+(?:\.\d+)?\s*km\s*sector/i.test(String(name || ''));
+}
+
 function buildJustdialSsrUrl({ category, city, zoneName = '', ncatid, page = 1 }) {
   const toSlug = (s) => String(s || '').trim().replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   const citySlug = toSlug(city);
   const catSlug = toSlug(category || 'Services');
-  const areaSlug = toSlug(zoneName);
+  const rawZone = isSectorZoneLabel(zoneName) ? '' : zoneName;
+  const areaSlug = toSlug(rawZone);
   const base = areaSlug && areaSlug.toLowerCase() !== citySlug.toLowerCase()
     ? `https://www.justdial.com/${citySlug}/${catSlug}-in-${areaSlug}`
     : `https://www.justdial.com/${citySlug}/${catSlug}`;
@@ -70,6 +75,18 @@ async function fetchJustdialDesktopSsrRows({ category, city, zoneName = '', ncat
       if (signal?.aborted) break;
       const fetched = await mobileFetch.tlsSidecarFetch(urlPath, 6);
       const st = Number(fetched.statusCode) || 0;
+      if (st === 0 || (st === 403 && !fetched.text)) {
+        // Sidecar down or blocked: fall back to lanes.fetchChain (Chrome direct + translate edge)
+        try {
+          const { fetchChain } = require('../lanes');
+          const chainRes = await fetchChain(urlPath, { kind: 'html', timeout: 8500, skipSidecar: true, signal });
+          if (chainRes.ok && chainRes.body) {
+            html = chainRes.body;
+            pageOk = true;
+            break;
+          }
+        } catch (_) {}
+      }
       if (st !== 429 && (st === 0 || st < 500)) {
         html = fetched.text;
         pageOk = true;

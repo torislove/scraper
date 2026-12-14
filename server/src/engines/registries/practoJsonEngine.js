@@ -26,6 +26,7 @@ const {
 } = require('./practoState');
 const { localitySlug } = require('./practoTaxonomy');
 const { parseAreaLinks } = require('./practoEngine');
+const { getLegacyDirectoryAlias } = require('../../geo/geoCanonical');
 
 const API_BASE = 'https://www.practo.com/marketplace-api/dweb/search/provider/v2';
 const VN_BASE = 'https://www.practo.com/health/api/vn/vnpractice';
@@ -35,7 +36,11 @@ const CITY_ALIASES = {
   bengaluru: 'bangalore', gurugram: 'gurgaon', mysuru: 'mysore', mangaluru: 'mangalore',
   belagavi: 'belgaum', hubballi: 'hubli', shivamogga: 'shimoga', prayagraj: 'allahabad',
   puducherry: 'pondicherry', kochi: 'cochin', kozhikode: 'calicut',
-  thiruvananthapuram: 'trivandrum', tiruchirappalli: 'trichy'
+  thiruvananthapuram: 'trivandrum', tiruchirappalli: 'trichy',
+  ballari: 'bellary', kalaburagi: 'gulbarga', tumakuru: 'tumkur',
+  vijayapura: 'bijapur', hosapete: 'hospet', chikkamagaluru: 'chikmagalur',
+  sambhajinagar: 'aurangabad', chhatrapatisambhajinagar: 'aurangabad', ayodhya: 'faizabad',
+  rajamahendravaram: 'rajahmundry'
 };
 
 const stats = {
@@ -52,7 +57,8 @@ const stats = {
 
 function citySlug(city) {
   const base = String(city || '').split(',')[0].trim().toLowerCase();
-  return CITY_ALIASES[base] || base.replace(/\s+/g, '-');
+  const compact = base.replace(/[^a-z0-9]/g, '');
+  return CITY_ALIASES[base] || CITY_ALIASES[compact] || getLegacyDirectoryAlias(base) || base.replace(/\s+/g, '-');
 }
 
 function withQuery(url, params) {
@@ -321,63 +327,92 @@ async function scrapePractoEstablishments({
   );
 
   const fetchWithCooldown = async (url) => {
-    let res = await fetchChain(url, { kind: 'html', timeout: 60000, skipDirect: true, signal });
+    let res = await fetchChain(url, { kind: 'html', timeout: 22000, skipDirect: true, signal });
     if ((!res.ok || !res.body) && !signal?.aborted) {
-      const waitMs = Math.min(20000, Math.max(2500, minTranslateCooldownMs()));
+      const waitMs = Math.min(2500, Math.max(400, minTranslateCooldownMs()));
       await new Promise((r) => setTimeout(r, waitMs));
       if (!signal?.aborted) {
-        res = await fetchChain(url, { kind: 'html', timeout: 60000, skipDirect: true, signal });
+        res = await fetchChain(url, { kind: 'html', timeout: 22000, skipDirect: true, signal });
       }
     }
     return res;
   };
 
+  const pendingDoctors = [];
+
+  const handleParsedPage = async (parsed, ctx, slugLabel, page) => {
+    const beforeCount = collected.length;
+    for (const est of parsed.establishments) {
+      if (signal?.aborted) break;
+      if (enrichProfiles && est.practoUrl) {
+        const profile = await fetchChain(est.practoUrl, { kind: 'html', timeout: 20000, skipDirect: true, signal });
+        if (profile.ok && profile.body) {
+          mergePhones(est.phones, parseProfilePhones(profile.body));
+          const p = primaryPhoneFrom(est.phones);
+          est.phone = p.number;
+          est.phoneExtension = p.extension;
+          stats.profilePages = (stats.profilePages || 0) + 1;
+        }
+      }
+      stats.establishments += 1;
+      emit(est, { ...ctx, entityType: 'establishment' }, onLead, collected, seen);
+    }
+    if (includeDoctors && parsed.doctors.length) {
+      // Emit establishment-linked doctors immediately with clinic context & queue VN phone lookup after pagination
+      for (const doc of parsed.doctors) pendingDoctors.push({ doc, ctx });
+    }
+    if (typeof onPage === 'function') {
+      onPage({ kind: slugLabel, page, establishments: parsed.establishments.length, doctors: parsed.doctors.length, total: parsed.total });
+    }
+    return collected.length - beforeCount;
+  };
+
   const crawlListingUrl = async (baseUrl, slugLabel, pageLimit) => {
     const ctx = { city, category: slugLabel.replace(/-/g, ' '), purityCategory: 'hospitals' };
+    const firstPage = Number(startPage[slugLabel] || 1) || 1;
+    const url1 = firstPage === 1 ? baseUrl : `${baseUrl}?page=${firstPage}`;
+    const res1 = await fetchWithCooldown(url1);
+    if (!res1.ok || !res1.body) return;
+    if (firstPage === 1 && includeLocalities) {
+      for (const areaUrl of parseAreaLinks(res1.body, cSlug, slugLabel)) {
+        discoveredLocalityUrls.add(areaUrl);
+      }
+    }
+    const parsed1 = parseEstablishmentPage(res1.body, ctx);
+    stats.establishmentPages += 1;
+    if (!parsed1.establishments.length) return;
+    await handleParsedPage(parsed1, ctx, slugLabel, firstPage);
+
+    const maxAllowed = pageLimit > 0 ? pageLimit : (parsed1.total ? Math.ceil(parsed1.total / PAGE_SIZE) : 40);
+    const totalPagesCap = parsed1.total
+      ? Math.min(maxAllowed, Math.ceil(parsed1.total / PAGE_SIZE))
+      : maxAllowed;
+
     let noNewPages = 0;
-    for (let page = Number(startPage[slugLabel] || 1) || 1; ; page += 1) {
+    const waveSize = 3;
+    for (let page = firstPage + 1; page <= totalPagesCap; page += waveSize) {
       if (signal?.aborted) break;
-      if (pageLimit > 0 && page > pageLimit) break;
-      const url = page === 1 ? baseUrl : `${baseUrl}?page=${page}`;
-      const res = await fetchWithCooldown(url);
-      if (!res.ok || !res.body) break;
-      if (page === 1 && includeLocalities) {
-        for (const areaUrl of parseAreaLinks(res.body, cSlug, slugLabel)) {
-          discoveredLocalityUrls.add(areaUrl);
-        }
+      const batchPages = [];
+      for (let p = page; p < page + waveSize && p <= totalPagesCap; p += 1) batchPages.push(p);
+      const responses = await Promise.all(
+        batchPages.map(async (p) => {
+          const r = await fetchWithCooldown(`${baseUrl}?page=${p}`);
+          return { p, r };
+        })
+      );
+      let anyEstablishments = false;
+      let waveNew = 0;
+      for (const { p, r } of responses) {
+        if (signal?.aborted || !r.ok || !r.body) continue;
+        const parsed = parseEstablishmentPage(r.body, ctx);
+        stats.establishmentPages += 1;
+        if (!parsed.establishments.length) continue;
+        anyEstablishments = true;
+        waveNew += await handleParsedPage(parsed, ctx, slugLabel, p);
       }
-      const parsed = parseEstablishmentPage(res.body, ctx);
-      stats.establishmentPages += 1;
-      if (!parsed.establishments.length) break;
-
-      const beforeCount = collected.length;
-      for (const est of parsed.establishments) {
-        if (signal?.aborted) break;
-        if (enrichProfiles && est.practoUrl) {
-          const profile = await fetchChain(est.practoUrl, { kind: 'html', timeout: 60000, skipDirect: true, signal });
-          if (profile.ok && profile.body) {
-            mergePhones(est.phones, parseProfilePhones(profile.body));
-            const p = primaryPhoneFrom(est.phones);
-            est.phone = p.number;
-            est.phoneExtension = p.extension;
-            stats.profilePages = (stats.profilePages || 0) + 1;
-          }
-        }
-        stats.establishments += 1;
-        emit(est, { ...ctx, entityType: 'establishment' }, onLead, collected, seen);
-      }
-
-      if (includeDoctors && parsed.doctors.length) {
-        await enrichPhones(parsed.doctors, { concurrency, lanes, interval, signal });
-        for (const doc of parsed.doctors) {
-          emit(doc, { ...ctx, entityType: 'individual' }, onLead, collected, seen);
-        }
-      }
-      if (typeof onPage === 'function') {
-        onPage({ kind: slugLabel, page, establishments: parsed.establishments.length, doctors: parsed.doctors.length, total: parsed.total });
-      }
-      if (collected.length === beforeCount) {
-        noNewPages += 1;
+      if (!anyEstablishments) break;
+      if (waveNew === 0) {
+        noNewPages += batchPages.length;
         if (noNewPages >= 4) break;
       } else {
         noNewPages = 0;
@@ -385,12 +420,27 @@ async function scrapePractoEstablishments({
     }
   };
 
-  // 1. Sweep every hospital & clinic category/subcategory slug for this city.
-  for (const slug of slugList) {
+  // 1. Sweep hospital & clinic category/subcategory slugs in parallel waves of 2 (so hospitals & clinics start immediately at t=0)
+  for (let i = 0; i < slugList.length; i += 2) {
     if (signal?.aborted) break;
-    const isCore = slug === 'hospitals' || slug === 'clinics' || slug === 'multispeciality-hospitals';
-    const limit = isCore ? maxPages : (maxPages > 0 ? Math.min(maxPages, 12) : 20);
-    await crawlListingUrl(`https://www.practo.com/${cSlug}/${slug}`, slug, limit);
+    await Promise.all(
+      slugList.slice(i, i + 2).map(async (slug) => {
+        if (signal?.aborted) return;
+        const isCore = slug === 'hospitals' || slug === 'clinics' || slug === 'multispeciality-hospitals';
+        const limit = isCore ? maxPages : (maxPages > 0 ? Math.min(maxPages, 12) : 20);
+        await crawlListingUrl(`https://www.practo.com/${cSlug}/${slug}`, slug, limit);
+      })
+    );
+  }
+
+  // Enrich & emit hospital-affiliated doctors after establishments finish streaming (never stalling hospital pagination)
+  if (includeDoctors && pendingDoctors.length > 0 && !signal?.aborted) {
+    const docs = pendingDoctors.map((x) => x.doc);
+    await enrichPhones(docs, { concurrency: Math.max(concurrency, 8), lanes, interval, signal });
+    for (const { doc, ctx } of pendingDoctors) {
+      if (signal?.aborted) break;
+      emit(doc, { ...ctx, entityType: 'individual' }, onLead, collected, seen);
+    }
   }
 
   // 2. Locality/zone-level sweep for this city (discovered area links + matching zone slugs).

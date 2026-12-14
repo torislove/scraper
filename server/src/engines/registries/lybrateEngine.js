@@ -16,6 +16,7 @@ const { normalizeLead } = require('../contract');
 const { extractPhonesFromText } = require('../phoneUtils');
 const { isUnsafeLeadOrUrl } = require('../../taxonomy/safetyFilter');
 const { classifyQuery, passesUniversalPurityGate } = require('../../taxonomy/classifier');
+const { getLegacyDirectoryAlias } = require('../../geo/geoCanonical');
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
 const SIDECAR = () => (process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '');
@@ -38,6 +39,14 @@ const LYBRATE_CITY_ALIASES = {
   belagavi: 'belgaum',
   hubballi: 'hubli',
   shivamogga: 'shimoga',
+  kalaburagi: 'gulbarga',
+  tumakuru: 'tumkur',
+  vijayapura: 'bijapur',
+  hosapete: 'hospet',
+  chikkamagaluru: 'chikmagalur',
+  ballari: 'bellary',
+  sambhajinagar: 'aurangabad',
+  ayodhya: 'faizabad',
   prayagraj: 'allahabad',
   puducherry: 'pondicherry',
   kochi: 'cochin',
@@ -220,7 +229,7 @@ async function scrapeLybrateDoctors({
   signal
 }) {
   const rawBaseCity = String(city || 'Hyderabad').split(',')[0].trim();
-  const citySlug = LYBRATE_CITY_ALIASES[rawBaseCity.toLowerCase()] || rawBaseCity.toLowerCase().replace(/\s+/g, '-');
+  const citySlug = LYBRATE_CITY_ALIASES[rawBaseCity.toLowerCase()] || getLegacyDirectoryAlias(rawBaseCity) || rawBaseCity.toLowerCase().replace(/\s+/g, '-');
   const specialtySlug = resolveLybrateSlug(category);
   const collected = [];
   const seenKeys = new Set();

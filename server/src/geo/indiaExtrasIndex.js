@@ -13,7 +13,7 @@ const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
 const { promisify } = require('util');
-const { foldGeoKey } = require('./geoCanonical');
+const { foldGeoKey, resolveCityAliases } = require('./geoCanonical');
 
 const gunzipAsync = promisify(zlib.gunzip);
 
@@ -469,12 +469,28 @@ async function getIndiaSettlementsInBbox(bounds) {
   if (pinIdx && Array.isArray(pinIdx.list)) {
     for (const row of pinIdx.list) {
       if (!_inBounds(row.lat, row.lng, bounds)) continue;
-      const area = String(row.area || '').trim();
-      // PIN areas are named localities, so they count as real places.
-      push(towns, { source: 'in_pin' }, {
-        name: area, lat: row.lat, lng: row.lng, placeTag: 'neighbourhood',
-        weight: 82, fcode: 'PIN', pop: 0
-      });
+      const areaRaw = String(row.area || '').trim();
+      if (!areaRaw) continue;
+      // Split comma/slash-delimited Indian PIN localities ("Bellary Patel Nagar, Bellary Satyanarayanapet")
+      const distToken = String(row.district || '').trim();
+      const distAliases = distToken ? resolveCityAliases(distToken) : [];
+      const parts = areaRaw.split(/\s*[,/]\s*/).map((s) => s.trim()).filter(Boolean);
+      const segments = parts.length > 0 ? parts : [areaRaw];
+      for (const seg of segments) {
+        let label = seg;
+        const labelLow = label.toLowerCase();
+        for (const al of [distToken.toLowerCase(), ...distAliases].filter((a) => a.length >= 4)) {
+          if (labelLow.startsWith(`${al} `)) {
+            const trimmed = label.slice(al.length).trim();
+            if (trimmed.length >= 5) { label = trimmed; break; }
+          }
+        }
+        // PIN areas are named localities, so they count as real places.
+        push(towns, { source: 'in_pin' }, {
+          name: label, lat: row.lat, lng: row.lng, placeTag: 'neighbourhood',
+          weight: 86, fcode: 'PIN', pop: 0
+        });
+      }
     }
   }
   if (towns.length >= MIN_CITY_PLACES) return towns;

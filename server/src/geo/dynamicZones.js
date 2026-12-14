@@ -25,7 +25,9 @@ const DB_DIR = process.env.STORAGE_ROOT
 const CACHE_FILE = process.env.STORAGE_ROOT
   ? path.resolve(process.env.STORAGE_ROOT, 'cache/geo_zones.json')
   : path.resolve(__dirname, '../../../cache/geo_zones.json');
-const GEO_CACHE_VERSION = 11;
+const { haversineKm } = require('./osmPolygon');
+const { fetchWikipediaPlaces } = require('./externalHarvesters');
+const GEO_CACHE_VERSION = 12;
 const MAX_CACHE_ENTRIES = Number(process.env.MEMORY_LIMIT_MB || 512) <= 768 ? 10 : 32;
 
 const memoryCache = new Map();
@@ -62,13 +64,16 @@ function isSyntheticZone(z) {
   return Boolean(z) && (z.source === 'polygon_grid' || /\bSector\b/i.test(String(z.name || '')));
 }
 
-/** Real place names must never be diluted by synthetic grid sectors. */
-const MIN_REAL_ZONES = 20;
-
+/** Strip synthetic sectors ONLY when an actual named locality sits within 1.15 km. */
 function stripSyntheticIfCovered(list) {
-  if (!Array.isArray(list)) return list;
+  if (!Array.isArray(list) || list.length === 0) return list;
   const real = list.filter((z) => !isSyntheticZone(z));
-  return real.length >= MIN_REAL_ZONES ? real : list;
+  if (real.length === 0) return list;
+  const clearDistKm = real.length >= 65 ? 1.85 : 1.15;
+  return list.filter((z) => {
+    if (!isSyntheticZone(z)) return true;
+    return !real.some((r) => haversineKm(z.lat, z.lng, r.lat, r.lng) <= clearDistKm);
+  });
 }
 
 function mergeCuratedIntoEntry(entry, curatedCity) {
@@ -220,8 +225,24 @@ async function resolveDynamicCity(
     const storedPop = Number(p5Stored?.pop || findPlaceCoords5(cleanCity, cc)?.pop || 0);
     const storedSprawl = storedCount > 500 && storedPop > 0 && storedPop < 3000000;
     if (!isSparseStored && !storedOnlySynthetic && !storedSprawl && (!validPin || storedDistKm <= 50)) {
-      const entry = mergeCuratedIntoEntry(storedEntry, curatedCity);
-      putMemory(storedEntry);
+      let entry = mergeCuratedIntoEntry(storedEntry, curatedCity);
+      // Top-up sparse bundled atlas entries (e.g. 25-40 suburbs) with core gap sectors WITHOUT dropping real suburbs
+      if (storedEntry.source === 'bundled_atlas' && entry.allZones.length < 48 && entry.bounds && entry.center) {
+        const plan = buildCityZonePlan({
+          cityName: entry.cityName || baseCityName,
+          sectorBaseName: baseCityName,
+          center: entry.center,
+          bounds: entry.bounds,
+          geojson: null,
+          candidates: entry.allZones.map((z) => ({ ...z, weight: 95 }))
+        });
+        entry = {
+          ...entry,
+          allZones: stripSyntheticIfCovered(plan.allZones),
+          smartZones: stripSyntheticIfCovered(plan.smartZones)
+        };
+      }
+      putMemory(entry);
       saveDiskCache();
       return formatModeResult(entry, zoneMode, true);
     }
@@ -321,9 +342,21 @@ async function resolveDynamicCity(
       ? curatedCity.zones.map((z) => ({ ...z, placeTag: 'suburb', source: 'curated', weight: 100 }))
       : [];
 
-    const candidates = [...curatedCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates];
+    const initialCoreRealCount = [...curatedCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates]
+      .filter((z) => z && Number.isFinite(Number(z.lat)) && haversineKm(Number(z.lat), Number(z.lng), center.lat, center.lng) <= 5.5)
+      .length;
+    const wikiCandidates = (!curatedCity && initialCoreRealCount < 14)
+      ? await fetchWikipediaPlaces(center.lat, center.lng, 10, baseCityName, 1200).catch(() => [])
+      : [];
+
+    const candidates = [...curatedCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates, ...wikiCandidates];
+    const resolvedDisplay = boundary?.displayName || curatedCity?.city || cleanCity;
+    const latinSectorBase = /[a-zA-Z]{2,}/.test(String(curatedCity?.city || baseCityName || ''))
+      ? (curatedCity?.city || baseCityName)
+      : cleanCity;
     const { allZones, smartZones } = buildCityZonePlan({
-      cityName: boundary?.displayName || curatedCity?.city || cleanCity,
+      cityName: resolvedDisplay,
+      sectorBaseName: latinSectorBase,
       center,
       bounds,
       geojson,
@@ -333,7 +366,7 @@ async function resolveDynamicCity(
 
     const entry = {
       cacheVersion: GEO_CACHE_VERSION,
-      cityName: boundary?.displayName || curatedCity?.city || cleanCity,
+      cityName: curatedCity?.city || (/[a-zA-Z]{2,}/.test(resolvedDisplay) ? resolvedDisplay : cleanCity),
       state: state || curatedCity?.state || '',
       country: cc,
       center,

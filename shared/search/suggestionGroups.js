@@ -91,6 +91,13 @@ export function buildSuggestionGroups({
   };
 
   // 1. Best match — the exact text the user typed.
+  const firstBackendGeo = (Array.isArray(backend?.suggestions) ? backend.suggestions : []).find((s) => s?.state || s?.district);
+  const resolvedCityLabel = clean(parsed.c || clean(city));
+  const bestGeoSub = resolvedCityLabel
+    ? (firstBackendGeo?.state && !resolvedCityLabel.toLowerCase().includes(firstBackendGeo.state.toLowerCase())
+      ? `${resolvedCityLabel}, ${firstBackendGeo.state}`
+      : resolvedCityLabel)
+    : '';
   const best = {
     id: 'best',
     label: 'Best match',
@@ -102,10 +109,11 @@ export function buildSuggestionGroups({
     type: 'best',
     text: typedQuery,
     category: parsed.q || typedQuery,
-    city: isMaster ? '' : (parsed.c || clean(city)),
+    city: isMaster ? '' : resolvedCityLabel,
+    state: firstBackendGeo?.state || '',
     country: cc,
-    subtitle: parsed.c
-      ? (isMaster ? `Territory target: ${parsed.c} (District/State validated on launch)` : `Sweep in ${parsed.c}`)
+    subtitle: bestGeoSub
+      ? (isMaster ? `Territory target: ${bestGeoSub} (District/State validated on launch)` : `Sweep in ${placeSubtitle(bestGeoSub, cc) || bestGeoSub}`)
       : (isMaster ? 'Add a District, County, LGA, Emirate or State' : 'Add a city to sweep')
   });
   seen.add(keyOf(best.items[0]));

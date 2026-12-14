@@ -38,7 +38,9 @@ const JD_AREA_SEEDS = {
     bhopal: 'MP Nagar, Arera Colony, Kolar Road, TT Nagar, Shahpura, Govindpura?, Raghogarh?',
     indore: 'Vijay Nagar, Palasia, MG Road, Sudama Nagar, Annapurna?, Bhawar Kuan?, Rau?',
     nagpur: 'Dharampeth, Civil Lines, Ramdaspeth, Manish Nagar?, Wardha Road?, Jaripatka?',
-    kanpur: 'Swaroop Nagar, Kanpur? , Mall Avenue?, Civil Lines, Kalyanpur?, Govind Nagar?'
+    kanpur: 'Swaroop Nagar, Kanpur? , Mall Avenue?, Civil Lines, Kalyanpur?, Govind Nagar?',
+    ballari: 'Gandhi Nagar, Parvathi Nagar, Patel Nagar, Satyanarayanapet, Cantonment, Infantry Road, Brucepettah, Cowl Bazar, Millerpet, Devinagar, Kuvempu Nagar, Nehru Colony, Vidyanagar, Royal Circle, Station Road, Kalamma Street, Bengaluru Road, Siruguppa Road, Kappagal Road, Talur Road, Havambhavi, Sanjay Gandhi Nagar, Renuka Nagar, Mundrigi Industrial Area, Moka Road, Anantapur Road, Fort Area, Allipuram, Kolagallu, Sanganakallu',
+    bellary: 'Gandhi Nagar, Parvathi Nagar, Patel Nagar, Satyanarayanapet, Cantonment, Infantry Road, Brucepettah, Cowl Bazar, Millerpet, Devinagar, Kuvempu Nagar, Nehru Colony, Vidyanagar, Royal Circle, Station Road, Kalamma Street, Bengaluru Road, Siruguppa Road, Kappagal Road, Talur Road, Havambhavi, Sanjay Gandhi Nagar, Renuka Nagar, Mundrigi Industrial Area, Moka Road, Anantapur Road, Fort Area, Allipuram, Kolagallu, Sanganakallu'
   },
   US: {
     'new york': 'Midtown, Upper East Side, Upper West Side, Chelsea, Hell\'s Kitchen, Murray Hill, East Village, West Village, SoHo, Tribeca, Financial District, Harlem, Bushwick, Williamsburg, Astoria, Flushing, Jamaica, Long Island City',

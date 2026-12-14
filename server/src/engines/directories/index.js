@@ -32,7 +32,10 @@ async function scrapeSovereignSingleZone({
   log = () => {}
 }) {
   const cc = String(country || 'IN').toUpperCase();
-  const fullLoc = zoneName ? `${zoneName}, ${city}` : city;
+  const rawZone = String(zoneName || '').trim();
+  const isSector = Boolean(zone?.placeTag === 'sector' || zone?.source === 'polygon_grid' || /·|\bsector\b/i.test(rawZone));
+  const cleanZoneName = isSector ? '' : rawZone;
+  const fullLoc = cleanZoneName ? `${cleanZoneName}, ${city}` : city;
   const tasks = [];
 
   if (cc === 'IN') {

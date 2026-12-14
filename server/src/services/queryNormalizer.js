@@ -8,6 +8,7 @@
  */
 
 const { KNOWN_CITIES } = require('../geo');
+const { IN_STATE_NAMES } = require('../geo/geoCanonical');
 const { decodeHtmlEntities } = require('../engines/contract');
 
 const WORD_TYPOS = {
@@ -90,7 +91,12 @@ const WORD_TYPOS = {
   phtogrpher: 'photographers', phtographer: 'photographers', phtographers: 'photographers', phtography: 'photography',
   phtostudio: 'photo studio', 'wedding phtography': 'wedding photography',
   dentsts: 'dentists',
-  'dental doctor': 'dental doctors', 'dental docter': 'dental doctors'
+  'dental doctor': 'dental doctors', 'dental docter': 'dental doctors',
+  computr: 'computer', computrs: 'computers', compter: 'computer', cmputer: 'computer', computor: 'computer',
+  lapotp: 'laptop', lptop: 'laptop', electrnics: 'electronics', electrncs: 'electronics',
+  furnitre: 'furniture', furnitue: 'furniture', hardwre: 'hardware', harware: 'hardware',
+  jewlry: 'jewelry', jwellry: 'jewellery', medicl: 'medical', medcal: 'medical',
+  restuarnt: 'restaurant', restuarnts: 'restaurants', restarunts: 'restaurants', restaurents: 'restaurants'
 };
 
 const CITY_ALIASES = {
@@ -125,12 +131,19 @@ const CITY_ALIASES = {
   rasalkhaimah: 'Ras Al Khaimah', rasalhaymah: 'Ras Al Khaimah', rasalkaimah: 'Ras Al Khaimah', ralalkhaimah: 'Ras Al Khaimah', rak: 'Ras Al Khaimah',
   ummualquwain: 'Umm Al Quwain', ummalquwain: 'Umm Al Quwain', ummulquwain: 'Umm Al Quwain', ummalkiwain: 'Umm Al Quwain', umlqaiwin: 'Umm Al Quwain',
   alain: 'Al Ain', alainah: 'Al Ain',
+  ballari: 'Ballari', bellary: 'Ballari', ballri: 'Ballari', beallri: 'Ballari', belary: 'Ballari', bellari: 'Ballari',
+  tumkur: 'Tumakuru', tumakuru: 'Tumakuru', kalaburagi: 'Kalaburagi', gulbarga: 'Kalaburagi',
+  vijayapura: 'Vijayapura', bijapur: 'Vijayapura', hosapete: 'Hosapete', hospet: 'Hosapete',
+  belgaum: 'Belagavi', belagavi: 'Belagavi', hubli: 'Hubballi', hubballi: 'Hubballi',
+  shivamogga: 'Shivamogga', shimoga: 'Shivamogga', mysuru: 'Mysuru', mysore: 'Mysuru',
+  mangaluru: 'Mangaluru', mangalore: 'Mangaluru',
   bnglr: 'Bengaluru', bengalooru: 'Bengaluru', bengaluruu: 'Bengaluru',
   chennai: 'Chennai', hyderabad: 'Hyderabad', tirupathi: 'Tirupati', vijayawada: 'Vijayawada'
 };
 
 const CANONICAL_CATEGORIES = [
   'hospitals', 'clinics', 'doctors', 'dental', 'dentists', 'dental doctors', 'dental implants', 'dental clinic', 'dental clinics', 'orthopedic', 'eye hospital',
+  'computer', 'computers', 'laptop', 'electronics', 'furniture', 'medical', 'supermarket', 'hardware', 'jewellery', 'jewelry', 'store', 'stores', 'shop', 'shops',
   'maternity', 'pediatric', 'cardiology', 'oncology', 'neurology', 'ent', 'gastroenterology', 'urology',
   'schools', 'colleges', 'universities', 'intermediate', 'degree', 'junior colleges', 'intermediate colleges', 'degree colleges', 'engineering colleges', 'medical colleges', 'polytechnic', 'contractors', 'builders', 'plumbers', 'electricians', 'roofing',
   'lawyers', 'attorneys', 'solicitors', 'advocates', 'restaurants', 'hotels', 'automotive', 'salons', 'real estate', 'realtors', 'accountants',
@@ -163,6 +176,7 @@ const KNOWN_CITY_NAMES = Array.from(
     ...Object.values(KNOWN_CITIES || {}).map((c) => c.city).filter(Boolean),
     ...Object.values(CITY_ALIASES),
     'Texas', 'California', 'Florida', 'Illinois', 'Georgia', 'Andhra Pradesh', 'Telangana', 'Maharashtra', 'Karnataka', 'Tamil Nadu',
+    ...(IN_STATE_NAMES || []),
     'England', 'Scotland', 'New South Wales', 'Victoria', 'Queensland',
     'Dallas', 'Houston', 'Austin', 'San Antonio', 'Fort Worth', 'New York', 'Chicago', 'Miami', 'Los Angeles', 'Atlanta', 'Seattle',
     'Springfield', 'Richmond', 'Fairfax', 'Arlington', 'Columbia', 'Frankfort', 'Jackson', 'Madison', 'Salem', 'Trenton',
@@ -286,7 +300,7 @@ function normalizeCategory(raw = '') {
   return { value: candidate, changed: changed || candidateLow !== low };
 }
 
-function normalizeLocation(raw = '') {
+function normalizeLocation(raw = '', countryCode = 'IN', { allowFuzzy = true } = {}) {
   const clean = String(raw || '').trim();
   if (!clean) return { value: '', changed: false };
   let suffixChanged = false;
@@ -305,15 +319,32 @@ function normalizeLocation(raw = '') {
   };
   const firstSegment = clean.split(',')[0].trim();
   const rest = clean.includes(',') ? fixSuffix(',' + clean.split(',').slice(1).join(',')) : '';
-  const compacted = firstSegment.toLowerCase().replace(/\s+/g, '');
+  const compacted = firstSegment.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (CITY_ALIASES[compacted]) {
     const fixed = CITY_ALIASES[compacted] + rest;
     return { value: fixed, changed: CITY_ALIASES[compacted].toLowerCase() !== firstSegment.toLowerCase() || suffixChanged };
   }
   const exact = KNOWN_CITY_NAMES.find((c) => c.toLowerCase() === firstSegment.toLowerCase());
   if (exact) return { value: exact + rest, changed: suffixChanged };
+  if (!allowFuzzy || PROTECTED_MODIFIERS.has(compacted) || CANONICAL_CATEGORIES.some((c) => c.toLowerCase() === firstSegment.toLowerCase())) {
+    const fixedClean = suffixChanged ? firstSegment + rest : clean;
+    return { value: fixedClean, changed: suffixChanged };
+  }
   const fuzzy = fuzzyMatchWord(firstSegment, KNOWN_CITY_NAMES);
   if (fuzzy) return { value: fuzzy + rest, changed: true };
+  // Gazetteer fuzzy lookup across all 5 countries (~30,000 cities/towns) for any Tier-2/3 misspelling
+  if (firstSegment.length >= 4 && !/\b(?:district|county|state|mandal|emirate)\b/i.test(firstSegment)) {
+    try {
+      const { findBestFuzzyPlace5 } = require('../geo/places5Index');
+      const p5 = findBestFuzzyPlace5(clean, countryCode);
+      if (p5 && p5.name && p5.name.toLowerCase() !== firstSegment.toLowerCase()) {
+        return { value: p5.name + rest, changed: true };
+      }
+      if (p5 && p5.name) {
+        return { value: p5.name + rest, changed: suffixChanged || p5.name !== firstSegment };
+      }
+    } catch (_) {}
+  }
   const fixedClean = suffixChanged ? firstSegment + rest : clean;
   return { value: fixedClean, changed: suffixChanged };
 }
@@ -445,7 +476,7 @@ function normalizeScrapeIntent(input, locFallback = '', ccFallback = 'IN') {
         for (let take = Math.min(3, words.length - 1); take >= 1; take--) {
           const tail = words.slice(-take).join(' ');
           if (/^(?:on|in|at|near|for|of|by|to|from)\s+/i.test(tail)) continue;
-          const norm = normalizeLocation(tail);
+          const norm = normalizeLocation(tail, country, { allowFuzzy: false });
           if (norm.changed || KNOWN_CITY_NAMES.some((c) => c.toLowerCase() === norm.value.toLowerCase())) {
             qRaw = words.slice(0, -take).join(' ');
             locRaw = norm.value;
@@ -516,7 +547,7 @@ function normalizeScrapeIntent(input, locFallback = '', ccFallback = 'IN') {
   }
 
   const normQ = normalizeCategory(qRaw);
-  const normL = normalizeLocation(locRaw);
+  const normL = normalizeLocation(locRaw, country);
 
   return {
     query: normQ.value || qRaw,

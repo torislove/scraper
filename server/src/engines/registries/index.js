@@ -63,13 +63,13 @@ async function scrapeSovereignRegistries({
           city,
           category,
           doctorSlugs,
-          maxPages: deep ? 0 : Math.max(maxPages, 6),
+          maxPages: deep ? 0 : Math.max(maxPages, 12),
           deep,
           onLead,
           signal
         });
         if (jsonLeads.length > 0) return jsonLeads;
-        return scrapePractoDoctors({ city, category, maxPages: maxPages || (deep ? 80 : 6), deep, onLead, signal });
+        return scrapePractoDoctors({ city, category, maxPages: maxPages || (deep ? 80 : 12), deep, onLead, signal });
       })()));
 
       // Hospitals & clinics across EVERY matching category/subcategory + city localities/zones.
@@ -80,7 +80,7 @@ async function scrapeSovereignRegistries({
           slugs: establishmentSlugs.length > 0 ? establishmentSlugs : ['hospitals', 'clinics'],
           zones,
           includeLocalities: Boolean(deep || (Array.isArray(zones) && zones.length > 0)),
-          maxPages: deep ? 0 : Math.max(maxPages, 6),
+          maxPages: deep ? 0 : Math.max(maxPages, 12),
           includeDoctors: true,
           enrichProfiles: false,
           onLead,

@@ -74,10 +74,15 @@ function classifyAndBuildGmapLead(raw, zone, baseCity, countryCode, matchedCateg
   }, source);
 }
 
-function buildDirectZoneQuery(cleanQ, zoneName, baseCity) {
+function isSyntheticSectorName(zoneName = '') {
+  return /·|\bsector\b|\d+(?:\.\d+)?\s*km\s*sector/i.test(String(zoneName || ''));
+}
+
+function buildDirectZoneQuery(cleanQ, zoneName, baseCity, zoneMeta = null) {
   const z = String(zoneName || '').trim();
   const b = String(baseCity || '').trim();
-  if (!z) return `${cleanQ} in ${b}`;
+  const isSector = zoneMeta?.placeTag === 'sector' || zoneMeta?.source === 'polygon_grid' || isSyntheticSectorName(z);
+  if (!z || isSector) return `${cleanQ} in ${b}`;
   const zLow = z.toLowerCase();
   const bLow = b.toLowerCase();
   if (!bLow || zLow.includes(bLow)) return `${cleanQ} in ${z}`;
@@ -124,7 +129,7 @@ async function scrapeDirectGoogleMapsBatch({
   // then completed with only its first chunk's leads.
   const runChunk = async (batch, offset) => {
     if (signal?.aborted) return;
-    const fullQueries = batch.map((cleanQ) => buildDirectZoneQuery(cleanQ, zone?.name, baseCity));
+    const fullQueries = batch.map((cleanQ) => buildDirectZoneQuery(cleanQ, zone?.name, baseCity, zone));
 
     if (batch.length > 1) {
       const batchRes = await gmapRpcSemaphore.run(() => {

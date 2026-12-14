@@ -10,6 +10,7 @@ const http = require('http');
 const { normalizeLead } = require('../contract');
 const { parsePhoneDetails } = require('../phoneUtils');
 const { serpSemaphore, localHttpAgent } = require('../../services/concurrency');
+const { getLegacyDirectoryAlias } = require('../../geo/geoCanonical');
 
 const CARD_SPLIT_RE = /businessId="(\d+)"[^>]*?businessName="([^"]*)"/g;
 const TEL_RE = /href="tel:([^"]+)"/i;
@@ -117,32 +118,48 @@ function parseSulekhaCards(html, city, queryLabel) {
 
 async function scrapeSulekha({ category, city, maxPages = 5, onLead, signal }) {
   const catSlug = toSlug(category);
-  const citySlug = toSlug(city);
-  if (!catSlug || !citySlug) return [];
+  const rawBaseCity = String(city || '').split(',')[0].trim();
+  const primarySlug = toSlug(city);
+  const aliasCity = getLegacyDirectoryAlias(rawBaseCity);
+  const citySlugs = Array.from(new Set([primarySlug, aliasCity ? toSlug(aliasCity) : ''].filter(Boolean)));
+  if (!catSlug || !citySlugs.length) return [];
   const seen = new Set();
   const leads = [];
-  for (let page = 1; page <= maxPages; page++) {
+  for (const citySlug of citySlugs) {
     if (signal?.aborted) break;
-    const url = page === 1
-      ? `https://www.sulekha.com/${catSlug}/${citySlug}`
-      : `https://www.sulekha.com/${catSlug}/${citySlug}?page=${page}`;
-    let html = '';
-    for (let attempt = 0; attempt < 2 && !signal?.aborted; attempt++) {
-      html = await fetchViaSidecar(url, 8000);
-      if (html && (html.includes('businessName=') || html.length > 50000)) break;
-      await new Promise((r) => setTimeout(r, 500));
+    let cityAdded = 0;
+    for (let page = 1; page <= maxPages; page++) {
+      if (signal?.aborted) break;
+      const url = page === 1
+        ? `https://www.sulekha.com/${catSlug}/${citySlug}`
+        : `https://www.sulekha.com/${catSlug}/${citySlug}?page=${page}`;
+      let html = '';
+      for (let attempt = 0; attempt < 2 && !signal?.aborted; attempt++) {
+        html = await fetchViaSidecar(url, 8000);
+        if (!html) {
+          try {
+            const { fetchChain } = require('../lanes');
+            const ch = await fetchChain(url, { kind: 'html', timeout: 8000, skipSidecar: true, signal });
+            if (ch.ok && ch.body) html = ch.body;
+          } catch (_) {}
+        }
+        if (html && (html.includes('businessName=') || html.length > 50000)) break;
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      const cards = parseSulekhaCards(html, city, category);
+      let added = 0;
+      for (const lead of cards) {
+        const key = `${lead.name.toLowerCase()}_${(lead.mobilePhone || lead.phone || lead.locality || '').replace(/\W/g, '')}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        added++;
+        cityAdded++;
+        leads.push(lead);
+        if (typeof onLead === 'function') onLead(lead);
+      }
+      if (added === 0) break;
     }
-    const cards = parseSulekhaCards(html, city, category);
-    let added = 0;
-    for (const lead of cards) {
-      const key = `${lead.name.toLowerCase()}_${(lead.mobilePhone || lead.phone || lead.locality || '').replace(/\W/g, '')}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      added++;
-      leads.push(lead);
-      if (typeof onLead === 'function') onLead(lead);
-    }
-    if (added === 0) break;
+    if (cityAdded > 0) break;
   }
   return leads;
 }

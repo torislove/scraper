@@ -50,7 +50,7 @@ export const STATIC_WORD_TYPOS = {
   softwre: 'software companies', softwere: 'software companies', jewellry: 'jewellery', jwellery: 'jewellery', furinture: 'furniture',
   turmaric: 'turmeric', termaric: 'turmeric', tumeric: 'turmeric', turmairc: 'turmeric', paspu: 'pasupu', mirchi: 'chilli',
   chemcal: 'chemical', chemcals: 'chemicals', waterproffing: 'waterproofing', waterprofing: 'waterproofing',
-  oaint: 'paint', oaints: 'paints', pamt: 'paint', paintr: 'painters', florsit: 'florists', cafs: 'cafes', baks: 'banks',
+  oaint: 'paint', oaints: 'paints', pamt: 'paint', paintr: 'painters', florsit: 'florists', cafs: 'cafes', baks: 'banks', computr: 'computer', computrs: 'computers', compter: 'computer', cmputer: 'computer', lapotp: 'laptop', medicl: 'medical', electrnics: 'electronics', furnitre: 'furniture', hardwre: 'hardware', harware: 'hardware', restuarnt: 'restaurant', restuarnts: 'restaurants',
   // Indian colloquials (single-word forms only — multi-word handled by CANONICAL_CATEGORIES)
   kirana: 'kirana', kirna: 'kirana', krana: 'kirana', kiryana: 'kirana',
   netralayam: 'eye hospitals', netralayas: 'eye hospitals',
@@ -84,7 +84,7 @@ export const CITY_ALIASES = {
   visakapatnam: 'Visakhapatnam', vishakapatnam: 'Visakhapatnam', vizag: 'Visakhapatnam',
   banglore: 'Bengaluru', bangaluru: 'Bengaluru', bangalore: 'Bengaluru', bnglr: 'Bengaluru',
   mumbay: 'Mumbai', bombay: 'Mumbai', mumabi: 'Mumbai', delh: 'Delhi', dlhi: 'Delhi',
-  guntor: 'Guntur', gntur: 'Guntur', guntr: 'Guntur', tirupathi: 'Tirupati',
+  guntor: 'Guntur', gntur: 'Guntur', guntr: 'Guntur', tirupathi: 'Tirupati', ballari: 'Ballari', bellary: 'Ballari', ballri: 'Ballari', beallri: 'Ballari', belary: 'Ballari', tumkur: 'Tumakuru', kalaburagi: 'Kalaburagi', vijayapura: 'Vijayapura',
   chenai: 'Chennai', madras: 'Chennai', kolkatta: 'Kolkata', calcutta: 'Kolkata',
   gurgaon: 'Gurugram', ahmadabad: 'Ahmedabad', poona: 'Pune', cochin: 'Kochi',
   andhra: 'Andhra Pradesh', andhrapradesh: 'Andhra Pradesh', telngana: 'Telangana', maharastra: 'Maharashtra',
@@ -100,7 +100,7 @@ export const CITY_ALIASES = {
 };
 
 const CANONICAL_CATEGORIES = [
-  'hospitals', 'clinics', 'doctors', 'dental', 'dentists', 'dental implants', 'dental clinic', 'orthopedic', 'eye hospital',
+  'hospitals', 'clinics', 'doctors', 'dental', 'dentists', 'dental implants', 'dental clinic', 'orthopedic', 'eye hospital', 'computer', 'computers', 'electronics', 'furniture', 'medical', 'hardware',
   'maternity', 'pediatric', 'cardiology', 'oncology', 'neurology', 'ent', 'gastroenterology', 'urology',
   'schools', 'colleges', 'universities', 'engineering', 'intermediate', 'degree', 'junior colleges', 'intermediate colleges', 'degree colleges', 'engineering colleges', 'medical colleges', 'polytechnic', 'contractors', 'builders', 'plumbers', 'electricians', 'roofing',
   'lawyers', 'attorneys', 'solicitors', 'advocates', 'restaurants', 'hotels', 'automotive', 'salons', 'real estate', 'realtors', 'accountants',

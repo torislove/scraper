@@ -15,11 +15,17 @@
 const { haversineKm, isPointInGeoJson } = require('./osmPolygon');
 const { stripDiacritics, cleanPlaceLabel } = require('./externalHarvesters');
 
+function cleanSectorBaseName(rawName = '') {
+  const first = String(rawName || '').split(',')[0].trim();
+  const asciiOnly = stripDiacritics(first).replace(/[^\x20-\x7E]/g, '').replace(/\s+/g, ' ').trim();
+  return asciiOnly && /[a-zA-Z]{2,}/.test(asciiOnly) ? asciiOnly : 'City';
+}
+
 function sectorDirectionLabel(cityName, lat, lng, center) {
   const ns = lat > center.lat + 0.015 ? 'North' : lat < center.lat - 0.015 ? 'South' : '';
   const ew = lng > center.lng + 0.015 ? 'East' : lng < center.lng - 0.015 ? 'West' : '';
   const dir = [ns, ew].filter(Boolean).join('-') || 'Central';
-  return `${cityName} · ${dir} Sector`;
+  return `${cleanSectorBaseName(cityName)} · ${dir} Sector`;
 }
 
 function dedupeZones(candidates, cityName) {
@@ -55,17 +61,13 @@ function dedupeZones(candidates, cityName) {
   return Array.from(byKey.values());
 }
 
-function addOuterGapSectors(zones, { cityName, center, bounds, geojson, radiusKm = 2.0, minZones = 20 }) {
+function addOuterGapSectors(zones, { cityName, sectorBaseName = '', center, bounds, geojson, radiusKm = 2.0, minZones = 20, coreRadiusKm = 4.5 }) {
   const list = [...zones];
-
-  // Real places always win: when genuine neighbourhoods already satisfy the
-  // coverage floor, never dilute them with synthetic grid sectors.
-  if (list.length >= minZones) return list;
-
+  const labelBase = cleanSectorBaseName(sectorBaseName || cityName);
   const used = new Set(list.map((z) => z.name.toLowerCase()));
 
-  const pushSector = (lat, lng) => {
-    const baseLabel = sectorDirectionLabel(cityName, lat, lng, center);
+  const pushSector = (lat, lng, rKm, weight = 58) => {
+    const baseLabel = sectorDirectionLabel(labelBase, lat, lng, center);
     let label = baseLabel;
     let idx = 2;
     while (used.has(label.toLowerCase())) label = `${baseLabel} ${idx++}`;
@@ -74,47 +76,71 @@ function addOuterGapSectors(zones, { cityName, center, bounds, geojson, radiusKm
       name: label,
       lat: Number(lat.toFixed(5)),
       lng: Number(lng.toFixed(5)),
-      radiusKm: Number(radiusKm.toFixed(2)),
+      radiusKm: Number(rKm.toFixed(2)),
       placeTag: 'sector',
       source: 'polygon_grid',
-      weight: 50
+      weight
     });
   };
 
-  const sweepSectors = ({ stepLatKm, stepLngKm, nearestKm, maxAdd }) => {
-    const latStep = stepLatKm / 111.0;
-    const lngStep = stepLngKm / (111.0 * Math.max(0.25, Math.cos((center.lat * Math.PI) / 180)));
+  const sweepGrid = ({ box, stepKm, nearestKm, rKm, maxAdd, maxDistFromCenterKm = Infinity, weight = 58 }) => {
+    const latStep = stepKm / 111.0;
+    const lngStep = stepKm / (111.0 * Math.max(0.25, Math.cos((center.lat * Math.PI) / 180)));
     let added = 0;
-    for (let lat = bounds.minLat + latStep * 0.4; lat <= bounds.maxLat - latStep * 0.3; lat += latStep) {
-      for (let lng = bounds.minLng + lngStep * 0.4; lng <= bounds.maxLng - lngStep * 0.3; lng += lngStep) {
-        if (added >= maxAdd || list.length >= minZones) return;
+    for (let lat = box.minLat + latStep * 0.35; lat <= box.maxLat - latStep * 0.25; lat += latStep) {
+      for (let lng = box.minLng + lngStep * 0.35; lng <= box.maxLng - lngStep * 0.25; lng += lngStep) {
+        if (added >= maxAdd) return;
+        if (maxDistFromCenterKm < Infinity && haversineKm(lat, lng, center.lat, center.lng) > maxDistFromCenterKm) continue;
         if (geojson && !isPointInGeoJson(lat, lng, geojson)) continue;
         const nearest = list.reduce((m, z) => Math.min(m, haversineKm(lat, lng, z.lat, z.lng)), Infinity);
         if (nearest >= nearestKm) {
-          pushSector(lat, lng);
+          pushSector(lat, lng, rKm, weight);
           added += 1;
         }
       }
     }
   };
 
-  // Pass 1: wide gaps around the curated/municipal coverage.
-  sweepSectors({
-    stepLatKm: radiusKm * 1.55,
-    stepLngKm: radiusKm * 1.55,
-    nearestKm: radiusKm * 1.45,
-    maxAdd: 40
+  // Pass 1 (Universal Urban Core Coverage): distance-driven 1.35 km lattice around city core.
+  // Dense metros with <1.25 km real suburbs add 0; Tier-2/3 cities get zero-blind-spot urban coverage.
+  const coreDegLat = coreRadiusKm / 111.0;
+  const coreDegLng = coreRadiusKm / (111.0 * Math.max(0.25, Math.cos((center.lat * Math.PI) / 180)));
+  const coreBox = {
+    minLat: Math.max(bounds.minLat, center.lat - coreDegLat),
+    maxLat: Math.min(bounds.maxLat, center.lat + coreDegLat),
+    minLng: Math.max(bounds.minLng, center.lng - coreDegLng),
+    maxLng: Math.min(bounds.maxLng, center.lng + coreDegLng)
+  };
+  sweepGrid({
+    box: coreBox,
+    stepKm: 1.35,
+    nearestKm: 1.25,
+    rKm: 1.2,
+    maxAdd: 28,
+    maxDistFromCenterKm: coreRadiusKm + 0.3,
+    weight: 76
   });
 
-  // Pass 2 (yield floor): sparse markets (e.g. Toronto/Berlin/Dublin curated packs
-  // resolving offline to < 20 places) must never be silently capped below the
-  // 20-zone coverage floor — fill remaining gaps with a finer sector grid.
+  // Pass 2: Outer municipal bounds gap-fill (always fills >2.3 km voids regardless of count)
+  sweepGrid({
+    box: bounds,
+    stepKm: Math.max(2.3, radiusKm * 1.3),
+    nearestKm: 2.15,
+    rKm: radiusKm,
+    maxAdd: 26,
+    weight: 52
+  });
+
+  // Pass 3 (Yield floor): ensure even compact towns reach at least minZones (20).
   if (list.length < minZones) {
-    sweepSectors({
-      stepLatKm: radiusKm * 0.8,
-      stepLngKm: radiusKm * 0.8,
-      nearestKm: radiusKm * 0.55,
-      maxAdd: 60
+    const need = minZones - list.length;
+    sweepGrid({
+      box: bounds,
+      stepKm: 1.15,
+      nearestKm: 0.75,
+      rKm: 1.1,
+      maxAdd: Math.max(20, need + 6),
+      weight: 50
     });
   }
 
@@ -130,7 +156,7 @@ function addRingSectors(zones, { cityName, center, minZones = 20 }) {
   const list = [...zones];
   if (list.length >= minZones || !center || !Number.isFinite(center.lat) || !Number.isFinite(center.lng)) return list;
   const used = new Set(list.map((z) => String(z.name || '').toLowerCase()));
-  const safeCity = String(cityName || 'City').split(',')[0].trim();
+  const safeCity = cleanSectorBaseName(cityName);
   for (const km of [1.6, 3.0, 4.5]) {
     for (let i = 0; i < 8 && list.length < minZones; i += 1) {
       const ang = (i * 2 * Math.PI) / 8;
@@ -172,11 +198,11 @@ function dedupeByRadius(zones, minDistKm, center, maxKeep = 220) {
     }
   }
   return kept.sort((a, b) => {
-    const aMajor = a.source === 'curated' || MUNICIPAL_TAGS.has(a.placeTag) ? 1 : 0;
-    const bMajor = b.source === 'curated' || MUNICIPAL_TAGS.has(b.placeTag) ? 1 : 0;
+    const aMajor = a.source !== 'polygon_grid' && (a.source === 'curated' || MUNICIPAL_TAGS.has(a.placeTag) || (a.weight || 0) >= 82) ? 1 : 0;
+    const bMajor = b.source !== 'polygon_grid' && (b.source === 'curated' || MUNICIPAL_TAGS.has(b.placeTag) || (b.weight || 0) >= 82) ? 1 : 0;
     const dA = haversineKm(a.lat, a.lng, center.lat, center.lng);
     const dB = haversineKm(b.lat, b.lng, center.lat, center.lng);
-    // Prioritize genuine commercial wards/suburbs inside the metro core first
+    // Prioritize genuine commercial wards/suburbs inside the urban core first ahead of sectors
     if (dA <= 8 && dB <= 8 && aMajor !== bMajor) return bMajor - aMajor;
     return dA - dB;
   });
@@ -208,7 +234,7 @@ function selectSmartCoverage(allZones, center) {
   return dedupeByRadius(allZones, 0.65, center, 220);
 }
 
-function buildCityZonePlan({ cityName, center, bounds, geojson, candidates, otherTowns = [] }) {
+function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geojson, candidates, otherTowns = [] }) {
   const inside = candidates.filter((c) => {
     if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return false;
     if (c.lat < bounds.minLat - 0.008 || c.lat > bounds.maxLat + 0.008) return false;
@@ -231,23 +257,45 @@ function buildCityZonePlan({ cityName, center, bounds, geojson, candidates, othe
     return true;
   });
 
-  let allClean = dedupeZones(inside, cityName);
-  allClean = addOuterGapSectors(allClean, { cityName, center, bounds, geojson, radiusKm: allClean.length > 100 ? 2.2 : 2.0 });
+  const spanKm = bounds ? Math.max(Math.abs(bounds.maxLat - bounds.minLat) * 111, Math.abs(bounds.maxLng - bounds.minLng) * 95) : 14;
+  const coreRadiusKm = Math.max(3.2, Math.min(5.5, spanKm * 0.36));
 
-  allClean.sort(
-    (a, b) => haversineKm(a.lat, a.lng, center.lat, center.lng) - haversineKm(b.lat, b.lng, center.lat, center.lng)
-  );
+  let allClean = dedupeZones(inside, cityName);
+  allClean = addOuterGapSectors(allClean, {
+    cityName,
+    sectorBaseName: sectorBaseName || cityName,
+    center,
+    bounds,
+    geojson,
+    radiusKm: allClean.length > 100 ? 2.2 : 2.0,
+    coreRadiusKm
+  });
+
+  // Core-first priority ordering: urban-core wards & core grid sectors run FIRST before distant outer villages
+  allClean.sort((a, b) => {
+    const dA = haversineKm(a.lat, a.lng, center.lat, center.lng);
+    const dB = haversineKm(b.lat, b.lng, center.lat, center.lng);
+    const aInCore = dA <= coreRadiusKm + 0.5 ? 1 : 0;
+    const bInCore = dB <= coreRadiusKm + 0.5 ? 1 : 0;
+    if (aInCore !== bInCore) return bInCore - aInCore;
+    if (aInCore && bInCore) {
+      const aReal = a.source !== 'polygon_grid' ? 1 : 0;
+      const bReal = b.source !== 'polygon_grid' ? 1 : 0;
+      if (aReal !== bReal) return bReal - aReal;
+    }
+    return dA - dB;
+  });
 
   // Uncapped allZones: preserve every clean neighbourhood/locality across giant metros
   // (e.g. Hyderabad, Mumbai, London, Houston, Sydney, Dubai) with tight 0.35-0.45km spacing.
   const smartList = selectSmartCoverage(allClean, center);
   const deepList = dedupeByRadius(allClean, allClean.length > 600 ? 0.35 : 0.25, center, 2500);
 
-  const smartZones = addRingSectors(assignSpacingRadius(smartList, center).map(({ weight, ...rest }) => rest), { cityName, center, minZones: 20 });
+  const smartZones = addRingSectors(assignSpacingRadius(smartList, center).map(({ weight, ...rest }) => rest), { cityName: sectorBaseName || cityName, center, minZones: 20 });
   let allZones = assignSpacingRadius(deepList, center).map(({ weight, ...rest }) => rest);
   // Sweep floor: every resolved city must have enough zones to run a plan.
   // Tiny towns used to resolve to 0-9 zones, so the sweep had nowhere to go.
-  allZones = addRingSectors(allZones, { cityName, center, minZones: 20 });
+  allZones = addRingSectors(allZones, { cityName: sectorBaseName || cityName, center, minZones: 20 });
 
   return { allZones, smartZones };
 }
@@ -270,7 +318,7 @@ function assignSpacingRadius(zones, center) {
       if (d < nearest) nearest = d;
     }
     const r = Number.isFinite(nearest) ? nearest / 2 : (Number(z.radiusKm) || 2.2);
-    return { ...z, radiusKm: Number(Math.max(1.2, Math.min(3.5, r)).toFixed(2)) };
+    return { ...z, radiusKm: Number(Math.max(1.0, Math.min(3.5, r)).toFixed(2)) };
   });
 }
 

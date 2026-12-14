@@ -25,6 +25,7 @@ const { classifyQuery, passesUniversalPurityGate, taxonomyCategory, taxonomyKey 
 const { translate: translateEdge } = require('../lanes');
 const { extractReduxState, isEstablishmentNode, mapDoctorEntity, mapEstablishmentEntity } = require('./practoState');
 const { PRACTO_ALL_SLUGS } = require('./practoTaxonomy');
+const { getLegacyDirectoryAlias } = require('../../geo/geoCanonical');
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
 const SIDECAR = () => (process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '');
@@ -76,6 +77,15 @@ const PRACTO_CITY_ALIASES = {
   belagavi: 'belgaum',
   hubballi: 'hubli',
   shivamogga: 'shimoga',
+  kalaburagi: 'gulbarga',
+  tumakuru: 'tumkur',
+  vijayapura: 'bijapur',
+  hosapete: 'hospet',
+  chikkamagaluru: 'chikmagalur',
+  ballari: 'bellary',
+  sambhajinagar: 'aurangabad',
+  ayodhya: 'faizabad',
+  rajamahendravaram: 'rajahmundry',
   prayagraj: 'allahabad',
   puducherry: 'pondicherry',
   kochi: 'cochin',
@@ -576,7 +586,7 @@ async function discoverViaSerp({ city, category, specialtySlug, pages = 5, signa
 
 async function scrapePractoDoctors({ city = 'Hyderabad', category = 'doctors', maxPages = DEFAULT_MAX_PAGES, deep = true, onLead, signal }) {
   const rawBaseCity = String(city || 'Hyderabad').split(',')[0].trim();
-  const cleanCitySlug = PRACTO_CITY_ALIASES[rawBaseCity.toLowerCase()] || rawBaseCity.toLowerCase().replace(/\s+/g, '-');
+  const cleanCitySlug = PRACTO_CITY_ALIASES[rawBaseCity.toLowerCase()] || getLegacyDirectoryAlias(rawBaseCity) || rawBaseCity.toLowerCase().replace(/\s+/g, '-');
   const specialtySlug = resolvePractoSlug(category);
   const isOrg = /clinic|hospital/i.test(specialtySlug);
   const entityType = isOrg ? 'establishment' : 'individual';

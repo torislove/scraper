@@ -9,6 +9,8 @@
  * because a caller forgot to pass `curatedCity`.
  */
 
+const { resolveCityAliases } = require('./geoCanonical');
+
 const KNOWN_CITIES = {
   ...require('./cities_in'),
   ...require('./cities_us'),
@@ -39,7 +41,8 @@ function findCuratedPack(cityName, countryCode = '') {
   if (!raw) return null;
   const firstSegment = raw.split(',')[0].trim();
   const cc = String(countryCode || '').toUpperCase();
-  const candidates = [cleanKey(firstSegment), cleanKey(raw)].filter(Boolean);
+  const aliasKeys = resolveCityAliases(firstSegment);
+  const candidates = Array.from(new Set([cleanKey(firstSegment), cleanKey(raw), ...aliasKeys].filter(Boolean)));
   if (candidates.length === 0) return null;
 
   const matches = (refine) => {

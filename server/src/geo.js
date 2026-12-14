@@ -17,10 +17,10 @@ const { findPlaceCoords5 } = require('./geo/places5Index');
 
 const ACTIVE_MARKETS = ['IN', 'US', 'GB', 'AU', 'AE'];
 
-function normalizeLocSafe(rawLocation) {
+function normalizeLocSafe(rawLocation, countryCode = '') {
   try {
     const { normalizeLocation } = require('./services/queryNormalizer');
-    const norm = normalizeLocation(rawLocation);
+    const norm = countryCode ? normalizeLocation(rawLocation, countryCode) : normalizeLocation(rawLocation);
     return norm?.value || rawLocation;
   } catch (_) {
     return rawLocation;
@@ -118,7 +118,8 @@ function prioritizeTargetWard(zones, location) {
   const locLower = String(location || '').toLowerCase();
   const list = [...(zones || [])];
   const idx = list.findIndex(
-    (z) => locLower.includes(z.name.toLowerCase()) || z.name.toLowerCase().includes(locLower)
+    (z) => z && z.source !== 'polygon_grid' && z.placeTag !== 'sector' &&
+      (locLower.includes(z.name.toLowerCase()) || z.name.toLowerCase().includes(locLower))
   );
   if (idx > 0) {
     const [matched] = list.splice(idx, 1);
@@ -182,7 +183,7 @@ function resolveZones(location, countryCode = 'IN', zoneMode = 'smart') {
  * Merges authoritative curated landmark seeds with full municipal QLever OSM + GeoNames coverage.
  */
 async function resolveZonesAsync(location, countryCode = 'IN', { zoneMode = 'smart', lockCountry = false, locationMeta = null } = {}) {
-  const cleanInputLoc = normalizeLocSafe(location) || location;
+  const cleanInputLoc = normalizeLocSafe(location, countryCode) || location;
   const metaCc = locationMeta?.country && isCountryEnabled(locationMeta.country)
     ? String(locationMeta.country).toUpperCase()
     : '';
@@ -347,7 +348,12 @@ function isWithinCityBounds(lead, targetLocation, resolvedGeo = null) {
   const rawTargetLow = String(targetLocation || '').toLowerCase().trim();
   const primaryTarget = rawTargetLow.split(',')[0].trim();
   const targetCityLower = String(conf.city || conf.cityName || rawTargetLow).toLowerCase();
-  const hasVariantMatch = targetCityLower === 'chilakaluripet' && /chilakal?ur[iu]peta?/i.test(`${addr} ${cityField}`);
+  const { resolveCityAliases } = require('./geo/geoCanonical');
+  const cityAliases = resolveCityAliases(targetCityLower);
+  const hayCombined = `${addr} ${cityField}`.toLowerCase();
+  const hayClean = hayCombined.replace(/[^a-z0-9]/g, '');
+  const hasAliasMatch = cityAliases.some((al) => al && (hayCombined.includes(al) || hayClean.includes(al)));
+  const hasVariantMatch = (targetCityLower === 'chilakaluripet' && /chilakal?ur[iu]peta?/i.test(hayCombined)) || hasAliasMatch;
   const hasPrimaryLocality = Boolean(primaryTarget && primaryTarget !== targetCityLower && (addr.includes(primaryTarget) || cityField.includes(primaryTarget)));
   const hasTargetCity = (targetCityLower && (addr.includes(targetCityLower) || cityField.includes(targetCityLower))) ||
     (rawTargetLow && (addr.includes(rawTargetLow) || cityField.includes(rawTargetLow))) ||
