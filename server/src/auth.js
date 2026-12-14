@@ -535,12 +535,15 @@ async function verifyFirebaseIdToken(idToken) {
   return payload;
 }
 
+const STRICT_ADMIN_EMAIL = String(process.env.ADMIN_OWNER_EMAIL || 'manojkadiyala8@gmail.com').trim().toLowerCase();
 const FOUNDER_ADMIN_EMAILS = new Set([
-  'manojkadiyala8@gmail.com',
-  'manojakdiyala82@gmail.com',
-  'admin@scraper.co.in',
+  STRICT_ADMIN_EMAIL,
   ...String(process.env.ADMIN_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
 ]);
+
+function isStrictAdminEmail(email) {
+  return String(email || '').trim().toLowerCase() === STRICT_ADMIN_EMAIL;
+}
 
 function isFounderAdminEmail(email) {
   return FOUNDER_ADMIN_EMAILS.has(String(email || '').trim().toLowerCase());
@@ -868,8 +871,89 @@ function redeemSsoTicket(ticket) {
   return issueTokenForUser(user, true);
 }
 
+function findOrProvisionStrictAdmin(email, displayName = 'Manoj Kadiyala') {
+  const clean = String(email || '').trim().toLowerCase();
+  let user = Array.from(users.values()).find((u) => String(u.email || '').toLowerCase() === clean);
+  if (!user) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const bootstrapPass = String(process.env.ADMIN_PASSWORD || crypto.randomBytes(24).toString('hex'));
+    user = {
+      id: 'usr_admin_owner',
+      name: String(displayName || 'Manoj Kadiyala').trim().slice(0, 80),
+      email: clean,
+      username: 'manojkadiyala8',
+      role: 'admin',
+      plan: 'premium_server',
+      planSelected: true,
+      credits: 999999,
+      clientSearchesRemaining: 999999,
+      masterSampleSearchesRemaining: 999999,
+      scrapesRemaining: 999999,
+      tokenVersion: 1,
+      salt,
+      hashIterations: PBKDF2_ITERATIONS,
+      passwordHash: hashPassword(bootstrapPass, salt, PBKDF2_ITERATIONS),
+      company: 'Scraper',
+      createdAt: new Date().toISOString()
+    };
+    users.set(user.id, user);
+  } else {
+    user.role = 'admin';
+    user.plan = 'premium_server';
+    user.planSelected = true;
+    user.credits = Math.max(999999, Number(user.credits || 0));
+  }
+  return user;
+}
+
+function loginAdminPassword({ email, password, remember = true }) {
+  const clean = String(email || '').toLowerCase().trim();
+  if (!clean || !password) {
+    const err = new Error('Administrator email and password are required');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!isStrictAdminEmail(clean)) {
+    const err = new Error(`Access denied. Admin Portal only permits ${STRICT_ADMIN_EMAIL}.`);
+    err.statusCode = 403;
+    throw err;
+  }
+  let user = Array.from(users.values()).find((u) => String(u.email || '').toLowerCase() === clean);
+  const envPass = String(process.env.ADMIN_PASSWORD || (!IS_PROD ? 'admin123' : ''));
+  const matchesExisting = user && verifyPasswordForUser(password, user);
+  const matchesEnv = Boolean(envPass && password === envPass);
+  if (!matchesExisting && !matchesEnv) {
+    const err = new Error('Invalid administrator credentials');
+    err.statusCode = 401;
+    throw err;
+  }
+  user = findOrProvisionStrictAdmin(clean, user?.name || 'Manoj Kadiyala');
+  user.lastLogin = new Date().toISOString();
+  saveUsersToDisk();
+  return issueTokenForUser(user, remember);
+}
+
+async function loginAdminGoogle({ idToken, remember = true }, options = {}) {
+  const payload = await verifyFirebaseIdToken(idToken);
+  const clean = String(payload.email || '').toLowerCase().trim();
+  if (payload.email_verified !== true || !isStrictAdminEmail(clean)) {
+    const err = new Error(`Access denied. Admin Portal only permits verified Google account ${STRICT_ADMIN_EMAIL}.`);
+    err.statusCode = 403;
+    throw err;
+  }
+  const user = findOrProvisionStrictAdmin(clean, payload.name || 'Manoj Kadiyala');
+  applyTermsConsent(user, { acceptedTerms: true, termsVersion: '2026-12', deviceMeta: options.deviceMeta });
+  user.lastLogin = new Date().toISOString();
+  saveUsersToDisk();
+  return issueTokenForUser(user, remember);
+}
+
 module.exports = {
+  STRICT_ADMIN_EMAIL,
+  isStrictAdminEmail,
   login,
+  loginAdminPassword,
+  loginAdminGoogle,
   register,
   createAdminProvisionedClient,
   loginWithFirebase,

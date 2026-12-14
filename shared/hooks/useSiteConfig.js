@@ -38,23 +38,42 @@ export function useSiteConfig({ onImmediatePopup } = {}) {
 
   useEffect(() => {
     refresh();
-    if (typeof window === 'undefined' || typeof EventSource === 'undefined') return undefined;
+    if (typeof window === 'undefined') return undefined;
 
     let es = null;
-    try {
-      es = new EventSource(`${SSE_STREAM_BASE}/public/live-events`);
-      es.addEventListener('site_config_updated', () => { refresh(); });
-      es.addEventListener('immediate_popup', (ev) => {
-        try {
-          const payload = JSON.parse(ev.data || '{}');
-          if (payload?.title && typeof cbRef.current === 'function') {
-            cbRef.current(payload);
-          }
-        } catch (_) {}
-      });
-    } catch (_) {}
+    let bc = null;
+    const onFocus = () => { refresh(); };
+    const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        bc = new BroadcastChannel('scraper_site_config');
+        bc.onmessage = () => { refresh(); };
+      } catch (_) {}
+    }
+
+    if (typeof EventSource !== 'undefined') {
+      try {
+        es = new EventSource(`${SSE_STREAM_BASE}/public/live-events`);
+        es.addEventListener('site_config_updated', () => { refresh(); });
+        es.addEventListener('pricing_updated', () => { refresh(); });
+        es.addEventListener('immediate_popup', (ev) => {
+          try {
+            const payload = JSON.parse(ev.data || '{}');
+            if (payload?.title && typeof cbRef.current === 'function') {
+              cbRef.current(payload);
+            }
+          } catch (_) {}
+        });
+      } catch (_) {}
+    }
 
     return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+      try { bc?.close(); } catch (_) {}
       try { es?.close(); } catch (_) {}
     };
   }, [refresh]);

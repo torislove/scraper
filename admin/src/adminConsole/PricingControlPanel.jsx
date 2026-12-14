@@ -60,6 +60,7 @@ export default function PricingControlPanel() {
       const data = await res.json();
       if (!data?.ok) throw new Error(data?.error || 'Could not save pricing');
       setPricing(data.pricing);
+      try { new BroadcastChannel('scraper_site_config').postMessage({ ts: Date.now() }); } catch (_) {}
       toast.success('All 5-country prices, free quotas & promos saved live!');
     } catch (err) {
       toast.error(err.message);
@@ -97,7 +98,7 @@ export default function PricingControlPanel() {
               )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(76px, 1fr))', gap: 8 }}>
               {MARKETS.map((cc) => (
                 <label key={cc} style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 10.5, fontWeight: 800, color: '#475569' }}>
                   {cc}

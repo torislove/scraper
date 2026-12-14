@@ -319,6 +319,7 @@ function registerSiteConfigRoutes(app, { requireAdmin } = {}) {
     const { getDeveloperApiPlans } = require('../services/apiPricingCatalog');
     const saved = siteConfigStore.updateDeveloperApiPricing(req.body || {});
     broadcastLiveEvent('pricing_updated', { type: 'developer_api', updatedAt: saved.updatedAt });
+    broadcastLiveEvent('site_config_updated', { reason: 'developer_api', ts: Date.now() });
     res.json({
       ok: true,
       overrides: saved,

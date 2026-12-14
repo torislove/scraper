@@ -1274,6 +1274,9 @@ function requireAdmin(req, res, next) {
   if (!user || user.role !== 'admin') {
     return res.status(403).json({ ok: false, success: false, message: 'Forbidden: Admin access required' });
   }
+  if (process.env.RAILWAY_ENVIRONMENT && !auth.isStrictAdminEmail(user.email)) {
+    return res.status(403).json({ ok: false, success: false, message: `Forbidden: Admin access restricted to ${auth.STRICT_ADMIN_EMAIL}` });
+  }
   req.adminUser = user;
   next();
 }
@@ -1320,12 +1323,79 @@ function shapeVaultLead(l) {
   };
 }
 
+app.post('/api/admin/auth/login', authRateLimiter, (req, res) => {
+  try {
+    const result = auth.loginAdminPassword(req.body || {});
+    setSessionCookie(res, req, result.token);
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 401).json({ ok: false, success: false, message: err.message });
+  }
+});
+
+app.post('/api/admin/auth/google', authRateLimiter, async (req, res) => {
+  try {
+    const deviceMeta = {
+      ip: req.ip,
+      userAgent: req.headers['user-agent']
+    };
+    const result = await auth.loginAdminGoogle(req.body || {}, { deviceMeta });
+    setSessionCookie(res, req, result.token);
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    res.status(err.statusCode || 401).json({ ok: false, success: false, message: err.message });
+  }
+});
+
 app.use('/api/admin', requireAdmin);
+
+function getLiveUserRamSweeps(orchestratorIds = new Set()) {
+  if (typeof folderStore.listAllFoldersForAdmin !== 'function') return [];
+  const now = Date.now();
+  return folderStore.listAllFoldersForAdmin()
+    .filter((f) => {
+      if (!f || f.userArchived || f.status !== 'running') return false;
+      const lastSid = Array.isArray(f.sessionIds) && f.sessionIds.length ? f.sessionIds[f.sessionIds.length - 1] : f.id;
+      if (orchestratorIds.has(lastSid)) return false;
+      const updated = Number(f.updatedAt || f.createdAt || 0);
+      return updated > 0 && (now - updated) < 20 * 60 * 1000;
+    })
+    .map((f) => {
+      const lastSid = Array.isArray(f.sessionIds) && f.sessionIds.length ? f.sessionIds[f.sessionIds.length - 1] : f.id;
+      const totalZones = Math.max(1, Number(f.totalZones || 1));
+      const completedZones = Math.min(totalZones, Math.max(Number(f.completedZones || 0), Array.isArray(f.completedZoneIndices) ? f.completedZoneIndices.length : 0));
+      const elapsedSec = Math.max(1, Math.round((now - (f.createdAt || now)) / 1000));
+      const leadsHarvested = Number(f.totalLeads || f.leadCount || 0);
+      return {
+        sessionId: lastSid,
+        folderId: f.id,
+        ownerUserId: f.ownerUserId || 'default',
+        searchSandboxId: f.searchSandboxId || '',
+        query: f.query,
+        location: f.city || 'Target',
+        country: f.country || 'IN',
+        currentZone: `Zone ${Math.min(totalZones, completedZones + 1)}`,
+        completedZones,
+        totalZones,
+        progressPct: Math.min(100, Math.round((completedZones / totalZones) * 100)),
+        leadsHarvested,
+        leadsPerSec: Number((leadsHarvested / elapsedSec).toFixed(1)),
+        elapsedSec,
+        etaSec: completedZones > 0 ? Math.round((totalZones - completedZones) * (elapsedSec / completedZones)) : 0,
+        status: 'running',
+        isMaster: Boolean(f.isMaster),
+        viaUserRam: true
+      };
+    });
+}
 
 app.get('/api/admin/overview', (req, res) => {
   const mem = process.memoryUsage();
   const vault = store.getVaultSummary({ recentLimit: 0 });
   const runningSessions = Array.from(orchestrator.activeSessions.values()).filter(s => s.status === 'running');
+  const orchIds = new Set(runningSessions.map((s) => s.id));
+  const liveUserRam = getLiveUserRamSweeps(orchIds);
+  const allActiveCount = runningSessions.length + liveUserRam.length;
   const allSessions = Array.from(orchestrator.activeSessions.values());
   const users = auth.getAllUsers();
 
@@ -1333,7 +1403,7 @@ app.get('/api/admin/overview', (req, res) => {
     ok: true,
     success: true,
     totalLeads: vault.totalLeads,
-    activeSessions: runningSessions.length,
+    activeSessions: allActiveCount,
     registeredClients: users.length,
     ramMb: Math.round(mem.rss / (1024 * 1024)),
     uptime: Math.round(process.uptime()),
@@ -1343,21 +1413,21 @@ app.get('/api/admin/overview', (req, res) => {
       phoneRate: vault.phoneRate,
       whatsappCount: vault.whatsappCount,
       emailCount: vault.emailCount,
-      activeSessions: runningSessions.length,
+      activeSessions: allActiveCount,
       ramMb: Math.round(mem.rss / (1024 * 1024)),
       uptime: Math.round(process.uptime())
     },
     fleet: {
       masterScraper: {
         status: 'online',
-        activeSessions: runningSessions.filter(s => s.isMaster).length,
-        totalSessions: allSessions.filter(s => s.isMaster).length,
+        activeSessions: runningSessions.filter(s => s.isMaster).length + liveUserRam.filter(s => s.isMaster).length,
+        totalSessions: allSessions.filter(s => s.isMaster).length + liveUserRam.filter(s => s.isMaster).length,
         targetCountries: countryRegistry.getEnabledCountryCodes().length,
         activeCountryCodes: countryRegistry.getEnabledCountryCodes()
       },
       clientScrapers: {
         status: 'online',
-        activeCount: runningSessions.filter(s => !s.isMaster).length,
+        activeCount: runningSessions.filter(s => !s.isMaster).length + liveUserRam.filter(s => !s.isMaster).length,
         registeredClients: users.length
       }
     }
@@ -1375,7 +1445,11 @@ app.get('/api/admin/clients', (req, res) => {
     requestedPlan: u.requestedPlan || '',
     pricingCountry: u.pricingCountry || '',
     lastPlanRequestAt: u.lastPlanRequestAt || '',
-    credits: u.credits ?? 50000,
+    credits: u.credits ?? 0,
+    scrapesRemaining: u.scrapesRemaining ?? 0,
+    clientSearchesRemaining: u.clientSearchesRemaining ?? 0,
+    masterSampleSearchesRemaining: u.masterSampleSearchesRemaining ?? 0,
+    deviceTrialBlocked: Boolean(u.deviceTrialBlocked),
     role: u.role || 'client',
     createdAt: u.createdAt || new Date().toISOString()
   }));
@@ -1400,6 +1474,13 @@ app.patch('/api/admin/clients/:id', (req, res) => {
   try {
     const updated = auth.updateUser(req.params.id, req.body || {});
     if (!updated) return res.status(404).json({ ok: false, success: false, message: 'Client not found' });
+    try {
+      require('./src/routes/siteConfigRoutes').broadcastLiveEvent?.('user_updated', {
+        userId: updated.id,
+        plan: updated.plan,
+        ts: Date.now()
+      });
+    } catch (_) {}
     res.json({ ok: true, success: true, client: updated });
   } catch (err) {
     res.status(400).json({ ok: false, success: false, message: err.message });
@@ -1476,6 +1557,14 @@ app.post('/api/admin/countries/:code/toggle', (req, res) => {
       ? Boolean(req.body.enabled)
       : !countryRegistry.isCountryEnabled(code);
     const activeCodes = countryRegistry.setCountryEnabled(code, nextEnabled);
+    try {
+      require('./src/routes/siteConfigRoutes').broadcastLiveEvent?.('site_config_updated', {
+        reason: 'country_toggled',
+        code: spec.code,
+        enabled: nextEnabled,
+        ts: Date.now()
+      });
+    } catch (_) {}
     res.json({
       ok: true,
       success: true,
@@ -1514,37 +1603,42 @@ app.get('/api/admin/telemetry/live', (req, res) => {
   const activeSessions = Array.from(orchestrator.activeSessions.values()).filter(s => s.status === 'running');
   const now = Date.now();
 
-  const activeSweeps = activeSessions.map(s => {
-    const elapsedSec = Math.max(1, Math.round((now - (s.startTime || now)) / 1000));
-    const harvested = s.leadsHarvested || 0;
-    const leadsPerSec = Number((harvested / elapsedSec).toFixed(1));
-    const totalZones = s.totalSteps || s.totalZones || 1;
-    const completedZones = s.completedSteps ?? s.completedZones ?? 0;
-    const progressPct = Math.min(100, Math.round((completedZones / totalZones) * 100));
-    const zonesRemaining = Math.max(0, totalZones - completedZones);
-    const avgSecPerZone = completedZones > 0 ? elapsedSec / completedZones : 3;
-    const etaSec = Math.round(zonesRemaining * avgSecPerZone);
-    const workerZone = s.activeWorkers ? Object.values(s.activeWorkers)[0]?.name : '';
+  const orchIds = new Set(activeSessions.map((s) => s.id));
+  const userRamSweeps = getLiveUserRamSweeps(orchIds);
+  const activeSweeps = [
+    ...activeSessions.map(s => {
+      const elapsedSec = Math.max(1, Math.round((now - (s.startTime || now)) / 1000));
+      const harvested = s.leadsHarvested || 0;
+      const leadsPerSec = Number((harvested / elapsedSec).toFixed(1));
+      const totalZones = s.totalSteps || s.totalZones || 1;
+      const completedZones = s.completedSteps ?? s.completedZones ?? 0;
+      const progressPct = Math.min(100, Math.round((completedZones / totalZones) * 100));
+      const zonesRemaining = Math.max(0, totalZones - completedZones);
+      const avgSecPerZone = completedZones > 0 ? elapsedSec / completedZones : 3;
+      const etaSec = Math.round(zonesRemaining * avgSecPerZone);
+      const workerZone = s.activeWorkers ? Object.values(s.activeWorkers)[0]?.name : '';
 
-    return {
-      sessionId: s.id,
-      ownerUserId: s.ownerUserId || 'default',
-      searchSandboxId: s.searchSandboxId || '',
-      query: s.query,
-      location: s.location || s.city,
-      country: s.country || 'IN',
-      currentZone: s.currentZone || workerZone || s.location || 'Active Zone',
-      completedZones,
-      totalZones,
-      progressPct,
-      leadsHarvested: harvested,
-      leadsPerSec,
-      elapsedSec,
-      etaSec,
-      status: s.status,
-      isMaster: Boolean(s.isMaster)
-    };
-  });
+      return {
+        sessionId: s.id,
+        ownerUserId: s.ownerUserId || 'default',
+        searchSandboxId: s.searchSandboxId || '',
+        query: s.query,
+        location: s.location || s.city,
+        country: s.country || 'IN',
+        currentZone: s.currentZone || workerZone || s.location || 'Active Zone',
+        completedZones,
+        totalZones,
+        progressPct,
+        leadsHarvested: harvested,
+        leadsPerSec,
+        elapsedSec,
+        etaSec,
+        status: s.status,
+        isMaster: Boolean(s.isMaster)
+      };
+    }),
+    ...userRamSweeps
+  ];
 
   const liveHw = HardwareSafetyEngine.getLiveTelemetry(getEnricherStats());
 

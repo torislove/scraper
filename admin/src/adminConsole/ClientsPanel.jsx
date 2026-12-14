@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Search, UserPlus, KeyRound, Users, Copy, Check, ShieldCheck, X } from 'lucide-react';
+import { Search, UserPlus, KeyRound, Users, Copy, Check, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { PanelHeader, Pill, Field, Modal, EmptyState } from './ConsolePrimitives';
 import { PLAN_OPTIONS, formatDate, formatNumber, initials, timeAgo } from './consoleData';
 
-export default function ClientsPanel({ clients, loading, onCreate, onResetCode, onApprovePlan }) {
+export default function ClientsPanel({ clients, loading, onCreate, onResetCode, onApprovePlan, onUpdateClient }) {
   const [query, setQuery] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', plan: 'enterprise', credits: 50000 });
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState({ plan: 'starter', scrapesRemaining: 0, credits: 0, clientSearchesRemaining: 0, masterSampleSearchesRemaining: 0, deviceTrialBlocked: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [created, setCreated] = useState(null);
@@ -44,6 +46,27 @@ export default function ClientsPanel({ clients, loading, onCreate, onResetCode, 
     const result = await onResetCode(client.id);
     setBusy(false);
     if (result?.ok) setReset({ client, code: result.code || result.resetCode || '' });
+  };
+
+  const openEdit = (client) => {
+    setEditTarget(client);
+    setEditForm({
+      plan: client.plan || 'starter',
+      scrapesRemaining: Number(client.scrapesRemaining || 0),
+      credits: Number(client.credits || 0),
+      clientSearchesRemaining: Number(client.clientSearchesRemaining || 0),
+      masterSampleSearchesRemaining: Number(client.masterSampleSearchesRemaining || 0),
+      deviceTrialBlocked: Boolean(client.deviceTrialBlocked)
+    });
+  };
+
+  const submitEdit = async (event) => {
+    event.preventDefault();
+    if (!editTarget || !onUpdateClient) return;
+    setBusy(true);
+    const ok = await onUpdateClient(editTarget.id, editForm);
+    setBusy(false);
+    if (ok) setEditTarget(null);
   };
 
   const copy = async (value, key) => {
@@ -121,7 +144,10 @@ export default function ClientsPanel({ clients, loading, onCreate, onResetCode, 
                   <span>{formatDate(client.createdAt)}</span>
                   <small>{timeAgo(client.createdAt)}</small>
                 </div>
-                <div className="ac-cell-right" role="cell">
+                <div className="ac-cell-right" role="cell" style={{ display: 'inline-flex', gap: 5, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                  <button type="button" className="ac-icon-text-btn" onClick={() => openEdit(client)} disabled={busy} title="Edit plan, scrapes & credits live">
+                    <SlidersHorizontal size={13} /> Edit
+                  </button>
                   <button type="button" className="ac-icon-text-btn" onClick={() => requestReset(client)} disabled={busy} title="Issue a 15-minute reset code">
                     <KeyRound size={13} /> Reset
                   </button>
@@ -189,6 +215,48 @@ export default function ClientsPanel({ clients, loading, onCreate, onResetCode, 
               {error ? <div className="ac-form-error" role="alert">{error}</div> : null}
             </form>
           )}
+        </Modal>
+      ) : null}
+
+      {editTarget ? (
+        <Modal
+          title="Edit client access live"
+          subtitle={editTarget.email || editTarget.name}
+          onClose={() => setEditTarget(null)}
+          footer={(
+            <>
+              <button type="button" className="ac-btn ac-btn--quiet" onClick={() => setEditTarget(null)}>Cancel</button>
+              <button type="submit" form="ac-edit-client" className="ac-btn ac-btn--gold" disabled={busy}>{busy ? 'Saving…' : 'Save & Sync Live'}</button>
+            </>
+          )}
+        >
+          <form id="ac-edit-client" className="ac-form" onSubmit={submitEdit}>
+            <div className="ac-form-row">
+              <Field label="Active plan">
+                <select value={editForm.plan} onChange={(e) => setEditForm((f) => ({ ...f, plan: e.target.value }))}>
+                  {PLAN_OPTIONS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                </select>
+              </Field>
+              <Field label="Paid scrapes left">
+                <input type="number" min="0" value={editForm.scrapesRemaining} onChange={(e) => setEditForm((f) => ({ ...f, scrapesRemaining: Math.max(0, Number(e.target.value) || 0) }))} />
+              </Field>
+            </div>
+            <div className="ac-form-row">
+              <Field label="Trial client scrapes">
+                <input type="number" min="0" value={editForm.clientSearchesRemaining} onChange={(e) => setEditForm((f) => ({ ...f, clientSearchesRemaining: Math.max(0, Number(e.target.value) || 0) }))} />
+              </Field>
+              <Field label="Trial master scrapes">
+                <input type="number" min="0" value={editForm.masterSampleSearchesRemaining} onChange={(e) => setEditForm((f) => ({ ...f, masterSampleSearchesRemaining: Math.max(0, Number(e.target.value) || 0) }))} />
+              </Field>
+            </div>
+            <Field label="Credits">
+              <input type="number" min="0" step="100" value={editForm.credits} onChange={(e) => setEditForm((f) => ({ ...f, credits: Math.max(0, Number(e.target.value) || 0) }))} />
+            </Field>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 12.5, fontWeight: 700 }}>
+              <input type="checkbox" checked={editForm.deviceTrialBlocked} onChange={(e) => setEditForm((f) => ({ ...f, deviceTrialBlocked: e.target.checked }))} />
+              Device trial exhausted lock
+            </label>
+          </form>
         </Modal>
       ) : null}
 

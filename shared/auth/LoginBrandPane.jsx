@@ -55,13 +55,14 @@ export function useGoogleGsiSlot({ config, mode, isMaster, loginWithGoogle, fini
         });
       }
       googleSlot.current.innerHTML = '';
+      const slotW = typeof window !== 'undefined' ? Math.min(340, Math.max(240, window.innerWidth - 68)) : 320;
       window.google.accounts.id.renderButton(googleSlot.current, {
         theme: isMaster ? 'filled_black' : 'outline',
         size: 'large',
         shape: 'pill',
         text: 'continue_with',
         logo_alignment: 'left',
-        width: 340
+        width: slotW
       });
     };
     if (window.google?.accounts?.id) {

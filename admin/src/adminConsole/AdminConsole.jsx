@@ -217,6 +217,26 @@ export default function AdminConsole({ onLogout }) {
     }
   }, [fetchStatic]);
 
+  const updateClientRecord = useCallback(async (id, updates) => {
+    try {
+      const res = await adminFetch('/api/admin/clients/' + encodeURIComponent(id), {
+        method: 'PATCH',
+        body: JSON.stringify(updates)
+      });
+      const json = await res.json();
+      if (!res.ok || !(json.ok || json.success)) {
+        toast.error(json.message || 'Could not update client');
+        return false;
+      }
+      await fetchStatic();
+      toast.success('Updated client access & synced live!');
+      return true;
+    } catch (_) {
+      toast.error('Network error updating client');
+      return false;
+    }
+  }, [fetchStatic]);
+
   const resetClientCode = useCallback(async (id) => {
     try {
       const res = await adminFetch('/api/admin/clients/' + encodeURIComponent(id) + '/reset-code', { method: 'POST' });
@@ -378,7 +398,7 @@ export default function AdminConsole({ onLogout }) {
                   loaded={countriesLoaded}
                 />
               ) : null}
-              {active === 'clients' ? <ClientsPanel clients={bundle.clients} loading={loading} onCreate={createClient} onResetCode={resetClientCode} onApprovePlan={approvePlanRequest} /> : null}
+              {active === 'clients' ? <ClientsPanel clients={bundle.clients} loading={loading} onCreate={createClient} onResetCode={resetClientCode} onApprovePlan={approvePlanRequest} onUpdateClient={updateClientRecord} /> : null}
               {active === 'vault' ? <VaultPanel folders={bundle.folders} sweeps={sweeps} loading={loading} onExport={exportFolder} onSyncVault={syncVault} onPushFolder={pushFolder} /> : null}
               {active === 'popups' ? <PopupsControlPanel /> : null}
               {active === 'pricing' ? <PricingControlPanel /> : null}

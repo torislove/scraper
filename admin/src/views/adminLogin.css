@@ -429,19 +429,68 @@
 @keyframes al-panel-in { from { opacity: 0; transform: translateY(20px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes al-sheen { 0%, 58% { transform: translateX(-140%) rotate(12deg); } 100% { transform: translateX(520%) rotate(12deg); } }
 
+.al-google-btn {
+  margin-top: 14px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+.al-google-btn:hover:not(:disabled) {
+  border-color: #94a3b8;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.09);
+  transform: translateY(-1px);
+}
+.al-google-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.al-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 4px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.al-divider::before,
+.al-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e2e8f0;
+}
+
 @media (max-width: 980px) {
-  .al-page { padding: 22px 16px 16px; }
+  .al-page { padding: max(18px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
   .al-shell { grid-template-columns: minmax(0, 1fr); max-width: 460px; gap: 0; }
   .al-story { display: none; }
-  .al-panel { justify-self: center; max-width: 460px; }
+  .al-panel { justify-self: center; max-width: 460px; width: 100%; }
   .al-mobile-brand { display: block; }
   .al-footer { max-width: 460px; }
 }
 
 @media (max-width: 520px) {
-  .al-page { padding: 14px 12px 12px; gap: 10px; }
-  .al-panel { padding: 22px 18px; border-radius: 18px; }
-  .al-panel h2 { margin-top: 16px; }
+  .al-page { padding: max(14px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom)); gap: 10px; }
+  .al-panel { padding: 20px 16px; border-radius: 18px; }
+  .al-panel h2 { margin-top: 14px; font-size: 21px; }
+  .al-input input { font-size: 16px !important; }
+  .al-submit, .al-google-btn { min-height: 46px; font-size: 13px; }
   .al-panel-foot { flex-direction: column; align-items: flex-start; gap: 5px; }
   .al-footer { flex-direction: column; align-items: flex-start; gap: 4px; }
   .al-proof { grid-template-columns: 1fr; }

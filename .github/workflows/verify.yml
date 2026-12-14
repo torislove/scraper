@@ -244,6 +244,7 @@ jobs:
           node tests/five_country_geo_clipping_dedupe_csv.test.js
           node tests/user_ram_2gb_uncapped_eta_server_thin.test.js
           node tests/navigation_back_wal_zero_drop_resume.test.js
+          node tests/admin_google_strict_and_live_sync.test.js
 
       - name: Optional Desktop syntax check
         run: |

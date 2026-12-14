@@ -9,6 +9,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck, Mail, Globe2 } from 'lucide-react';
 import SeoHead from '../seo/SeoHead';
 import { LEGAL_EFFECTIVE_DATE, LEGAL_VERSION, OPERATOR_DETAILS } from '../data/legal/termsData';
+import '../mobile/mobileApp.css';
 
 const LEGAL_NAV = [
   { to: '/terms', label: 'Terms of Service' },
@@ -35,40 +36,27 @@ export default function LegalDocumentPage({
   const navigate = useNavigate();
 
   return (
-    <div style={{ minHeight: '100dvh', background: '#f8fafc', color: '#0f172a', padding: '32px 16px 64px', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div className="legal-shell">
       <SeoHead title={seoTitle || `${title} | Scraper`} description={seoDescription || subtitle} path={path} />
 
-      <div style={{ maxWidth: 920, margin: '0 auto' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 16 }}>
+      <div className="legal-wrap">
+        <div className="legal-topbar">
           <button
             type="button"
+            className="legal-back-btn"
             onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6,
-              background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 10,
-              padding: '7px 13px', fontSize: 12.5, fontWeight: 700, color: '#334155', cursor: 'pointer'
-            }}
           >
-            <ArrowLeft size={14} /> Back
+            <ArrowLeft size={15} /> Back
           </button>
 
-          <nav aria-label="Legal documents" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <nav aria-label="Legal documents" className="legal-nav-scroll">
             {LEGAL_NAV.map((item) => {
               const active = item.to === path;
               return (
                 <Link
                   key={item.to}
                   to={item.to}
-                  style={{
-                    padding: '6px 11px',
-                    borderRadius: 999,
-                    fontSize: 11.5,
-                    fontWeight: 700,
-                    textDecoration: 'none',
-                    border: active ? '1px solid #0f172a' : '1px solid #e2e8f0',
-                    background: active ? '#0f172a' : '#ffffff',
-                    color: active ? '#ffffff' : '#475569'
-                  }}
+                  className={`legal-nav-pill${active ? ' is-active' : ''}`}
                 >
                   {item.label}
                 </Link>
@@ -77,7 +65,7 @@ export default function LegalDocumentPage({
           </nav>
         </div>
 
-        <article style={{ background: '#ffffff', borderRadius: 20, border: '1px solid #e2e8f0', padding: 'clamp(22px, 4vw, 44px)', boxShadow: '0 10px 30px -18px rgba(15, 23, 42, 0.14)' }}>
+        <article className="legal-article">
           <header style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: 20, marginBottom: 26 }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>
               <div style={{ width: 46, height: 46, borderRadius: 14, background: accentBg, color: accentColor, display: 'grid', placeItems: 'center', flexShrink: 0 }}>

@@ -84,15 +84,34 @@ export default function ApiPricingCards({ edition = 'client', origin = '', check
 
   useEffect(() => {
     let active = true;
+    const loadPricing = () => {
+      if (!origin) return;
+      fetch(`${origin}/api/v1/pricing?country=${encodeURIComponent(country)}`, { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (active && json?.ok && Array.isArray(json.plans)) setData((prev) => ({ ...prev, ...json }));
+        })
+        .catch(() => {});
+    };
     setData(buildFallbackPlans(country));
     if (!origin) return undefined;
-    fetch(`${origin}/api/v1/pricing?country=${encodeURIComponent(country)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (active && json?.ok && Array.isArray(json.plans)) setData((prev) => ({ ...prev, ...json }));
-      })
-      .catch(() => {});
-    return () => { active = false; };
+    loadPricing();
+
+    let es = null;
+    const onFocus = () => loadPricing();
+    window.addEventListener('focus', onFocus);
+    if (typeof EventSource !== 'undefined') {
+      try {
+        es = new EventSource(`${origin}/api/public/live-events`);
+        es.addEventListener('pricing_updated', loadPricing);
+        es.addEventListener('site_config_updated', loadPricing);
+      } catch (_) {}
+    }
+    return () => {
+      active = false;
+      window.removeEventListener('focus', onFocus);
+      try { es?.close(); } catch (_) {}
+    };
   }, [country, origin]);
 
   const passes = (data.plans || []).filter((p) => p.edition === edition);

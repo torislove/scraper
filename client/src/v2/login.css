@@ -951,12 +951,13 @@
 @media (max-width: 640px) {
   .login-shell {
     min-height: 100dvh;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
   }
 
   .login-topbar {
     height: auto;
     min-height: 56px;
-    padding: 10px 14px;
+    padding: max(10px, env(safe-area-inset-top)) 14px 10px;
     gap: 10px;
   }
 
@@ -971,8 +972,20 @@
   }
 
   .login-card {
-    padding: 18px 16px;
+    padding: 18px 14px;
     border-radius: 20px;
+  }
+
+  .login-portal-switch,
+  .login-mode-tabs {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .login-row-between {
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .login-card-head h2 {
@@ -988,7 +1001,7 @@
   .login-mode-tab,
   .login-google-btn,
   .login-submit {
-    min-height: 44px;
+    min-height: 46px;
   }
 }
 

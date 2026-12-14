@@ -5,7 +5,10 @@ import {
 } from 'lucide-react';
 import BrandLogo from '../components/BrandLogo';
 import { adminFetch } from '../apiConfig';
+import { adminFirebaseLogout, signInAdminWithGooglePopup } from '../firebase';
 import './adminLogin.css';
+
+const ALLOWED_ADMIN_EMAIL = 'manojkadiyala8@gmail.com';
 
 async function backendIsOnline() {
   try {
@@ -17,10 +20,11 @@ async function backendIsOnline() {
 }
 
 export default function AdminLogin({ onLoginSuccess }) {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(ALLOWED_ADMIN_EMAIL);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState('');
   const [backend, setBackend] = useState('checking');
   const [probing, setProbing] = useState(false);
@@ -43,20 +47,26 @@ export default function AdminLogin({ onLoginSuccess }) {
     setProbing(false);
   };
 
-  const handleLogin = async (event) => {
-    event.preventDefault();
-    setLoading(true);
+  const handleGoogleLogin = async () => {
+    setGoogleBusy(true);
     setError('');
     try {
-      const res = await adminFetch('/api/auth/login', {
+      const { user: fbUser, idToken } = await signInAdminWithGooglePopup();
+      const pickedEmail = String(fbUser?.email || '').trim().toLowerCase();
+      if (pickedEmail !== ALLOWED_ADMIN_EMAIL) {
+        await adminFirebaseLogout();
+        setError(`Access denied (${pickedEmail || 'unknown'}). Only ${ALLOWED_ADMIN_EMAIL} can open Admin Console.`);
+        return;
+      }
+      const res = await adminFetch('/api/admin/auth/google', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), password })
+        body: JSON.stringify({ idToken, remember: true })
       });
       const data = await res.json().catch(() => ({}));
       if (data.backendOffline || res.status === 502) {
         setBackend('offline');
-        setError('Backend service is offline on port 5002. Start the full stack with node dev.js, then retry.');
+        setError('Backend service is unreachable. Start the API server or check deployment health.');
         return;
       }
       if ((data.ok || data.success) && data.token && data.user?.role === 'admin') {
@@ -68,18 +78,60 @@ export default function AdminLogin({ onLoginSuccess }) {
         if (typeof onLoginSuccess === 'function') onLoginSuccess(data.user, data.token);
         return;
       }
-      if (data.user && data.user.role !== 'admin') {
-        setError('This account does not have administrator privileges.');
+      await adminFirebaseLogout();
+      setError(data.message || data.error || `Access denied. Only ${ALLOWED_ADMIN_EMAIL} is allowed.`);
+    } catch (err) {
+      const msg = String(err?.code || err?.message || '');
+      if (/popup-closed-by-user|cancelled-popup-request/i.test(msg)) {
+        setError('Google sign-in popup was closed.');
+      } else {
+        setError(err?.message || 'Google sign-in failed. Verify domain authorization or use your admin password.');
+      }
+    } finally {
+      setGoogleBusy(false);
+    }
+  };
+
+  const handleLogin = async (event) => {
+    event.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail !== ALLOWED_ADMIN_EMAIL) {
+      setError(`Access restricted strictly to ${ALLOWED_ADMIN_EMAIL}.`);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const res = await adminFetch('/api/admin/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleanEmail, password })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data.backendOffline || res.status === 502) {
+        setBackend('offline');
+        setError('Backend service is unreachable. Start the API server or check deployment health.');
+        return;
+      }
+      if ((data.ok || data.success) && data.token && data.user?.role === 'admin') {
+        setBackend('online');
+        try {
+          localStorage.setItem('scraper_auth_token', data.token);
+          localStorage.setItem('admin_user', JSON.stringify(data.user));
+        } catch (_) {}
+        if (typeof onLoginSuccess === 'function') onLoginSuccess(data.user, data.token);
         return;
       }
       setError(data.message || data.error || 'Invalid administrator credentials.');
     } catch (_) {
       setBackend('offline');
-      setError('Backend service is offline on port 5002. Start the full stack with node dev.js, then retry.');
+      setError('Backend service is unreachable. Start the API server or check deployment health.');
     } finally {
       setLoading(false);
     }
   };
+
+  const isLocalHost = typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
   const backendOnline = backend === 'online';
   const backendOffline = backend === 'offline';
@@ -122,12 +174,12 @@ export default function AdminLogin({ onLoginSuccess }) {
             </span>
             <span className="al-engine-copy">
               <strong>{backendOnline ? 'All services connected' : backendOffline ? 'Backend offline' : 'Checking connection…'}</strong>
-              <small>{backendOnline ? 'Backend healthy on 127.0.0.1:5002' : backendOffline ? 'Waiting for the API on 127.0.0.1:5002' : 'Pinging the backend service'}</small>
+              <small>{backendOnline ? (isLocalHost ? 'Backend healthy on 127.0.0.1:5002' : 'Connected to live api.scraper.co.in') : backendOffline ? 'Waiting for the backend API' : 'Pinging the backend service'}</small>
             </span>
             {backendOffline ? (
               <button type="button" onClick={retryBackend} disabled={probing}>{probing ? 'Checking…' : 'Retry'}</button>
             ) : (
-              <span className="al-engine-port">:5002</span>
+              <span className="al-engine-port">{isLocalHost ? ':5002' : 'TLS'}</span>
             )}
           </div>
 
@@ -135,19 +187,30 @@ export default function AdminLogin({ onLoginSuccess }) {
             <div className="al-alert" role="alert"><AlertCircle size={16} /><span>{error}</span></div>
           ) : null}
 
+          <button type="button" className="al-google-btn" onClick={handleGoogleLogin} disabled={googleBusy || loading}>
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+              <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.7 2.6 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.2 17.7 9.5 24 9.5z" />
+              <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-2.8-.4-4.1H24v8.4h12.5c-.3 2.1-1.6 5.2-4.6 7.3l7.6 5.9c4.5-4.2 6.6-10.3 6.6-17.5z" />
+              <path fill="#FBBC05" d="M10.4 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.8-6.1z" />
+              <path fill="#34A853" d="M24 48c6.3 0 11.6-2.1 15.5-5.7l-7.6-5.9c-2.1 1.4-4.8 2.4-7.9 2.4-6.3 0-11.7-3.7-13.6-9.1l-7.8 6.1C6.5 42.6 14.6 48 24 48z" />
+            </svg>
+            <span>{googleBusy ? 'Connecting Google Account…' : `Sign in with Google (${ALLOWED_ADMIN_EMAIL})`}</span>
+          </button>
+
+          <div className="al-divider"><span>or use password</span></div>
+
           <form className="al-form" onSubmit={handleLogin}>
             <label className="al-field">
-              <span>Administrator email or username</span>
+              <span>Founder Administrator Email</span>
               <span className="al-input">
                 <Mail size={16} aria-hidden="true" />
                 <input
-                  type="text"
+                  type="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="admin@scraper.co.in or admin"
+                  placeholder={ALLOWED_ADMIN_EMAIL}
                   autoComplete="username"
                   required
-                  autoFocus
                 />
               </span>
             </label>

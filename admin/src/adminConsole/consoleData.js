@@ -21,8 +21,9 @@ export const NAV_ITEMS = [
 
 export const PLAN_OPTIONS = [
   { id: 'starter', label: 'Starter' },
-  { id: 'professional', label: 'Professional' },
-  { id: 'enterprise', label: 'Enterprise' }
+  { id: 'pro', label: 'Pro Growth' },
+  { id: 'enterprise', label: 'Enterprise' },
+  { id: 'premium_server', label: 'Premium Server' }
 ];
 
 export function marketFor(code) {

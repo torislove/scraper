@@ -5,8 +5,10 @@ import { ArrowRight, Check, Sparkles, Zap, Rocket, Building2 } from 'lucide-reac
 import LiquidButton from '../ui/LiquidButton';
 import { FlagSphere } from '../ui/FlagChip';
 import { useSiteConfig } from '../hooks/useSiteConfig';
+import { usePricingCountry } from '../hooks/usePricingCountry';
+import { formatPlanPrice } from '../data/pricingModels';
 
-const PLANS = [
+const DEFAULT_PLANS = [
   {
     id: 'starter',
     name: 'Starter',
@@ -19,7 +21,7 @@ const PLANS = [
   },
   {
     id: 'pro',
-    name: 'Pro',
+    name: 'Pro Growth',
     price: 'Local currency',
     cadence: '40 Scrapes / mo',
     icon: Rocket,
@@ -29,7 +31,7 @@ const PLANS = [
   },
   {
     id: 'enterprise',
-    name: 'Enterprise',
+    name: 'Enterprise Master',
     price: 'Full Suite',
     cadence: '150 Scrapes / mo',
     icon: Building2,
@@ -43,7 +45,42 @@ const MARKET_CODES = ['IN', 'US', 'GB', 'AU', 'AE'];
 
 export default function PricingSection() {
   const { config } = useSiteConfig();
+  const { country } = usePricingCountry('IN');
   const paidComingSoon = config?.pricing?.paidPlansComingSoon !== false;
+  const fq = config?.pricing?.freeQuota || { clientScrapes: 1, masterScrapes: 1 };
+  const livePlans = Array.isArray(config?.pricing?.plans) ? config.pricing.plans.filter((p) => p?.active !== false) : [];
+  const pack1 = Array.isArray(config?.pricing?.payPerScrapePacks)
+    ? config.pricing.payPerScrapePacks.find((p) => Number(p?.scrapes) === 1 || p?.id === 'pack_1_scrape')
+    : null;
+  const pack1Price = pack1?.prices?.[country] != null ? formatPlanPrice(pack1.prices[country], country) : '';
+
+  const PLANS = DEFAULT_PLANS.map((base) => {
+    if (base.id === 'starter') {
+      const c = Number(fq.clientScrapes ?? 1);
+      const m = Number(fq.masterScrapes ?? 1);
+      return {
+        ...base,
+        price: c > 0 || m > 0 ? 'Free Trial' : (pack1Price || base.price),
+        cadence: c > 0 || m > 0 ? `${c} Client + ${m} Master` : '1-Scrape Pack',
+        points: c > 0 || m > 0
+          ? [`${c} Free Client city scrape (1 per device)`, `${m} Free Master District/State scrape`, 'Free checkpointed resume across all zones']
+          : ['Start with a 1-Scrape Pack (never expires)', 'Zero subscriptions required to try', 'Free checkpointed resume across all zones']
+      };
+    }
+    const remote = livePlans.find((p) => p.id === base.id);
+    if (!remote) return base;
+    const rawVal = remote.prices?.[country];
+    return {
+      ...base,
+      name: remote.name || base.name,
+      price: rawVal != null ? formatPlanPrice(rawVal, country) : base.price,
+      cadence: remote.cadence || base.cadence,
+      points: [
+        `${remote.ramLanes || (base.id === 'pro' ? 10 : 16)} User-RAM parallel lanes`,
+        ...base.points.slice(0, 2)
+      ]
+    };
+  });
 
   return (
     <section className="lv-section" id="pricing">

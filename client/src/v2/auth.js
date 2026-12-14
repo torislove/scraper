@@ -407,14 +407,38 @@ export function useAuthSession() {
 
   useEffect(() => {
     const sync = () => setLocalSession(getSession());
-    hydrateUnifiedSession({ apiUrl: API_URL, getSession, setSession }).then((hydrated) => {
-      if (hydrated) sync();
-    });
+    const rehydrate = () => {
+      hydrateUnifiedSession({ apiUrl: API_URL, getSession, setSession }).then((hydrated) => {
+        if (hydrated) sync();
+      });
+    };
+    rehydrate();
+    const onVis = () => { if (document.visibilityState === 'visible') rehydrate(); };
     window.addEventListener('scraper:auth-changed', sync);
     window.addEventListener('storage', sync);
+    window.addEventListener('focus', rehydrate);
+    document.addEventListener('visibilitychange', onVis);
+
+    let es = null;
+    if (typeof EventSource !== 'undefined') {
+      try {
+        es = new EventSource(`${API_URL}/public/live-events`);
+        es.addEventListener('user_updated', (ev) => {
+          try {
+            const payload = JSON.parse(ev.data || '{}');
+            const curUid = getSession()?.user?.id;
+            if (!payload?.userId || !curUid || String(payload.userId) === String(curUid)) rehydrate();
+          } catch (_) {}
+        });
+      } catch (_) {}
+    }
+
     return () => {
       window.removeEventListener('scraper:auth-changed', sync);
       window.removeEventListener('storage', sync);
+      window.removeEventListener('focus', rehydrate);
+      document.removeEventListener('visibilitychange', onVis);
+      try { es?.close(); } catch (_) {}
     };
   }, []);
 
