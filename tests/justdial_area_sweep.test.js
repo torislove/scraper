@@ -169,7 +169,8 @@ console.log('=== TEST 5: FULL SWEEP RUN WITH STUBBED ENGINE (dedup + checkpointi
   console.log(`  -> Test 7 PASSED: Ahmedabad resolves ${resolved.areas.length} areas.\n`);
 
   clearCheckpoint(CP_FILE);
-  fs.rmSync(TMP_ROOT, { recursive: true, force: true });
+  try { require('../server/src/store').closeStore?.(); } catch (_) {}
+  try { fs.rmSync(TMP_ROOT, { recursive: true, force: true }); } catch (_) {}
   console.log('ALL TESTS PASSED CLEANLY.');
 })().catch((err) => {
   console.error(err);

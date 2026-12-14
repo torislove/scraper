@@ -127,6 +127,16 @@ jobs:
           node -e "JSON.parse(require('fs').readFileSync('.firebaserc','utf8'))"
           node -e "JSON.parse(require('fs').readFileSync('package.json','utf8'))"
 
+      - name: Set up Python 3.11 & Python sidecar dependencies
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: server/python/requirements.txt
+
+      - name: Install Server Python dependencies
+        run: pip install --no-cache-dir -r server/python/requirements.txt
+
       - name: Install Server production dependencies
         run: npm install --prefix server --omit=dev --no-audit --no-fund
 

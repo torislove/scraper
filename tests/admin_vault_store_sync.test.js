@@ -56,7 +56,8 @@ async function run() {
   store.flushSync();
   folders.resetAllFolders({ forcePermanentDelete: true });
   store.resetLeads({ forcePermanentDelete: true });
-  fs.rmSync(storage, { recursive: true, force: true });
+  store.closeStore();
+  try { fs.rmSync(storage, { recursive: true, force: true }); } catch (_) {}
   console.log('admin_vault_store_sync: OK');
 }
 

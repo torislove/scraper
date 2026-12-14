@@ -1,6 +1,15 @@
 name: deploy-backend
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "Dockerfile.server"
+      - "railway.json"
+      - "tests/**"
+      - ".github/workflows/deploy-backend.yml"
+      - ".github/workflows/verify.yml"
   workflow_dispatch:
     inputs:
       service:
@@ -41,8 +50,16 @@ jobs:
           cache: "npm"
           cache-dependency-path: server/package-lock.json
 
-      - name: Install Server production dependencies
-        run: npm install --prefix server --omit=dev --no-audit --no-fund
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: server/python/requirements.txt
+
+      - name: Install Server Python & Node dependencies
+        run: |
+          pip install --no-cache-dir -r server/python/requirements.txt
+          npm install --prefix server --omit=dev --no-audit --no-fund
 
       - name: Check Python sidecar syntax
         run: python3 -m py_compile server/python/*.py
@@ -56,11 +73,16 @@ jobs:
           node tests/rigorous_e2e_audit.test.js
           node tests/contract_phones.test.js
           node scripts/verify/precision-benchmark.test.cjs
+          node tests/http2_sse_502_backoff_and_compact_cap.test.js
+          node tests/intl_directories_and_batch_email_crawler.test.js
+
+      - name: Verify Dockerfile.server build
+        run: docker build -f Dockerfile.server -t scraper-server-ci .
 
   deploy-railway:
     name: Deploy Engine to Railway
     needs: [full-verification, verify-backend]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release)
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -76,16 +98,19 @@ jobs:
         id: creds
         env:
           RW_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RW_HOOK: ${{ secrets.RAILWAY_DEPLOY_HOOK_URL }}
         run: |
           if [ -n "$RW_TOKEN" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "mode=token" >> "$GITHUB_OUTPUT"
+          elif [ -n "$RW_HOOK" ]; then
+            echo "mode=hook" >> "$GITHUB_OUTPUT"
           else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::RAILWAY_TOKEN secret is not set; skipping CLI upload (relying on Railway GitHub auto-deploy) and verifying live /api/health."
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+            echo "::warning::Neither RAILWAY_TOKEN nor RAILWAY_DEPLOY_HOOK_URL is configured in GitHub Secrets; relying on Railway GitHub auto-deploy."
           fi
 
-      - name: Deploy Server to Railway
-        if: steps.creds.outputs.enabled == 'true'
+      - name: Deploy Server to Railway via CLI Token
+        if: steps.creds.outputs.mode == 'token'
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
           RAILWAY_SERVICE_VAR: ${{ inputs.service || vars.RAILWAY_SERVICE }}
@@ -100,17 +125,26 @@ jobs:
           fi
           npx --yes @railway/cli@latest up $ARGS
 
+      - name: Trigger Railway Deploy Hook
+        if: steps.creds.outputs.mode == 'hook'
+        env:
+          RW_HOOK: ${{ secrets.RAILWAY_DEPLOY_HOOK_URL }}
+        run: |
+          curl -fsSL --max-time 15 -X POST "$RW_HOOK"
+          echo ""
+          echo "Triggered Railway Deploy Hook cleanly."
+
       - name: Check Live Backend Health
         env:
           HEALTH_URL: ${{ vars.VITE_BACKEND_URL || 'https://api.scraper.co.in' }}
         run: |
-          for i in 1 2 3 4 5 6; do
-            if curl -fsS "${HEALTH_URL}/api/health"; then
-              echo ""
-              echo "Railway backend healthcheck passed!"
+          for i in $(seq 1 18); do
+            BODY=$(curl -fsS --max-time 8 "${HEALTH_URL}/api/health" 2>/dev/null || true)
+            if echo "$BODY" | grep -q '"healthy":true'; then
+              echo "Railway backend healthcheck passed: $BODY"
               exit 0
             fi
             sleep 10
           done
-          echo "::error::Railway deployment did not pass its health check at ${HEALTH_URL}/api/health within 60 seconds."
+          echo "::error::Railway deployment did not pass its health check at ${HEALTH_URL}/api/health within 180 seconds."
           exit 1

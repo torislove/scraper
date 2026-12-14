@@ -290,7 +290,7 @@ def scrape_yp_ae(category, location, max_pages=2):
                 leads.append({
                     "name": name, "phone": phone, "website": "",
                     "address": addr, "city": city_only,
-                    "country": "AE", "category": category, "matchedSubcategory": category,
+                    "country": "AE", "category": "", "matchedSubcategory": category,
                     "source": "uae_directory",
                 })
         for card in tree.css("article, .listing, .search-item, .box"):

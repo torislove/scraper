@@ -62,13 +62,15 @@ async function reqJson(baseUrl, method, urlPath, { token = '', headers = {}, bod
     const userToken = reg.data.token;
     const userId = reg.data.user.id;
 
-    // Confirm unpaid user is blocked (402/403) before paying
+    // Exhaust the 1 free Client allowance, then confirm subsequent unpaid scrape is blocked (402/403)
+    const freeRes = searchUsage.reserve(auth.getUserById(userId), { edition: 'client', idempotencyKey: 'live_free_1' });
+    searchUsage.complete(userId, freeRes.idempotencyKey, { sessionId: 'sess_free_consumed' });
     const unpaidBlock = await reqJson(baseUrl, 'POST', '/api/scrape/start', {
       token: userToken,
       headers: { 'Idempotency-Key': 'live_unpaid_1' },
       body: { query: 'Hospitals', location: 'Agra', country: 'IN' }
     });
-    assert(unpaidBlock.status === 402 || unpaidBlock.status === 403, `Unpaid user must be blocked, got ${unpaidBlock.status}`);
+    assert(unpaidBlock.status === 402 || unpaidBlock.status === 403, `Unpaid user must be blocked after 1 free scrape, got ${unpaidBlock.status}`);
 
     // Activate pack_5_scrapes (5 credits)
     searchUsage.activatePaidPlan(userId, 'pack_5_scrapes');

@@ -660,10 +660,10 @@ function getQueueLimits(profOverride = null) {
   const gb = Number(prof.totalGb) || 1;
   if (gb <= 1.2 || prof.isThrottled) {
     return {
-      maxWeb: 900,
+      maxWeb: 400,
       maxZeroPhone: 300,
       maxUpgradePhone: 150,
-      maxSocial: 250,
+      maxSocial: 150,
       socialDeferZeroThreshold: 40
     };
   }

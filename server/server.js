@@ -250,11 +250,13 @@ app.get('/api/health', async (req, res) => {
   } catch {
     healthy = false;
   }
+  const commit = String(process.env.RAILWAY_GIT_COMMIT_SHA || process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || '').trim().slice(0, 10);
   // Stealth public health: never expose internal engines, RAM, OS, or worker queues
   res.json({
     ok: true,
     healthy,
     status: healthy ? 'online' : 'unhealthy',
+    ...(commit ? { commit } : {}),
     timestamp: Date.now()
   });
 });

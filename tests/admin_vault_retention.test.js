@@ -51,5 +51,6 @@ assert.ok(persisted.some((item) => item.id === lead.id && item.userHidden && ite
 
 folders.resetAllFolders({ forcePermanentDelete: true });
 store.resetLeads({ forcePermanentDelete: true });
-fs.rmSync(storage, { recursive: true, force: true });
+store.closeStore();
+try { fs.rmSync(storage, { recursive: true, force: true }); } catch (_) {}
 console.log('admin_vault_retention: OK');

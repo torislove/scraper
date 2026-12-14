@@ -110,7 +110,7 @@ test('Site config includes Premium Server Access tier and Pay-Per-Scrape packs',
   assert.ok(Array.isArray(pub.pricing.plans), 'plans array required');
   assert.ok(pub.pricing.plans.some((p) => p.id === 'premium_server'), 'premium_server plan required');
   assert.ok(Array.isArray(pub.pricing.payPerScrapePacks), 'payPerScrapePacks required');
-  assert.strictEqual(pub.pricing.payPerScrapePacks.length, 3);
+  assert.strictEqual(pub.pricing.payPerScrapePacks.length, 4);
 });
 
 console.log(`Completed: ${passed} passed.`);

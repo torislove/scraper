@@ -77,13 +77,16 @@ async function main() {
     assert.strictEqual(orchestrator.findActiveSessionForUser('usr_one_at_a_time'), null);
 
     const reg = auth.register({ name: 'OneScrape', email: `one_${Date.now()}@test.local`, password: 'Password123!' });
+    searchUsage.activatePaidPlan(reg.user.id, 'pack_5_scrapes');
+    auth.updateUser(reg.user.id, { plan: 'pack_5_scrapes', planSelected: true, scrapesRemaining: 5 });
+    const paidUser = auth.getUserById(reg.user.id) || reg.user;
     const k1 = `one_${Date.now()}`;
-    const r1 = searchUsage.reserve(reg.user, { edition: 'client', idempotencyKey: k1 });
+    const r1 = searchUsage.reserve(paidUser, { edition: 'client', idempotencyKey: k1 });
     assert.strictEqual(r1.remaining, 4);
     searchUsage.complete(reg.user.id, k1, { sessionId: 'sess_stopped_1' });
     const folder = folderStore.startFolder({ sessionId: 'sess_stopped_1', query: 'salons', city: 'Mumbai', country: 'IN', totalZones: 10, completedZones: 4, ownerUserId: reg.user.id });
     folderStore.updateFolderProgress('sess_stopped_1', { status: 'stopped', stopReason: 'user_stopped', completedZones: 4, totalZones: 10 });
-    const resResume = searchUsage.reserveResume(reg.user, {
+    const resResume = searchUsage.reserveResume(paidUser, {
       edition: 'client',
       idempotencyKey: `resume_${Date.now()}`,
       sourceSessionId: 'sess_stopped_1',
@@ -91,8 +94,9 @@ async function main() {
       isSessionLive: false
     });
     assert.strictEqual(resResume.resume, true);
-    const usageAfter = searchUsage.getUsage(reg.user.id, reg.user);
-    assert.strictEqual(usageAfter.client_remaining, 4, 'Resuming the present stopped sweep must consume 0 extra scrapes');
+    const usageRow = searchUsage.getUsage(reg.user.id, paidUser);
+    const remainingAfterResume = usageRow ? usageRow.client_remaining : Number(auth.getUserById(reg.user.id)?.scrapesRemaining);
+    assert.strictEqual(remainingAfterResume, 4, 'Resuming the present stopped sweep must consume 0 extra scrapes');
 
     // 4. 512MB hot+cold lead retention keeps 100% of live session leads intact.
     // RAM-safe design: with MEMORY_LIMIT_MB=512 the hot cap is 200 and overflow

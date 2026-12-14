@@ -114,7 +114,7 @@ def scrape_bbb_us(category, location, max_pages=2):
                     "state": region,
                     "postalCode": postal,
                     "country": "US",
-                    "category": category,
+                    "category": "",
                     "matchedSubcategory": category,
                     "source": "bbb_directory",
                 })
@@ -154,7 +154,7 @@ def scrape_bbb_us(category, location, max_pages=2):
                         "state": str(addr_obj.get("addressRegion") or "").strip(),
                         "postalCode": str(addr_obj.get("postalCode") or "").strip(),
                         "country": "US",
-                        "category": category,
+                        "category": "",
                         "matchedSubcategory": category,
                         "source": "chamber_directory",
                     })
@@ -196,7 +196,7 @@ def scrape_companies_house_uk(category, location, max_pages=1):
                             "address": addr,
                             "city": city_only,
                             "country": "GB",
-                            "category": category,
+                            "category": "",
                             "matchedSubcategory": category,
                             "source": "companies_house_uk",
                         })
@@ -230,7 +230,7 @@ def scrape_companies_house_uk(category, location, max_pages=1):
             "address": addr,
             "city": city_only,
             "country": "GB",
-            "category": category,
+            "category": "",
             "matchedSubcategory": category,
             "source": "companies_house_uk",
         })
@@ -273,7 +273,7 @@ def scrape_au_abr(category, location):
             "state": state,
             "postalCode": postcode,
             "country": "AU",
-            "category": category,
+            "category": "",
             "matchedSubcategory": category,
             "source": "au_abr_registry",
         })
@@ -320,7 +320,7 @@ def parse_twogis_items_payload(data, category, city, country="AE"):
             "country": country,
             "lat": pt.get("lat"),
             "lng": pt.get("lon"),
-            "category": rubrics[0] if rubrics else category,
+            "category": rubrics[0] if rubrics else "",
             "matchedSubcategory": category,
             "source": "twogis_ae",
         })
