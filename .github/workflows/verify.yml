@@ -259,6 +259,8 @@ jobs:
           node tests/production_hardening_zone_leases_accuracy.test.js
           node tests/ballari_search_zones_practo_jd_5countries.test.js
           node tests/random_5country_client_master_e2e.test.js
+          node tests/education_india_statewide_and_5countries.test.js
+          node tests/all_major_categories_trending_search_sync.test.js
 
       - name: Optional Desktop syntax check
         run: |

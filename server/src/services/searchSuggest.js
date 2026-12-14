@@ -498,7 +498,14 @@ async function suggest(input = {}, countryFallback = 'IN') {
     const pState = placeObj.state || matchedPlace?.state || '';
     const pCountry = placeObj.country || effectiveCountry;
     const pCountryName = COUNTRY_FLAGS[pCountry]?.name || pCountry;
-    const quickCats = ['Hospitals', 'Doctors', 'Computer Stores', 'Restaurants', 'Real Estate'];
+    const QUICK_CATS_BY_CC = {
+      IN: ['Hospitals', 'Educational Institutions', 'Doctors', 'PU & Junior Colleges', 'Computer Stores', 'Restaurants', 'Real Estate'],
+      US: ['Hospitals', 'Contractors', 'Doctors', 'Lawyers', 'Restaurants', 'Real Estate'],
+      GB: ['Hospitals', 'Solicitors', 'Doctors', 'Estate Agents', 'Restaurants', 'Schools'],
+      AU: ['Hospitals', 'Contractors', 'Doctors', 'Colleges', 'Real Estate', 'Cafes'],
+      AE: ['Hospitals', 'Real Estate', 'Restaurants', 'Computer Stores', 'Schools', 'Desert Safari']
+    };
+    const quickCats = QUICK_CATS_BY_CC[pCountry] || QUICK_CATS_BY_CC.IN;
     for (const qCat of quickCats) {
       if (suggestions.length >= 10) break;
       const locDisp = pState && !pName.includes(pState) ? `${pName}, ${pState}` : pName;

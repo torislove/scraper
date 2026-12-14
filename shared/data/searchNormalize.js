@@ -42,12 +42,17 @@ export const STATIC_WORD_TYPOS = {
   paediatric: 'pediatric', paediatrics: 'pediatric',
   videogrpher: 'videographers', cinematogrpher: 'cinematographers',
   univercity: 'universities', univercities: 'universities', univeristy: 'universities', universites: 'universities', unversity: 'universities',
-  enginering: 'engineering', enigneering: 'engineering', engeneering: 'engineering',
+  enginering: 'engineering', enigneering: 'engineering', engeneering: 'engineering', engenenring: 'engineering',
+  eductional: 'educational', educatiosnl: 'educational', instituions: 'institutions', eintituitons: 'institutions',
+  internedate: 'intermediate', vidyalay: 'vidyalaya', vidhyalaya: 'vidyalaya', navoday: 'navodaya', kendriya: 'kendriya',
+  prescool: 'preschools', playschol: 'playschools', angnawadi: 'anganwadi', kintergarten: 'kindergarten', coching: 'coaching', tution: 'tuition',
   realtorss: 'realtors', reltors: 'realtors', realtor: 'realtors', proprty: 'property',
   acountants: 'accountants', acountant: 'accountants', accountnt: 'accountants',
   manufacuring: 'manufacturing', manufcturing: 'manufacturing', manufacurer: 'manufacturers',
   wholesle: 'wholesale', wholsalers: 'wholesalers', logstics: 'logistics', warehousng: 'warehousing',
   fitnes: 'fitness', photogrpher: 'photographers', photogrpaher: 'photographers',
+  agricultre: 'agriculture', fertiliser: 'fertilizer', tracter: 'tractor', borewel: 'borewell',
+  trvel: 'travel', pgg: 'pg accommodation', xeroox: 'xerox', locksmth: 'locksmith', arborst: 'arborists', conveyancng: 'conveyancing', borker: 'broker',
   veterinry: 'veterinary', veternary: 'veterinary', vetinary: 'veterinary',
   softwre: 'software companies', softwere: 'software companies', jewellry: 'jewellery', jwellery: 'jewellery', furinture: 'furniture',
   turmaric: 'turmeric', termaric: 'turmeric', tumeric: 'turmeric', turmairc: 'turmeric', paspu: 'pasupu', mirchi: 'chilli',
@@ -83,7 +88,7 @@ export const STATIC_WORD_TYPOS = {
 const CANONICAL_CATEGORIES = [
   'hospitals', 'clinics', 'doctors', 'dental', 'dentists', 'dental implants', 'dental clinic', 'orthopedic', 'eye hospital', 'computer', 'computers', 'electronics', 'furniture', 'medical', 'hardware',
   'maternity', 'pediatric', 'cardiology', 'oncology', 'neurology', 'ent', 'gastroenterology', 'urology',
-  'schools', 'colleges', 'universities', 'engineering', 'intermediate', 'degree', 'junior colleges', 'intermediate colleges', 'degree colleges', 'engineering colleges', 'medical colleges', 'polytechnic', 'contractors', 'builders', 'plumbers', 'electricians', 'roofing',
+  'educational institutions', 'schools', 'preschools', 'playschools', 'colleges', 'universities', 'engineering', 'intermediate', 'degree', 'junior colleges', 'intermediate colleges', 'pu colleges', 'inter colleges', 'higher secondary schools', 'degree colleges', 'engineering colleges', 'medical colleges', 'polytechnic', 'iti colleges', 'b.ed colleges', 'kendriya vidyalaya', 'navodaya', 'sainik school', 'special education schools', 'contractors', 'builders', 'plumbers', 'electricians', 'roofing',
   'lawyers', 'attorneys', 'solicitors', 'advocates', 'restaurants', 'hotels', 'automotive', 'salons', 'real estate', 'realtors', 'accountants',
   'manufacturing', 'manufacturers', 'wholesale', 'wholesalers', 'pharmacies', 'chemists', 'diagnostics', 'pathology',
   'retail', 'supermarkets', 'electronics', 'jewellery', 'furniture', 'clothing',
@@ -103,7 +108,7 @@ const CANONICAL_CATEGORIES = [
   // Indian colloquials - canonical
   'kirana', 'grocery stores', 'tiffin centers', 'sweet shops', 'rice mills', 'oil mills',
   'cold storage', 'borewell contractors', 'hardware stores', 'coaching centers', 'tuition centers',
-  'pg accommodation', 'steel dealers', 'fertilizer dealers',
+  'agriculture', 'agro', 'mandis', 'pg accommodation', 'steel dealers', 'fertilizer dealers', 'water purifier repair', 'two wheeler repair', 'gold loan', 'printing and xerox', 'travel agencies',
 ];
 
 export const ALL_KNOWN_CITIES = Array.from(

@@ -20,6 +20,7 @@ const { scrapeSovereignAngelInvestors } = require('./angelEngine');
 const { scrapeIntlPractitioners } = require('./intlPractitionerEngine');
 
 const MEDICAL_RE = /(?:doctor|dentist|dental|physician|pediatr|paediatr|gynecol|obstetric|maternity|fertility|ivf|infertility|cardiolog|heart|dermatol|skin|ortho|surgeon|surgery|neurol|ophthalm|eye\s*(?:hospital|clinic|care)|netralaya|urolog|nephrol|kidney|dialysis|gastro|liver|psychiatr|psycholog|mental\s*health|pulmonol|chest|endocrinol|diabetol|oncolog|cancer|rheumatol|physiotherap|physio|rehab|ayurved|homeopath|dietitian|nutrition|sexolog|radiolog|patholog|diagnost|blood\s*bank|trauma|\bent\b|hospital|clinic|polyclinic|nursing\s*home|medical|healthcare|health\s*care)/i;
+const EDUCATION_COLLEGE_ONLY_RE = /(?:educational?\s*(?:institutions?|institutes?)|(?:medical|dental|nursing|pharmacy|ayush|physiotherapy|paramedical|engineering|degree|law|mba)\s*(?:colleges?|schools?|institutes?|universit)|universit(?:y|ies)|pu\s*colleges?|junior\s*colleges?)/i;
 const ANGEL_RE = /(?:angel|investor|invester|venture|capital|seed\s*fund|private\s*equity)/i;
 const ORG_RE = /(?:hospital|clinic|medical\s*cent(?:er|re)|nursing\s*home|polyclinic|diagnostic|pathology|blood\s*bank|dialysis|maternity|ivf|eye\s*care|dental|rehab|healthcare|health\s*care)/i;
 
@@ -50,7 +51,8 @@ async function scrapeSovereignRegistries({
     tasks.push(runSafe('angel', scrapeSovereignAngelInvestors({ category, city, countryCode: cc, onLead, signal })));
   }
 
-  if (MEDICAL_RE.test(lowCat)) {
+  const isPureEducationSweep = EDUCATION_COLLEGE_ONLY_RE.test(category) && !/\b(?:hospitals?|clinics?|doctors?|dentists?)\b/i.test(category);
+  if (MEDICAL_RE.test(lowCat) && !isPureEducationSweep) {
     if (cc === 'IN') {
       // Resolve every matching Practo hospital, clinic & doctor slug strictly for this city.
       const resolved = resolvePractoSlugsForQuery(category, subcategories);

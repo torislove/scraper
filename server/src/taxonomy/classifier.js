@@ -10,6 +10,7 @@
  */
 
 const { resolveUmbrella, UMBRELLA_REGISTRY } = require('./umbrellas');
+const eduSubs = require('./educationSubcategories');
 const { resolveQuerySync } = require('./universalBrain');
 const { SPECIALIST_NICHES } = require('./specialists');
 const { TRENDING_5_COUNTRY_NICHES } = require('./trendingNiches');
@@ -149,26 +150,29 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
   }
 
   // Category-First Veto: explicit cross-sector Google Maps category mismatch for education/schools/colleges
-  const isEducationMismatch = /\b(book\s*store|stationery|computer\s*(?:store|shop|training)|electronics\s*store|sporting\s*goods|saw\s*mill|seed\s*store|clothing|apparel|shoe\s*store|grocery|supermarket|beauty\s*parlou?r|salon|spa|makeup|hairdresser|playground|sports\s*ground|stadium|cricket\s*ground|training\s*cent(?:er|re)|music\s*school|dance\s*school|martial\s*arts|kung\s*fu|karate|rice\s*wholesaler|wholesal|distributor|mandi|mill)\b/i.test(rawCat);
-  if (isEducationMismatch && (specificity?.key === 'schools' || specificity?.key === 'colleges' || specificity?.categoryFamily === 'schools' || specificity?.categoryFamily === 'education')) {
+  const isTrainingSpecific = specificity?.key === 'iti_vocational' || specificity?.key === 'teacher_training_colleges' || specificity?.key === 'educational_institutions';
+  const isEducationMismatch = /\b(book\s*store|stationery|computer\s*(?:store|shop)|electronics\s*store|sporting\s*goods|saw\s*mill|seed\s*store|clothing|apparel|shoe\s*store|grocery|supermarket|beauty\s*parlou?r|salon|spa|makeup|hairdresser|playground|sports\s*ground|stadium|cricket\s*ground|driving\s*school|music\s*school|dance\s*school|martial\s*arts|kung\s*fu|karate|rice\s*wholesaler|wholesal|distributor|mandi|mill)\b/i.test(rawCat)
+    || (!isTrainingSpecific && /\b(?:training\s*cent(?:er|re)|computer\s*training)\b/i.test(rawCat));
+  const isEduTarget = specificity?.key === 'schools' || specificity?.key === 'colleges' || specificity?.key === 'educational_institutions' || specificity?.key === 'preschools' || specificity?.key === 'iti_vocational' || specificity?.categoryFamily === 'schools' || specificity?.categoryFamily === 'education';
+  if (isEducationMismatch && isEduTarget) {
     return false;
   }
 
   // Explicit higher-education separation: if searching colleges/universities, reject K-12 schools, elementary, preschools, and daycares
   if (specificity?.key === 'colleges') {
     const isK12Mismatch = /\b(elementary\s*school|primary\s*school|middle\s*school|high\s*school|preschool|kindergarten|play\s*school|day\s*care|child\s*care|nursery\s*school)\b/i.test(`${rawCat} ${nameWithoutLandmark}`);
-    if (isK12Mismatch && !/(college|university|polytechnic|institute|campus)/i.test(nameWithoutLandmark)) {
+    if (isK12Mismatch && !/(college|university|polytechnic|institute|campus|higher\s*secondary)/i.test(nameWithoutLandmark)) {
       return false;
     }
   }
 
-  // Explicit Intermediate / Junior College separation: accept authentic +2/Junior colleges, reject high schools, play schools & cross-sector universities
+  // Explicit Intermediate / PU / Junior College separation: accept authentic +2/PU/Junior/HSS/VHSE/Inter colleges, reject elementary & cross-sector universities
   if (specificity?.key === 'intermediate_colleges') {
     const isMismatch = /\b(elementary\s*school|primary\s*school|middle\s*school|preschool|kindergarten|play\s*school|day\s*care|child\s*care|nursery|engineering\s*college|medical\s*college|law\s*college|b-school|mba\s*institute)\b/i.test(`${rawCat} ${nameWithoutLandmark}`);
-    if (isMismatch && !/(intermediate|junior\s*college|\+2|plus\s*two|inter\s*college)/i.test(nameWithoutLandmark)) {
+    if (isMismatch && !/(intermediate|pu\s*college|pre[\s-]*university|\bpuc\b|junior\s*college|\+2|plus\s*two|inter\s*college|fyjc|syjc|vhse|higher\s*secondary|sixth\s*form)/i.test(nameWithoutLandmark)) {
       return false;
     }
-    if (!/(intermediate|junior\s*college|\+2|plus\s*two|inter\s*college|vocational\s*junior|college)/i.test(`${nameWithoutLandmark} ${rawCat}`)) {
+    if (!/(intermediate|pu\s*college|pre[\s-]*university|\bpuc\b|junior\s*college|\+2|plus\s*two|inter\s*college|fyjc|syjc|vhse|higher\s*secondary|senior\s*secondary|sixth\s*form|\bgic\b|\bggic\b|vocational\s*junior|college)/i.test(`${nameWithoutLandmark} ${rawCat}`)) {
       return false;
     }
   }
@@ -578,123 +582,162 @@ const PARTICULAR_NICHE_REGISTRY = [
     rejectRe: /(personal\s*injury|accident|corporate\s*tax|criminal)/i,
     synonyms: { default: ['Family Law & Divorce Attorneys', 'Child Custody Advocates'] }
   },
-  // ── 12. Educational Disciplinary Particular Niches ──
+  // ── 12. Educational Disciplinary Particular Niches (India State-Wide & Global) ──
   {
     key: 'intermediate_colleges',
-    patterns: [/\b(intermediate\s*college\w*|junior\s*college\w*|inter\s*college\w*|\+2\s*college\w*|plus\s*two\s*college\w*)\b/i],
+    patterns: [/\b(intermediate\s*college\w*|pu\s*college\w*|pre[\s-]*university\s*college\w*|puc\s*college\w*|junior\s*college\w*|inter\s*college\w*|rajkiya\s*inter\s*college\w*|\+2\s*(?:college\w*|junior\s*college\w*|high\s*school\w*)|plus\s*two\s*college\w*|fyjc|syjc|vhse(?:\s*school\w*)?|sixth\s*form\s*college\w*)\b/i],
     categoryFamily: 'education',
-    label: 'Intermediate & Junior Colleges (+2)',
-    strictFilterRe: /(intermediate|junior\s*college|\+2|plus\s*two|inter\s*college)/i,
+    label: 'Intermediate, PU, Junior & +2 Colleges',
+    strictFilterRe: /(intermediate|pu\s*college|pre[\s-]*university|\bpuc\b|junior\s*college|\+2|plus\s*two|inter\s*college|fyjc|syjc|vhse|higher\s*secondary|sixth\s*form|\bgic\b|\bggic\b)/i,
     rejectRe: /(primary\s*school|elementary|kindergarten|preschool|play\s*school|daycare|nursery|engineering\s*college|medical\s*college|law\s*college|mba|b-school)/i,
-    synonyms: {
-      IN: [
-        'Intermediate Colleges',
-        'Junior Colleges',
-        '+2 Junior Colleges',
-        'Intermediate College for Girls',
-        'Intermediate College for Boys',
-        'MPC & BiPC Intermediate Colleges',
-        'Intermediate Residential Colleges'
-      ],
-      default: [
-        'Junior Colleges',
-        'Community Colleges',
-        'Higher Secondary Colleges',
-        'Pre-University Colleges'
-      ]
-    }
+    synonyms: eduSubs.INTERMEDIATE_PU_SUBS_BY_COUNTRY
+  },
+  {
+    key: 'residential_govt_schools',
+    patterns: [/\b(kendriya\s*vidyalaya\w*|navodaya\s*(?:vidyalaya\w*)?|\bjnv\b|sainik\s*school\w*|military\s*school\w*|army\s*public\s*school\w*|eklavya\s*model\s*school\w*|\bemrs\b|\bkgbv\b|sarvodaya\s*vidyalaya\w*|rpvv|apreis|tsreis|gurukulam|(?:murarji|morarji)\s*desai\s*school\w*|kittur\s*rani\s*chennamma|zphs|mpps|zp\s*prashala|ashram\s*shala\w*|cm\s*rise\s*school\w*|swami\s*atmanand|\bsages\b|odisha\s*adarsha\s*vidyalaya|\boav\b|model\s*sanskriti\s*school\w*|meritorious\s*school\w*)\b/i],
+    categoryFamily: 'education',
+    label: 'Central, Sainik, Navodaya & State Model Schools',
+    strictFilterRe: /(kendriya|navodaya|\bjnv\b|sainik|military\s*school|army\s*public|eklavya|\bemrs\b|kasturba|\bkgbv\b|sarvodaya|rpvv|apreis|tsreis|gurukulam|murarji|morarji|kittur|chennamma|zphs|mpps|prashala|ashram\s*shala|cm\s*rise|atmanand|adarsha|model\s*school|meritorious|vidyalaya|residential\s*school)/i,
+    rejectRe: eduSubs.EDU_COMMON_NOISE_RE,
+    synonyms: eduSubs.RESIDENTIAL_GOVT_SCHOOLS_SUBS_BY_COUNTRY
   },
   {
     key: 'degree_colleges',
-    patterns: [/\b(degree\s*college\w*|arts\s*(?:&|and)\s*science\s*college\w*|degree\s*(?:&|and)\s*pg\s*college\w*)\b/i],
+    patterns: [/\b(degree\s*college\w*|arts\s*(?:&|and)\s*science\s*college\w*|commerce\s*college\w*|bba\s*college\w*|bca\s*college\w*|degree\s*(?:&|and)\s*pg\s*college\w*|mahavidyalaya\w*|womens?\s*college\w*)\b/i],
     categoryFamily: 'education',
-    label: 'Degree Colleges (Arts, Science & Commerce)',
-    strictFilterRe: /(degree\s*college|arts\s*(&|and)\s*science|degree\s*(&|and)\s*pg|b\.?sc|b\.?com|b\.?a\s*college)/i,
+    label: 'Degree Colleges (Arts, Science, Commerce, BBA & BCA)',
+    strictFilterRe: /(degree\s*college|arts\s*(&|and)\s*science|degree\s*(&|and)\s*pg|mahavidyalaya|b\.?sc|b\.?com|b\.?a\b|\bbba\b|\bbca\b|women'?s\s*college)/i,
     rejectRe: /(primary\s*school|elementary|kindergarten|preschool|play\s*school|daycare|nursery)/i,
     synonyms: {
       IN: [
         'Degree Colleges',
         'Degree College for Women',
-        'Degree College for Men',
         'Govt Degree Colleges',
-        'Degree & PG Colleges',
-        'B.Sc, B.Com & B.A Degree Colleges'
+        'Autonomous Arts, Science & Commerce Colleges',
+        'Degree & PG Colleges (B.Sc, B.Com, B.A, BBA & BCA)'
       ],
       default: [
         'Degree Colleges',
-        'Undergraduate Degree Colleges',
-        'Arts & Science Colleges',
-        'Degree Colleges for Women'
+        'Undergraduate Liberal Arts & Science Colleges',
+        'Arts, Science & Commerce Colleges',
+        'Women\'s Degree Colleges'
       ]
     }
   },
   {
     key: 'engineering_colleges',
-    patterns: [/\b(engineering\s*college\w*|polytechnic\s*(?:college|institute)\w*|b\.?tech\s*college\w*)\b/i],
+    patterns: [/\b(engineering\s*college\w*|polytechnic\s*(?:college|institute)\w*|b\.?tech\s*college\w*|m\.?tech\s*college\w*|architecture\s*college\w*|b\.?arch\s*college\w*|\biits?\b|\bnits?\b|\biiits?\b)\b/i],
     categoryFamily: 'education',
-    label: 'Engineering & Technology Colleges',
-    strictFilterRe: /(engineering|technology\s*institute|polytechnic|b\.?tech|m\.?tech|institute\s*of\s*technology)/i,
-    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college)/i,
+    label: 'Engineering, Technology, Architecture & Polytechnic Colleges',
+    strictFilterRe: /(engineering|technology\s*institute|polytechnic|b\.?tech|m\.?tech|b\.?arch|architecture\s*college|\biit\b|\bnit\b|\biiit\b|institute\s*of\s*technology)/i,
+    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college|pu\s*college)/i,
     synonyms: {
       IN: [
-        'Engineering Colleges',
-        'B.Tech & M.Tech Engineering Colleges',
-        'Autonomous Engineering Colleges',
-        'Polytechnic & Diploma Institutes',
-        'Computer Science & IT Institutes'
+        'Engineering Colleges (B.Tech / M.Tech / AICTE)',
+        'Autonomous & Top Engineering Institutes (IIT / NIT / IIIT)',
+        'Polytechnic & Diploma Engineering Institutes',
+        'Architecture & Planning Colleges (B.Arch / COA)',
+        'Computer Science, IT, Aeronautical & Marine Colleges'
       ],
       default: [
-        'Engineering Colleges',
-        'Colleges of Technology',
-        'Polytechnic Institutes'
+        'Engineering & Technology Colleges',
+        'Architecture & Applied Sciences Schools',
+        'Polytechnic & Engineering Institutes'
       ]
     }
   },
   {
     key: 'medical_colleges',
-    patterns: [/\b(medical\s*college\w*|nursing\s*college\w*|pharmacy\s*college\w*|mbbs\s*college\w*)\b/i],
+    patterns: [/\b(medical\s*college\w*|nursing\s*(?:college|school)\w*|pharmacy\s*college\w*|dental\s*college\w*|ayush\s*college\w*|ayurvedic\s*college\w*|bams\s*college\w*|bhms\s*college\w*|homeopathic\s*college\w*|unani\s*college\w*|physiotherapy\s*college\w*|paramedical\s*(?:college|institute)\w*|mbbs\s*college\w*|b\.?pharm\s*college\w*)\b/i],
     categoryFamily: 'education',
-    label: 'Medical, Nursing & Pharmacy Colleges',
-    strictFilterRe: /(medical\s*college|nursing\s*college|pharmacy\s*college|dental\s*college|mbbs|medical\s*institute)/i,
-    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college)/i,
+    label: 'Medical, Dental, Nursing, Pharmacy & AYUSH Colleges',
+    strictFilterRe: /(medical\s*(?:college|school|institute)|nursing\s*(?:college|school)|pharmacy\s*(?:college|school)|dental\s*(?:college|school)|allied\s*health\s*(?:college|school)|ayush|bams|bhms|bums|ayurved\w*\s*college|homeopath\w*\s*college|paramedical|physiotherapy\s*college|mbbs|aiims)/i,
+    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college|pu\s*college)/i,
     synonyms: {
       IN: [
-        'Medical Colleges & Hospitals',
+        'Medical Colleges & Teaching Hospitals (MBBS / NMC / AIIMS)',
         'Govt Medical Colleges',
-        'Private Medical Teaching Hospitals',
-        'Nursing & Paramedical Colleges',
-        'Dental & Pharmacy Medical Colleges'
+        'Dental Colleges & Hospitals (BDS / MDS / DCI)',
+        'Nursing Colleges & Schools (B.Sc Nursing / GNM / ANM)',
+        'Pharmacy Colleges (B.Pharm / D.Pharm / Pharm.D / PCI)',
+        'AYUSH Colleges (BAMS / BHMS / BUMS / Siddha / BNYS)',
+        'Physiotherapy (BPT) & Paramedical Institutes'
       ],
       default: [
-        'Medical Colleges',
-        'Teaching Hospitals',
-        'Nursing Colleges'
+        'Medical Schools & Teaching Hospitals',
+        'Dental & Pharmacy Schools',
+        'Nursing & Allied Health Colleges'
       ]
     }
   },
   {
     key: 'law_colleges',
-    patterns: [/\b(law\s*colleges?|law\s*schools?|law\s*universit(?:y|ies)|llb\s*colleges?|legal\s*education\s*institutes?)\b/i],
+    patterns: [/\b(law\s*colleges?|law\s*schools?|law\s*universit(?:y|ies)|llb\s*colleges?|ba\s*llb|national\s*law\s*universit(?:y|ies)|\bnlu\b|legal\s*education\s*institutes?)\b/i],
     categoryFamily: 'education',
-    label: 'Law Colleges & Legal Institutes',
-    strictFilterRe: /(law\s*college|law\s*school|law\s*university|llb|legal\s*studies|national\s*law)/i,
+    label: 'Law Colleges, NLUs & Legal Institutes',
+    strictFilterRe: /(law\s*college|law\s*school|law\s*university|llb|legal\s*studies|national\s*law|\bnlu\b)/i,
     rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college|law\s*firm\s*only|advocate\s*office)/i,
     synonyms: {
-      IN: ['Law Colleges & LLB Institutes', 'National Law Universities & Colleges'],
+      IN: ['Law Colleges & LLB / BA LLB Institutes (BCI)', 'National Law Universities (NLU)'],
       default: ['Law Schools & Colleges', 'Faculties of Law']
     }
   },
   {
     key: 'mba_colleges',
-    patterns: [/\b(mba\s*(?:colleges?|institutes?)|b-schools?|pgdm\s*(?:colleges?|institutes?)|management\s*institutes?)\b/i],
+    patterns: [/\b(mba\s*(?:colleges?|institutes?)|b-schools?|pgdm\s*(?:colleges?|institutes?)|management\s*(?:institutes?|colleges?)|\biims?\b)\b/i],
     categoryFamily: 'education',
-    label: 'Management & MBA Institutes',
-    strictFilterRe: /(mba|pgdm|business\s*school|management\s*(?:institute|college|school)|b-school|commerce\s*college)/i,
-    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college)/i,
+    label: 'MBA, PGDM & Management Business Schools',
+    strictFilterRe: /(mba|pgdm|business\s*school|management\s*(?:institute|college|school)|b-school|\biim\b|commerce\s*college)/i,
+    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college|pu\s*college)/i,
     synonyms: {
-      IN: ['MBA & PGDM Management Institutes', 'Business Schools & Management Colleges'],
-      default: ['Business Schools & MBA Programs', 'Management Colleges']
+      IN: ['MBA & PGDM Management Institutes', 'IIM & Autonomous Business Schools', 'Executive MBA & Commerce Colleges'],
+      default: ['Business Schools & MBA Programs', 'Management & Commerce Colleges']
     }
+  },
+  {
+    key: 'teacher_training_colleges',
+    patterns: [/\b(b\.?ed\s*college\w*|m\.?ed\s*college\w*|d\.?el\.?ed\s*college\w*|teacher\s*training\s*(?:college|institute)\w*|\bdiet\b\s*college\w*|btc\s*college\w*|ntt\s*institute\w*|b\.?p\.?ed\s*college\w*|physical\s*education\s*college\w*)\b/i],
+    categoryFamily: 'education',
+    label: 'B.Ed, D.El.Ed, DIET & Teacher Training Colleges',
+    strictFilterRe: /(b\.?ed|m\.?ed|d\.?el\.?ed|teacher\s*training|teachers?\s*college|\bdiet\b|\bbtc\b|\bntt\b|b\.?p\.?ed|physical\s*education|pedagogy|ncte|pgce)/i,
+    rejectRe: eduSubs.EDU_COMMON_NOISE_RE,
+    synonyms: eduSubs.TEACHER_TRAINING_SUBS_BY_COUNTRY
+  },
+  {
+    key: 'agricultural_vet_colleges',
+    patterns: [/\b(agricultur(?:al|e)\s*(?:college|university|universities|institute)\w*|veterinary\s*(?:college|university|universities|school)\w*|horticulture\s*college\w*|forestry\s*college\w*|dairy\s*(?:technology\s*)?college\w*|fisheries\s*college\w*|agri\s*college\w*)\b/i],
+    categoryFamily: 'education',
+    label: 'Agricultural, Veterinary, Dairy & Fisheries Colleges',
+    strictFilterRe: /(agricultur\w*\s*(?:college|university|institute)|veterinary\s*(?:college|university|school)|horticulture|forestry|dairy\s*tech|fisheries|\bicar\b|bvsc)/i,
+    rejectRe: /(seed\s*store|fertilizer|pesticide|tractor\s*dealer|vet\s*clinic\s*only|pet\s*shop)/i,
+    synonyms: eduSubs.AGRI_VET_SUBS_BY_COUNTRY
+  },
+  {
+    key: 'design_media_arts_colleges',
+    patterns: [/\b(fashion\s*(?:design\s*)?(?:college|institute)\w*|\bnift\b|\bnid\b|design\s*(?:college|institute|school)\w*|fine\s*arts\s*(?:college|institute)\w*|applied\s*arts\s*college\w*|film\s*(?:institute|school|college)\w*|mass\s*communication\s*(?:college|institute)\w*|journalism\s*college\w*|animation\s*(?:college|institute)\w*|conservatoire\w*)\b/i],
+    categoryFamily: 'education',
+    label: 'Design, Fashion, Fine Arts & Media Colleges',
+    strictFilterRe: /(fashion|nift|nid\b|design\s*(?:college|institute|school)|fine\s*arts|applied\s*arts|film\s*(?:institute|school)|mass\s*comm|journalism|animation|conservatoire|conservatory)/i,
+    rejectRe: /(boutique|tailor|clothing\s*store|photo\s*studio\s*only|paint\s*store|hospital|clinic)/i,
+    synonyms: eduSubs.DESIGN_MEDIA_ARTS_SUBS_BY_COUNTRY
+  },
+  {
+    key: 'special_education_schools',
+    patterns: [/\b(special\s*(?:education\s*)?schools?|inclusive\s*schools?|autism\s*schools?|braille\s*schools?|(?:deaf|blind|hearing|speech)\s*(?:and\s*dumb\s*)?schools?|sen\s*schools?|ssp\s*schools?)\b/i],
+    categoryFamily: 'education',
+    label: 'Special Education, Autism & Inclusive Schools',
+    strictFilterRe: /(special\s*(?:education|school)|inclusive\s*school|autism|braille|deaf|blind|hearing\s*impair|speech\s*therapy|rehabilitation|\bsen\b|\bssp\b|rci\b|neurodevelopmental|school)/i,
+    rejectRe: eduSubs.EDU_COMMON_NOISE_RE,
+    synonyms: eduSubs.SPECIAL_ED_SUBS_BY_COUNTRY
+  },
+  {
+    key: 'religious_seminaries',
+    patterns: [/\b(gurukuls?|vedic\s*pathshalas?|sanskrit\s*(?:pathshalas?|mahavidyalayas?)|madrasas?|madarsas?|darul\s*uloom|theological\s*seminaries|seminaries|bible\s*colleges?|monastic\s*schools?)\b/i],
+    categoryFamily: 'education',
+    label: 'Gurukuls, Madrasas, Sanskrit Pathshalas & Seminaries',
+    strictFilterRe: /(gurukul|pathshala|sanskrit|mahavidyalaya|madrasa|madarsa|darul\s*uloom|jamia|seminary|bible\s*college|theological|monastic|school|college)/i,
+    rejectRe: eduSubs.EDU_COMMON_NOISE_RE,
+    synonyms: eduSubs.RELIGIOUS_SEMINARIES_SUBS_BY_COUNTRY
   },
   // ── 12b. Granular Real Estate Sub-Niches & Automotive Showrooms ──
   {

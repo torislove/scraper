@@ -26,7 +26,19 @@ const {
   PHOTOGRAPHY_SUBS_BY_COUNTRY,
   CATERING_SUBS_BY_COUNTRY,
   BANQUET_SUBS_BY_COUNTRY,
-  VETERINARY_SUBS_BY_COUNTRY
+  VETERINARY_SUBS_BY_COUNTRY,
+  EDU_COMMON_NOISE_RE,
+  EDU_STRICT_ALL_RE,
+  EDU_INSTITUTIONS_SUBS_BY_COUNTRY,
+  SCHOOLS_SUBS_BY_COUNTRY,
+  PRESCHOOLS_SUBS_BY_COUNTRY,
+  COLLEGES_SUBS_BY_COUNTRY,
+  ITI_VOCATIONAL_SUBS_BY_COUNTRY,
+  RESTAURANTS_SUBS_BY_COUNTRY,
+  CONTRACTORS_SUBS_BY_COUNTRY,
+  LAWYERS_SUBS_BY_COUNTRY,
+  FINANCIAL_SUBS_BY_COUNTRY,
+  AGRICULTURE_AGRO_SUBS_BY_COUNTRY
 } = require('./umbrellaSubs');
 
 const INTERNATIONAL_LOCALE_TAX = {
@@ -39,8 +51,11 @@ const INTERNATIONAL_LOCALE_TAX = {
 };
 
 const UMBRELLA_TO_INTL_KEY = {
+  educational_institutions: ['educational_institutions', 'schools', 'colleges'],
   schools: ['schools'],
+  preschools: ['preschools', 'schools'],
   colleges: ['colleges'],
+  iti_vocational: ['iti_vocational', 'colleges'],
   clinics: ['doctors'],
   doctors: ['doctors'],
   dental: ['dental'],
@@ -146,79 +161,68 @@ const UMBRELLA_REGISTRY = [
     subcategoriesByCountry: DENTAL_SUBS_BY_COUNTRY
   },
   {
+    key: 'educational_institutions',
+    label: 'Educational Institutions (All Schools, +2/PU, Colleges & Institutes)',
+    matchRe: /^(?:educational?\s*(?:institutions?|institutes?|establishments?|cent(?:er|re)s?|campuses?)|all\s*(?:schools?\s*(?:and|&)\s*colleges?|educational\s*institutions?)|schools?\s*(?:and|&)\s*colleges?|education|bildungswesen|enseignement)$/i,
+    strictFilterRe: EDU_STRICT_ALL_RE,
+    rejectRe: EDU_COMMON_NOISE_RE,
+    subcategoriesByCountry: EDU_INSTITUTIONS_SUBS_BY_COUNTRY
+  },
+  {
+    key: 'preschools',
+    label: 'Preschools, Play Schools, Montessori & Nurseries',
+    matchRe: /^(?:preschools?|pre[\s-]*schools?|playschools?|play\s*schools?|kindergartens?|montessoris?|daycare(?:\s*cent(?:er|re)s?)?|creches?|anganwadis?|balvatikas?|early\s*(?:learning|childhood)(?:\s*cent(?:er|re)s?)?|eyfs\s*nurser(?:y|ies)|kind(?:y|ies)|kitas?|maternelles?)$/i,
+    strictFilterRe: /(preschool|pre[\s-]*school|playschool|play\s*school|kindergarten|montessori|daycare|day\s*care|creche|crèche|nursery|lkg|ukg|pre[\s-]*k|anganwadi|balvatika|early\s*(?:learning|childhood)|eyfs|kindy|kita\b|maternelle)/i,
+    rejectRe: /(plant\s*nursery|garden\s*cent|senior\s*living|nursing\s*home|nursing\s*college|pet\s*daycare|doggy\s*daycare|high\s*school|engineering\s*college|university|hospital)/i,
+    subcategoriesByCountry: PRESCHOOLS_SUBS_BY_COUNTRY
+  },
+  {
     key: 'schools',
-    label: 'Schools (All Sub-Categories)',
-    matchRe: /^(?:schools?|education|schulen|[eé]coles?)$/i,
-    strictFilterRe: /(school|academy|vidyalaya|montessori|kindergarten|preschool|high\s*school|public\s*school|convent|grammar\s*school|schule|[eé]cole|lyc[eé]e)/i,
-    rejectRe: /(driving\s*school|motor\s*training|dog\s*training|pet\s*school|bookstore|uniform\s*shop|plant\s*nursery|garden\s*cent(?:er|re)|hairdresser|beauty\s*(?:parlou?r|salon|spa|studio|school|therapy|academy)|makeup\s*studio|scuba|diving\s*instructor|martial\s*arts|karate|taekwondo|kickboxing|kung\s*fu|samba\s*school|flamenco\s*school|salsa\s*school|dance\s*(?:school|studio|academy|class)|ballet\s*school|music\s*school|chess\s*academy|computer\s*(?:training|institute|school|center|centre)|software\s*training|coaching\s*cent(?:er|re)|tuition\s*cent(?:er|re)|training\s*cent(?:er|re)|playground|sports\s*ground|stadium|cricket\s*ground|religious\s*organi[sz]ation|church|mosque|temple|synagogue|swim\s*school|languages\s*school|wholesal|rice\s*wholesaler)/i,
-    subcategoriesByCountry: {
-      IN: ['CBSE & ICSE High Schools', 'International & IB Schools', 'State Board High Schools', 'Primary & Elementary Schools', 'Montessori & Play Schools', 'Residential & Convent Schools'],
-      US: ['Public & Charter High Schools', 'Private & Preparatory Schools', 'Elementary & Middle Schools', 'STEM & Magnet Academies', 'Montessori & Preschools'],
-      GB: ['Grammar & Independent Schools', 'Primary Schools & Nurseries', 'Secondary Schools & Academies', 'Sixth Form Colleges', 'Montessori Preschools'],
-      AU: ['Public Primary & High Schools', 'Independent & Grammar Schools', 'Catholic Regional Colleges', 'Early Learning & Preschools'],
-      AE: ['British & IB Curriculum Schools', 'American International Schools', 'CBSE & Indian High Schools', 'Nurseries & Early Learning Centers'],
-      default: ['Primary & Elementary Schools', 'High & Secondary Schools', 'International & Private Schools', 'Montessori & Preschools']
-    }
+    label: 'Schools (All Boards, State Systems & Sub-Categories)',
+    matchRe: /^(?:schools?|k[\s-]*12\s*schools?|high\s*schools?|primary\s*schools?|secondary\s*schools?|senior\s*secondary\s*schools?|higher\s*secondary\s*schools?|public\s*schools?|private\s*schools?|international\s*schools?|schulen|[eé]coles?)$/i,
+    strictFilterRe: /(school|academy|vidyalaya|vidyalay|vidyapeeth|pathshala|prashala|shala|gurukul|madrasa|montessori|kindergarten|preschool|high\s*school|higher\s*secondary|senior\s*secondary|public\s*school|convent|grammar\s*school|charter|magnet|preparatory|sarvodaya|navodaya|kendriya|sainik|eklavya|zphs|mpps|apreis|tsreis|gurukulam|murarji|balika\s*vidyalaya|cm\s*rise|adarsha|schule|[eé]cole|lyc[eé]e|gymnasium|grundschule|realschule|gaelscoil)/i,
+    rejectRe: /(driving\s*school|motor\s*training|dog\s*training|pet\s*school|bookstore|uniform\s*shop|plant\s*nursery|garden\s*cent(?:er|re)|hairdresser|beauty\s*(?:parlou?r|salon|spa|studio|school|therapy|academy)|makeup\s*studio|scuba|diving\s*instructor|martial\s*arts|karate|taekwondo|kickboxing|kung\s*fu|samba\s*school|flamenco\s*school|salsa\s*school|dance\s*(?:school|studio|academy|class)|ballet\s*school|music\s*school|chess\s*academy|computer\s*(?:training|institute|school|center|centre)|software\s*training|coaching\s*cent(?:er|re)|tuition\s*cent(?:er|re)|training\s*cent(?:er|re)|playground|sports\s*ground|stadium|cricket\s*ground|religious\s*organi[sz]ation|church|mosque|temple|synagogue|swim\s*school|languages\s*school|wholesal|rice\s*wholesaler|business\s*school|law\s*school|medical\s*school|engineering\s*college|degree\s*college)/i,
+    subcategoriesByCountry: SCHOOLS_SUBS_BY_COUNTRY
   },
   {
     key: 'colleges',
-    label: 'Colleges & Universities (All Disciplines)',
-    matchRe: /^(?:colleges?|universit(?:y|ies)|higher\s+education)$/i,
-    strictFilterRe: /(college|university|universities|polytechnic|institute\s+of\s+technology|tech(?:nical)?\s+institute|engineering\s*(?:college|institute|university)|medical\s*(?:college|school|university)|business\s*school|law\s*(?:college|school)|nursing\s*(?:college|school)|community\s*college|junior\s*college|campus|sixth\s*form|tafe)/i,
-    rejectRe: /(elementary|primary\s*school|middle\s*school|high\s*school|kindergarten|preschool|play\s*school|daycare|nursery|child\s*care|infant|babies|martial\s*arts|jiu-jitsu|karate|kung\s*fu|taekwondo|kickboxing|driving\s*school|motor\s*training|dog\s*training|dance\s*(?:school|studio|academy)|ballet\s*school|music\s*school|swim\s*school|gymnastics|sports\s*academy|hospital|medical\s*cent(?:er|re)|clinic|dental|dentist|pharmacy|chemist|diagnostic|women'?s\s*institute|non-profit\s*organi[sz]ation|wikipedia|britannica|libretexts|explained)/i,
-    subcategoriesByCountry: {
-      IN: ['Engineering & Technology Colleges', 'Medical & Nursing Colleges', 'Degree, Arts & Science Colleges', 'Management & MBA Institutes', 'Pharmacy & Polytechnic Colleges', 'Law Colleges'],
-      US: ['Universities & State Colleges', 'Community & Junior Colleges', 'Medical & Nursing Schools', 'Business & MBA Schools', 'Law Schools', 'Technical & Trade Institutes'],
-      GB: ['Universities & Higher Education', 'Further Education (FE) Colleges', 'Medical & Law Schools', 'Business Schools', 'Sixth Form & Technical Colleges'],
-      AU: ['Universities & Campuses', 'TAFE & Vocational Institutes', 'Medical & Nursing Faculties', 'Business & Law Schools'],
-      AE: ['International University Campuses', 'Higher Colleges of Technology', 'Business & Management Institutes', 'Engineering & Aviation Academies'],
-      default: ['Engineering & Technology Colleges', 'Medical & Nursing Colleges', 'Degree, Arts & Science Colleges', 'Management & MBA Institutes']
-    }
+    label: 'Colleges & Universities (All Disciplines & Councils)',
+    matchRe: /^(?:colleges?|universit(?:y|ies)|higher\s+education|all\s*colleges?|colleges?\s*(?:and|&)\s*universit(?:y|ies)|hochschulen|universit[eé]s?)$/i,
+    strictFilterRe: /(college|university|universities|polytechnic|\biti\b|itc\b|institute\s+of\s+technology|tech(?:nical)?\s+institute|engineering\s*(?:college|institute|university)|medical\s*(?:college|school|university)|business\s*school|law\s*(?:college|school)|nursing\s*(?:college|school)|pharmacy\s*(?:college|institute)|ayush|bams|bhms|bums|b\.?ed\b|d\.?el\.?ed|diet\b|pu\s*college|pre[\s-]*university|junior\s*college|inter\s*college|intermediate\s*college|community\s*college|campus|sixth\s*form|tafe|rto\b|cegep|grandes?\s*[eé]coles?|fachhochschule|hct\b|vidyapeeth|mahavidyalaya)/i,
+    rejectRe: /(elementary|primary\s*school|middle\s*school|kindergarten|preschool|play\s*school|daycare|nursery|child\s*care|infant|babies|martial\s*arts|jiu-jitsu|karate|kung\s*fu|taekwondo|kickboxing|driving\s*school|motor\s*training|dog\s*training|dance\s*(?:school|studio|academy)|ballet\s*school|music\s*school|swim\s*school|gymnastics|sports\s*academy|hospital|medical\s*cent(?:er|re)|clinic|dental|dentist|pharmacy|chemist|diagnostic|women'?s\s*institute|non-profit\s*organi[sz]ation|wikipedia|britannica|libretexts|explained)/i,
+    subcategoriesByCountry: COLLEGES_SUBS_BY_COUNTRY
+  },
+  {
+    key: 'iti_vocational',
+    label: 'ITI, Polytechnic & Vocational Training Colleges',
+    matchRe: /^(?:\biti\b(?:\s*colleges?|\s*institutes?)?|industrial\s*training\s*institutes?|vocational\s*(?:colleges?|institutes?|schools?|training)|tafe(?:\s*colleges?|\s*institutes?)?|fe\s*colleges?|further\s*education\s*colleges?|skill\s*development\s*(?:cent(?:er|re)s?|institutes?)|hotel\s*management\s*(?:colleges?|institutes?)|ihm\b)$/i,
+    strictFilterRe: /(\biti\b|itc\b|industrial\s*training|vocational|polytechnic|skill\s*development|nsdc|pmkvy|kaushal|tafe|rto\b|further\s*education|\bfe\s*college|hotel\s*management|\bihm\b|culinary\s*(?:school|institute|college)|aviation\s*(?:academy|college|institute)|maritime|apprentice|trade\s*(?:school|college)|career\s*college|berufsschule)/i,
+    rejectRe: /(primary\s*school|elementary|preschool|play\s*school|kindergarten|daycare|hospital|clinic|driving\s*school|computer\s*(?:store|shop))/i,
+    subcategoriesByCountry: ITI_VOCATIONAL_SUBS_BY_COUNTRY
   },
   {
     key: 'contractors',
     label: 'Contractors & Home Trades (All Trades)',
     matchRe: /^(?:contractors?|trades|tradies|home\s+services?|builders?|mep\s*contractors?|fit[\s-]*out\s*(?:compan(?:y|ies)|contractors?))$/i,
-    strictFilterRe: /(contractors?|builders?|constructions?|plumb\w*|electr\w*|hvac|heating|air\s*conditioning|roof\w*|paint\w*|carpent\w*|joiners?|masons?|floor\w*|til(?:ing|er)s?|solar|waterproof\w*|mep\b)/i,
+    strictFilterRe: /(contractors?|builders?|constructions?|plumb\w*|electr\w*|hvac|heating|air\s*conditioning|roof\w*|paint\w*|carpent\w*|joiners?|masons?|floor\w*|til(?:ing|er)s?|solar|waterproof\w*|borewell|false\s*ceiling|pop\b|welding|fabricat\w*|cctv|mep\b)/i,
     rejectRe: /(real\s*estate\s*agent|property\s*broker|interior\s*gift\s*shop|paint\s*store\s*only|hardware\s*store\s*only|sanitary\s*store|tile\s*store|furniture\s*(?:store|showroom)|shopping\s*mall)/i,
-    subcategoriesByCountry: {
-      IN: ['Building Construction Contractors', 'Plumbing Contractors', 'Electrical Contractors', 'AC & HVAC Repair Contractors', 'Waterproofing & Roofing Contractors', 'Painting & Interior Contractors', 'Carpentry & Modular Kitchen', 'Solar EPC Installers'],
-      US: ['General Building Contractors', 'Plumbers & Rooter Contractors', 'Licensed Electricians', 'HVAC & Heating Contractors', 'Roofing & Siding Contractors', 'Painting & Remodeling Contractors', 'Solar Panel Installers'],
-      GB: ['Building & Extension Contractors', 'Gas Safe Plumbers & Heating', 'NICEIC Electricians', 'Roofing & Loft Conversion', 'Carpenters & Joiners', 'Painters & Decorators'],
-      AU: ['Master Builders & Tradies', 'Licensed Plumbers & Gasfitters', 'Master Electricians', 'Air Conditioning & HVAC Tradies', 'Roofing & Concreting Contractors', 'CEC Solar Installers'],
-      AE: ['MEP & Fit-Out Contractors', 'Civil & Villa Construction', 'AC & Chiller Maintenance', 'DEWA Electrical & Plumbing Contractors', 'Interior Fit-Out & Renovation'],
-      default: ['General Building Contractors', 'Plumbers & Heating Engineers', 'Licensed Electricians', 'HVAC & Air Conditioning Contractors', 'Roofing & Waterproofing Contractors', 'Solar EPC & Installers']
-    }
+    subcategoriesByCountry: CONTRACTORS_SUBS_BY_COUNTRY
   },
   {
     key: 'lawyers',
     label: 'Lawyers & Law Firms (All Practice Areas)',
     matchRe: /^(?:lawyers?|attorneys?|solicitors?|advocates?|law\s+firms?)$/i,
-    strictFilterRe: /(lawyers?|attorneys?|solicitors?|barristers?|advocates?|law\s*firms?|legal|chambers?|avocats?|rechtsanw[aä]lte?)/i,
+    strictFilterRe: /(lawyers?|attorneys?|solicitors?|barristers?|advocates?|law\s*firms?|legal|chambers?|conveyanc\w*|avocats?|rechtsanw[aä]lte?)/i,
     rejectRe: /(stamp\s*vendor|photocopy|xerox\s*shop|legal\s*stationery|printing\s*press|copy\s*shop|sub\s*registrar)/i,
-    subcategoriesByCountry: {
-      IN: ['High Court & Civil Advocates', 'Corporate & Commercial Lawyers', 'Property & RERA Lawyers', 'Family & Matrimonial Advocates', 'Criminal Defense Advocates', 'Tax & GST Advocates'],
-      US: ['Personal Injury Attorneys', 'Corporate & Business Law Firms', 'Family Law & Divorce Attorneys', 'Criminal Defense & DUI Lawyers', 'Real Estate & Estate Planning Attorneys', 'Immigration Lawyers'],
-      GB: ['Solicitors & Law Practices', 'Conveyancing & Property Solicitors', 'Family & Divorce Solicitors', 'Corporate & Commercial Law Firms', 'Personal Injury & Employment Solicitors'],
-      AU: ['Solicitors & Legal Practices', 'Conveyancing & Property Lawyers', 'Family & Estate Lawyers', 'Commercial & Corporate Law Firms', 'Criminal & Migration Lawyers'],
-      AE: ['Advocates & Legal Consultants', 'DIFC & ADGM Corporate Law Firms', 'Real Estate & RERA Legal Advisors', 'Arbitration & Commercial Lawyers'],
-      default: ['Civil & Litigation Law Firms', 'Corporate & Commercial Lawyers', 'Real Estate & Property Lawyers', 'Family & Divorce Lawyers', 'Criminal Defense Advocates']
-    }
+    subcategoriesByCountry: LAWYERS_SUBS_BY_COUNTRY
   },
   {
     key: 'restaurants',
     label: 'Restaurants & Dining (All Cuisines)',
     matchRe: /^(?:restaurants?|dining|food\s+and\s+dining|eateries)$/i,
-    strictFilterRe: /(restaurant|dining|bistro|brasserie|cafe|coffee|biryani|grill|barbecue|steakhouse|pizzeria|thali|tiffin|dhaba|kitchen|eatery|gastropub)/i,
+    strictFilterRe: /(restaurant|dining|bistro|brasserie|cafe|coffee|biryani|grill|barbecue|bbq|steakhouse|pizzeria|thali|tiffin|darshini|dhaba|kitchen|eatery|gastropub|shawarma|mandi|chai)/i,
     rejectRe: /(kitchen\s*equipment|utensil\s*wholesaler|grocery\s*supermarket|fertilizer|commercial\s*catering\s*equipment|restaurant\s*supply\s*store)/i,
-    subcategoriesByCountry: {
-      IN: ['Family Multi-Cuisine Restaurants', 'Biryani & Tandoor Restaurants', 'Pure Vegetarian & Thali Restaurants', 'South Indian Tiffin & Dining', 'Fine Dining & Rooftop Restaurants', 'Cafes & Coffee Houses'],
-      US: ['Steakhouses & American Grills', 'Italian Trattorias & Pizzerias', 'Mexican & Tex-Mex Restaurants', 'Family & Casual Dining', 'Cafes & Breakfast Diners', 'Seafood & Sushi Restaurants'],
-      GB: ['British Gastropubs & Inns', 'Indian Curry Houses & Tandoori', 'Fish & Chip Shops', 'Italian Restaurants & Pizzerias', 'Artisan Cafes & Tea Rooms'],
-      AU: ['Modern Australian Bistros', 'Specialty Coffee & Brunch Cafes', 'Craft Breweries & Pub Dining', 'Asian Fusion & Thai Restaurants', 'Italian Pizzerias'],
-      AE: ['Arabic & Levantine Fine Dining', 'Multi-Cuisine & Luxury Hotel Dining', 'Indian & Pakistani Restaurants', 'Specialty Cafes & Shawarma Grills', 'Seafood & Waterfront Restaurants'],
-      default: ['Family & Casual Dining Restaurants', 'Fine Dining & Bistros', 'Steakhouse & Grill', 'Cafes & Coffee Houses', 'Seafood Restaurants']
-    }
+    subcategoriesByCountry: RESTAURANTS_SUBS_BY_COUNTRY
   },
   {
     key: 'hotels',
@@ -239,8 +243,8 @@ const UMBRELLA_REGISTRY = [
   {
     key: 'automotive',
     label: 'Automotive Sales & Service (All Sub-Categories)',
-    matchRe: /^(?:automotive|auto\s*(?:services?|repairs?|mechanics?)|car\s*(?:services?|repairs?|garages?|mechanics?)|mechanics?|garages?|mot\s*garages?)$/i,
-    strictFilterRe: /(auto|cars?|motors?|vehicles?|mechanics?|garages?|tyres?|tires?|wheel\s*alignment|body\s*shops?|collision|smash\s*repairs?|detailings?|car\s*showrooms?|auto\s*showrooms?|car\s*dealerships?|\bmot\b)/i,
+    matchRe: /^(?:automotive|auto\s*(?:services?|repairs?|mechanics?)|car\s*(?:services?|repairs?|garages?|mechanics?)|mechanics?|garages?|mot\s*garages?|two[\s-]*wheelers?)$/i,
+    strictFilterRe: /(auto|cars?|motors?|vehicles?|mechanics?|garages?|tyres?|tires?|wheel\s*alignment|body\s*shops?|collision|smash\s*repairs?|detailings?|ppf|car\s*showrooms?|auto\s*showrooms?|car\s*dealerships?|two[\s-]*wheeler|motorcycle|bike\s*(?:repair|mechanic|showroom)|scooter|tractor|\bev\b|\bmot\b)/i,
     rejectRe: /(driving\s*school|bicycle\s*(?:toy\s*)?shop|toy\s*cars|cycle\s*store|bicycle\s*repair\s*only|jewell?ery|furniture|supermarket|grocery|beauty\s*salon)/i,
     subcategoriesByCountry: AUTOMOTIVE_SUBS_BY_COUNTRY
   },
@@ -262,18 +266,11 @@ const UMBRELLA_REGISTRY = [
   },
   {
     key: 'financial',
-    label: 'Accountants & Financial Services (All Sub-Categories)',
-    matchRe: /^(?:accountants?|accounting|auditors?|auditing|chartered\s*accountants?|ca\s*firms?|cpa\s*firms?|financial\s+services?|tax\s*(?:consultants?|advisors?)|steuerberater)$/i,
-    strictFilterRe: /\b(accountants?|chartered\s*accountants?|\bca\b|\bcpa\b|auditors?|audits?|tax(?:ation)?|bookkeep\w*|wealth|financial\s*advisors?|insurance|mortgage|steuerberater|expert[\s-]comptable)\b/i,
+    label: 'Accountants, Banking & Financial Services (All Sub-Categories)',
+    matchRe: /^(?:accountants?|accounting|auditors?|auditing|chartered\s*accountants?|ca\s*firms?|cpa\s*firms?|financial\s+services?|finance|banks?|banking|insurance(?:\s*(?:agents?|brokers?|agenc(?:y|ies)))?|tax\s*(?:consultants?|advisors?)|steuerberater)$/i,
+    strictFilterRe: /\b(accountants?|chartered\s*accountants?|\bca\b|\bcpa\b|auditors?|audits?|tax(?:ation)?|bookkeep\w*|wealth|financial\s*advisors?|finance|nbfc|banks?|banking|loan|insurance|mortgage|company\s*secretary|steuerberater|expert[\s-]comptable)\b/i,
     rejectRe: /(atm\s*machine|\batm\b|pawn\s*shop|cash\s*point\s*only|money\s*transfer\s*kiosk|shopping\s*mall|general\s*store)/i,
-    subcategoriesByCountry: {
-      IN: ['Chartered Accountants (CA)', 'GST & Income Tax Consultants', 'Audit & Bookkeeping Firms', 'Wealth & Mutual Fund Advisors', 'Business Loan & Insurance Agencies'],
-      US: ['Certified Public Accountants (CPA)', 'IRS Tax & Bookkeeping Firms', 'Audit & Assurance Practices', 'Wealth Management Advisors', 'Commercial Insurance Brokers'],
-      GB: ['Chartered Accountants (ACCA / ICAEW)', 'HMRC Tax & VAT Advisors', 'Bookkeeping & Payroll Firms', 'FCA Financial Advisors', 'Commercial Insurance Brokers'],
-      AU: ['CPA Australia & Chartered Accountants', 'ATO Tax & BAS Agents', 'Bookkeeping & SMSF Advisors', 'Mortgage & Business Finance Brokers'],
-      AE: ['Corporate Audit & VAT Consultants', 'UAE Corporate Tax Advisors', 'PRO & Business Setup Accountants', 'Commercial Insurance & Wealth Advisors'],
-      default: ['Chartered Accountants & CPA Firms', 'Tax, GST & VAT Consultants', 'Audit & Bookkeeping Services', 'Wealth & Investment Advisors']
-    }
+    subcategoriesByCountry: FINANCIAL_SUBS_BY_COUNTRY
   },
   {
     key: 'manufacturing',
@@ -420,6 +417,14 @@ const UMBRELLA_REGISTRY = [
     strictFilterRe: /(vet|veterinar|pet\s*clinic|pet\s*hospital|animal\s*hospital|animal\s*clinic|pet\s*care|pet\s*grooming|kennel)/i,
     rejectRe: /(human\s*hospital|dental\s*clinic|maternity|orthopedic|cardiology|pediatric)/i,
     subcategoriesByCountry: VETERINARY_SUBS_BY_COUNTRY
+  },
+  {
+    key: 'agriculture_agro',
+    label: 'Agriculture, Agro Inputs, Mandis & Farm Machinery',
+    matchRe: /^(?:agricultur(?:e|al)|agri[\s_]*inputs?|agro|farming|farms?|mandis?|seeds?\s*(?:&|and)\s*fertilizers?|farm\s*supply|apmc)$/i,
+    strictFilterRe: /(agricultur\w*|agro|farm\w*|mandis?|commission\s*agent|fertiliz\w*|pesticid\w*|seeds?|tractor|harvester|irrigat\w*|rice\s*mill|dal\s*mill|oil\s*mill|flour\s*mill|cold\s*stor\w*|dairy|poultry|hatcher\w*|fisher\w*|aqua\w*|nurser\w*|greenhouse|polyhouse|grain|livestock|stockfeed|hydroponic|apmc)/i,
+    rejectRe: /(beauty\s*salon|clothing|apparel|mobile\s*phone\s*shop|computer\s*store|hospital|dental|lawyer|architect)/i,
+    subcategoriesByCountry: AGRICULTURE_AGRO_SUBS_BY_COUNTRY
   }
 ];
 

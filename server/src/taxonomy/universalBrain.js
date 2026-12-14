@@ -18,6 +18,10 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
+const eduSubs = require('./educationSubcategories');
+const secExp = require('./sectorExpansionSubs');
+const { TRAVEL_TOURISM_SUBS_BY_COUNTRY, VETERINARY_SUBS_BY_COUNTRY } = require('./umbrellaSubs');
+const { TRENDING_5_COUNTRY_NICHES } = require('./trendingNiches');
 
 // ─── 1. MASTER ENTRY TABLE ────────────────────────────────────────────────────
 // { key, label, sector, intentType, aliases[], subvectors{CC, default} }
@@ -66,112 +70,165 @@ const MASTER_ENTRIES = [
     subvectors: { IN: ['Ayurvedic Clinics & Panchakarma Centers','Homeopathic Clinics','Naturopathy & Wellness Centers'], default: ['Ayurvedic & Naturopathy Clinics','Homeopathic Clinics','Traditional Medicine Centers'] }
   },
 
-  // ══ EDUCATION ═════════════════════════════════════════════════════════════
-  { key: 'schools', sector: 'education', intentType: 'service',
-    label: 'Schools & K-12 Education',
-    aliases: ['school','schools','high school','primary school','cbse school','icse school','international school','convent school','vidyalaya','montessori','playschool','kindergarten','preschool','english medium school','schule','ecole'],
-    subvectors: { IN: ['CBSE & ICSE High Schools','International & IB Schools','State Board High Schools','Primary & Elementary Schools','Montessori & Play Schools','Residential & Convent Schools'], US: ['Public & Charter High Schools','Private & Preparatory Schools','Elementary & Middle Schools','STEM & Magnet Academies','Montessori & Preschools'], default: ['Primary & Elementary Schools','High & Secondary Schools','International & Private Schools','Montessori & Preschools'] }
+  // ══ EDUCATION (India State-Wide & All-Country Complete Matrix) ════════════
+  { key: 'educational_institutions', sector: 'education', intentType: 'venue',
+    label: 'Educational Institutions (All Schools, +2/PU, Colleges & Institutes)',
+    aliases: ['education','educational institution','educational institutions','educational institute','educational institutes','education center','education centre','education centers','all schools and colleges','schools and colleges','bildungswesen','enseignement'],
+    strictFilterRe: eduSubs.EDU_STRICT_ALL_RE,
+    rejectRe: eduSubs.EDU_COMMON_NOISE_RE,
+    subvectors: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY
   },
 
-  { key: 'colleges', sector: 'education', intentType: 'service',
-    label: 'Colleges & Universities',
-    aliases: ['college','colleges','university','universities','tafe','higher education'],
-    subvectors: { IN: ['Engineering & Technology Colleges','Medical & Nursing Colleges','Degree, Arts & Science Colleges','Management & MBA Institutes','Pharmacy & Polytechnic Colleges','Law Colleges'], default: ['Universities & State Colleges','Community & Junior Colleges','Medical & Nursing Schools','Business & MBA Schools'] }
+  { key: 'schools', sector: 'education', intentType: 'venue',
+    label: 'Schools & K-12 Education (All Boards & State Systems)',
+    aliases: ['school','schools','high school','high schools','primary school','primary schools','secondary school','secondary schools','senior secondary school','higher secondary school','higher secondary schools','hss','cbse school','cbse schools','icse school','icse schools','ib school','cambridge school','international school','international schools','convent school','vidyalaya','vidyalayas','public school','state board school','matriculation school','zphs','mpps','lp school','up school','vhse','kumar shala','kanya shala','patha bhavan','sarvodaya vidyalaya','adarsha vidyalaya','english medium school','schule','ecole','gymnasium','lycee'],
+    subvectors: eduSubs.SCHOOLS_SUBS_BY_COUNTRY
   },
 
-  { key: 'intermediate_colleges', sector: 'education', intentType: 'service', isParticular: true, mode: 'laser_domain_purity',
-    label: 'Intermediate & Junior Colleges (+2)',
-    aliases: ['intermediate college','intermediate colleges','junior college','junior colleges','inter college','inter colleges','+2 college','+2 colleges','plus two college','plus two colleges','intermediate education','inter collge','inter collegs','intermediate collges','junior collges'],
-    strictFilterRe: /(intermediate|junior\s*college|\+2|plus\s*two|inter\s*college)/i,
+  { key: 'preschools', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Preschools, Play Schools, Montessori & Nurseries',
+    aliases: ['preschool','preschools','pre school','pre schools','playschool','playschools','play school','play schools','kindergarten','kindergartens','montessori','daycare','day care','creche','anganwadi','balvatika','early learning center','early childhood','pre-k','eyfs nursery','kindy','kita','maternelle'],
+    subvectors: eduSubs.PRESCHOOLS_SUBS_BY_COUNTRY
+  },
+
+  { key: 'residential_govt_schools', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Central, Sainik, Navodaya & State Model Residential Schools',
+    aliases: ['kendriya vidyalaya','kendriya vidyalayas','kv school','jawahar navodaya vidyalaya','navodaya vidyalaya','navodaya','jnv','sainik school','sainik schools','military school','army public school','air force school','eklavya school','emrs','kasturba gandhi balika vidyalaya','kgbv','apreis','tsreis','gurukulam','murarji desai school','morarji desai school','sarvodaya vidyalaya','rpvv','cm rise school','swami atmanand school','sages','odisha adarsha vidyalaya','oav','ashram shala','ashram school','model sanskriti school','meritorious school','residential school','boarding school'],
+    subvectors: eduSubs.RESIDENTIAL_GOVT_SCHOOLS_SUBS_BY_COUNTRY
+  },
+
+  { key: 'colleges', sector: 'education', intentType: 'venue',
+    label: 'Colleges & Universities (All Disciplines)',
+    aliases: ['college','colleges','university','universities','central university','state university','deemed university','private university','autonomous college','govt college','government college','tafe','higher education','hochschule','universite'],
+    subvectors: eduSubs.COLLEGES_SUBS_BY_COUNTRY
+  },
+
+  { key: 'intermediate_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Intermediate, PU, Junior & +2 Colleges',
+    aliases: ['intermediate college','intermediate colleges','junior college','junior colleges','pu college','pu colleges','pre university college','pre-university college','puc college','inter college','inter colleges','rajkiya inter college','gic','ggic','+2 college','+2 colleges','plus two college','plus two colleges','fyjc','syjc','vhse','vhse school','intermediate education','sixth form college','jc college','inter collge','inter collegs','intermediate collges','junior collges','pu collges'],
+    strictFilterRe: /(intermediate|pu\s*college|pre[\s-]*university|puc\b|junior\s*college|\+2|plus\s*two|inter\s*college|fyjc|syjc|vhse|higher\s*secondary|sixth\s*form|\bgic\b|\bggic\b)/i,
     rejectRe: /(primary\s*school|elementary|kindergarten|preschool|play\s*school|daycare|nursery|engineering\s*college|medical\s*college|law\s*college|mba|b-school)/i,
-    subvectors: {
-      IN: [
-        'Intermediate Colleges',
-        'Junior Colleges',
-        '+2 Junior Colleges',
-        'Intermediate College for Girls',
-        'Intermediate College for Boys',
-        'MPC & BiPC Intermediate Colleges',
-        'Intermediate Residential Colleges'
-      ],
-      default: [
-        'Junior Colleges',
-        'Community Colleges',
-        'Higher Secondary Colleges',
-        'Pre-University Colleges'
-      ]
-    }
+    subvectors: eduSubs.INTERMEDIATE_PU_SUBS_BY_COUNTRY
   },
 
-  { key: 'degree_colleges', sector: 'education', intentType: 'service', isParticular: true, mode: 'laser_domain_purity',
-    label: 'Degree Colleges (Arts, Science & Commerce)',
-    aliases: ['degree college','degree colleges','arts and science college','arts and science colleges','degree and pg college','degree and pg colleges','degree college for women','degree college for men','degree collges','degree colege','govt degree college'],
-    strictFilterRe: /(degree\s*college|arts\s*(&|and)\s*science|degree\s*(&|and)\s*pg|b\.?sc|b\.?com|b\.?a\s*college)/i,
+  { key: 'degree_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Degree Colleges (Arts, Science, Commerce, BBA & BCA)',
+    aliases: ['degree college','degree colleges','arts and science college','arts and science colleges','science college','commerce college','bba college','bca college','degree and pg college','degree and pg colleges','degree college for women','degree college for men','womens college','degree collges','degree colege','govt degree college'],
+    strictFilterRe: /(degree\s*college|arts\s*(&|and)\s*science|degree\s*(&|and)\s*pg|mahavidyalaya|b\.?sc|b\.?com|b\.?a\s*college|\bbba\b|\bbca\b)/i,
     rejectRe: /(primary\s*school|elementary|kindergarten|preschool|play\s*school|daycare|nursery)/i,
     subvectors: {
       IN: [
         'Degree Colleges',
         'Degree College for Women',
-        'Degree College for Men',
         'Govt Degree Colleges',
-        'Degree & PG Colleges',
-        'B.Sc, B.Com & B.A Degree Colleges'
+        'Autonomous Arts, Science & Commerce Colleges',
+        'Degree & PG Colleges (B.Sc, B.Com, B.A, BBA & BCA)'
       ],
       default: [
         'Degree Colleges',
-        'Undergraduate Degree Colleges',
-        'Arts and Science Colleges',
-        'Degree Colleges for Women'
+        'Undergraduate Liberal Arts & Science Colleges',
+        'Arts, Science & Commerce Colleges',
+        'Women\'s Degree Colleges'
       ]
     }
   },
 
-  { key: 'engineering_colleges', sector: 'education', intentType: 'service', isParticular: true, mode: 'laser_domain_purity',
-    label: 'Engineering & Technology Colleges',
-    aliases: ['engineering college','engineering colleges','technology institute','technology institutes','btech college','btech colleges','polytechnic','polytechnic college','polytechnic colleges','polytechnic institute','polytecnic college'],
-    strictFilterRe: /(engineering|technology\s*institute|polytechnic|b\.?tech|m\.?tech|institute\s*of\s*technology)/i,
-    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college)/i,
+  { key: 'engineering_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Engineering, Technology, Architecture & Polytechnic Colleges',
+    aliases: ['engineering college','engineering colleges','technology institute','technology institutes','btech college','btech colleges','b.tech college','m.tech college','architecture college','b.arch college','polytechnic','polytechnic college','polytechnic colleges','polytechnic institute','polytecnic college','iit','nit','iiit','engineering collges'],
+    strictFilterRe: /(engineering|technology\s*institute|polytechnic|b\.?tech|m\.?tech|b\.?arch|architecture\s*college|\biit\b|\bnit\b|\biiit\b|institute\s*of\s*technology)/i,
+    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college|pu\s*college)/i,
     subvectors: {
       IN: [
-        'Engineering Colleges',
-        'B.Tech & M.Tech Engineering Colleges',
-        'Autonomous Engineering Colleges',
-        'Polytechnic & Diploma Institutes',
-        'Computer Science & IT Institutes'
+        'Engineering Colleges (B.Tech / M.Tech / AICTE)',
+        'Autonomous & Top Engineering Institutes (IIT / NIT / IIIT)',
+        'Polytechnic & Diploma Engineering Institutes',
+        'Architecture & Planning Colleges (B.Arch / COA)',
+        'Computer Science, IT, Aeronautical & Marine Colleges'
       ],
       default: [
-        'Engineering Colleges',
-        'Colleges of Technology',
-        'Polytechnic Institutes'
+        'Engineering & Technology Colleges',
+        'Architecture & Applied Sciences Schools',
+        'Polytechnic & Engineering Institutes'
       ]
     }
   },
 
-  { key: 'medical_colleges', sector: 'education', intentType: 'service', isParticular: true, mode: 'laser_domain_purity',
-    label: 'Medical, Nursing & Pharmacy Colleges',
-    aliases: ['medical college','medical colleges','medical school','medical schools','nursing college','nursing colleges','pharmacy college','pharmacy colleges'],
-    strictFilterRe: /(medical\s*college|nursing\s*college|pharmacy\s*college|dental\s*college|mbbs|medical\s*institute)/i,
-    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college)/i,
+  { key: 'medical_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Medical, Dental, Nursing, Pharmacy & AYUSH Colleges',
+    aliases: ['medical college','medical colleges','medical school','medical schools','nursing college','nursing colleges','gnm nursing','anm nursing','pharmacy college','pharmacy colleges','b.pharm college','d.pharm','dental college','dental colleges','bds college','ayush college','ayurvedic college','bams college','homeopathic college','bhms college','unani college','physiotherapy college','bpt college','paramedical college','paramedical institute'],
+    strictFilterRe: /(medical\s*(?:college|school|institute)|nursing\s*(?:college|school)|pharmacy\s*(?:college|school)|dental\s*(?:college|school)|allied\s*health\s*(?:college|school)|ayush|bams|bhms|bums|ayurved\w*\s*college|homeopath\w*\s*college|paramedical|physiotherapy\s*college|mbbs|aiims)/i,
+    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college|pu\s*college)/i,
     subvectors: {
       IN: [
-        'Medical Colleges & Hospitals',
+        'Medical Colleges & Teaching Hospitals (MBBS / NMC / AIIMS)',
         'Govt Medical Colleges',
-        'Private Medical Teaching Hospitals',
-        'Nursing & Paramedical Colleges',
-        'Dental & Pharmacy Medical Colleges'
+        'Dental Colleges & Hospitals (BDS / MDS / DCI)',
+        'Nursing Colleges & Schools (B.Sc Nursing / GNM / ANM)',
+        'Pharmacy Colleges (B.Pharm / D.Pharm / Pharm.D / PCI)',
+        'AYUSH Colleges (BAMS / BHMS / BUMS / Siddha / BNYS)',
+        'Physiotherapy (BPT) & Paramedical Institutes'
       ],
       default: [
-        'Medical Colleges & Teaching Hospitals',
-        'Colleges of Medicine',
-        'Nursing Schools & Colleges'
+        'Medical Schools & Teaching Hospitals',
+        'Dental & Pharmacy Schools',
+        'Nursing & Allied Health Colleges'
       ]
     }
+  },
+
+  { key: 'mba_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'MBA, PGDM & Management Colleges',
+    aliases: ['mba college','mba colleges','pgdm college','pgdm institute','management institute','management college','b-school','b school','iim','commerce college'],
+    subvectors: { IN: ['MBA & PGDM Management Institutes', 'IIM & Autonomous Management Institutes', 'Executive MBA & Commerce Colleges'], default: ['MBA & PGDM Programs', 'Management & Commerce Colleges'] }
+  },
+
+  { key: 'law_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Law Colleges, NLUs & Legal Institutes',
+    aliases: ['law college','law colleges','law school','law schools','law university','llb college','ba llb','national law university','nlu','legal studies'],
+    subvectors: { IN: ['Law Colleges & LLB / BA LLB Institutes (BCI)', 'National Law Universities (NLU)'], default: ['Law Schools & Colleges', 'Faculties of Law'] }
+  },
+
+  { key: 'iti_vocational', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'ITI, Polytechnic & Vocational Training Colleges',
+    aliases: ['iti','iti college','iti colleges','itc institute','industrial training institute','industrial training center','vocational college','vocational institute','vocational training','skill development center','nsdc','pmkvy','hotel management college','ihm','culinary college','aviation academy','merchant navy college','rto','fe college','further education college','berufsschule'],
+    subvectors: eduSubs.ITI_VOCATIONAL_SUBS_BY_COUNTRY
+  },
+
+  { key: 'teacher_training_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'B.Ed, D.El.Ed, DIET & Teacher Training Colleges',
+    aliases: ['b.ed college','bed college','b ed college','b.ed colleges','teacher training college','teacher training institute','d.el.ed college','deled college','diet college','btc college','ntt institute','physical education college','bped college'],
+    subvectors: eduSubs.TEACHER_TRAINING_SUBS_BY_COUNTRY
+  },
+
+  { key: 'agricultural_vet_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Agricultural, Veterinary, Dairy & Fisheries Colleges',
+    aliases: ['agricultural college','agriculture college','agriculture university','agri college','veterinary college','veterinary university','horticulture college','forestry college','dairy technology college','fisheries college','icar'],
+    subvectors: eduSubs.AGRI_VET_SUBS_BY_COUNTRY
+  },
+
+  { key: 'design_media_arts_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Design, Fashion, Fine Arts & Media Colleges',
+    aliases: ['fashion design college','fashion institute','nift','nid','design college','interior design college','fine arts college','applied arts college','film institute','mass communication college','journalism college','animation institute'],
+    subvectors: eduSubs.DESIGN_MEDIA_ARTS_SUBS_BY_COUNTRY
+  },
+
+  { key: 'special_education_schools', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Special Education, Autism & Inclusive Schools',
+    aliases: ['special school','special schools','special education','special education school','inclusive school','deaf and dumb school','blind school','braille school','autism school','sen school','ssp school'],
+    subvectors: eduSubs.SPECIAL_ED_SUBS_BY_COUNTRY
+  },
+
+  { key: 'religious_seminaries', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Gurukuls, Madrasas, Sanskrit Pathshalas & Seminaries',
+    aliases: ['gurukul','gurukuls','vedic pathshala','sanskrit pathshala','sanskrit mahavidyalaya','madrasa','madrasas','madarsa','darul uloom','theological seminary','seminary','bible college','monastic school'],
+    subvectors: eduSubs.RELIGIOUS_SEMINARIES_SUBS_BY_COUNTRY
   },
 
   { key: 'coaching', sector: 'education', intentType: 'service',
-    label: 'Coaching & Tuition Centers',
-    aliases: ['coaching','coaching center','coaching centers','coaching centre','coaching centres','tuition','tuition center','tuition centers','tutorial','tutorials','jee coaching','neet coaching','upsc','appsc','ssc coaching','bank coaching','ielts','gre coaching','spoken english','abacus'],
-    subvectors: { IN: ['IIT-JEE & NEET Coaching Centers','Civil Services & UPSC Coaching','Bank, SSC & Railway Coaching','Spoken English & Communication Skills','Degree & Junior College Tuitions','Abacus & Mental Math Centers'], default: ['Competitive Exam Coaching','Professional Certification Training','Language & Communication Coaching','Academic Tuition Centers'] }
+    label: 'Coaching, Tuition & Exam Prep Centers',
+    aliases: ['coaching','coaching center','coaching centers','coaching centre','coaching centres','tuition','tuition center','tuition centers','tutorial','tutorials','jee coaching','neet coaching','upsc','appsc','ssc coaching','bank coaching','gate coaching','cat coaching','clat coaching','ielts','gre coaching','sat prep','spoken english','abacus','coding bootcamp'],
+    subvectors: eduSubs.COACHING_SUBS_BY_COUNTRY
   },
 
   // ══ FOOD & HOSPITALITY ════════════════════════════════════════════════════
@@ -572,13 +629,69 @@ const MASTER_ENTRIES = [
     aliases: ['manufacturing','manufacturer','manufacturers','factory','factories','industrial','industries','fabrication','machining','cnc','plastic','packaging','processing','engineering works','maschinenbau'],
     subvectors: { IN: ['Plastic & Polymer Manufacturing','Packaging & Printing Industries','Metal Fabrication & CNC Machining','Engineering Components & Auto Parts'], default: ['General Manufacturing Units','Metal Fabrication & Engineering','Plastic & Polymer Production'] }
   },
+
+  { key: 'travel_tourism', sector: 'travel_tourism', intentType: 'service',
+    label: 'Travel Agencies, Tour Operators & Tourist Transport',
+    aliases: ['travel','travels','travel agency','travel agencies','travel agent','travel agents','tour operator','tour operators','tours and travels','holiday planner','tourism','visa agent'],
+    subvectors: TRAVEL_TOURISM_SUBS_BY_COUNTRY
+  },
+
+  { key: 'financial', sector: 'financial', intentType: 'service',
+    label: 'Accountants, Banking & Financial Services',
+    aliases: ['financial','financial services','accountants','accounting','ca firms','cpa firms','auditors','auditing','gst consultant','income tax','tax advisor','steuerberater'],
+    subvectors: secExp.FINANCIAL_SUBS_BY_COUNTRY
+  },
+
+  { key: 'retail', sector: 'retail', intentType: 'store',
+    label: 'Retail, Showrooms & Commercial Stores',
+    aliases: ['retail','retail store','retail stores','showroom','showrooms','commercial stores','retailers','department store','shopping mall'],
+    subvectors: secExp.RETAIL_SUBS_BY_COUNTRY
+  },
+
+  { key: 'veterinary', sector: 'veterinary', intentType: 'service',
+    label: 'Veterinary & Pet Care',
+    aliases: ['veterinary','veterinarian','veterinarians','vet','vets','pet clinic','pet clinics','pet hospital','pet hospitals','animal hospital','animal clinic','pet care','pet grooming'],
+    subvectors: VETERINARY_SUBS_BY_COUNTRY
+  },
+
+  { key: 'agriculture_agro', sector: 'agriculture', intentType: 'b2b',
+    label: 'Agriculture, Agro Inputs, Mandis & Farm Machinery',
+    aliases: ['agriculture','agricultural','agro','agro inputs','agri inputs','farming','farm supply','mandi','mandis','apmc','tractor dealer','irrigation','poultry farm','dairy farm'],
+    subvectors: secExp.AGRICULTURE_AGRO_SUBS_BY_COUNTRY
+  },
 ];
+
+// Programmatically register all TRENDING_5_COUNTRY_NICHES into MASTER_ENTRIES
+// using clean key/label aliases so FTS5 Search Autocomplete covers all 46 niches
+// without pulling broad synonym words into unrelated sector subcategories.
+for (const niche of TRENDING_5_COUNTRY_NICHES) {
+  if (MASTER_ENTRIES.some((e) => e.key === niche.key)) continue;
+  const spacedKey = niche.key.replace(/_/g, ' ');
+  const singularKey = spacedKey.replace(/s$/i, '');
+  const labelClean = String(niche.label || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+  const aliasSet = new Set([spacedKey, singularKey, labelClean].filter((s) => s && s.length >= 3 && !/business\s*school/i.test(s)));
+  MASTER_ENTRIES.push({
+    key: niche.key,
+    sector: niche.categoryFamily || 'general',
+    intentType: niche.intentType || 'service',
+    isParticular: true,
+    mode: 'laser_domain_purity',
+    label: niche.label,
+    aliases: Array.from(aliasSet),
+    subvectors: niche.synonyms || { default: [niche.label] },
+    strictFilterRe: niche.strictFilterRe || null,
+    rejectRe: niche.rejectRe || null
+  });
+}
 
 // ─── 2. ALIAS MAP (for O(1) exact lookup, no SQL needed) ─────────────────────
 const _aliasMap = new Map();
 for (const e of MASTER_ENTRIES) {
   const keys = [e.key, e.label.toLowerCase(), ...e.aliases];
-  for (const a of keys) _aliasMap.set(a.toLowerCase().trim(), e);
+  for (const a of keys) {
+    const k = a.toLowerCase().trim();
+    if (!_aliasMap.has(k)) _aliasMap.set(k, e);
+  }
 }
 
 // ─── 3. SQLite FTS5 INDEX ────────────────────────────────────────────────────

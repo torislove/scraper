@@ -5,46 +5,30 @@
  * Deep localized trade, healthcare, services, and APMC vectors for India.
  */
 
+const eduSubs = require('../educationSubcategories');
+
 module.exports = {
   name: 'India',
   code: 'IN',
   sectors: {
     'Education & Schools': {
-      schools: [
-        'CBSE & ICSE High Schools',
-        'International & Cambridge Schools',
-        'Play Schools & Kindergarten',
-        'State Board High Schools',
-        'Junior Colleges & High Schools',
-        'Residential Convent Schools'
-      ],
-      colleges: [
-        'Degree & Engineering Colleges',
-        'Medical & Pharmacy Colleges',
-        'Junior Colleges & IIT Academies'
-      ],
-      intermediate_colleges: [
-        'Intermediate Colleges',
-        'Junior Colleges',
-        '+2 Junior Colleges',
-        'Intermediate College for Girls',
-        'Intermediate College for Boys',
-        'MPC & BiPC Intermediate Colleges',
-        'Intermediate Residential Colleges'
-      ],
+      educational_institutions: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY.IN,
+      schools: eduSubs.SCHOOLS_SUBS_BY_COUNTRY.IN,
+      preschools: eduSubs.PRESCHOOLS_SUBS_BY_COUNTRY.IN,
+      residential_govt_schools: eduSubs.RESIDENTIAL_GOVT_SCHOOLS_SUBS_BY_COUNTRY.IN,
+      colleges: eduSubs.COLLEGES_SUBS_BY_COUNTRY.IN,
+      intermediate_colleges: eduSubs.INTERMEDIATE_PU_SUBS_BY_COUNTRY.IN,
       degree_colleges: [
         'Degree Colleges',
         'Degree College for Women',
         'Degree College for Men',
         'Govt Degree Colleges',
-        'Degree & PG Colleges',
-        'B.Sc, B.Com & B.A Degree Colleges'
+        'Degree & PG Colleges (B.Sc, B.Com, B.A, BBA & BCA)'
       ],
-      coaching: [
-        'IIT-JEE & NEET Coaching Centers',
-        'Civil Services & UPSC Academies',
-        'Tuition & Tutorial Classes'
-      ]
+      iti_vocational: eduSubs.ITI_VOCATIONAL_SUBS_BY_COUNTRY.IN,
+      teacher_training_colleges: eduSubs.TEACHER_TRAINING_SUBS_BY_COUNTRY.IN,
+      special_education_schools: eduSubs.SPECIAL_ED_SUBS_BY_COUNTRY.IN,
+      coaching: eduSubs.COACHING_SUBS_BY_COUNTRY.IN
     },
     'Healthcare & Medical': {
       hospitals: [

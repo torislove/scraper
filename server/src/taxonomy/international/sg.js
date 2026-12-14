@@ -5,11 +5,14 @@
  * Sovereign business taxonomy for Singapore (SG).
  */
 
+const eduSubs = require('../educationSubcategories');
+
 module.exports = {
   name: 'Singapore',
   code: 'SG',
   sectors: {
     'Education & Schools': {
+      educational_institutions: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY.SG,
       schools: [
         'MOE Secondary & Primary Schools',
         'International & IB World Schools',
@@ -17,8 +20,9 @@ module.exports = {
         'Tuition & Enrichment Centres'
       ],
       colleges: [
-        'Autonomous Universities & Polytechnics',
-        'Private Education Institutes'
+        'Junior Colleges (JC) & Millennia Institute',
+        'Autonomous Universities, Polytechnics & ITE',
+        'Private Education Institutes (PEI)'
       ]
     },
     'Healthcare & Dental': {

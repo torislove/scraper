@@ -366,7 +366,7 @@ const TRENDING_5_COUNTRY_NICHES = [
     categoryFamily: 'construction',
     label: 'Custom Builders, Renovations & Fit-Out Contractors',
     intentType: 'service',
-    strictFilterRe: /\b(builder|renovation|remodel|loft\s*conversion|extension|shed|villa|fit[\s-]*out|turnkey|construction|contractor|joinery|carpentry|interior)\b/i,
+    strictFilterRe: /\b(builders?|renovations?|remodels?|loft\s*conversions?|extensions?|sheds?|villas?|fit[\s-]*out|turnkey|constructions?|contractors?|joinery|carpentry|interior)\b/i,
     rejectRe: /\b(real\s*estate\s*broker\s*only|hardware\s*shop\s*only|furniture\s*shop\s*only|hospital|clinic|lawyer)\b/i,
     synonyms: {
       IN: ['Turnkey Villa & Home Renovation', 'Commercial Office Fit-Out Contractors', 'Home Extensions & Remodeling'],

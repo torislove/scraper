@@ -55,6 +55,8 @@ const WORD_TYPOS = {
   oaint: 'paint', oaints: 'paints', pamt: 'paint', paintr: 'painters', paintrs: 'painters', painitng: 'painting',
   florst: 'florists', florsit: 'florists', cafs: 'cafes', cafrs: 'cafes', baks: 'banks', insurnce: 'insurance',
   ayurvda: 'ayurveda', ayurvdic: 'ayurvedic', coachng: 'coaching', interor: 'interior', archtect: 'architects',
+  agricultre: 'agriculture', fertiliser: 'fertilizer', tracter: 'tractor', borewel: 'borewell',
+  trvel: 'travel', pgg: 'pg accommodation', xeroox: 'xerox', locksmth: 'locksmith', arborst: 'arborists', conveyancng: 'conveyancing', borker: 'broker',
   // Indian colloquials
   kirana: 'kirana', kirna: 'kirana', krana: 'kirana', kiryana: 'kirana',
   'medical shop': 'pharmacies', 'medical store': 'pharmacies',
@@ -82,7 +84,12 @@ const WORD_TYPOS = {
   'intermediate college': 'intermediate colleges', 'junior college': 'junior colleges',
   'degree college': 'degree colleges', 'engineering college': 'engineering colleges',
   'medical college': 'medical colleges', 'polytechnic college': 'polytechnic colleges',
-  'polytechnic institute': 'polytechnic colleges',
+  'polytechnic institute': 'polytechnic colleges', 'pu college': 'pu colleges', 'pu colleges': 'pu colleges',
+  'b.ed college': 'b.ed colleges', 'iti college': 'iti colleges',
+  eductional: 'educational', educatiosnl: 'educational', instituions: 'institutions', eintituitons: 'institutions',
+  internedate: 'intermediate', engenenring: 'engineering', engeneering: 'engineering', enginnering: 'engineering',
+  vidyalay: 'vidyalaya', vidhyalaya: 'vidyalaya', navoday: 'navodaya', prescool: 'preschools', playschol: 'playschools', angnawadi: 'anganwadi',
+  scool: 'schools', shools: 'schools', colege: 'colleges', collegs: 'colleges', coolges: 'colleges', collges: 'colleges',
   // Financial, Creative & Individual professional typos
   invester: 'investors', investers: 'investors', invsetor: 'investor', invsetors: 'investors',
   inester: 'investors', inesters: 'investors', inestor: 'investor', inestors: 'investors',
@@ -145,7 +152,7 @@ const CANONICAL_CATEGORIES = [
   'hospitals', 'clinics', 'doctors', 'dental', 'dentists', 'dental doctors', 'dental implants', 'dental clinic', 'dental clinics', 'orthopedic', 'eye hospital',
   'computer', 'computers', 'laptop', 'electronics', 'furniture', 'medical', 'supermarket', 'hardware', 'jewellery', 'jewelry', 'store', 'stores', 'shop', 'shops',
   'maternity', 'pediatric', 'cardiology', 'oncology', 'neurology', 'ent', 'gastroenterology', 'urology',
-  'schools', 'colleges', 'universities', 'intermediate', 'degree', 'junior colleges', 'intermediate colleges', 'degree colleges', 'engineering colleges', 'medical colleges', 'polytechnic', 'contractors', 'builders', 'plumbers', 'electricians', 'roofing',
+  'educational institutions', 'schools', 'preschools', 'playschools', 'colleges', 'universities', 'intermediate', 'degree', 'junior colleges', 'intermediate colleges', 'pu colleges', 'inter colleges', 'higher secondary schools', 'degree colleges', 'engineering colleges', 'medical colleges', 'polytechnic', 'iti colleges', 'b.ed colleges', 'kendriya vidyalaya', 'navodaya', 'sainik school', 'special education schools', 'contractors', 'builders', 'plumbers', 'electricians', 'roofing',
   'lawyers', 'attorneys', 'solicitors', 'advocates', 'restaurants', 'hotels', 'automotive', 'salons', 'real estate', 'realtors', 'accountants',
   'manufacturing', 'wholesale', 'pharmacies', 'chemists', 'diagnostics', 'pathology',
   'retail', 'supermarkets', 'electronics', 'jewellery', 'furniture', 'clothing',
@@ -166,6 +173,7 @@ const CANONICAL_CATEGORIES = [
   'tent house', 'banquet halls', 'function halls', 'kalyana mandapam', 'photography', 'photo studios',
   'kirana', 'grocery stores', 'tiffin centers', 'sweet shops', 'rice mills', 'flour mills', 'oil mills',
   'cold storage', 'borewell contractors', 'hardware stores', 'fertilizer dealers', 'steel dealers',
+  'agriculture', 'agro', 'mandis', 'water purifier repair', 'two wheeler repair', 'gold loan', 'printing and xerox', 'travel agencies',
   'coaching centers', 'tuition centers', 'pg accommodation', 'wedding decorators',
   // UK & AU & AE colloquials
   'chemist', 'estate agents', 'solicitors', 'plumbers merchant', 'panel beaters', 'smash repairs', 'tradies', 'typing centers', 'pro services', 'rent a car'

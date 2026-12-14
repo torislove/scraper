@@ -123,24 +123,24 @@ const SALON_SUBS_BY_COUNTRY = {
 const REAL_ESTATE_SUBS_BY_COUNTRY = {
   IN: [
     'Residential Real Estate Agents & Brokers', 'Commercial Property & Office Space Consultants',
-    'Real Estate Developers & Builders', 'RERA Approved Property Advisors', 'Plot, Land & Layout Promoters',
-    'Property Management & Rental Agencies'
+    'Real Estate Developers & Builders', 'RERA Approved Property Advisors', 'Open Plot, DTCP, HMDA & Layout Promoters',
+    'Industrial Sheds, Godowns & Warehousing Agents', 'Property Management, PG & Rental Agencies'
   ],
   US: [
-    'Residential Real Estate Agents & Brokerages', 'Commercial Real Estate Brokers', 'Property Management Companies',
-    'Luxury & Buyer Agent Realtors', 'Multi-Family & Investment Real Estate', 'Land & Development Real Estate Brokers'
+    'Residential Real Estate Agents & Brokerages', 'Commercial Real Estate Brokers', 'Property Management & HOA Companies',
+    'Luxury, MLS & Buyer Agent Realtors', 'Title, Escrow & Settlement Companies', 'Land, Multi-Family & Development Brokers'
   ],
   GB: [
     'Estate Agents & Residential Sales', 'Lettings Agents & Property Management', 'Commercial Property Agents & Consultants',
-    'Chartered Surveyors & Land Agents', 'New Homes & Property Developers'
+    'Chartered Surveyors (RICS) & Land Agents', 'New Homes & Property Developers'
   ],
   AU: [
     'Licensed Real Estate Agents & Auctioneers', 'Property Management & Rental Agencies', 'Commercial Real Estate Brokers',
     'Buyer\'s Agents & Property Advisors', 'Strata Management & Project Marketing'
   ],
   AE: [
-    'RERA Licensed Real Estate Agents & Brokerages', 'Off-Plan & Luxury Property Advisors', 'Commercial Leasing & Office Brokerages',
-    'Property Management & Holiday Homes', 'Real Estate Developers & Investment Consultants'
+    'RERA / DLD Licensed Real Estate Brokerages', 'Off-Plan & Luxury Property Advisors', 'Commercial Leasing & Office Brokerages',
+    'Property Management, Ejari & Holiday Homes', 'Real Estate Developers & Investment Consultants'
   ],
   default: [
     'Residential Real Estate Agents', 'Commercial Property & Office Brokers', 'Real Estate Developers & Builders',
@@ -508,17 +508,19 @@ const TRAVEL_TOURISM_SUBS_BY_COUNTRY = {
   ]
 };
 
+const eduSubs = require('./educationSubcategories');
+const secExp = require('./sectorExpansionSubs');
+
 module.exports = {
+  ...eduSubs,
   DENTAL_SUBS_BY_COUNTRY,
   HOTEL_SUBS_BY_COUNTRY,
   TRAVEL_TOURISM_SUBS_BY_COUNTRY,
-  AUTOMOTIVE_SUBS_BY_COUNTRY,
   SALON_SUBS_BY_COUNTRY,
   REAL_ESTATE_SUBS_BY_COUNTRY,
   MANUFACTURING_SUBS_BY_COUNTRY,
   WHOLESALE_SUBS_BY_COUNTRY,
   DIAGNOSTICS_SUBS_BY_COUNTRY,
-  RETAIL_SUBS_BY_COUNTRY,
   IT_SOFTWARE_SUBS_BY_COUNTRY,
   LOGISTICS_SUBS_BY_COUNTRY,
   FITNESS_SUBS_BY_COUNTRY,
@@ -526,5 +528,6 @@ module.exports = {
   PHOTOGRAPHY_SUBS_BY_COUNTRY,
   CATERING_SUBS_BY_COUNTRY,
   BANQUET_SUBS_BY_COUNTRY,
-  VETERINARY_SUBS_BY_COUNTRY
+  VETERINARY_SUBS_BY_COUNTRY,
+  ...secExp
 };

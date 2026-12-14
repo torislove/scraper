@@ -35,8 +35,11 @@ test('All 28 umbrellas localize across IN, US, GB, AU, AE and reject cross-secto
     ['hospital', 'hospitals', 'hospitals', { name: 'Care Multi-Speciality Hospital', category: 'Hospital' }, { name: 'MedPlus Pharmacy', category: 'Pharmacy' }],
     ['clinic', 'clinics', 'clinics', { name: 'Apollo Family Clinic', category: 'Medical clinic' }, { name: 'Lenskart Opticals', category: 'Optician' }],
     ['dentist', 'dentists', 'dental', { name: 'Clove Dental Clinic', category: 'Dental clinic' }, { name: 'Apollo Multi-Speciality Hospital', category: 'Hospital' }],
+    ['educational institution', 'educational institutions', 'educational_institutions', { name: 'St. Joseph College & High School', category: 'Educational institution' }, { name: 'Sri Sai Book Store', category: 'Book store' }],
+    ['preschool', 'preschools', 'preschools', { name: 'EuroKids Montessori Preschool', category: 'Preschool' }, { name: 'Green Valley Plant Nursery', category: 'Plant nursery' }],
     ['school', 'schools', 'schools', { name: 'Oakridge International School', category: 'High school' }, { name: 'Allen IIT JEE Coaching', category: 'Coaching center' }],
     ['college', 'colleges', 'colleges', { name: 'Osmania Engineering College', category: 'Engineering college' }, { name: 'Sunflower Kindergarten Preschool', category: 'Preschool' }],
+    ['iti college', 'iti colleges', 'iti_vocational', { name: 'Govt ITI Industrial Training Institute', category: 'Vocational school' }, { name: 'Dell Computer Store', category: 'Computer store' }],
     ['contractor', 'contractors', 'contractors', { name: 'Apex Civil & Building Contractors', category: 'General contractor' }, { name: 'Laxmi Hardware', category: 'Hardware store' }],
     ['lawyer', 'lawyers', 'lawyers', { name: 'Shardul Amarchand Law Firm', category: 'Law firm' }, { name: 'Quick Stamp & Xerox', category: 'Copy shop' }],
     ['restaurant', 'restaurants', 'restaurants', { name: 'Paradise Biryani Restaurant', category: 'Restaurant' }, { name: 'Reliance Fresh Supermarket', category: 'Supermarket' }],
@@ -60,7 +63,8 @@ test('All 28 umbrellas localize across IN, US, GB, AU, AE and reject cross-secto
     ['banquet hall', 'banquet halls', 'banquet_halls', { name: 'Shubham Banquet & Function Hall', category: 'Banquet hall' }, { name: 'Raju Tent House Only', category: 'Tent house only' }],
     ['tent house', 'tent houses', 'tent_house', { name: 'Lakshmi Tent House & Shamiana', category: 'Party equipment rental' }, { name: 'Taj Palace Hotel', category: 'Hotel' }],
     ['kirana store', 'kirana stores', 'kirana', { name: 'Balaji Kirana & Provision Store', category: 'Grocery store' }, { name: 'Apollo Pharmacy', category: 'Pharmacy' }],
-    ['veterinarian', 'veterinarians', 'veterinary', { name: 'Happy Paws Veterinary Hospital', category: 'Veterinary care' }, { name: 'Care Multi-Speciality Human Hospital', category: 'Hospital' }]
+    ['veterinarian', 'veterinarians', 'veterinary', { name: 'Happy Paws Veterinary Hospital', category: 'Veterinary care' }, { name: 'Care Multi-Speciality Human Hospital', category: 'Hospital' }],
+    ['agriculture', 'agriculture', 'agriculture_agro', { name: 'Sri Lakshmi Seeds & Fertilizer Mandi', category: 'Agricultural service' }, { name: 'Style Hub Beauty Salon', category: 'Beauty salon' }]
   ];
 
   assert.strictEqual(UMBRELLA_CASES.length, UMBRELLA_REGISTRY.length, 'Must test every single umbrella');

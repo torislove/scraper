@@ -5,25 +5,19 @@
  * Deep localized trade, healthcare, legal, and hospitality vectors for the United Kingdom.
  */
 
+const eduSubs = require('../educationSubcategories');
+
 module.exports = {
   name: 'United Kingdom',
   code: 'GB',
   sectors: {
     'Education & Schools': {
-      schools: [
-        'Grammar Schools & Academies',
-        'Primary Schools & Nurseries',
-        'Independent Preparatory Schools',
-        'Secondary Schools & Sixth Form Colleges'
-      ],
-      colleges: [
-        'Further Education Colleges',
-        'Universities & Higher Education Institutes'
-      ],
-      coaching: [
-        'GCSE & A-Level Tutoring Centres',
-        '11 Plus Exam Tuition Centres'
-      ]
+      educational_institutions: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY.GB,
+      schools: eduSubs.SCHOOLS_SUBS_BY_COUNTRY.GB,
+      preschools: eduSubs.PRESCHOOLS_SUBS_BY_COUNTRY.GB,
+      colleges: eduSubs.COLLEGES_SUBS_BY_COUNTRY.GB,
+      iti_vocational: eduSubs.ITI_VOCATIONAL_SUBS_BY_COUNTRY.GB,
+      coaching: eduSubs.COACHING_SUBS_BY_COUNTRY.GB
     },
     'Trade Services': {
       plumbers: [

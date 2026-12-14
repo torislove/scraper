@@ -10,6 +10,8 @@ import { normalizeCategoryText, STATIC_WORD_TYPOS } from './searchNormalize.js';
 import { resolveSpecialistExpansion, getDoctorSubsForCountry } from './specialistExpansions.js';
 import { resolveTradeExpansion } from './tradeExpansions.js';
 import { detectClientIntent, SECTOR_INTENT_MAP, PRODUCT_STORE_EXPANSIONS, INTENT_META } from './intentRules.js';
+import { EDUCATION_UMBRELLAS_CLIENT, EDUCATION_PARTICULAR_EXPANSIONS_CLIENT } from './educationTaxonomy.js';
+import { EXTRA_UMBRELLAS_CLIENT, TRENDING_CLIENT_EXPANSIONS } from './trendingTaxonomy.js';
 
 const COMMON_TYPOS = STATIC_WORD_TYPOS;
 
@@ -74,31 +76,32 @@ export const UMBRELLA_TAXONOMY = [
       'Prosthodontics & Cosmetic Dentistry'
     ]
   },
+  ...EDUCATION_UMBRELLAS_CLIENT,
   {
     key: 'schools',
-    matchRe: /^(?:schools?|education|schulen|[eé]coles?)$/i,
-    label: 'Schools (6 Categories)',
+    matchRe: /^(?:schools?|k[\s-]*12\s*schools?|high\s*schools?|primary\s*schools?|secondary\s*schools?|senior\s*secondary\s*schools?|higher\s*secondary\s*schools?|schulen|[eé]coles?)$/i,
+    label: 'Schools (All Boards, State Systems & Categories)',
     subcategories: [
-      'Primary & Elementary Schools',
-      'High & Secondary Schools',
-      'International & CBSE/ICSE/IB Schools',
-      'Public & State Grammar Schools',
-      'Montessori & Preschools',
-      'Residential & Boarding Schools'
+      'CBSE & ICSE Senior Secondary Schools',
+      'International, IB & Cambridge Schools',
+      'State Board High & Higher Secondary Schools',
+      'Kendriya Vidyalaya, Navodaya & Sainik Schools',
+      'Montessori, Kindergarten & Play Schools',
+      'Residential, Convent & Special Education Schools'
     ]
   },
   {
     key: 'colleges',
-    matchRe: /^(?:colleges?|universit(?:y|ies)|higher\s+education|hochschulen|universit[eé]s?)$/i,
-    label: 'Colleges & Universities (7 Disciplines)',
+    matchRe: /^(?:colleges?|universit(?:y|ies)|higher\s+education|all\s*colleges?|hochschulen|universit[eé]s?)$/i,
+    label: 'Colleges & Universities (All Disciplines & Councils)',
     subcategories: [
-      'Engineering & Technology Colleges',
-      'Medical & Nursing Colleges',
-      'Degree, Arts & Science Colleges',
-      'Management & MBA Institutes',
-      'Pharmacy & Paramedical Colleges',
-      'Law Colleges',
-      'Polytechnic & Diploma Institutes'
+      'Engineering & Polytechnic Colleges (B.Tech / IIT / NIT)',
+      'Medical, Dental, Nursing, Pharmacy & AYUSH Colleges',
+      'Degree, Arts, Science & Commerce Colleges',
+      'Intermediate, PU & Junior Colleges (+2 / FYJC / HSS)',
+      'Management & MBA Business Schools',
+      'Law, B.Ed Teacher Training & Agri/Vet Colleges',
+      'ITI, Vocational, TAFE & FE Institutes'
     ]
   },
   {
@@ -346,7 +349,8 @@ export const UMBRELLA_TAXONOMY = [
     matchRe: /^(?:veterinar(?:y|ians?)|vets?|pet\s*clinics?|pet\s*hospitals?|animal\s*hospitals?|pet\s*care)$/i,
     label: 'Veterinary & Pet Care (4 Segments)',
     subcategories: ['Veterinary Hospitals & Surgeons', 'Pet Clinics & Vaccination', 'Pet Grooming & Boarding', 'Animal Diagnostics & Care']
-  }
+  },
+  ...EXTRA_UMBRELLAS_CLIENT
 ];
 
 export const PURITY_SHOWCASE_CASES = [
@@ -384,10 +388,8 @@ export function suggestTypoFix(rawQuery = '') {
 }
 
 const PARTICULAR_CLIENT_EXPANSIONS = [
-  { key: 'intermediate_colleges', label: 'Intermediate & Junior Colleges (+2)', matchRe: /\b(intermediate\s*college\w*|junior\s*college\w*|inter\s*college\w*|\+2\s*college\w*|plus\s*two\s*college\w*)\b/i, subcategories: ['Intermediate Colleges', 'Junior Colleges', '+2 Junior Colleges', 'Intermediate College for Girls', 'Intermediate College for Boys', 'MPC & BiPC Intermediate Colleges', 'Intermediate Residential Colleges'] },
-  { key: 'degree_colleges', label: 'Degree Colleges (Arts, Science & Commerce)', matchRe: /\b(degree\s*college\w*|arts\s*(?:&|and)\s*science\s*college\w*|degree\s*(?:&|and)\s*pg\s*college\w*)\b/i, subcategories: ['Degree Colleges', 'Degree College for Women', 'Degree College for Men', 'Govt Degree Colleges', 'Degree & PG Colleges', 'B.Sc, B.Com & B.A Degree Colleges'] },
-  { key: 'engineering_colleges', label: 'Engineering & Technology Colleges', matchRe: /\b(engineering\s*college\w*|polytechnic\s*(?:college|institute)\w*|b\.?tech\s*college\w*)\b/i, subcategories: ['Engineering Colleges', 'B.Tech & M.Tech Engineering Colleges', 'Autonomous Engineering Colleges', 'Polytechnic & Diploma Institutes', 'Computer Science & IT Institutes'] },
-  { key: 'medical_colleges', label: 'Medical, Nursing & Pharmacy Colleges', matchRe: /\b(medical\s*college\w*|nursing\s*college\w*|pharmacy\s*college\w*|mbbs\s*college\w*)\b/i, subcategories: ['Medical Colleges & Hospitals', 'Govt Medical Colleges', 'Private Medical Teaching Hospitals', 'Nursing & Paramedical Colleges', 'Dental & Pharmacy Medical Colleges'] },
+  ...EDUCATION_PARTICULAR_EXPANSIONS_CLIENT,
+  ...TRENDING_CLIENT_EXPANSIONS,
   { key: 'eye_hospital', label: 'Eye Hospitals & Ophthalmology', matchRe: /\b(eye\s*(?:hospital|clinic|care|cent(?:er|re))?|netralaya\w*|ophthalmolog\w*|cataract|lasik|augenklinik)\b/i, subcategories: ['Eye Hospitals & Laser Centers', 'Ophthalmology & Cataract Clinics', 'Retina & Eye Care Centers'] },
   { key: 'dental_implants', label: 'Dental Implants Centers', matchRe: /\b(dental\s*implants?|implants?\s*cent(?:er|re)|^implants?$)\b/i, subcategories: ['Dental Implants Centers', 'Implant Dentistry & Oral Surgery', 'Full Mouth Dental Implants'] },
   { key: 'wedding_photography', label: 'Wedding & Candid Photography', matchRe: /\b(wedding\s*photograph\w*|candid\s*photograph\w*|pre\s*wedding|maternity\s*shoot|drone\s*photograph\w*)\b/i, subcategories: ['Wedding Photographers & Cinematographers', 'Candid Wedding Photographers'] },
@@ -404,7 +406,8 @@ export function classifyClientQuery(rawQuery = '', country = 'IN') {
   // 1. Particular Specific Niches take absolute priority over broad umbrellas
   for (const niche of PARTICULAR_CLIENT_EXPANSIONS) {
     if (niche.matchRe.test(normalized) || (stripped && niche.matchRe.test(stripped))) {
-      return { mode: 'niche', intentType: intent.intentType || 'service', intentMeta: intent.meta || INTENT_META.service, umbrella: { key: niche.key, label: niche.label }, subcategories: niche.subcategories };
+      const iType = niche.intentType || intent.intentType || 'service';
+      return { mode: 'niche', intentType: iType, intentMeta: INTENT_META[iType] || intent.meta || INTENT_META.service, umbrella: { key: niche.key, label: niche.label }, subcategories: niche.subcategories };
     }
   }
 

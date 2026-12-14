@@ -5,21 +5,19 @@
  * Sovereign business taxonomy for United Arab Emirates (AE).
  */
 
+const eduSubs = require('../educationSubcategories');
+
 module.exports = {
   name: 'United Arab Emirates',
   code: 'AE',
   sectors: {
     'Education & Schools': {
-      schools: [
-        'British & IB Curriculum Schools',
-        'American International Schools',
-        'CBSE & Indian High Schools',
-        'Nurseries & Early Learning Centers'
-      ],
-      colleges: [
-        'International University Campuses',
-        'Business Schools & Higher Colleges of Technology'
-      ]
+      educational_institutions: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY.AE,
+      schools: eduSubs.SCHOOLS_SUBS_BY_COUNTRY.AE,
+      preschools: eduSubs.PRESCHOOLS_SUBS_BY_COUNTRY.AE,
+      colleges: eduSubs.COLLEGES_SUBS_BY_COUNTRY.AE,
+      iti_vocational: eduSubs.ITI_VOCATIONAL_SUBS_BY_COUNTRY.AE,
+      coaching: eduSubs.COACHING_SUBS_BY_COUNTRY.AE
     },
     'Healthcare & Dental': {
       hospitals: [

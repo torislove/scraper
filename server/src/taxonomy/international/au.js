@@ -5,26 +5,19 @@
  * Deep localized tradies, renewable solar, medical, and hospitality vectors for Australia.
  */
 
+const eduSubs = require('../educationSubcategories');
+
 module.exports = {
   name: 'Australia',
   code: 'AU',
   sectors: {
     'Education & Schools': {
-      schools: [
-        'Public Primary & High Schools',
-        'Secondary Colleges & Academies',
-        'Grammar & Independent Schools',
-        'Catholic Regional Colleges',
-        'Early Learning & Daycare Centres'
-      ],
-      colleges: [
-        'TAFE Institutes & Vocational Training',
-        'University Campuses & Higher Education'
-      ],
-      coaching: [
-        'HSC & VCE Tutoring Colleges',
-        'Primary & Secondary Math Tutoring Centers'
-      ]
+      educational_institutions: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY.AU,
+      schools: eduSubs.SCHOOLS_SUBS_BY_COUNTRY.AU,
+      preschools: eduSubs.PRESCHOOLS_SUBS_BY_COUNTRY.AU,
+      colleges: eduSubs.COLLEGES_SUBS_BY_COUNTRY.AU,
+      iti_vocational: eduSubs.ITI_VOCATIONAL_SUBS_BY_COUNTRY.AU,
+      coaching: eduSubs.COACHING_SUBS_BY_COUNTRY.AU
     },
     'Tradies & Construction': {
       plumbers: [

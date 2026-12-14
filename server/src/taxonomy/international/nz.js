@@ -5,20 +5,23 @@
  * Sovereign business taxonomy for New Zealand (NZ).
  */
 
+const eduSubs = require('../educationSubcategories');
+
 module.exports = {
   name: 'New Zealand',
   code: 'NZ',
   sectors: {
     'Education & Schools': {
+      educational_institutions: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY.NZ,
       schools: [
-        'State High Schools & Colleges',
+        'State High Schools & Secondary Colleges',
         'Integrated & Private Secondary Schools',
         'Primary & Intermediate Schools',
-        'Early Childhood Education (ECE) Centres'
+        'Early Childhood Education (ECE) & Kohanga Reo'
       ],
       colleges: [
         'Te Pūkenga Polytechnics & Institutes',
-        'New Zealand Universities'
+        'New Zealand Universities & Wananga'
       ]
     },
     'Healthcare & Dental': {

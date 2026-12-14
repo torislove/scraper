@@ -5,20 +5,23 @@
  * Sovereign business taxonomy for Germany (DE).
  */
 
+const eduSubs = require('../educationSubcategories');
+
 module.exports = {
   name: 'Germany',
   code: 'DE',
   sectors: {
     'Bildung & Schulen': {
+      educational_institutions: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY.DE,
       schools: [
-        'Gymnasien & Realschulen',
+        'Gymnasien, Realschulen & Gesamtschulen',
         'Grundschulen & Ganztagsschulen',
         'Internationale Schulen & Privatschulen',
         'Kindertagesstätten (Kitas) & Krippen'
       ],
       colleges: [
         'Universitäten & Technische Hochschulen',
-        'Fachhochschulen & Berufskollegs'
+        'Fachhochschulen, Berufsschulen & Berufskollegs'
       ]
     },
     'Gesundheit & Zahnmedizin': {

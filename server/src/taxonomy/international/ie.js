@@ -5,18 +5,21 @@
  * Sovereign business taxonomy for Ireland (IE).
  */
 
+const eduSubs = require('../educationSubcategories');
+
 module.exports = {
   name: 'Ireland',
   code: 'IE',
   sectors: {
     'Education & Schools': {
+      educational_institutions: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY.IE,
       schools: [
-        'Secondary Schools & Voluntary Academies',
-        'Primary National Schools (Gaelscoileanna)',
-        'Montessori Schools & Crèches'
+        'Secondary, Community & Voluntary Schools',
+        'Primary National Schools & Gaelscoileanna',
+        'Montessori Schools & Early Years Crèches'
       ],
       colleges: [
-        'Technological Universities & Colleges',
+        'Technological Universities & FET Colleges',
         'National Universities of Ireland'
       ]
     },

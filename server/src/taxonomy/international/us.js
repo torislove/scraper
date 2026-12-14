@@ -5,26 +5,19 @@
  * Deep localized trade, healthcare, legal, and home vectors for the United States.
  */
 
+const eduSubs = require('../educationSubcategories');
+
 module.exports = {
   name: 'United States',
   code: 'US',
   sectors: {
     'Education & Schools': {
-      schools: [
-        'Public High Schools & Academies',
-        'Private & Preparatory Elementary Schools',
-        'Charter & STEM Academies',
-        'Montessori & Early Childhood Learning',
-        'Christian & Catholic High Schools'
-      ],
-      colleges: [
-        'Community & Junior Colleges',
-        'State University Campuses & Technical Institutes'
-      ],
-      coaching: [
-        'SAT & ACT Test Prep Centers',
-        'Tutoring Services & Learning Centers'
-      ]
+      educational_institutions: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY.US,
+      schools: eduSubs.SCHOOLS_SUBS_BY_COUNTRY.US,
+      preschools: eduSubs.PRESCHOOLS_SUBS_BY_COUNTRY.US,
+      colleges: eduSubs.COLLEGES_SUBS_BY_COUNTRY.US,
+      iti_vocational: eduSubs.ITI_VOCATIONAL_SUBS_BY_COUNTRY.US,
+      coaching: eduSubs.COACHING_SUBS_BY_COUNTRY.US
     },
     'Healthcare & Dental': {
       hospitals: [

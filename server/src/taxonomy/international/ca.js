@@ -5,11 +5,14 @@
  * Sovereign business taxonomy for Canada (CA).
  */
 
+const eduSubs = require('../educationSubcategories');
+
 module.exports = {
   name: 'Canada',
   code: 'CA',
   sectors: {
     'Education & Schools': {
+      educational_institutions: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY.CA,
       schools: [
         'Public Elementary & Secondary Schools',
         'Catholic District High Schools',
@@ -17,7 +20,8 @@ module.exports = {
         'Montessori & Early Learning Daycares'
       ],
       colleges: [
-        'Community Colleges & Polytechs',
+        'CEGEP (Quebec) & Pre-University Colleges',
+        'Community Colleges, Polytechs & Trade Institutes',
         'Canadian Universities & Research Institutes'
       ]
     },

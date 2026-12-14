@@ -5,20 +5,23 @@
  * Sovereign business taxonomy for France (FR).
  */
 
+const eduSubs = require('../educationSubcategories');
+
 module.exports = {
   name: 'France',
   code: 'FR',
   sectors: {
     'Éducation & Écoles': {
+      educational_institutions: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY.FR,
       schools: [
-        'Lycées & Collèges',
-        'Écoles Primaires & Maternelles',
+        'Lycées Généraux, Technologiques & Collèges',
+        'Écoles Primaires & Écoles Maternelles',
         'Écoles Privées Sous Contrat',
         'Crèches & Halte-Garderies'
       ],
       colleges: [
         'Grandes Écoles & Universités',
-        'IUT & Écoles d\'Ingénieurs'
+        'IUT, BTS, CPGE & Écoles d\'Ingénieurs'
       ]
     },
     'Santé & Médical': {
