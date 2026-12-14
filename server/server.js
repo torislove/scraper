@@ -2102,12 +2102,15 @@ async function autoResumeInterruptedOnBoot() {
 
 // Start server if executed directly
 if (require.main === module) {
-  app.listen(PORT, '0.0.0.0', () => {
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
     console.log(`[Server] Clean Polyglot Server listening on http://localhost:${PORT}`);
     app.ensureSidecarRunning().then(() => {
       setTimeout(() => { autoResumeInterruptedOnBoot(); }, 2200).unref();
     });
   });
+  httpServer.requestTimeout = 0;
+  httpServer.keepAliveTimeout = 65000;
+  httpServer.headersTimeout = 66000;
 }
 
 module.exports = app;

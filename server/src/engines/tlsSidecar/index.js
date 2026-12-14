@@ -125,6 +125,21 @@ async function crawlWebsiteContactsTls(url, timeoutSec = 8, signal) {
   });
 }
 
+async function crawlWebsiteContactsBatchTls(urls = [], timeoutSec = 5, maxWorkers = 8, signal) {
+  const list = Array.isArray(urls) ? urls.filter(Boolean).slice(0, 16) : [];
+  if (!list.length || signal?.aborted || !(await isTlsSidecarHealthy())) return {};
+  return tlsSemaphore.run(async () => {
+    try {
+      const data = await postTlsSidecar('/crawl/contacts-batch', {
+        urls: list, timeout: timeoutSec, maxWorkers
+      }, (timeoutSec + 4) * 1000, signal);
+      return data?.results && typeof data.results === 'object' ? data.results : {};
+    } catch (_) {
+      return {};
+    }
+  });
+}
+
 async function scrapeDirectoryTls({ category, city, country = 'GB', engine = '', maxPages = 2, signal, onLead, log = () => {} }) {
   if (signal?.aborted || !(await isTlsSidecarHealthy())) return { success: false, leads: [] };
   const dirKey = `${String(country).toUpperCase()}::${engine || 'primary'}`;
@@ -179,5 +194,6 @@ module.exports = {
   scrapeDirectoryTls,
   scrapeDirectoryBatchTls,
   crawlWebsiteContactsTls,
+  crawlWebsiteContactsBatchTls,
   postTlsSidecar
 };

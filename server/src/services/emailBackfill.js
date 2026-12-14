@@ -12,7 +12,7 @@
  */
 
 const store = require('../store');
-const { extractDeepBusinessContacts } = require('../engines/contactExtractor');
+const { extractDeepBusinessContacts, extractBatchBusinessContacts } = require('../engines/contactExtractor');
 const { rescueEmailAndWebsiteViaSerp } = require('./leadEnricher');
 const { isValidBusinessEmail, getRegistrableDomain, isSharedDirectoryHost } = require('../taxonomy/safetyFilter');
 
@@ -74,10 +74,42 @@ async function backfillEmails({
   const samples = [];
   const domains = [...byDomain.keys()];
 
+  // Fast TLS batch pre-pass over representative leads (1 domain = 1 crawl, up to 12 domains/IPC)
+  const batchReps = domains.map((d) => byDomain.get(d)?.[0]).filter(Boolean);
+  for (let bIdx = 0; bIdx < batchReps.length; bIdx += 24) {
+    const chunk = batchReps.slice(bIdx, bIdx + 24);
+    await extractBatchBusinessContacts(chunk, country || 'IN').catch(() => []);
+    for (const rep of chunk) {
+      const dom = domainOf(rep);
+      const group = byDomain.get(dom) || [];
+      if (isValidBusinessEmail(rep.email)) {
+        for (const peer of group) {
+          if (!isValidBusinessEmail(peer.email)) {
+            peer.email = rep.email;
+            peer.emails = rep.emails;
+            peer.emailVerified = rep.emailVerified;
+          }
+          scanned += 1;
+          found += 1;
+          if (samples.length < 8) samples.push(`${peer.name} → ${peer.email}`);
+          if (!dryRun) {
+            try {
+              store.saveVendor(peer, peer.sessionId || (Array.isArray(peer.sessionIds) ? peer.sessionIds[0] : '') || '');
+              updated += 1;
+            } catch (_) {}
+          }
+        }
+        byDomain.delete(dom);
+      }
+    }
+    onProgress({ scanned, total: targets.length, found, updated, domains: domains.length });
+  }
+
+  const remainingDomains = [...byDomain.keys()];
   let cursor = 0;
   const worker = async () => {
-    while (cursor < domains.length) {
-      const domain = domains[cursor++];
+    while (cursor < remainingDomains.length) {
+      const domain = remainingDomains[cursor++];
       const leads = byDomain.get(domain) || [];
       for (const lead of leads) {
         scanned += 1;

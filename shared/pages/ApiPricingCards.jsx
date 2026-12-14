@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, CreditCard, Globe, Sparkles, Tag } from 'lucide-react';
 import LiquidButton from '../ui/LiquidButton';
+import { subscribeLiveEvents } from '../utils/liveEventsHub';
 
 const COUNTRIES = [
   { code: 'IN', label: 'India (INR ₹)' },
@@ -97,20 +98,16 @@ export default function ApiPricingCards({ edition = 'client', origin = '', check
     if (!origin) return undefined;
     loadPricing();
 
-    let es = null;
     const onFocus = () => loadPricing();
     window.addEventListener('focus', onFocus);
-    if (typeof EventSource !== 'undefined') {
-      try {
-        es = new EventSource(`${origin}/api/public/live-events`);
-        es.addEventListener('pricing_updated', loadPricing);
-        es.addEventListener('site_config_updated', loadPricing);
-      } catch (_) {}
-    }
+    const unsubscribeLive = subscribeLiveEvents(`${origin}/api/public/live-events`, {
+      pricing_updated: loadPricing,
+      site_config_updated: loadPricing
+    });
     return () => {
       active = false;
       window.removeEventListener('focus', onFocus);
-      try { es?.close(); } catch (_) {}
+      unsubscribeLive();
     };
   }, [country, origin]);
 

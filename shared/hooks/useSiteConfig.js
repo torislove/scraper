@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL, SSE_STREAM_BASE } from '../utils/apiConfig';
+import { subscribeLiveEvents } from '../utils/liveEventsHub';
 
 const FALLBACK_SITE_CONFIG = {
   popups: [],
@@ -40,7 +41,6 @@ export function useSiteConfig({ onImmediatePopup } = {}) {
     refresh();
     if (typeof window === 'undefined') return undefined;
 
-    let es = null;
     let bc = null;
     const onFocus = () => { refresh(); };
     const onVisibility = () => { if (document.visibilityState === 'visible') refresh(); };
@@ -54,27 +54,24 @@ export function useSiteConfig({ onImmediatePopup } = {}) {
       } catch (_) {}
     }
 
-    if (typeof EventSource !== 'undefined') {
-      try {
-        es = new EventSource(`${SSE_STREAM_BASE}/public/live-events`);
-        es.addEventListener('site_config_updated', () => { refresh(); });
-        es.addEventListener('pricing_updated', () => { refresh(); });
-        es.addEventListener('immediate_popup', (ev) => {
-          try {
-            const payload = JSON.parse(ev.data || '{}');
-            if (payload?.title && typeof cbRef.current === 'function') {
-              cbRef.current(payload);
-            }
-          } catch (_) {}
-        });
-      } catch (_) {}
-    }
+    const unsubscribeLive = subscribeLiveEvents(`${SSE_STREAM_BASE}/public/live-events`, {
+      site_config_updated: () => { refresh(); },
+      pricing_updated: () => { refresh(); },
+      immediate_popup: (ev) => {
+        try {
+          const payload = JSON.parse(ev.data || '{}');
+          if (payload?.title && typeof cbRef.current === 'function') {
+            cbRef.current(payload);
+          }
+        } catch (_) {}
+      }
+    });
 
     return () => {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
       try { bc?.close(); } catch (_) {}
-      try { es?.close(); } catch (_) {}
+      unsubscribeLive();
     };
   }, [refresh]);
 

@@ -114,7 +114,12 @@ export function initPwaRuntime({ isMaster = false } = {}) {
   ensureMeta('apple-mobile-web-app-title', isMaster ? 'Scraper Master' : 'Scraper');
 
   window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
+    const captureCustomUi = typeof window !== 'undefined' && (
+      window.location.pathname === '/' ||
+      window.location.pathname.startsWith('/leads') ||
+      window.matchMedia?.('(pointer: coarse)')?.matches
+    );
+    if (captureCustomUi) e.preventDefault();
     deferredPrompt = e;
     window.dispatchEvent(new CustomEvent('scraper:pwa-install-ready'));
   });

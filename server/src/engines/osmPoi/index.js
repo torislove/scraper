@@ -12,6 +12,7 @@ const { parsePhoneDetails } = require('../phoneUtils');
 const { osmSemaphore } = require('../../services/concurrency');
 
 const { geoConfig, geoUserAgent } = require('../../geo/geoFetch');
+const { scrapePhotonPois } = require('./photonGeo');
 
 const OSM_CACHE = new Map();
 const IN_FLIGHT_OSM = new Map();
@@ -335,7 +336,12 @@ async function scrapeOsmCommercialPois({
     minLng: zone.lng - deltaDeg,
     maxLng: zone.lng + deltaDeg
   } : null);
-  if (!clauses?.length || !box) return [];
+  if (!clauses?.length || !box) {
+    if (!(process.env.GEO_LOCAL_ONLY === '1' || process.env.GEO_EXTERNAL_DISABLED === '1')) {
+      return scrapePhotonPois({ category, city, country, zone, signal, onLead });
+    }
+    return [];
+  }
 
   // Snap bounding box to a ~11km grid cell so adjacent zone workers coalesce into a single query
   const gridBox = {
@@ -377,6 +383,10 @@ async function scrapeOsmCommercialPois({
     leads.push(lead);
     if (typeof onLead === 'function') onLead(lead);
   }
+  if (leads.length < 4 && !(process.env.GEO_LOCAL_ONLY === '1' || process.env.GEO_EXTERNAL_DISABLED === '1')) {
+    const extra = await scrapePhotonPois({ category, city, country, zone, signal, onLead }).catch(() => []);
+    for (const row of extra) leads.push(row);
+  }
   return leads;
 }
 
@@ -387,4 +397,4 @@ function clearOsmCache() {
   _qleverCooldownUntil = 0;
 }
 
-module.exports = { scrapeOsmCommercialPois, resolveOsmTagFilter, clearOsmCache };
+module.exports = { scrapeOsmCommercialPois, scrapePhotonPois, resolveOsmTagFilter, clearOsmCache };

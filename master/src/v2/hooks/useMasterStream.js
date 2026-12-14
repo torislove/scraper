@@ -10,6 +10,7 @@ import { API_URL } from '../../apiConfig';
 import { getToken } from '../auth';
 import { createWorkerStreamBridge, isUserRamWorkerSupported, stopSessionWorkerDirect } from '@shared/utils/userRamStreamBridge';
 import { reconcileFolderOrSessionLeads } from '@shared/folders/resumeHelper';
+import { createPollBackoff } from '@shared/utils/pollBackoff';
 import { streamUrl, fallbackStreamUrl, getHealth, getScrapeJobs, getVendors, setActiveStreamSessionId, getActiveStreamSessionId } from '../api';
 import { getMasterJobStatus, startMasterSweepApi, stopMasterSweepApi } from '../apiMaster';
 
@@ -69,9 +70,13 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
     callbacksRef.current.onSweepFinished?.(payload);
   }, [reconcileSessionLeads]);
 
-  const checkServerHealth = useCallback(async () => {
+  const healthBackoffRef = useRef(null);
+  if (!healthBackoffRef.current) healthBackoffRef.current = createPollBackoff({ baseMs: 15000, maxMs: 90000 });
+  const checkServerHealth = useCallback(async ({ fromTimer = false } = {}) => {
+    if (healthBackoffRef.current.shouldSkip(fromTimer)) return;
     try {
       const data = await getHealth();
+      healthBackoffRef.current.reset();
       if (mountedRef.current && data) {
         setHealth((prev) => (prev?.status === data?.status ? prev : data));
       }
@@ -106,6 +111,7 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
         } catch (_) {}
       }
     } catch {
+      healthBackoffRef.current.recordFailure();
       if (mountedRef.current) setHealth(null);
     }
   }, []);
@@ -206,7 +212,7 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
 
     streamRef.current = stream;
     stream.start();
-    const healthTimer = setInterval(checkServerHealth, 20000);
+    const healthTimer = setInterval(() => { void checkServerHealth({ fromTimer: true }); }, 20000);
     return () => {
       mountedRef.current = false;
       clearInterval(healthTimer);

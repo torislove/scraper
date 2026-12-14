@@ -22,6 +22,12 @@ except ImportError:
     HTMLParser = None
 
 from gmap_rpc import _http_get
+from intl_directories import (
+    scrape_bbb_us,
+    scrape_companies_house_uk,
+    scrape_au_abr,
+    scrape_twogis_ae,
+)
 
 
 def _text(node):
@@ -155,6 +161,9 @@ def scrape_yell_uk(category, location, max_pages=2):
         ):
             for row in _scrape_open_cards(fallback_url, category, location, "GB", "uk_directory", dir_host, "UK"):
                 push_unique(row)
+    if len(leads) < 4:
+        for row in scrape_companies_house_uk(category, location, max_pages=1):
+            push_unique(row)
     return leads
 
 
@@ -221,6 +230,9 @@ def scrape_yp_au(category, location, max_pages=2):
                 "country": "AU", "category": raw_cat, "matchedSubcategory": category,
                 "source": "yp_au_directory",
             })
+    if len(leads) < 4:
+        for row in scrape_au_abr(category, location):
+            push_unique(row)
     return leads
 
 
@@ -233,6 +245,13 @@ def scrape_yp_ae(category, location, max_pages=2):
     slug_cat = re.sub(r"[^a-z0-9]+", "-", category.lower()).strip("-")
     slug_loc = re.sub(r"[^a-z0-9]+", "-", location.split(",")[0].lower()).strip("-")
     city_only = location.split(",")[0].strip()
+
+    for row in scrape_twogis_ae(category, location):
+        k = f"{row['name'].lower()}::{(row.get('phone') or '')}"
+        if k not in seen:
+            seen.add(k)
+            leads.append(row)
+
     for page in range(1, max(1, min(3, int(max_pages))) + 1):
         url = f"https://www.yellowpages-uae.com/uae/{slug_loc}/{slug_cat}?page={page}"
         html = _http_get(url, timeout=8)
@@ -244,6 +263,36 @@ def scrape_yp_ae(category, location, max_pages=2):
             if k not in seen:
                 seen.add(k)
                 leads.append(row)
+        # Extract Tailwind cards containing a[href^="tel:"] on yellowpages-uae.com
+        for tel_a in tree.css('a[href^="tel:"]'):
+            phone = (tel_a.attributes.get("href", "") or "").replace("tel:", "").strip()
+            if not phone:
+                continue
+            card = tel_a.parent
+            for _ in range(5):
+                if card is None:
+                    break
+                if card.css_first("h2, h3, a[title]"):
+                    break
+                card = card.parent
+            if card is None:
+                continue
+            title_el = card.css_first("h2 a, h3 a, h2, h3, a[title]")
+            name = _text(title_el) or (title_el.attributes.get("title", "").strip() if title_el else "")
+            if not name or len(name) < 2 or len(name) > 100:
+                continue
+            full_txt = card.text(separator=" ", strip=True)
+            loc_m = re.search(r"Location\s*:\s*([^:]{4,140}?)(?:\s*City\s*:|\s*Phone\s*:|$)", full_txt, re.I)
+            addr = loc_m.group(1).strip() if loc_m else f"{location}, UAE"
+            k = f"{name.lower()}::{phone}"
+            if k not in seen:
+                seen.add(k)
+                leads.append({
+                    "name": name, "phone": phone, "website": "",
+                    "address": addr, "city": city_only,
+                    "country": "AE", "category": category, "matchedSubcategory": category,
+                    "source": "uae_directory",
+                })
         for card in tree.css("article, .listing, .search-item, .box"):
             name = _text(card.css_first("h2 a, .title a, h3 a, .company-name, .card-title, h3"))
             if not name or len(name) < 2:
@@ -365,6 +414,14 @@ def dispatch_directory_scrape(country, category, location, max_pages=2, engine="
     if eng == "bing_local" or cc == "BING_LOCAL":
         safe_cc = cc if cc != "BING_LOCAL" else "GB"
         return scrape_bing_local(category, location, safe_cc)
+    if eng == "bbb" or eng == "bbb_us" or cc == "US":
+        return scrape_bbb_us(category, location, max_pages)
+    if eng == "companies_house":
+        return scrape_companies_house_uk(category, location, max_pages)
+    if eng == "au_abr":
+        return scrape_au_abr(category, location)
+    if eng == "twogis":
+        return scrape_twogis_ae(category, location)
     if cc == "GB":
         return scrape_yell_uk(category, location, max_pages)
     if cc == "AU":

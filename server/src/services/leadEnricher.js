@@ -15,7 +15,7 @@ const store = require('../store');
 const sse = require('../sse');
 const HardwareSafetyEngine = require('./hardwareSafety');
 const { localHttpAgent, sharedHttpsAgent } = require('./concurrency');
-const { extractDeepBusinessContacts } = require('../engines/contactExtractor');
+const { extractDeepBusinessContacts, extractBatchBusinessContacts } = require('../engines/contactExtractor');
 const { parsePhoneDetails, extractPhonesFromText, BLACKLISTED_PHONES, isDummyPhoneDigits } = require('../engines/phoneUtils');
 const { isValidBusinessEmail, namesMatchLoosely, checkDomainMx, getRegistrableDomain, sanitizeSocialUrl, isSharedDirectoryHost } = require('../taxonomy/safetyFilter');
 const { extractStreetToken, parseAddress } = require('./addressParser');
@@ -660,10 +660,10 @@ function getQueueLimits(profOverride = null) {
   const gb = Number(prof.totalGb) || 1;
   if (gb <= 1.2 || prof.isThrottled) {
     return {
-      maxWeb: 400,
+      maxWeb: 900,
       maxZeroPhone: 300,
       maxUpgradePhone: 150,
-      maxSocial: 150,
+      maxSocial: 250,
       socialDeferZeroThreshold: 40
     };
   }
@@ -713,9 +713,46 @@ function enqueuePhoneRescue(item, lead) {
   }
 }
 
+function handlePostWebItem(item) {
+  if (!item || stoppedSessions.has(item.sessionId)) return;
+  const { lead, sessionId } = item;
+  const limits = getQueueLimits();
+  if (!lead.mobilePhone) {
+    enqueuePhoneRescue(item, lead);
+  } else if ((!lead.email || !lead.instagram || !lead.facebook) && socialEnrichQueue.length < limits.maxSocial) {
+    socialEnrichQueue.push(item);
+    pumpSocialQueue();
+  }
+}
+
 function pumpWebsiteQueue() {
   const { maxWeb } = getWorkerLimits();
   while (activeWebWorkers < maxWeb && websiteQueue.length > 0) {
+    if (websiteQueue.length >= 3) {
+      const batch = [];
+      while (batch.length < 10 && websiteQueue.length > 0) {
+        const nextItem = websiteQueue.shift();
+        if (nextItem && !stoppedSessions.has(nextItem.sessionId)) batch.push(nextItem);
+      }
+      if (!batch.length) continue;
+      activeWebWorkers++;
+      (async () => {
+        try {
+          const updatedLeads = await extractBatchBusinessContacts(batch.map((b) => b.lead), batch[0].country);
+          const updatedSet = new Set(updatedLeads);
+          for (const item of batch) {
+            if (stoppedSessions.has(item.sessionId)) continue;
+            if (updatedSet.has(item.lead)) finalizeEnrichedLead(item.lead, item.sessionId);
+            handlePostWebItem(item);
+          }
+        } catch (_) {
+        } finally {
+          activeWebWorkers--;
+          pumpWebsiteQueue();
+        }
+      })();
+      continue;
+    }
     const item = websiteQueue.shift();
     if (!item || stoppedSessions.has(item.sessionId)) continue;
     activeWebWorkers++;
@@ -725,13 +762,7 @@ function pumpWebsiteQueue() {
         const changed = await extractDeepBusinessContacts(lead, country);
         if (stoppedSessions.has(sessionId)) return;
         if (changed) finalizeEnrichedLead(lead, sessionId);
-        const limits = getQueueLimits();
-        if (!lead.mobilePhone) {
-          enqueuePhoneRescue(item, lead);
-        } else if ((!lead.email || !lead.instagram || !lead.facebook) && socialEnrichQueue.length < limits.maxSocial) {
-          socialEnrichQueue.push(item);
-          pumpSocialQueue();
-        }
+        handlePostWebItem(item);
       } catch (_) {} finally {
         activeWebWorkers--;
         pumpWebsiteQueue();
@@ -879,18 +910,33 @@ async function enrichBatchLeads(ids = [], sessionId = null) {
   return { ok: true, queued: queuedWeb + queuedHunt, queuedWeb, queuedHunt, stats: getEnricherStats() };
 }
 
-async function drainWebsiteBatchForExport(leads = [], country = 'IN', maxLeads = 24, timeoutMs = 3200) {
+async function drainWebsiteBatchForExport(leads = [], country = 'IN', maxLeads = 48, timeoutMs = 4500) {
   if (!Array.isArray(leads) || leads.length === 0) return 0;
   const targets = leads
     .filter((l) => l && l.website && !isSharedDirectoryHost(l.website) && !l.email && !(Array.isArray(l.emails) && l.emails.length > 0))
     .slice(0, maxLeads);
   if (targets.length === 0) return 0;
   let updatedCount = 0;
+  const deadline = Date.now() + Math.max(500, Number(timeoutMs) || 4500);
+
+  try {
+    const tlsUpdated = await Promise.race([
+      extractBatchBusinessContacts(targets, country || targets[0]?.country || 'IN'),
+      new Promise((r) => setTimeout(() => r([]), Math.max(400, deadline - Date.now())))
+    ]);
+    for (const lead of tlsUpdated) {
+      updatedCount += 1;
+      store.saveVendor?.(lead, lead.sessionId);
+    }
+  } catch (_) {}
+
+  const remaining = targets.filter((l) => !l.email && !(Array.isArray(l.emails) && l.emails.length > 0));
+  if (remaining.length === 0 || Date.now() >= deadline) return updatedCount;
+
   let idx = 0;
-  const deadline = Date.now() + Math.max(500, Number(timeoutMs) || 3200);
   const runWorker = async () => {
-    while (idx < targets.length && Date.now() < deadline) {
-      const lead = targets[idx++];
+    while (idx < remaining.length && Date.now() < deadline) {
+      const lead = remaining[idx++];
       if (!lead) continue;
       try {
         const changed = await Promise.race([
@@ -904,7 +950,7 @@ async function drainWebsiteBatchForExport(leads = [], country = 'IN', maxLeads =
       } catch (_) {}
     }
   };
-  await Promise.all(Array.from({ length: Math.min(8, targets.length) }, () => runWorker()));
+  await Promise.all(Array.from({ length: Math.min(8, remaining.length) }, () => runWorker()));
   return updatedCount;
 }
 

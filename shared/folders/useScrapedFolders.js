@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { createPollBackoff } from '../utils/pollBackoff';
 import {
   getScrapedFolders,
   getFolderLeads,
@@ -45,11 +46,17 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [activeSelection, setActiveSelection] = useState(null); // { folderId, folderTitle, subcategory, sublocation }
+  const inFlightRef = useRef(false);
+  const backoffRef = useRef(null);
+  if (!backoffRef.current) backoffRef.current = createPollBackoff({ baseMs: 4000, maxMs: 45000 });
 
-  const refreshFolders = useCallback(async () => {
+  const refreshFolders = useCallback(async ({ fromTimer = false } = {}) => {
+    if (inFlightRef.current || backoffRef.current.shouldSkip(fromTimer)) return;
+    inFlightRef.current = true;
     try {
       setLoading(true);
       let list = await getScrapedFolders();
+      backoffRef.current.reset();
       if (Array.isArray(list) && list.length > 0) {
         // Monotonically merge active folders into browser IndexedDB without overwriting local zones
         for (const f of list.slice(0, 30)) {
@@ -77,8 +84,10 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
       setFolders(list);
       setLoadError('');
     } catch (error) {
+      backoffRef.current.recordFailure();
       setLoadError(error?.message || 'Could not load saved folders.');
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   }, []);
@@ -95,8 +104,8 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
   useEffect(() => {
     if (!scanning && !watchRuns) return undefined;
     const id = setInterval(() => {
-      if (document.visibilityState === 'visible') void refreshFolders();
-    }, scanning ? 3000 : 5000);
+      if (document.visibilityState === 'visible') void refreshFolders({ fromTimer: true });
+    }, scanning ? 4500 : 6000);
     return () => clearInterval(id);
   }, [scanning, watchRuns, refreshFolders]);
 

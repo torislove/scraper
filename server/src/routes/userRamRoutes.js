@@ -55,14 +55,18 @@ function resolvePlanLanes(user) {
   return lanes;
 }
 
-function buildWorkerPolicy(req, edition) {
-  const maxLanes = resolvePlanLanes(req.user);
+function isCompactServerRuntime() {
   const memMb = Number(process.env.MEMORY_LIMIT_MB || 512);
   const hasSeparateSidecar = Boolean(process.env.TLS_SIDECAR_URL && !/127\.0\.0\.1|localhost/.test(process.env.TLS_SIDECAR_URL));
-  const isCompactServer = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV === 'production') && memMb <= 768 && !hasSeparateSidecar;
+  return Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV === 'production') && memMb <= 768 && !hasSeparateSidecar;
+}
+
+function buildWorkerPolicy(req, edition) {
+  const maxLanes = resolvePlanLanes(req.user);
+  const compactServer = isCompactServerRuntime();
   // Cap concurrent HTTP zone-fetch sockets hitting compact <=768MB containers (prevents 502/OOM storms)
   // while keeping client-RAM dedupe & local-engine lanes uncapped.
-  const serverFetchLanes = isCompactServer ? Math.min(4, maxLanes) : Math.min(16, maxLanes);
+  const serverFetchLanes = compactServer ? Math.min(3, maxLanes) : Math.min(16, maxLanes);
   return {
     version: POLICY_VERSION,
     edition,
@@ -347,7 +351,8 @@ function registerUserRamRoutes(app) {
           else if (zoneHub) norm.city = zoneHub;
         }
         if (!norm.state && targetState) norm.state = targetState;
-        if (!norm.phone && !norm.mobilePhone && !norm.landlinePhone && deferredPhoneless.length < 8 && (engineKey === 'directories' || engineKey === 'socialDorks')) {
+        const maxPhonelessQueue = isCompactServerRuntime() ? 4 : 8;
+        if (!norm.phone && !norm.mobilePhone && !norm.landlinePhone && deferredPhoneless.length < maxPhonelessQueue && (engineKey === 'directories' || engineKey === 'socialDorks')) {
           deferredPhoneless.push({ norm, engineKey });
           return;
         }
@@ -357,9 +362,10 @@ function registerUserRamRoutes(app) {
       const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(22000)]);
       const radiusM = Math.max(2500, Math.min(12000, Math.round((Number(zone.radiusKm) || 2.5) * 1000)));
       const hardwareTier = String(b.hardwareTier || '');
-      const isUltraHardware = hardwareTier === 'desktop_ultra';
-      const bulkZoneQueries = rotateZoneQueries(queries, zoneIndex, isUltraHardware ? 14 : 10);
-      const directZoneQueries = rotateZoneQueries(queries, zoneIndex, isUltraHardware ? 10 : 8);
+      const compactServer = isCompactServerRuntime();
+      const isUltraHardware = !compactServer && hardwareTier === 'desktop_ultra';
+      const bulkZoneQueries = rotateZoneQueries(queries, zoneIndex, compactServer ? 6 : (isUltraHardware ? 14 : 10));
+      const directZoneQueries = rotateZoneQueries(queries, zoneIndex, compactServer ? 5 : (isUltraHardware ? 10 : 8));
       const zoneHubCity = String(zone.searchLocation || zone.districtName || '').split(',')[0].replace(/\s+district$/i, '').trim() || city;
       const tasks = [
         runGmapBulkZoneBatch({
@@ -368,8 +374,8 @@ function registerUserRamRoutes(app) {
           baseCity: city,
           countryCode: cc,
           radius: radiusM,
-          depth: isUltraHardware ? 8 : 7,
-          concurrency: isUltraHardware ? 8 : 5,
+          depth: compactServer ? 6 : (isUltraHardware ? 8 : 7),
+          concurrency: compactServer ? 3 : (isUltraHardware ? 8 : 5),
           timeoutMs: 18000,
           signal: zSignal,
           onLead: (r) => accept(r, 'gmapBulk')
@@ -380,9 +386,9 @@ function registerUserRamRoutes(app) {
           baseCity: city,
           countryCode: cc,
           radius: radiusM,
-          maxPages: 4,
+          maxPages: compactServer ? 3 : 4,
           secondaryMaxPages: 2,
-          concurrency: isUltraHardware ? 6 : 4,
+          concurrency: compactServer ? 2 : (isUltraHardware ? 6 : 4),
           signal: zSignal,
           onLead: (r) => accept(r, 'gmapDirect')
         }).catch(() => []),

@@ -4,6 +4,7 @@ import { API_URL } from '../../apiConfig';
 import { getToken } from '../auth';
 import { createWorkerStreamBridge, isUserRamWorkerSupported, stopSessionWorkerDirect } from '@shared/utils/userRamStreamBridge';
 import { reconcileFolderOrSessionLeads } from '@shared/folders/resumeHelper';
+import { createPollBackoff } from '@shared/utils/pollBackoff';
 import { streamUrl, fallbackStreamUrl, getHealth, getScrapeJobs, getScrapeJobStatus, getVendors, startAuto, stopAllScrapes, setActiveStreamSessionId, getActiveStreamSessionId } from '../api';
 
 /**
@@ -71,10 +72,14 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
     callbacksRef.current.onSweepFinished?.(payload);
   }, [reconcileSessionLeads]);
 
-  // Poll server health gently
-  const checkServerHealth = useCallback(async () => {
+  // Poll server health gently with exponential backoff on 502/network failures
+  const healthBackoffRef = useRef(null);
+  if (!healthBackoffRef.current) healthBackoffRef.current = createPollBackoff({ baseMs: 15000, maxMs: 90000 });
+  const checkServerHealth = useCallback(async ({ fromTimer = false } = {}) => {
+    if (healthBackoffRef.current.shouldSkip(fromTimer)) return;
     try {
       const data = await getHealth();
+      healthBackoffRef.current.reset();
       if (mountedRef.current && data) {
         setHealth(prev => (prev?.status === data?.status ? prev : data));
       }
@@ -108,6 +113,7 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
         } catch (_) {}
       }
     } catch {
+      healthBackoffRef.current.recordFailure();
       if (mountedRef.current) setHealth(null);
     }
   }, [isMaster, finalizeIfTerminal]);
@@ -218,7 +224,7 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
     stream.start();
 
     // Gentle health ping watchdog every 20s
-    const healthTimer = setInterval(checkServerHealth, 20000);
+    const healthTimer = setInterval(() => { void checkServerHealth({ fromTimer: true }); }, 20000);
 
     return () => {
       mountedRef.current = false;
@@ -478,20 +484,8 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
   }, []);
 
   return {
-    sseStatus,
-    reconnectAttempts,
-    health,
-    telemetry,
-    scanning,
-    stopping,
-    currentRun,
-    activePoint,
-    sweepProgress,
-    startSweep,
-    stopSweep,
-    resumeFolderWithWorker,
-    syncFolderProgress,
-    syncResumeSession,
+    sseStatus, reconnectAttempts, health, telemetry, scanning, stopping, currentRun, activePoint,
+    sweepProgress, startSweep, stopSweep, resumeFolderWithWorker, syncFolderProgress, syncResumeSession,
     refreshHealth: checkServerHealth
   };
 }

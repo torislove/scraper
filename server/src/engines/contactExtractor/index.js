@@ -12,7 +12,7 @@
 const http = require('http');
 const https = require('https');
 const { URL } = require('url');
-const { crawlWebsiteContactsTls } = require('../tlsSidecar');
+const { crawlWebsiteContactsTls, crawlWebsiteContactsBatchTls, isTlsSidecarHealthy } = require('../tlsSidecar');
 const { renderPageScraperpanda } = require('../scraperpanda');
 const { parsePhoneDetails, extractPhonesFromText, BLACKLISTED_PHONES } = require('../phoneUtils');
 const { isValidBusinessEmail, checkDomainMx, getRegistrableDomain, sanitizeSocialUrl, isSharedDirectoryHost } = require('../../taxonomy/safetyFilter');
@@ -399,6 +399,48 @@ function setDomainEmailCache(domain, entry) {
   DOMAIN_EMAIL_CACHE.set(domain, entry);
 }
 
+function adaptTlsContacts(tlsRes, countryCode) {
+  if (!tlsRes) return null;
+  const phoneJoined = Array.isArray(tlsRes.phones) ? tlsRes.phones.join(' , ') : '';
+  const phoneInfo = extractPhonesFromText(phoneJoined, countryCode);
+  return {
+    emails: tlsRes.emails || [],
+    mobilePhone: phoneInfo.mobilePhone || null,
+    landlinePhone: phoneInfo.landlinePhone || null,
+    whatsappLink: tlsRes.whatsapp || phoneInfo.whatsappLink || null,
+    decisionMaker: tlsRes.decisionMaker || null,
+    instagram: tlsRes.socials?.instagram || null,
+    facebook: tlsRes.socials?.facebook || null,
+    linkedin: tlsRes.socials?.linkedin || null,
+    twitter: tlsRes.socials?.twitter || null,
+    youtube: tlsRes.socials?.youtube || null
+  };
+}
+
+async function extractBatchBusinessContacts(leads = [], countryCode = 'IN') {
+  const targets = (Array.isArray(leads) ? leads : []).filter((l) => l?.website && !isSharedDirectoryHost(l.website));
+  if (!targets.length) return [];
+  const updated = [];
+  if (await isTlsSidecarHealthy().catch(() => false)) {
+    for (let i = 0; i < targets.length; i += 12) {
+      const chunk = targets.slice(i, i + 12);
+      const urls = Array.from(new Set(chunk.map((l) => normalizeUrl(l.website).replace(/\/$/, ''))));
+      const map = await crawlWebsiteContactsBatchTls(urls, 4.5, 8).catch(() => ({}));
+      for (const lead of chunk) {
+        const normUrl = normalizeUrl(lead.website).replace(/\/$/, '');
+        const tlsRes = map[normUrl] || map[lead.website];
+        const adapted = adaptTlsContacts(tlsRes, lead.country || countryCode);
+        if (adapted && await mergeParsedContacts(lead, adapted, lead.country || countryCode)) {
+          const dom = getRegistrableDomain(normUrl);
+          if (dom && lead.email) setDomainEmailCache(dom, { emails: lead.emails?.slice(0, 6) || [lead.email], expiresAt: Date.now() + DOMAIN_EMAIL_TTL_MS });
+          updated.push(lead);
+        }
+      }
+    }
+  }
+  return updated;
+}
+
 async function extractDeepBusinessContacts(lead, countryCode = 'IN', opts = {}) {
   if (!lead || !lead.website) return false;
   const baseUrl = normalizeUrl(lead.website).replace(/\/$/, '');
@@ -412,9 +454,21 @@ async function extractDeepBusinessContacts(lead, countryCode = 'IN', opts = {}) 
     if (Array.isArray(cached.emails) && cached.emails.length) {
       if (await mergeParsedContacts(lead, { emails: cached.emails.slice(0, 6) }, countryCode)) changed = true;
     }
-    // Email-only backfill must not re-crawl a domain that already produced
-    // nothing: 400 doctor profiles on one hospital site are one crawl.
     if (opts.emailOnly) return changed;
+  }
+
+  // Fast TLS-first 2-3 request crawl (curl_cffi + JSON-LD + cfemail + mailto) before plain HTTP fallback
+  if (await isTlsSidecarHealthy().catch(() => false)) {
+    try {
+      const adapted = adaptTlsContacts(await crawlWebsiteContactsTls(baseUrl, 4.5), countryCode);
+      if (adapted && await mergeParsedContacts(lead, adapted, countryCode)) {
+        changed = true;
+        if (domain && adapted.emails?.length) {
+          setDomainEmailCache(domain, { emails: adapted.emails.slice(0, 6), expiresAt: Date.now() + DOMAIN_EMAIL_TTL_MS });
+        }
+        if (lead.email && (!opts.needSocials || (lead.instagram && lead.facebook))) return changed;
+      }
+    } catch (_) { }
   }
 
   // Fetch & parse the business website directly (ScraperPanda JS-render
@@ -483,4 +537,10 @@ async function extractDeepBusinessContacts(lead, countryCode = 'IN', opts = {}) 
   return changed;
 }
 
-module.exports = { extractDeepBusinessContacts, parseContactDataFromHtml, discoverContactSubpages, normalizeUrl };
+module.exports = {
+  extractDeepBusinessContacts,
+  extractBatchBusinessContacts,
+  parseContactDataFromHtml,
+  discoverContactSubpages,
+  normalizeUrl
+};

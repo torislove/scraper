@@ -209,7 +209,17 @@ async function runOrchestration(cfg) {
         };
 
         let fetched = await fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, headers, payload: fetchPayload, signal });
-        if (!fetched.res.ok && (fetched.res.status === 429 || fetched.res.status === 503 || fetched.res.status >= 500)) {
+        if (!fetched.res.ok && (fetched.res.status === 502 || fetched.res.status === 504)) {
+          healthyStreak = 0;
+          consecutiveFailures += 1;
+          aimdDelayMs = Math.min(2400, 600 * consecutiveFailures);
+          await sleep(Math.min(2800, 750 * consecutiveFailures + Math.round(Math.random() * 250)));
+          fetched = await fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, headers, payload: fetchPayload, signal });
+          if (fetched.res.ok) {
+            consecutiveFailures = 0;
+            aimdDelayMs = Math.max(0, aimdDelayMs - 200);
+          }
+        } else if (!fetched.res.ok && (fetched.res.status === 429 || fetched.res.status === 503 || fetched.res.status >= 500)) {
           healthyStreak = 0;
           aimdDelayMs = Math.min(600, (aimdDelayMs || 100) + 120);
           await sleep(120 + Math.round(Math.random() * 120));
@@ -217,10 +227,6 @@ async function runOrchestration(cfg) {
         } else if (fetched.res.ok) {
           consecutiveFailures = 0;
           aimdDelayMs = Math.max(0, aimdDelayMs - 40);
-        } else if (fetched.res.status === 502 || fetched.res.status === 504) {
-          consecutiveFailures += 1;
-          aimdDelayMs = Math.min(2400, 600 * consecutiveFailures);
-          await sleep(Math.min(2800, 750 * consecutiveFailures + Math.round(Math.random() * 250)));
         }
 
         if (fetched.res.status === 409) {

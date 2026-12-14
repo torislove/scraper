@@ -171,7 +171,9 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
   }, [searchParams, edition.isMaster, scrapedFolders, vault, stream, handleResetFilters]);
   useEffect(() => {
     if (!stream.scanning) return undefined;
-    const id = setInterval(() => scrapedFolders.refreshFolders(), 3500);
+    const id = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') scrapedFolders.refreshFolders({ fromTimer: true });
+    }, 6000);
     return () => clearInterval(id);
   }, [stream.scanning, scrapedFolders]);
   const [activeSubcategories, setActiveSubcategories] = useState(undefined);

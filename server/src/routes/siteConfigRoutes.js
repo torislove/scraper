@@ -73,12 +73,15 @@ function registerSiteConfigRoutes(app, { requireAdmin } = {}) {
 
   // Lightweight public SSE stream for immediate Admin push popups & config refreshes
   app.get('/api/public/live-events', (req, res) => {
-    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
-    res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
     if (typeof res.flushHeaders === 'function') res.flushHeaders();
+    if (typeof res.setTimeout === 'function') res.setTimeout(0);
+    if (res.socket && typeof res.socket.setNoDelay === 'function') res.socket.setNoDelay(true);
+    if (res.socket && typeof res.socket.setKeepAlive === 'function') res.socket.setKeepAlive(true, 30000);
 
+    res.write('retry: 4000\n\n');
     res.write(`event: connected\ndata: ${JSON.stringify({ ok: true, ts: Date.now() })}\n\n`);
     liveEventClients.add(res);
 

@@ -245,6 +245,8 @@ jobs:
           node tests/user_ram_2gb_uncapped_eta_server_thin.test.js
           node tests/navigation_back_wal_zero_drop_resume.test.js
           node tests/admin_google_strict_and_live_sync.test.js
+          node tests/http2_sse_502_backoff_and_compact_cap.test.js
+          node tests/intl_directories_and_batch_email_crawler.test.js
 
       - name: Optional Desktop syntax check
         run: |

@@ -51,6 +51,11 @@ from gmap_rpc import (
 )
 from directories import dispatch_directory_scrape
 from distiller import query_journal_duckdb, score_relevance_remote
+from contact_crawler import (
+    extract_contacts_from_html_rich,
+    crawl_single_website_contacts,
+    crawl_websites_batch
+)
 
 
 class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
@@ -248,87 +253,28 @@ def unwrap_bing_urls(html):
 
 
 def extract_contacts_from_html(html, base_url=""):
-    """Extracts emails, phone numbers, WhatsApp links, and social URLs from HTML."""
-    if not html:
-        return {"emails": [], "phones": [], "whatsapp": "", "socials": {}}
+    """Extracts emails, phone numbers, WhatsApp links, social URLs & JSON-LD contacts from HTML."""
+    return extract_contacts_from_html_rich(html, base_url)
 
-    # Emails regex (strictly alphabetic TLD 2-15 chars, blocks react@18.2.0 / js-cookie@2.2.1 / wix-fonts@1.14.0)
-    email_re = r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,15}\b'
-    raw_emails = set(re.findall(email_re, html))
-    _npm_bad = ('react@', 'react-dom@', 'wix-fonts@', 'js-cookie@', 'polyfill@', 'gumlet', 'lodash@', 'jquery@', 'webpack@')
-    valid_emails = [
-        e for e in raw_emails
-        if not any(b in e.lower() for b in ['example.com', 'wixpress', 'sentry', 'domain.com', 'john@email.com', 'robert@broofa.com', '@broofa.com', '@email.com', '@crazygames.com', '@test.com', '@yourdomain', '.png', '.jpg', '.webp', '.js', '.css', *_npm_bad, *_AGGREGATOR_EMAIL_DOMAINS])
-        and not e.split('@', 1)[1].split('.', 1)[0].isdigit()
-        and not e.lower().startswith('z00000')
-        and len(e) <= 60
-    ]
 
-    # WhatsApp link regex
-    wa_match = re.search(r'https?://(?:api\.whatsapp\.com/send\?phone=|wa\.me/)([0-9+]+)', html, re.I)
-    whatsapp_link = f"https://wa.me/{wa_match.group(1).replace('+', '')}" if wa_match else ""
-
-    # Social links
-    socials = {}
-    ig_bad = {'p', 'reel', 'reels', 'stories', 'explore', 'about', 'legal', 'accounts', 'o1'} | _AGGREGATOR_SOCIAL_HANDLES
-    for ig_m in re.finditer(r'https?://(?:www\.)?instagram\.com/([a-zA-Z0-9_.-]+)', html, re.I):
-        h = ig_m.group(1).strip()
-        if len(h) >= 3 and h.lower() not in ig_bad:
-            socials['instagram'] = f"https://instagram.com/{h}"
-            break
-
-    fb_bad = {'2008', 'people', 'p', 'sharer', 'sharer.php', 'share', 'share.php', 'wordpresscom', 'groups', 'events', 'help', 'pages', 'tr', 'plugins', 'dialog', 'privacy', 'policies', 'login', 'recover', 'watch', 'pg'} | _AGGREGATOR_SOCIAL_HANDLES
-    for fb_m in re.finditer(r'https?://(?:www\.|m\.)?(?:facebook|fb)\.com/([a-zA-Z0-9_.-]+)', html, re.I):
-        h = fb_m.group(1).strip()
-        if len(h) >= 3 and h.lower() not in fb_bad:
-            socials['facebook'] = f"https://facebook.com/{h}"
-            break
-
-    li_m = re.search(r'https?://(?:www\.)?linkedin\.com/((?:company|in)/[a-zA-Z0-9_.-]{3,})', html, re.I)
-    if li_m and li_m.group(1).split('/', 1)[-1].lower() not in _AGGREGATOR_SOCIAL_HANDLES:
-        socials['linkedin'] = f"https://linkedin.com/{li_m.group(1)}"
-
-    yt_m = re.search(r'https?://(?:www\.)?youtube\.com/(?:@|channel/|c/)([a-zA-Z0-9_.-]{3,})', html, re.I)
-    if yt_m:
-        yh = yt_m.group(1).strip()
-        if yh.lower() not in _AGGREGATOR_SOCIAL_HANDLES:
-            socials['youtube'] = f"https://youtube.com/channel/{yh}" if re.match(r'^UC[a-zA-Z0-9_-]{20,}$', yh) else f"https://youtube.com/@{yh}"
-
-    tw_m = re.search(r'https?://(?:www\.)?(?:twitter|x)\.com/([a-zA-Z0-9_]{3,})', html, re.I)
-    if tw_m and tw_m.group(1).lower() not in ['intent', 'share', 'home']:
-        socials['twitter'] = f"https://x.com/{tw_m.group(1)}"
-
-    # Strip script/style/svg blocks before scanning phone digits so DOM/JS IDs never leak
-    clean_html_for_phones = re.sub(
-        r'<(script|style|noscript|svg)\b[^>]*>[\s\S]*?</\1>',
-        ' ',
-        html,
-        flags=re.I
-    )
-
-    # Phone numbers (captures spaced/hyphenated/0-prefixed Indian mobiles & valid STD 01x..05x/07x/08x + [2-6] subscriber)
-    raw_matches = re.findall(
-        r'(?:(?:\+|0{0,2})91|0)?[\s.-]*(?:[6-9]\d{4}[\s.-]?\d{5}|[6-9]\d{2}[\s.-]?\d{3}[\s.-]?\d{4}|[6-9]\d{9})\b|\b0(?:1[1-9]|2\d|3\d|4\d|5\d|7[1-9]|8\d)\d{0,2}[\s.-]?[2-6]\d{5,7}\b|\b\d{3}[-.\s]?\d{3}[-.\s]?\d{4}\b',
-        clean_html_for_phones
-    )
-    raw_phones = []
-    for m in raw_matches:
-        s = m.strip()
-        if not s:
-            continue
-        d = re.sub(r'\D', '', s)
-        if not d or len(d) < 7 or d.endswith('7384397') or '00000' in d:
-            continue
-        if s not in raw_phones:
-            raw_phones.append(s)
-    raw_phones = raw_phones[:8]
-
-    return {
-        "emails": valid_emails[:5],
-        "phones": raw_phones[:5],
-        "whatsapp": whatsapp_link,
-        "socials": socials
-    }
+def _tls_get_public(target_u, timeout=5):
+    if not _is_public_http_url(target_u):
+        return ""
+    if curl_requests:
+        try:
+            sess = _get_curl_session("chrome")
+            r = sess.get(target_u, timeout=timeout)
+            if r.status_code < 400 and r.text:
+                return r.text
+        except Exception:
+            pass
+    if primp:
+        try:
+            c = _get_primp_client("chrome", "windows")
+            return c.get(target_u, timeout=timeout).text
+        except Exception:
+            pass
+    return ""
 
 
 BLACKLISTED_PHONES = {
@@ -707,63 +653,35 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
             if not url:
                 self._send_json(400, {"error": "Missing 'url' parameter"})
                 return
-            if _is_shared_or_aggregator_url(url):
-                self._send_json(200, {"emails": [], "phones": [], "whatsapp": "", "socials": {}, "skipped": "aggregator"})
-                return
-
             try:
-                if not url.startswith('http'):
-                    url = 'https://' + url
-                base_url = url.rstrip('/')
-                t_out = payload.get('timeout', 6)
-
-                def _tls_get(target_u):
-                    if not _is_public_http_url(target_u):
-                        return ""
-                    # Prefer pooled curl_cffi first to avoid Rust primp h2 close_notify EOF storms on websites.
-                    if curl_requests:
-                        try:
-                            sess = _get_curl_session("chrome")
-                            r = sess.get(target_u, timeout=t_out)
-                            if r.status_code < 400 and r.text:
-                                return r.text
-                        except Exception:
-                            pass
-                    if primp:
-                        try:
-                            c = _get_primp_client("chrome", "windows")
-                            return c.get(target_u, timeout=t_out).text
-                        except Exception:
-                            pass
-                    return ""
-
-                home_html = _tls_get(url)
-                sub_urls = [f"{base_url}/contact", f"{base_url}/contact-us"]
-                if home_html:
-                    for m in re.findall(r'href=["\']([^"\']*(?:contact|reach|about)[^"\']*)["\']', home_html, re.I):
-                        abs_u = urllib.parse.urljoin(base_url + '/', m).split('#')[0]
-                        if abs_u.startswith(base_url) and abs_u not in sub_urls and not re.search(r'\.(pdf|jpg|png|css|js)$', abs_u, re.I):
-                            sub_urls.append(abs_u)
-                        if len(sub_urls) >= 3:
-                            break
-
-                combined_html = home_html or ""
-                with ThreadPoolExecutor(max_workers=2) as pool:
-                    for sub_html in pool.map(lambda u: _tls_get(u) if u else "", sub_urls[:2]):
-                        if sub_html:
-                            combined_html += "\n" + sub_html
-
-                contacts = extract_contacts_from_html(combined_html, url)
-                self._send_json(200, {
-                    "url": url,
-                    "contacts": contacts
-                })
+                t_out = float(payload.get('timeout', 5) or 5)
+                contacts = crawl_single_website_contacts(
+                    url, _tls_get_public, _is_public_http_url, _is_shared_or_aggregator_url, timeout=t_out
+                )
+                self._send_json(200, {"url": url, "contacts": contacts})
             except Exception as e:
                 self._send_json(200, {
                     "url": url,
                     "contacts": {"emails": [], "phones": [], "whatsapp": "", "socials": {}},
                     "error": str(e)
                 })
+
+        # 2b. Parallel Batch Website Contact + JSON-LD Crawler (up to 16 URLs per IPC call)
+        elif endpoint == '/crawl/contacts-batch':
+            urls = payload.get('urls') or []
+            if not isinstance(urls, list) or not urls:
+                self._send_json(400, {"error": "urls array is required", "results": {}})
+                return
+            try:
+                t_out = float(payload.get('timeout', 4.5) or 4.5)
+                workers = int(payload.get('maxWorkers', 8) or 8)
+                results = crawl_websites_batch(
+                    urls, _tls_get_public, _is_public_http_url, _is_shared_or_aggregator_url,
+                    timeout=t_out, max_workers=workers
+                )
+                self._send_json(200, {"ok": True, "count": len(results), "results": results})
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": str(e), "results": {}})
 
         # 3c. Batched Google Maps tbm=map Extractor (Parallel sidecar roundtrip per zone)
         elif endpoint == '/scrape/gmap-batch':

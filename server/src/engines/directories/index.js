@@ -10,7 +10,7 @@
 
 const { scrapeJustdialTurbo, scrapeJustdialSingleZone } = require('../justdial');
 const { scrapeYellowpagesTls, scrapeDirectoryTls, scrapeDirectoryBatchTls } = require('../tlsSidecar');
-const { scrapeOsmCommercialPois } = require('../osmPoi');
+const { scrapeOsmCommercialPois, scrapePhotonPois } = require('../osmPoi');
 const { scrapeDeepWebSerp } = require('../serp');
 const { scrapeSulekha } = require('../sulekha');
 const { scrapeIndiaMartDirectory } = require('./indiaMart');
@@ -45,6 +45,10 @@ async function scrapeSovereignSingleZone({
     for (const q of queries) {
       tasks.push(scrapeYellowpagesTls({ category: q, city: fullLoc, country: cc, maxPages: 2, signal, onLead, log }).catch(() => null));
     }
+    if (cc === 'US') {
+      const usBbbJobs = queries.slice(0, 2).map((q) => ({ category: q, city: fullLoc, country: cc, engine: 'bbb', maxPages: 2 }));
+      tasks.push(scrapeDirectoryBatchTls({ jobs: usBbbJobs, signal, onLead }).catch(() => null));
+    }
     tasks.push(scrapeDeepWebSerp({ category: queries[0] || category, city: fullLoc, country: cc, maxPages: 1, onLead, signal }).catch(() => null));
   } else {
     // Sovereign Directories across GB, AU, AE + secondary markets: batch into 1 sidecar IPC per zone
@@ -62,9 +66,12 @@ async function scrapeSovereignSingleZone({
     tasks.push(scrapeDeepWebSerp({ category: intlQueries[0] || category, city: fullLoc, country: cc, maxPages: 1, onLead, signal }).catch(() => null));
   }
 
-  // QLever OSM Commercial POIs active in every zone for high-density spatial POI harvest
+  // QLever OSM + Photon Commercial POIs active in every zone for high-density spatial POI harvest
   if (zone) {
     tasks.push(scrapeOsmCommercialPois({ category, city, country: cc, intentType, zone, onLead, signal }).catch(() => null));
+    if (!(process.env.GEO_LOCAL_ONLY === '1' || process.env.GEO_EXTERNAL_DISABLED === '1')) {
+      tasks.push(scrapePhotonPois({ category, city, country: cc, zone, signal, onLead }).catch(() => null));
+    }
   }
 
   await Promise.allSettled(tasks);
@@ -113,7 +120,10 @@ async function scrapeSovereignDirectory({
       ...serpBurst,
       ...topQueries.slice(0, 6).map((q) =>
         scrapeYellowpagesTls({ category: q, city, country: cc, onLead, log }).catch(() => null)
-      )
+      ),
+      ...(cc === 'US' ? topQueries.slice(0, 3).map((q) =>
+        scrapeDirectoryTls({ category: q, city, country: cc, engine: 'bbb', maxPages: 2, signal, onLead, log }).catch(() => null)
+      ) : [])
     ]);
     return { success: true };
   }

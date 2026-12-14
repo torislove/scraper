@@ -637,10 +637,12 @@ function registerDeveloperApiRoutes(app, { orchestrator, store, geo, suggestFn }
     if (!jobId) return res.status(400).json({ ok: false, error: 'jobId is required.' });
     const context = requireOwnedJob(req, res, jobId);
     if (!context) return;
-    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
-    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
     if (typeof res.flushHeaders === 'function') res.flushHeaders();
+    if (typeof res.setTimeout === 'function') res.setTimeout(0);
+    if (res.socket && typeof res.socket.setNoDelay === 'function') res.socket.setNoDelay(true);
 
     const seen = new Set();
     const sendSnapshot = () => {

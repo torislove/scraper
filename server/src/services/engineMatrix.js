@@ -66,16 +66,56 @@ const ENGINES = Object.freeze({
     leads: true
   },
   directory: {
-    label: 'Country directory (Yell / YP.com.au / YP.ae)',
+    label: 'Country directory (Companies House UK / ABR AU / YP-UAE & 2GIS)',
     markets: Object.freeze(['GB', 'AU', 'AE']),
     layer: 'zone',
     transport: 'sidecar',
     needsSidecar: true,
     leads: true,
     marketNotes: Object.freeze({
-      GB: 'Yell.com returns HTTP 403 to datacenter IPs; GB recall comes from Google Maps + SERP until a residential proxy is configured',
-      AU: 'YellowPages.com.au returns HTTP 403 to datacenter IPs; AU recall comes from Google Maps + SERP'
+      GB: 'Yell.com returns HTTP 403 to datacenter IPs; UK routes fallback via Companies House + Google Maps + SERP',
+      AU: 'YellowPages.com.au returns HTTP 403 to datacenter IPs; AU routes fallback via ABR + Google Maps + SERP'
     })
+  },
+  photon_geo: {
+    label: 'Photon OSM commercial POI engine',
+    allMarkets: true,
+    layer: 'zone',
+    transport: 'https',
+    needsSidecar: false,
+    leads: true
+  },
+  bbb_us: {
+    label: 'BBB.org & Chamber US directory (JSON-LD + tel)',
+    markets: Object.freeze(['US']),
+    layer: 'zone',
+    transport: 'sidecar',
+    needsSidecar: true,
+    leads: true
+  },
+  companies_house_uk: {
+    label: 'UK Companies House registry (Find-and-Update / REST API)',
+    markets: Object.freeze(['GB']),
+    layer: 'zone',
+    transport: 'sidecar',
+    needsSidecar: true,
+    leads: true
+  },
+  au_abr: {
+    label: 'Australian Business Register (ABR) active entity search',
+    markets: Object.freeze(['AU']),
+    layer: 'zone',
+    transport: 'sidecar',
+    needsSidecar: true,
+    leads: true
+  },
+  uae_twogis: {
+    label: 'YellowPages-UAE Tailwind extractor & 2GIS Catalog API v3',
+    markets: Object.freeze(['AE']),
+    layer: 'zone',
+    transport: 'sidecar',
+    needsSidecar: true,
+    leads: true
   },
   bing_local: {
     label: 'Bing Local pack',
