@@ -113,10 +113,17 @@ export function buildLeadCsv(leads, { city = '', query = '', country = '' } = {}
     const zoneName = lead.locality || lead.area || lead.zone || lead.searchZone || '';
     const area = lead.area || lead.locality || zoneName;
     const rawCity = String(lead.city || lead.village || city || '').trim();
-    const cityVal = /\blondon\s+colony\b/i.test(rawCity) ? 'London' : rawCity;
+    const safeRawCity = /^(?:IN|US|GB|UK|AU|AE|UAE)$/i.test(rawCity) ? '' : rawCity;
+    const cityVal = /\blondon\s+colony\b/i.test(safeRawCity) ? 'London' : safeRawCity;
     const addr = String(lead.address || '');
     const cc = String(lead.country || country || '').toUpperCase();
     let pinVal = String(lead.postalCode || lead.pincode || '').trim();
+    const trailingAddr = addr.includes(',') ? addr.split(',').slice(1).join(',') : '';
+    // Re-parse US/AU street-number false positives (e.g. "45520 Utica Park Blvd... MI 48315")
+    if ((cc === 'US' || cc === 'CA') && pinVal && addr) {
+      const mStateZip = addr.match(/\b(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\s+(\d{5})(?:-\d{4})?\b/i);
+      if (mStateZip && mStateZip[1] !== pinVal && new RegExp(`^${pinVal}\\b`).test(addr.trim())) pinVal = mStateZip[1];
+    }
     if (!pinVal && addr) {
       if (cc === 'GB') {
         const m = addr.match(/\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/i);
@@ -125,11 +132,15 @@ export function buildLeadCsv(leads, { city = '', query = '', country = '' } = {}
           pinVal = c.length > 4 ? `${c.slice(0, -3)} ${c.slice(-3)}` : c;
         }
       } else if (cc === 'US' || cc === 'CA') {
-        const m = addr.match(/\b(\d{5})(?:-\d{4})?\b/) || addr.match(/\b([A-Z]\d[A-Z]\s?\d[A-Z]\d)\b/i);
-        if (m) pinVal = m[1].toUpperCase();
+        const ms = addr.match(/\b(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\s+(\d{5})(?:-\d{4})?\b/i);
+        const mCa = addr.match(/\b([A-Z]\d[A-Z]\s?\d[A-Z]\d)\b/i);
+        const zips = trailingAddr ? Array.from(trailingAddr.matchAll(/\b(\d{5})(?:-\d{4})?\b/g)) : [];
+        if (ms) pinVal = ms[1];
+        else if (mCa) pinVal = mCa[1].toUpperCase();
+        else if (zips.length) pinVal = zips[zips.length - 1][1];
       } else if (cc === 'IN') {
-        const m = addr.match(/\b([1-8]\d{5})\b/);
-        if (m) pinVal = m[1];
+        const pins = Array.from(addr.matchAll(/\b([1-8]\d{5})\b/g));
+        if (pins.length) pinVal = pins[pins.length - 1][1];
         else if (/guntur/i.test(`${cityVal} ${addr}`)) {
           if (/brodipet|arundelpet|arundalpet/i.test(`${addr} ${area}`)) pinVal = '522002';
           else if (/koritepadu/i.test(`${addr} ${area}`)) pinVal = '522007';
@@ -139,11 +150,14 @@ export function buildLeadCsv(leads, { city = '', query = '', country = '' } = {}
           else if (/krishna\s*nagar|pattabhipuram|gujjanagundla|vidya\s*nagar/i.test(`${addr} ${area}`)) pinVal = '522006';
         }
       } else if (cc === 'AU') {
-        const m = addr.match(/\b(\d{4})\b/);
-        if (m) pinVal = m[1];
+        const ms = addr.match(/\b(?:NSW|VIC|QLD|WA|SA|TAS|ACT|NT)\s+(\d{4})\b/i);
+        const pcs = trailingAddr ? Array.from(trailingAddr.matchAll(/\b(\d{4})\b/g)) : [];
+        if (ms) pinVal = ms[1];
+        else if (pcs.length) pinVal = pcs[pcs.length - 1][1];
       }
     }
     let stateVal = String(lead.state || '').trim();
+    if (/^(?:IN|US|GB|UK|AU|AE|UAE)$/i.test(stateVal)) stateVal = '';
     if (!stateVal) {
       if (cc === 'IN') {
         if (/guntur|vijayawada|visakhapatnam|vizag|tirupati|nellore|kakinada|rajahmundry/i.test(`${cityVal} ${addr}`)) stateVal = 'Andhra Pradesh';
@@ -172,8 +186,9 @@ export function buildLeadCsv(leads, { city = '', query = '', country = '' } = {}
       } else if (cc === 'AE') {
         const m = addr.match(/\b(Dubai|Abu Dhabi|Sharjah|Ajman|Ras Al Khaimah|Fujairah|Umm Al Quwain)\b/i);
         if (m) stateVal = m[1];
-        else if (/dubai/i.test(`${cityVal} ${addr}`)) stateVal = 'Dubai';
-        else if (/abu\s*dhabi/i.test(`${cityVal} ${addr}`)) stateVal = 'Abu Dhabi';
+        else if (/dubai|deira|bur\s*dubai|mankhool|karama|al\s*quoz|al\s*barsha|jlt|jumeirah|business\s*bay/i.test(`${cityVal} ${addr}`)) stateVal = 'Dubai';
+        else if (/abu\s*dhabi|muss?aff?ah|al\s*ain|khalifa\s*city|reem\s*island|yas\s*island/i.test(`${cityVal} ${addr}`)) stateVal = 'Abu Dhabi';
+        else if (/sharjah|al\s*majaz|muwaileh/i.test(`${cityVal} ${addr}`)) stateVal = 'Sharjah';
       }
     }
     const isProxy = Boolean(lead.isVirtualProxy || lead.mobileVerified === 'Proxy' || phones.mobile?.isVirtualProxy);

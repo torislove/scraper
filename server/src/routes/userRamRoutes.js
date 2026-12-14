@@ -301,6 +301,7 @@ function registerUserRamRoutes(app) {
 
       const specificity = classifyQuery(claims.q || queries[0], cc);
       const collected = [];
+      const deferredPhoneless = [];
       let emittedCount = 0;
       const seen = new Set();
       const engineStats = { gmapBulk: 0, gmapDirect: 0, directories: 0, justdialTurbo: 0, socialDorks: 0, registries: 0 };
@@ -311,6 +312,20 @@ function registerUserRamRoutes(app) {
         res.setHeader('X-Accel-Buffering', 'no');
         res.flushHeaders?.();
       }
+
+      const emitAccepted = (norm, engineKey) => {
+        const key = norm.id || `${String(norm.name).toLowerCase()}::${norm.mobilePhone || norm.phone || ''}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        engineStats[engineKey] = (engineStats[engineKey] || 0) + 1;
+        const pub = sanitizePublicLead(norm);
+        emittedCount += 1;
+        if (wantStream && !res.writableEnded) {
+          res.write(`${JSON.stringify({ type: 'lead', lead: pub })}\n`);
+        } else {
+          collected.push(pub);
+        }
+      };
 
       const accept = (raw, engineKey) => {
         if (!raw || (!raw.name && !raw.title) || reqCtrl.signal.aborted) return;
@@ -332,21 +347,15 @@ function registerUserRamRoutes(app) {
           else if (zoneHub) norm.city = zoneHub;
         }
         if (!norm.state && targetState) norm.state = targetState;
-        const key = norm.id || `${String(norm.name).toLowerCase()}::${norm.mobilePhone || norm.phone || ''}`;
-        if (seen.has(key)) return;
-        seen.add(key);
-        engineStats[engineKey] = (engineStats[engineKey] || 0) + 1;
-        const pub = sanitizePublicLead(norm);
-        emittedCount += 1;
-        if (wantStream && !res.writableEnded) {
-          res.write(`${JSON.stringify({ type: 'lead', lead: pub })}\n`);
-        } else {
-          collected.push(pub);
+        if (!norm.phone && !norm.mobilePhone && !norm.landlinePhone && deferredPhoneless.length < 8 && (engineKey === 'directories' || engineKey === 'socialDorks')) {
+          deferredPhoneless.push({ norm, engineKey });
+          return;
         }
+        emitAccepted(norm, engineKey);
       };
 
       const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(22000)]);
-      const radiusM = Math.max(1200, Math.round((Number(zone.radiusKm) || 2.5) * 1000));
+      const radiusM = Math.max(2500, Math.min(12000, Math.round((Number(zone.radiusKm) || 2.5) * 1000)));
       const hardwareTier = String(b.hardwareTier || '');
       const isUltraHardware = hardwareTier === 'desktop_ultra';
       const bulkZoneQueries = rotateZoneQueries(queries, zoneIndex, isUltraHardware ? 14 : 10);
@@ -459,6 +468,41 @@ function registerUserRamRoutes(app) {
       }
 
       await Promise.allSettled(tasks);
+      if (deferredPhoneless.length > 0) {
+        if (!reqCtrl.signal.aborted) {
+          try {
+            const { lookupPlaceInGoogleMaps } = require('../engines/gmapDirect');
+            await Promise.race([
+              Promise.allSettled(deferredPhoneless.map(async (item) => {
+                if (reqCtrl.signal.aborted) return;
+                const found = await lookupPlaceInGoogleMaps({
+                  name: item.norm.name,
+                  locality: item.norm.locality || item.norm.area || zone.name,
+                  city: item.norm.city || zoneHubCity,
+                  lat: item.norm.lat ?? zone.lat ?? null,
+                  lng: item.norm.lng ?? zone.lng ?? null,
+                  country: cc
+                }).catch(() => null);
+                if (found && (found.phone || found.mobilePhone || found.landlinePhone)) {
+                  item.norm.phone = found.phone || item.norm.phone;
+                  item.norm.mobilePhone = found.mobilePhone || item.norm.mobilePhone;
+                  item.norm.landlinePhone = found.landlinePhone || item.norm.landlinePhone;
+                  item.norm.mobileVerified = found.mobileVerified || item.norm.mobileVerified;
+                  item.norm.isMobile = Boolean(found.isMobile || item.norm.isMobile);
+                  item.norm.whatsappLink = found.whatsappLink || item.norm.whatsappLink;
+                  item.norm.whatsappAvailable = Boolean(found.whatsappLink || found.mobilePhone || item.norm.whatsappAvailable);
+                  item.norm.phones = Array.from(new Set([...(item.norm.phones || []), ...(found.phones || []), found.phone].filter(Boolean)));
+                  item.norm.placeId = found.placeId || item.norm.placeId;
+                  item.norm.mapsLink = found.mapsLink || item.norm.mapsLink;
+                  item.norm.website = item.norm.website || found.website || '';
+                }
+              })),
+              new Promise((resolve) => setTimeout(resolve, 2600))
+            ]);
+          } catch (_) {}
+        }
+        for (const item of deferredPhoneless) emitAccepted(item.norm, item.engineKey);
+      }
       if (wantStream) {
         if (!res.writableEnded) {
           res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: emittedCount, engineStats })}\n`);

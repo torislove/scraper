@@ -939,7 +939,7 @@ class PolyglotOrchestrator {
             // The zone plan already carries a spacing-derived radius. No wide
             // floor: a 4 km floor on a 1.5 km zone made neighbours overlap and
             // returned the same shops twice.
-            const zoneRadiusM = Math.max(1200, Math.round((zone.radiusKm || 2.2) * 1000));
+            const zoneRadiusM = Math.max(2500, Math.min(12000, Math.round((zone.radiusKm || 2.5) * 1000)));
 
             const runFastBulkWave = async () => {
               if (zoneSignal.aborted || tier1Queries.length === 0) return;

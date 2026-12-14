@@ -259,8 +259,16 @@ app.get('/api/health', async (req, res) => {
   });
 });
 
-app.get('/api/deep-profile/health', (req, res) => {
-  res.json({ ok: true, healthy: true, status: 'healthy', timestamp: Date.now() });
+app.get('/api/deep-profile/health', async (req, res) => {
+  if (req.query?.detail === '1') {
+    try {
+      const health = await getEngineHealth();
+      return res.json({ ok: true, healthy: Boolean(health?.healthy), status: health?.healthy ? 'healthy' : 'degraded', ...health, timestamp: Date.now() });
+    } catch (err) {
+      return res.json({ ok: true, healthy: false, status: 'degraded', error: err.message, timestamp: Date.now() });
+    }
+  }
+  res.json({ ok: true, healthy: true, status: 'healthy', markets: engineMatrix.getMarkets(), timestamp: Date.now() });
 });
 
 // Engine contract snapshot — markets derive from countryRegistry (AdminCountries),

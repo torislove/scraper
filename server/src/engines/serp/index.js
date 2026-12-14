@@ -207,15 +207,17 @@ function parseStartpageCards(html) {
 function parseBingCards(html) {
   const items = [];
   if (!html) return items;
-  const blocks = html.split(/<li\s+class=["']b_algo["']/i);
+  const blocks = html.split(/<li\b[^>]*class=["'][^"']*\bb_algo\b[^"']*["'][^>]*>/i);
   for (let i = 1; i < blocks.length; i++) {
-    const b = blocks[i];
-    const linkMatch = b.match(/<h2>\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
-    const snipMatch = b.match(/<div class=["']b_caption["'][\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/i);
+    const b = blocks[i].slice(0, 4500);
+    const linkMatch = b.match(/<h2[^>]*>[\s\S]*?<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i)
+      || b.match(/<a[^>]*class=["'][^"']*\btilk\b[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
+    const snipMatch = b.match(/<div\b[^>]*class=["'][^"']*\bb_caption\b[^"']*["'][^>]*>[\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/i)
+      || b.match(/<p\b[^>]*class=["'][^"']*\bb_lineclamp[^"']*["'][^>]*>([\s\S]*?)<\/p>/i);
     if (!linkMatch) continue;
     const rawUrl = linkMatch[1];
-    const title = linkMatch[2].replace(/<[^>]+>/g, '').trim();
-    const snippet = snipMatch ? snipMatch[1].replace(/<[^>]+>/g, '').trim() : '';
+    const title = linkMatch[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const snippet = snipMatch ? snipMatch[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '';
     if (title && rawUrl && !/bing\.com\/search/i.test(rawUrl)) items.push({ rawUrl, title, snippet });
   }
   return items;

@@ -220,13 +220,38 @@ async function resolveZonesAsync(location, countryCode = 'IN', { zoneMode = 'sma
     fallbackCentroid: pinCenter || centroid
   });
 
+  const finalZones = prioritizeTargetWard(resolved.zones, cleanInputLoc).map((z) => {
+    if (normCountry !== 'AE' || (z.stateName && z.city && !/^AE$/i.test(z.stateName))) return z;
+    const zLat = Number(z.lat);
+    const zLng = Number(z.lng);
+    let em = z.stateName || z.city || '';
+    if ((!em || /^AE$/i.test(em)) && Number.isFinite(zLat) && Number.isFinite(zLng)) {
+      if (zLat >= 24.88 && zLat <= 25.38 && zLng >= 54.9 && zLng <= 55.55) em = 'Dubai';
+      else if (zLat >= 25.3 && zLat <= 25.44 && zLng >= 55.34 && zLng <= 55.9) em = 'Sharjah';
+      else if (zLat >= 25.38 && zLat <= 25.46 && zLng >= 55.42 && zLng <= 55.65) em = 'Ajman';
+      else if (zLat >= 25.6 && zLng >= 55.8) em = 'Ras Al Khaimah';
+      else if (zLng >= 56.2) em = 'Fujairah';
+      else if (zLat >= 25.48 && zLat <= 25.65 && zLng >= 55.5 && zLng <= 55.85) em = 'Umm Al Quwain';
+      else em = 'Abu Dhabi';
+    }
+    return em ? { ...z, city: z.city && !/^AE$/i.test(z.city) ? z.city : em, stateName: em } : z;
+  });
+
+  const cleanCityOut = /^(?:IN|US|GB|UK|AU|AE|UAE)$/i.test(String(resolved.city || queryCity || '').trim())
+    ? ''
+    : (resolved.city || curatedCity?.city || queryCity);
+  const cleanStateOut = /^(?:IN|US|GB|UK|AU|AE|UAE)$/i.test(String(resolved.state || resolvedState || '').trim())
+    ? ''
+    : (resolved.state || resolvedState);
+
   return {
     ...resolved,
+    city: cleanCityOut,
     district: resolved.district || resolvedDistrict,
-    state: resolved.state || resolvedState,
+    state: cleanStateOut,
     country: resolved.country || normCountry,
     rejectTerms: curatedCity?.rejectTerms || [],
-    zones: prioritizeTargetWard(resolved.zones, cleanInputLoc)
+    zones: finalZones
   };
 }
 

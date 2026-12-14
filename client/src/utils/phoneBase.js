@@ -85,7 +85,10 @@ export function parseAdaptivePhone(value, defaultCountry = 'IN') {
   const rawValue = (value && typeof value === 'object')
     ? (value.displayPhone || value.display || value.e164 || value.national || value.phone || value.raw || '')
     : value;
-  const text = safeStr(rawValue);
+  const arabicMap = { '\u0660': '0', '\u0661': '1', '\u0662': '2', '\u0663': '3', '\u0664': '4', '\u0665': '5', '\u0666': '6', '\u0667': '7', '\u0668': '8', '\u0669': '9', '\u06f0': '0', '\u06f1': '1', '\u06f2': '2', '\u06f3': '3', '\u06f4': '4', '\u06f5': '5', '\u06f6': '6', '\u06f7': '7', '\u06f8': '8', '\u06f9': '9' };
+  const text = safeStr(rawValue)
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\xa0]/g, '')
+    .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (ch) => arabicMap[ch] || ch);
   if (!text || /requires|obfuscated/i.test(text) || isCoordinateLikePhone(text)) return null;
 
   for (const candidate of candidatesFrom(text)) {
@@ -106,6 +109,7 @@ export function parseAdaptivePhone(value, defaultCountry = 'IN') {
 
     const defCc = String(defaultCountry || 'IN').toUpperCase();
     const country = parsed.country || defCc;
+    if (defCc === 'AE' && country === 'IR') continue;
     if (!candidate.trim().startsWith('+') && country !== defCc) continue;
     const national = safeStr(parsed.nationalNumber);
     if (national.length < 5) continue;

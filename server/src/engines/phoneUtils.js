@@ -103,10 +103,23 @@ function isVirtualProxyInPhone(digits = '') {
   return false;
 }
 
+function sanitizeRawPhoneText(val = '') {
+  const arabicMap = {
+    '\u0660': '0', '\u0661': '1', '\u0662': '2', '\u0663': '3', '\u0664': '4',
+    '\u0665': '5', '\u0666': '6', '\u0667': '7', '\u0668': '8', '\u0669': '9',
+    '\u06f0': '0', '\u06f1': '1', '\u06f2': '2', '\u06f3': '3', '\u06f4': '4',
+    '\u06f5': '5', '\u06f6': '6', '\u06f7': '7', '\u06f8': '8', '\u06f9': '9'
+  };
+  return String(val || '')
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\xa0]/g, '')
+    .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (ch) => arabicMap[ch] || ch)
+    .trim();
+}
+
 function parsePhoneDetails(rawPhone, countryCode = 'IN') {
   const empty = { primary: '', mobile: '', landline: '', isMobile: false, isLandline: false, mobileVerified: 'No', whatsappLink: '' };
   if (!rawPhone) return empty;
-  const raw = String(rawPhone).trim();
+  const raw = sanitizeRawPhoneText(rawPhone);
   if (!raw || /requires|obfuscated/i.test(raw) || isCoordinateLikePhone(raw)) return empty;
   // Never pass strings containing alphabetic words (e.g. "197 reviews") into libphonenumber T9 vanity decoder
   const strippedTel = raw.replace(/^tel:\s*/i, '').replace(/\b(?:ext\.?|x)\s*\d+\s*$/i, '').trim();
@@ -114,6 +127,7 @@ function parsePhoneDetails(rawPhone, countryCode = 'IN') {
 
   const cc = String(countryCode || 'IN').toUpperCase();
   const rawDigits = raw.replace(/\D/g, '');
+  if (cc === 'AE' && /^(?:\+|00)?98\d{7,}$/.test(raw.replace(/[^\d+]/g, ''))) return empty;
   const rawLast10 = rawDigits.slice(-10);
   if (BLACKLISTED_PHONES.has(rawLast10) || isDummyPhoneDigits(rawDigits)) return empty;
 
@@ -187,6 +201,9 @@ function parsePhoneDetails(rawPhone, countryCode = 'IN') {
       }
 
       if (cc !== 'IN' && (/^(?:\+|00)?91[6-9]\d{9}$/.test(rawDigits) || parsed.country === 'IN')) {
+        return empty;
+      }
+      if (cc === 'AE' && parsed.country === 'IR') {
         return empty;
       }
 

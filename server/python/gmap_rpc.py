@@ -74,6 +74,8 @@ COUNTRY_DEFAULT_COORDS = {
 
 
 _TLS_LOCAL = threading.local()
+_HOST_COOLDOWN = {}
+_HOST_COOLDOWN_LOCK = threading.Lock()
 
 
 def _clean_text(val):
@@ -119,6 +121,13 @@ def _get_primp_client(impersonate="chrome", impersonate_os="windows"):
 
 def _http_get(url, timeout=6):
     is_jd = "justdial.com" in str(url).lower()
+    host = urllib.parse.urlparse(str(url or "")).netloc.lower()
+    now_ts = time.time()
+    if host:
+        with _HOST_COOLDOWN_LOCK:
+            until = _HOST_COOLDOWN.get(host, 0)
+            if until > now_ts:
+                return ""
     profiles = ("chrome", "chrome124", "chrome110")
     attempts = 3 if not is_jd else 2
     for attempt in range(attempts):
@@ -131,6 +140,12 @@ def _http_get(url, timeout=6):
                 curl_status = r.status_code
                 if r.status_code == 200 and not (is_jd and len(r.text or "") < 500):
                     return r.text
+                if curl_status == 403 and host and not is_jd and "google.com" not in host:
+                    txt_l = (r.text or "").lower()
+                    if "just a moment" in txt_l or "challenge-platform" in txt_l or "cloudflare" in txt_l or "access denied" in txt_l:
+                        with _HOST_COOLDOWN_LOCK:
+                            _HOST_COOLDOWN[host] = time.time() + 600
+                        return ""
                 if curl_status in (429, 503) and attempt < attempts - 1:
                     time.sleep(0.08 * (attempt + 1) + random.uniform(0.02, 0.08))
                     continue
@@ -146,7 +161,17 @@ def _http_get(url, timeout=6):
 
 
 _IN_MOBILE_FALLBACK_RE = re.compile(r'(?:(?:\+|00)?91|0)[\s.-]*([6-9]\d{4}[\s.-]?\d{5}|[6-9]\d{9})\b')
-_PHONE_CHAR_ONLY_RE = re.compile(r'^\s*(?:tel:\s*)?(?:\+|00)?[\d\s\-().]{7,24}\s*$', re.I)
+_PHONE_CHAR_ONLY_RE = re.compile(r'^\s*(?:tel:\s*)?(?:\+|00)?[\d\s\-().]{7,26}\s*$', re.I)
+_BIDI_STRIP_RE = re.compile(r'[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff\xa0]')
+_ARABIC_DIGITS_MAP = str.maketrans('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789')
+
+
+def _normalize_phone_text(val):
+    s = str(val or '')
+    if not s:
+        return ''
+    s = _BIDI_STRIP_RE.sub('', s).translate(_ARABIC_DIGITS_MAP)
+    return re.sub(r'\s+', ' ', s).strip()
 
 
 def _is_phantom_or_dummy_digits(digits):
@@ -167,7 +192,7 @@ def _extract_phones_from_place(p, country="IN"):
     cc = str(country or "IN").upper()
 
     def add_phone(val):
-        s = str(val or "").replace("tel:", "").strip()
+        s = _normalize_phone_text(val).replace("tel:", "").strip()
         if not s or len(s) < 7 or len(s) > 28:
             return
         # Never allow free-form alpha words ("197 reviews", CSS/IDs) to be T9 vanity-decoded
@@ -185,6 +210,8 @@ def _extract_phones_from_place(p, country="IN"):
                 if cc == "IN" and reg and reg != "IN":
                     return
                 if cc != "IN" and reg == "IN":
+                    return
+                if cc == "AE" and reg == "IR":
                     return
             except Exception:
                 pass
@@ -206,22 +233,23 @@ def _extract_phones_from_place(p, country="IN"):
                     add_phone(entry[3])
 
     def walk(obj, depth=0):
-        if depth > 6:
+        if depth > 10:
             return
         if isinstance(obj, str):
-            if obj.startswith("tel:"):
-                add_phone(obj)
-            elif not obj.startswith("http") and _PHONE_CHAR_ONLY_RE.match(obj):
+            norm_obj = _normalize_phone_text(obj)
+            if norm_obj.startswith("tel:"):
+                add_phone(norm_obj)
+            elif not norm_obj.startswith("http") and _PHONE_CHAR_ONLY_RE.match(norm_obj):
                 if phonenumbers is not None:
                     try:
-                        parsed = phonenumbers.parse(obj, cc)
+                        parsed = phonenumbers.parse(norm_obj, cc)
                         if phonenumbers.is_valid_number(parsed):
                             add_phone(phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164))
                             return
                     except Exception:
                         pass
                 if cc == "IN":
-                    m = _IN_MOBILE_FALLBACK_RE.search(obj)
+                    m = _IN_MOBILE_FALLBACK_RE.search(norm_obj)
                     if m:
                         add_phone(m.group(0))
         elif isinstance(obj, list):
@@ -235,7 +263,18 @@ def _extract_phones_from_place(p, country="IN"):
 def _extract_business_status(p):
     """Detects Permanently/Temporarily closed markers in Google Maps protobuf arrays."""
     try:
-        blob = json.dumps(p[:90] if len(p) > 90 else p, ensure_ascii=False).lower()
+        # p[88][0] == "CLOSED" marks Permanently Closed places (independent of p[203] daily hours)
+        if len(p) > 88 and isinstance(p[88], list) and p[88]:
+            s88 = str(p[88][0] or "").strip().upper()
+            if s88 in ("CLOSED", "CLOSED_PERMANENTLY"):
+                return "CLOSED_PERMANENTLY"
+            if s88 == "CLOSED_TEMPORARILY":
+                return "CLOSED_TEMPORARILY"
+        if len(p) > 96 and isinstance(p[96], list):
+            blob96 = json.dumps(p[96], ensure_ascii=False).lower()
+            if "reopen this place" in blob96 or "mark as open again" in blob96 or "permanently closed" in blob96:
+                return "CLOSED_PERMANENTLY"
+        blob = json.dumps(p[:100] if len(p) > 100 else p, ensure_ascii=False).lower()
         if "permanently closed" in blob:
             return "CLOSED_PERMANENTLY"
         if "temporarily closed" in blob:
@@ -383,10 +422,11 @@ def scrape_gmap_paginated(query, lat=None, lng=None, country="IN", max_pages=6, 
         return added
 
     # Fast-Path Adaptive Stage 1: fetch offset 0 first (~150-350ms).
-    # If page 0 has < 12 results, the zone is already exhausted. Early-exit saves 60% latency & zero empty calls.
+    # Only skip deeper pages if zone clearly has very few results (< 5).
     res0 = _fetch_gmap_offset(query, lat, lng, country, 0, radius_m)
     count0 = collect([res0])
-    if count0 < 12 or pages <= 1:
+    if count0 < 5 or pages <= 1:
+        _rescue_missing_phones_batch(all_places, country, max_rescues=15)
         return all_places
 
     # Dense Zone Expansion: parallel fetch offsets 20..N when zone is saturated
@@ -395,8 +435,8 @@ def scrape_gmap_paginated(query, lat=None, lng=None, country="IN", max_pages=6, 
         deep_res = list(pool.map(lambda off: _fetch_gmap_offset(query, lat, lng, country, off, radius_m), deeper_offsets))
     collect(deep_res)
 
-    # Adaptive H3 Cell Subdivision: when dense metros saturate near ~95+ results, sweep 6 child hex centers
-    if h3 is not None and lat is not None and lng is not None and len(all_places) >= 90 and pages >= 4:
+    # Adaptive H3 Cell Subdivision: when commercial hubs saturate >=45 results, sweep 6 child hex centers
+    if h3 is not None and lat is not None and lng is not None and len(all_places) >= 45 and pages >= 2:
         try:
             center_cell = h3.latlng_to_cell(float(lat), float(lng), 7)
             ring = [c for c in h3.grid_ring(center_cell, 1) if c != center_cell][:6]
@@ -407,31 +447,68 @@ def scrape_gmap_paginated(query, lat=None, lng=None, country="IN", max_pages=6, 
         except Exception:
             pass
 
+    _rescue_missing_phones_batch(all_places, country, max_rescues=15)
     return all_places
 
 
-def _rescue_place_page_phones(place_id, country="IN"):
+def _rescue_place_page_phones(place_id, country="IN", timeout=4):
     if not place_id:
         return []
     cc = str(country or "IN").upper()
     gl, hl = COUNTRY_GL_HL.get(cc, ("in", "en"))
     url = f"https://www.google.com/maps/place/?q=place_id:{urllib.parse.quote(place_id)}&hl={hl}&gl={gl}"
-    html = _http_get(url, timeout=6)
+    html = _http_get(url, timeout=timeout)
     if not html:
         return []
+    decoded_html = (
+        html.replace("\\u002b", "+")
+        .replace("\\u002B", "+")
+        .replace("\\/", "/")
+        .replace('\\"', '"')
+    )
+    clean_html = _BIDI_STRIP_RE.sub('', decoded_html).translate(_ARABIC_DIGITS_MAP)
     found = []
-    for m in re.findall(r'tel:([^"\'\s<>]+)', html, re.I):
-        if m not in found:
-            found.append(m)
+    for m in re.findall(r'tel:([^"\'\s<>\\]+)', clean_html, re.I):
+        val = _normalize_phone_text(m)
+        if val and val not in found:
+            found.append(val)
     if cc == "IN":
-        for m in re.findall(r'(?:(?:\+|00)?91|0)[\s.-]*[6-9]\d{4}[\s.-]?\d{5}', html):
+        for m in re.findall(r'(?:(?:\+|00)?91|0)[\s.-]*[6-9]\d{4}[\s.-]?\d{5}', clean_html):
             if m not in found:
                 found.append(m)
     elif cc == "GB":
-        for m in re.findall(r'(?:\+44\s?|0)(?:20|1\d{2,3}|7\d{3}|8\d{2})[\s.-]?\d{3,4}[\s.-]?\d{3,4}', html):
+        for m in re.findall(r'(?:\+44\s?|0)(?:20|1\d{2,3}|7\d{3}|8\d{2})[\s.-]?\d{3,4}[\s.-]?\d{3,4}', clean_html):
+            if m not in found:
+                found.append(m)
+    elif cc == "AE":
+        for m in re.findall(r'(?:\+971[\s.-]?|0)(?:5[024568]|[234679])[\s.-]?\d{3}[\s.-]?\d{4}', clean_html):
+            if m not in found:
+                found.append(m)
+    elif cc in ("US", "CA"):
+        for m in re.findall(r'(?:\+1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}', clean_html):
+            if m not in found:
+                found.append(m)
+    elif cc == "AU":
+        for m in re.findall(r'(?:\+61[\s.-]?|0)(?:4\d{2}|[2378])[\s.-]?\d{3,4}[\s.-]?\d{3,4}', clean_html):
             if m not in found:
                 found.append(m)
     return found[:5]
+
+
+def _rescue_missing_phones_batch(places, country="IN", max_rescues=15):
+    targets = [p for p in (places or []) if isinstance(p, dict) and not p.get("phone") and p.get("placeId")][:max_rescues]
+    if not targets:
+        return
+    def _rescue_one(place):
+        try:
+            extra = _rescue_place_page_phones(place["placeId"], country, timeout=3.5)
+            if extra:
+                place["phones"] = extra
+                place["phone"] = extra[0]
+        except Exception:
+            pass
+    with ThreadPoolExecutor(max_workers=min(5, len(targets))) as pool:
+        list(pool.map(_rescue_one, targets))
 
 
 def _pick_best_place(items, name, place_id):
@@ -833,9 +910,12 @@ def scrape_gmap_zone_batch(zone_query, lat=None, lng=None, country="IN",
             added += 1
         return added
 
-    # Stage A: tight-radius probe — empty zones exit after one cheap call
+    # Stage A: tight-radius probe — if empty, try full radius once before exiting
     probe = _fetch_gmap_offset(zone_query, lat, lng, cc, 0, min(radius, 4500))
     count_a = absorb(probe)
+    if count_a == 0 and radius > 5500:
+        wide_probe = _fetch_gmap_offset(zone_query, lat, lng, cc, 0, radius)
+        count_a = absorb(wide_probe)
     if count_a == 0 and not (variants or []):
         return []
 
@@ -846,8 +926,8 @@ def scrape_gmap_zone_batch(zone_query, lat=None, lng=None, country="IN",
             for batch in pool.map(lambda off: _fetch_gmap_offset(zone_query, lat, lng, cc, off, radius), deeper):
                 absorb(batch)
 
-    # Stage C: hex ring subdivision when dense metros saturate near ~95+ results
-    if h3 is not None and len(collected) >= 80 and pages >= 3:
+    # Stage C: hex ring subdivision when crowded commercial hubs hit >=36 results
+    if h3 is not None and len(collected) >= 36 and pages >= 2:
         try:
             center_cell = h3.latlng_to_cell(float(lat), float(lng), 7)
             ring = [c for c in h3.grid_ring(center_cell, 1) if c != center_cell][:6]
@@ -873,4 +953,6 @@ def scrape_gmap_zone_batch(zone_query, lat=None, lng=None, country="IN",
             for batch in pool.map(lambda off: _fetch_gmap_offset(variant, lat, lng, cc, off, radius), offs):
                 absorb(batch)
 
-    return _gmap_dedup_places(collected, dedup_radius_m)
+    deduped = _gmap_dedup_places(collected, dedup_radius_m)
+    _rescue_missing_phones_batch(deduped, cc, max_rescues=15)
+    return deduped

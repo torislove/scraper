@@ -83,5 +83,51 @@ module.exports = {
       { name: 'Mussafah - Industrial', lat: 24.3490, lng: 54.5090, radiusKm: 2.5 },
       { name: 'Mussafah Residential Area', lat: 24.3410, lng: 54.4870, radiusKm: 2.0 }
     ]
+  },
+
+  sharjah: {
+    city: 'Sharjah',
+    state: 'Sharjah',
+    country: 'AE',
+    center: { lat: 25.3463, lng: 55.4209 },
+    bounds: { minLat: 25.25, maxLat: 25.42, minLng: 55.34, maxLng: 55.62 },
+    rejectTerms: ['abu dhabi'],
+    zones: [
+      { name: 'Al Majaz Sharjah', lat: 25.3240, lng: 55.3880, radiusKm: 2.0 },
+      { name: 'Al Wahda Street Sharjah', lat: 25.3370, lng: 55.3940, radiusKm: 2.0 },
+      { name: 'Muwaileh Commercial', lat: 25.3020, lng: 55.4580, radiusKm: 2.5 },
+      { name: 'Al Qasimia Sharjah', lat: 25.3450, lng: 55.3960, radiusKm: 2.0 },
+      { name: 'Rolla Sharjah', lat: 25.3570, lng: 55.3890, radiusKm: 1.8 },
+      { name: 'Sharjah Industrial Area', lat: 25.3040, lng: 55.4190, radiusKm: 3.0 }
+    ]
+  },
+
+  ajman: {
+    city: 'Ajman',
+    state: 'Ajman',
+    country: 'AE',
+    center: { lat: 25.4052, lng: 55.5136 },
+    bounds: { minLat: 25.36, maxLat: 25.46, minLng: 55.41, maxLng: 55.62 },
+    rejectTerms: ['abu dhabi'],
+    zones: [
+      { name: 'Al Nuaimiya Ajman', lat: 25.3910, lng: 55.4480, radiusKm: 2.0 },
+      { name: 'Al Jurf Industrial Ajman', lat: 25.4160, lng: 55.4970, radiusKm: 2.5 },
+      { name: 'Al Rashidiya Ajman', lat: 25.3980, lng: 55.4420, radiusKm: 2.0 },
+      { name: 'Ajman Corniche', lat: 25.4140, lng: 55.4320, radiusKm: 2.0 }
+    ]
+  },
+
+  fujairah: {
+    city: 'Fujairah',
+    state: 'Fujairah',
+    country: 'AE',
+    center: { lat: 25.1288, lng: 56.3265 },
+    bounds: { minLat: 25.05, maxLat: 25.25, minLng: 56.25, maxLng: 56.40 },
+    rejectTerms: ['dubai', 'abu dhabi'],
+    zones: [
+      { name: 'Fujairah City Center', lat: 25.1288, lng: 56.3265, radiusKm: 2.5 },
+      { name: 'Hamad Bin Abdulla Road Fujairah', lat: 25.1235, lng: 56.3320, radiusKm: 2.0 },
+      { name: 'Al Faseel Fujairah', lat: 25.1370, lng: 56.3480, radiusKm: 2.0 }
+    ]
   }
 };

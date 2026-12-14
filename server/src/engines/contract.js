@@ -39,10 +39,11 @@ function buildFallbackMapsLink(raw, name, locality, city) {
   return '';
 }
 
-const BARE_ADDRESS_TOKEN_RE = /^(?:\d+[a-z]?|cross|road|rd\.?|main|colony|lane|street|st\.?|ave\.?|avenue|block|sector|phase|plot|floor|shop|no\.?)$/i;
+const BARE_ADDRESS_TOKEN_RE = /^(?:\d+[a-z]?|cross|road|rd\.?|main|colony|lane|street|st\.?|ave\.?|avenue|block|sector|phase|plot|floor|shop|no\.?|buildings?(?:\s+[a-z0-9]+)?|[a-z]\s+(?:and|&)\s+[a-z]|suite\s*[\w-]*|ste\.?\s*[\w-]*|unit\s*[\w-]*|wing\s*[\w-]*|tower\s*[\w-]*|p\.?\s*o\.?\s*box\s*\d*)$/i;
+const ISO_ONLY_LOC_RE = /^(?:IN|US|GB|UK|AU|AE|UAE|CA|DE|FR)$/i;
 function sanitizeZoneToken(val = '') {
   const clean = decodeHtmlEntities(val);
-  if (!clean || clean.length < 2 || BARE_ADDRESS_TOKEN_RE.test(clean)) return '';
+  if (!clean || clean.length < 2 || BARE_ADDRESS_TOKEN_RE.test(clean) || ISO_ONLY_LOC_RE.test(clean)) return '';
   return clean;
 }
 
@@ -83,7 +84,9 @@ function normalizeLead(raw = {}, source = 'unknown') {
   const parsedAddr = parseAddress(cleanAddress, cc, raw.city || '');
   const authenticLocality = sanitizeZoneToken(parsedAddr.area || raw.locality || raw.area || '');
   const cleanLocality = authenticLocality || sanitizeZoneToken(raw.locality || raw.area || '');
-  const cleanCity = decodeHtmlEntities(parsedAddr.city || raw.city || '');
+  const rawCityClean = decodeHtmlEntities(raw.city || '');
+  const safeRawCity = ISO_ONLY_LOC_RE.test(rawCityClean) ? '' : rawCityClean;
+  const cleanCity = decodeHtmlEntities(parsedAddr.city || safeRawCity || '');
   const searchZone = sanitizeZoneToken(raw.searchZone || '');
   const effectiveZone = authenticLocality || searchZone || cleanCity;
   const mapsUrl = buildFallbackMapsLink(raw, cleanName, authenticLocality || searchZone, cleanCity);
@@ -105,8 +108,9 @@ function normalizeLead(raw = {}, source = 'unknown') {
 
   for (const cand of rawCandidatePhones) {
     if (!cand) continue;
-    const compact = cand.replace(/[^\d+]/g, '');
+    const compact = cand.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/[^\d+]/g, '');
     if (cc !== 'IN' && /^\+?91[6-9]\d{9}$/.test(compact)) continue;
+    if (cc === 'AE' && /^(?:\+|00)?98\d{7,}$/.test(compact)) continue;
     const info = parsePhoneDetails(cand, cc);
     const d10 = info.primary ? info.primary.replace(/\D/g, '').slice(-10) : cand.replace(/\D/g, '').slice(-10);
     if (!d10 || d10.length < 7 || BLACKLISTED_PHONES.has(d10) || isDummyPhoneDigits(d10)) continue;
@@ -168,7 +172,7 @@ function normalizeLead(raw = {}, source = 'unknown') {
     mandal: String(raw.mandal || '').trim(),
     city: decodeHtmlEntities(cleanCity),
     district: decodeHtmlEntities(raw.district || ''),
-    state: decodeHtmlEntities(raw.state || parsedAddr.state || ''),
+    state: decodeHtmlEntities(ISO_ONLY_LOC_RE.test(String(raw.state || '').trim()) ? (parsedAddr.state || '') : (raw.state || parsedAddr.state || '')),
     country: cc,
     pincode: String(raw.pincode || raw.postalCode || parsedAddr.postalCode || '').trim(),
     postalCode: String(raw.postalCode || raw.pincode || parsedAddr.postalCode || '').trim(),

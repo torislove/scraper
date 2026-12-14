@@ -284,6 +284,7 @@ def scrape_bing_local(category, location, country="US"):
     q = f"{category} in {location}"
     for url in (
         f"https://www.bing.com/local?q={urllib.parse.quote(q)}",
+        f"https://www.bing.com/search?adlt=strict&q={urllib.parse.quote(q)}",
         f"https://www.bing.com/maps/default.aspx?q={urllib.parse.quote(q)}",
     ):
         html = _http_get(url, timeout=7)
@@ -309,15 +310,27 @@ def scrape_bing_local(category, location, country="US"):
             })
         if HTMLParser is not None:
             tree = HTMLParser(html)
-            for card in tree.css(".b_entityTP, .lc_content, [data-entity]"):
-                name = _text(card.css_first("h2, .b_entityTitle, .lc_title, a"))
-                if not name or len(name) < 2:
+            for card in tree.css(".b_entityTP, .lc_content, [data-entity], li.b_algo"):
+                name = _text(card.css_first("h2 a, h2, .b_entityTitle, .lc_title"))
+                if not name or len(name) < 3:
+                    continue
+                if re.search(r'\b(?:top\s+\d+|best\s+|near\s+me|yelp|justdial|tripadvisor|yellow\s*pages)\b', name, re.I):
+                    continue
+                clean_name = re.split(r'\s+(?:-|–|\||·)\s+', name, maxsplit=1)[0].strip()
+                if not clean_name or len(clean_name) < 3:
                     continue
                 tel = card.css_first('a[href^="tel:"]')
                 phone = (tel.attributes.get("href", "")[4:] if tel else "") or ""
+                if not phone:
+                    card_txt = _text(card)
+                    pm = re.search(r'(?:\+971[\s.-]?|0)(?:5[024568]|[234679])[\s.-]?\d{3}[\s.-]?\d{4}|(?:\+1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}|(?:\+91[\s.-]?|0)?[6-9]\d{4}[\s.-]?\d{5}|(?:\+44[\s.-]?|0)(?:7\d{3}|20|1\d{2,3})[\s.-]?\d{3,4}[\s.-]?\d{3,4}|(?:\+61[\s.-]?|0)(?:4\d{2}|[2378])[\s.-]?\d{3,4}[\s.-]?\d{3,4}', card_txt)
+                    if pm:
+                        phone = pm.group(0).strip()
+                link_el = card.css_first("h2 a[href^='http']")
+                website = _safe_external_site(link_el.attributes.get("href", "") if link_el else "")
                 addr = _text(card.css_first(".b_address, .lc_addr")) or location
                 leads.append({
-                    "name": name, "phone": phone.strip(), "website": "",
+                    "name": clean_name, "phone": phone.strip(), "website": website,
                     "address": addr, "city": location.split(",")[0].strip(),
                     "country": cc, "category": "", "matchedSubcategory": category, "source": "bing_local",
                 })

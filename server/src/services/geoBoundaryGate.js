@@ -107,7 +107,7 @@ const FOREIGN_COUNTRY_TERMS = {
   US: /(?:,\s*(mexico|canada)\b|\b(tijuana|ciudad\s+juarez|monterrey|mexicali|toronto|vancouver|montreal|quebec\s+city|british\s+columbia)\b)/i,
   GB: /(?:,\s*(france|ireland)\b|\b(republic\s+of\s+ireland|dublin|cork|galway|limerick|calais)\b)/i,
   AU: /(?:,\s*(new\s+zealand|singapore|indonesia)\b|\b(auckland|wellington|christchurch)\b)/i,
-  AE: /(?:,\s*(saudi\s+arabia|qatar|oman|kuwait|bahrain)\b|\b(riyadh|jeddah|dammam|doha|muscat|sohar|buraimi|manama)\b)/i
+  AE: /(?:,\s*(saudi\s+arabia|qatar|oman|kuwait|bahrain|iran|islamic\s+republic\s+of\s+iran)\b|\b(riyadh|jeddah|dammam|doha|muscat|sohar|buraimi|manama|iran|tehran|tehran\s+province|shiraz|isfahan|mashhad|tabriz|karaj|ahvaz|qom)\b|\u062a\u0647\u0631\u0627\u0646|\u0627\u06cc\u0631\u0627\u0646)/i
 };
 
 const IN_BORDER_SPILLOVER_RE = /\b(siliguri|kalimpong|darjeeling|dārjiling|kurseong|mirik|bagdogra|matigara|jalpaiguri|alipurduar|cooch\s*behar|chalsa|salbari|dagapur|sevoke|gorubathan|naxalbari)\b/i;
@@ -306,6 +306,15 @@ function passesGeoBoundaryGate(lead = {}, target = {}) {
     if (matchedTerm && !targetText.includes(matchedTerm)) {
       return { ok: false, reason: `foreign_or_border_leak:${matchedTerm}` };
     }
+  }
+
+  // 2b. Foreign phone country-code leak guard (e.g. +98 Iran inside AE, +92/+880 inside IN)
+  const phoneList = [lead.phone, lead.mobilePhone, lead.landlinePhone, ...(Array.isArray(lead.phones) ? lead.phones : [])].filter(Boolean);
+  if (cc === 'AE' && phoneList.some((p) => /^(?:\+|00)?98\d{7,}$/.test(String(p).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\s()-]/g, '')))) {
+    return { ok: false, reason: 'foreign_phone_leak:IR:+98' };
+  }
+  if (cc === 'IN' && phoneList.some((p) => /^(?:\+|00)?(?:92|880)\d{7,}$/.test(String(p).replace(/[\s()-]/g, '')))) {
+    return { ok: false, reason: 'foreign_phone_leak:PK_BD' };
   }
 
   // 3. Postal code / PIN / ZIP prefix validation against targetState

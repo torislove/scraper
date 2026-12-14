@@ -1,4 +1,4 @@
-import { UMBRELLA_TAXONOMY, SECTOR_INTENT_MAP } from './taxonomyClient.js';
+import { UMBRELLA_TAXONOMY, SECTOR_INTENT_MAP, classifyClientQuery, INTENT_META } from './taxonomyClient.js';
 
 const DISPLAY_LABELS = { restaurants: 'Restaurants & Dining' };
 
@@ -41,10 +41,11 @@ export function resolveDisplayUmbrella(query = '') {
 }
 
 export function getLeadDisplayTaxonomy(lead = {}, query = '', country = 'IN') {
-  const umbrella = resolveDisplayUmbrella(query) || resolveDisplayUmbrella(lead.query || '');
   const actualCategory = String(lead.category || lead.primary_type || '').split('·')[0].trim();
+  const umbrella = resolveDisplayUmbrella(query) || resolveDisplayUmbrella(lead.query || '');
+  const classified = !umbrella ? classifyClientQuery(query || lead.query || actualCategory || '', country) : null;
   const matched = String(lead.matchedSubcategory || lead.subcategory || '').trim();
-  const queryLabel = umbrella ? baseUmbrellaLabel(umbrella) : '';
+  const queryLabel = umbrella ? baseUmbrellaLabel(umbrella) : (classified?.umbrella?.label || '');
   const isBadRestaurantEcho = umbrella?.key === 'restaurants' && /\bmining\b/i.test(matched);
   const isQueryEcho = matched && (
     normalizeLabel(matched) === normalizeLabel(query)
@@ -52,12 +53,14 @@ export function getLeadDisplayTaxonomy(lead = {}, query = '', country = 'IN') {
     || isBadRestaurantEcho
   );
   const subcategory = actualCategory || (!isQueryEcho ? matched : '');
+  const resolvedIntent = umbrella ? (SECTOR_INTENT_MAP[umbrella.key] || lead.intentType || 'service') : (classified?.intentType || lead.intentType || 'service');
+  const intentBadge = INTENT_META?.[resolvedIntent]?.badge || '';
 
   return {
-    umbrellaKey: umbrella?.key || '',
+    umbrellaKey: umbrella?.key || classified?.umbrella?.key || '',
     umbrellaLabel: queryLabel,
-    businessIntent: queryLabel || String(lead.businessModel || lead.intentType || 'Service'),
-    intentType: umbrella ? (SECTOR_INTENT_MAP[umbrella.key] || lead.intentType || 'service') : (lead.intentType || 'service'),
+    businessIntent: queryLabel || intentBadge || String(lead.businessModel || lead.intentType || 'Service'),
+    intentType: resolvedIntent,
     subcategory,
     category: actualCategory || subcategory || (umbrella ? queryLabel : String(lead.query || 'General Business')),
     country: String(country || lead.country || 'IN').toUpperCase()

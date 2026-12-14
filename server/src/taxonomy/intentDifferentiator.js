@@ -124,20 +124,20 @@ const PRODUCT_TO_STORE_REGISTRY = [
   },
   {
     key: 'computer_it_products',
-    matchRe: /\b(computers?|computer\s*(?:store|stores|shop|shops|showroom|showrooms|hardware|accessories|parts?|peripherals?)|laptops?|notebooks?|macbooks?|desktops?|\bpc\b|pcs\b|gaming\s*pcs?|custom\s*pcs?|printers?|scanners?|monitors?|motherboards?|graphics\s*cards?|\bit\s*(?:store|stores|shop|shops|hardware)|computer\s*it)\b/i,
+    matchRe: /\b(computers?|computer\s*(?:store|stores|shop|shops|showroom|showrooms|hardware|accessories|parts?|peripherals?|sales)|laptops?|notebooks?|macbooks?|desktops?|\bpc\b|pcs\b|gaming\s*pcs?|custom\s*pcs?|printers?|scanners?|monitors?|motherboards?|graphics\s*cards?|\bit\s*(?:store|stores|shop|shops|hardware)|computer\s*it)\b/i,
     label: 'Computer, Laptop & IT Hardware Stores',
-    strictFilterRe: /\b(computers?|laptops?|notebooks?|macbooks?|desktops?|\bpcs?\b|gaming\s*pcs?|workstations?|it\s*(?:store|shop|hardware|equipment)s?|computer\s*(?:hardware|store|shop)|peripherals?|printers?|scanners?|monitors?|motherboards?|graphics\s*cards?|processors?|\bram\b|\bssd\b|\bgpu\b|routers?|servers?|dell|lenovo|acer|asus|hp\s*world|thinkpad)\b/i,
-    compatibleCategoryRe: /\b(electronics?(?:\s*store|\s*shop)?)\b/i,
-    rejectCategoryRe: /\b(computer\s*(?:support|repair|consultant|networking|security|service|software\s*store)|software\s*(?:company|training)|computer\s*training|training\s*(?:institute|school|centre|center)|educational\s*(?:institution|centre|center)|academy|institute|repair\s*shop|electronics\s*repair|electrical\s*(?:supply\s*)?(?:store|shop|wholesaler)|lighting\s*store|wholesaler|distributor|school|college|shopping\s*mall|hypermarket|mobile\s*phone\s*store)\b/i,
-    rejectCategorySoftRe: /(?:\b(?:general\s*store|kirana|convenience\s*store|grocery|supermarket|sanitary|plywood|bike\s*repair|electronics?\s*store|electronics?)\b|(?<!computer\s)\bhardware(?:\s*store)?\b)/i,
-    rejectRe: /\b(electricals?|electrician|cables?\s*(?:and|&)?\s*wires?|switchgear|mcb\b|lighting|led\s*lights?|chandeliers?|inverters?|transformers?|generators?|motor\s*winding|mobile\s*phone|smartphone|cell\s*phone|iphone|tablet|appliance|refrigerator|washing\s*machine|air\s*conditioner|television|\btv\b|home\s*theatre|cctv|security\s*camera|surveillance|speaker|headphone|furniture|hospital|clinic|pharmacy|chemist|grocery|supermarket|shopping\s*mall|hypermarket|clothing|shoe|jewel|mobile\s*(?:store|shop|point)|airtel|jio|vodafone|telecom|computer\s*(?:education|institute|academy|training))\b/i,
+    strictFilterRe: /\b(computers?|laptops?|notebooks?|macbooks?|desktops?|\bpcs?\b|gaming\s*pcs?|workstations?|it\s*(?:store|shop|hardware|equipment|support|service)s?|computer\s*(?:hardware|store|shop|repair|support|service|accessories|wholesaler|trading)|peripherals?|printers?|scanners?|monitors?|motherboards?|graphics\s*cards?|processors?|\bram\b|\bssd\b|\bgpu\b|routers?|servers?|dell|lenovo|acer|asus|hp\s*world|thinkpad|apple(?:\s*store|\s*somerset)?|best\s*buy|micro\s*center|currys|jb\s*hi-?fi|harvey\s*norman|sharaf\s*dg|emax|jumbo\s*electronics|ubreakifix|techy|electronic\s*parts)\b/i,
+    compatibleCategoryRe: /\b(electronics?(?:\s*store|\s*shop)?|electronic\s*parts\s*supplier|computer\s*(?:repair\s*service|support\s*and\s*services|accessories\s*store|hardware\s*manufacturer|wholesaler|consultant|software\s*store)|printer\s*repair\s*service|mobile\s*phone\s*repair\s*shop)\b/i,
+    rejectCategoryRe: /\b(software\s*(?:company|training)|computer\s*training|training\s*(?:institute|school|centre|center)|educational\s*(?:institution|centre|center)|academy|institute|electrical\s*(?:supply\s*)?(?:store|shop|wholesaler)|lighting\s*store|school|college|shopping\s*mall|hypermarket|internet\s*cafe|cyber\s*cafe|mobile\s*phone\s*store)\b/i,
+    rejectCategorySoftRe: /(?:\b(?:general\s*store|kirana|convenience\s*store|grocery|supermarket|sanitary|plywood|bike\s*repair)\b|(?<!computer\s)\bhardware(?:\s*store)?\b)/i,
+    rejectRe: /\b(electricals?|electrician|cables?\s*(?:and|&)?\s*wires?|switchgear|mcb\b|lighting|led\s*lights?|chandeliers?|inverters?|transformers?|generators?|motor\s*winding|refrigerator|washing\s*machine|air\s*conditioner|furniture|hospital|clinic|pharmacy|chemist|grocery|supermarket|shopping\s*mall|hypermarket|clothing|shoe|jewel|croma|reliance\s*digital|bajaj\s*electronics|sangeetha|poorvika|airtel|jio|vodafone|computer\s*(?:education|institute|academy|training)|internet\s*cafe|cyber\s*cafe)\b/i,
     byCountry: {
-      IN: ['Computer & Laptop Stores', 'Computer Hardware & Peripheral Shops', 'Gaming PC & Custom Build Stores', 'IT & Networking Equipment Stores'],
-      US: ['Computer & Laptop Stores', 'Custom PC & Gaming Builders', 'Computer Parts & Peripheral Stores', 'IT Hardware & Networking Suppliers'],
-      GB: ['Computer & Laptop Shops', 'PC Components & Peripheral Stores', 'IT Equipment & Networking Suppliers'],
-      AU: ['Computer & IT Retail Stores', 'PC Parts & Peripheral Shops', 'IT Hardware & Networking Suppliers'],
-      AE: ['Computer & Laptop Showrooms', 'IT Hardware & Peripheral Stores', 'Gaming PC & Accessory Shops'],
-      default: ['Computer & Laptop Stores', 'Computer Hardware & Peripheral Shops', 'IT & Networking Equipment Stores']
+      IN: ['Computer & Laptop Stores', 'Computer Hardware & Peripheral Shops', 'Computer Repair & IT Support Stores', 'Electronics & Laptop Showrooms'],
+      US: ['Computer Store', 'Electronics Store', 'Computer Repair Service', 'Custom PC & IT Hardware Stores'],
+      GB: ['Computer & Laptop Shops', 'Electronics Store', 'Computer Repair & Support', 'PC Components & Networking Stores'],
+      AU: ['Computer Store', 'Electronics Store', 'Computer Repair & IT Shops', 'PC Parts & Networking Suppliers'],
+      AE: ['Computer Store', 'Electronics Store', 'Computer & Laptop Showrooms', 'Computer Repair & IT Support'],
+      default: ['Computer Store', 'Computer & Laptop Stores', 'Computer Repair Service', 'Electronics Store']
     }
   },
   {
@@ -295,9 +295,12 @@ function detectIntentAndProduct(rawQuery = '', countryCode = 'IN') {
     if (prod.key === 'medical_pharma_products' && EXPLICIT_HEALTHCARE_RE.test(lower) && !storeQualified) continue;
     if (prod.matchRe.test(lower) && (!EXPLICIT_SERVICE_RE.test(lower) || (storeQualified && !serviceIntentWord))) {
       const countrySubs = getLocalizedStoreSubs(prod, cc);
+      const BROAD_GENERIC_PRODUCT_RE = /^(?:computers?|computer\s*(?:stores?|shops?|showrooms?)|laptops?|laptop\s*(?:stores?|shops?)|electronics?(?:\s*(?:stores?|shops?))?|mobiles?|mobile\s*(?:phones?|stores?|shops?)|furniture(?:\s*(?:stores?|shops?|showrooms?))?|hardwares?(?:\s*(?:stores?|shops?))?|paints?(?:\s*(?:stores?|shops?))?|appliances?(?:\s*(?:stores?|shops?))?|bakery|bakeries)$/i;
       const allCountryLeaves = Object.values(prod.byCountry || {}).flat().map((s) => String(s || '').toLowerCase());
-      const matchesExplicitLeaf = allCountryLeaves.includes(lower)
-        || (prod.key === 'paint_waterproofing_chemicals' && /\b(?:asian\s*paints?|berger|nerolac|dulux|birla\s*opus|jsw\s*paints?|nippon\s*paint|pidilite|dr\.?\s*fixit|fosroc|sika)\b/i.test(lower) && !/\ball\b/i.test(lower));
+      const matchesExplicitLeaf = !BROAD_GENERIC_PRODUCT_RE.test(lower) && (
+        (lower.split(/\s+/).length >= 3 && allCountryLeaves.includes(lower))
+        || (prod.key === 'paint_waterproofing_chemicals' && /\b(?:asian\s*paints?|berger|nerolac|dulux|birla\s*opus|jsw\s*paints?|nippon\s*paint|pidilite|dr\.?\s*fixit|fosroc|sika)\b/i.test(lower) && !/\ball\b/i.test(lower))
+      );
       return {
         intentType: 'store',
         businessModelLabel: 'Product Store / Showroom',
