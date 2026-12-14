@@ -84,11 +84,13 @@ class PolyglotOrchestrator {
     session.stopReason = 'user_stopped';
     session.activeWorkers = {};
     abortSessionEnrichment(session.id);
+    folderStore.releaseInProgressZones?.(session.id);
     folderStore.updateFolderProgress(session.id, {
       completedZones: session.completedSteps,
       status: 'stopped',
       totalZones: session.totalSteps
     });
+    try { store.flushSync?.(); } catch (_) {}
     if (session.companionSessionId) {
       folderStore.updateFolderProgress(session.companionSessionId, {
         completedZones: session.completedSteps,

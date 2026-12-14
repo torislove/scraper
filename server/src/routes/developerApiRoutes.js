@@ -529,7 +529,8 @@ function registerDeveloperApiRoutes(app, { orchestrator, store, geo, suggestFn }
     if (!requireOwnedJob(req, res, jobId)) return;
     const format = String(req.query?.format || 'csv').toLowerCase();
     const rawLeads = typeof store?.getVendorsBySession === 'function' ? store.getVendorsBySession(jobId) : [];
-    const leads = sanitizePublicLeads(rawLeads);
+    const deduped = typeof store?.dedupeLeadsForExport === 'function' ? store.dedupeLeadsForExport(rawLeads) : rawLeads;
+    const leads = sanitizePublicLeads(deduped);
     const slug = safeContentDispositionFilename(jobId, 'leads');
     if (format === 'json') return res.json({ ok: true, jobId, count: leads.length, leads });
     if (format === 'vcf') {

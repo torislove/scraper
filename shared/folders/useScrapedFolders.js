@@ -48,7 +48,7 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
   const [activeSelection, setActiveSelection] = useState(null); // { folderId, folderTitle, subcategory, sublocation }
   const inFlightRef = useRef(false);
   const backoffRef = useRef(null);
-  if (!backoffRef.current) backoffRef.current = createPollBackoff({ baseMs: 4000, maxMs: 45000 });
+  if (!backoffRef.current) backoffRef.current = createPollBackoff({ baseMs: 25000, maxMs: 60000 });
 
   const refreshFolders = useCallback(async ({ fromTimer = false } = {}) => {
     if (inFlightRef.current || backoffRef.current.shouldSkip(fromTimer)) return;
@@ -95,9 +95,27 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
   useEffect(() => {
     refreshFolders();
     const onRefresh = () => { refreshFolders(); };
-    if (typeof window !== 'undefined') window.addEventListener('scraper:folders-refresh', onRefresh);
+    const onCounts = (ev) => {
+      const d = ev?.detail;
+      if (!d || (!d.folderId && !d.sessionId)) return;
+      setFolders((prev) => prev.map((f) => {
+        const matches = (d.folderId && String(f.id) === String(d.folderId))
+          || (d.sessionId && Array.isArray(f.sessionIds) && f.sessionIds.includes(d.sessionId));
+        if (!matches) return f;
+        const nextTotal = Number.isFinite(d.folderTotalLeads) ? Math.max(f.totalLeads || 0, Number(d.folderTotalLeads)) : f.totalLeads;
+        const nextDone = Number.isFinite(d.completedZones) ? Math.max(f.completedZones || 0, Number(d.completedZones)) : f.completedZones;
+        return { ...f, totalLeads: nextTotal, leadCount: nextTotal, count: nextTotal, completedZones: nextDone };
+      }));
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('scraper:folders-refresh', onRefresh);
+      window.addEventListener('scraper:folder-counts', onCounts);
+    }
     return () => {
-      if (typeof window !== 'undefined') window.removeEventListener('scraper:folders-refresh', onRefresh);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('scraper:folders-refresh', onRefresh);
+        window.removeEventListener('scraper:folder-counts', onCounts);
+      }
     };
   }, [refreshFolders]);
 
@@ -105,7 +123,7 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
     if (!scanning && !watchRuns) return undefined;
     const id = setInterval(() => {
       if (document.visibilityState === 'visible') void refreshFolders({ fromTimer: true });
-    }, scanning ? 4500 : 6000);
+    }, 25000);
     return () => clearInterval(id);
   }, [scanning, watchRuns, refreshFolders]);
 

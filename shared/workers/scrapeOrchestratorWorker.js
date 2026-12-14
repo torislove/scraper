@@ -85,8 +85,8 @@ async function runOrchestration(cfg) {
   const policyCap = Number(cfg.policy?.maxLanes) || hwCap;
   const serverFetchCap = Number(cfg.policy?.serverFetchLanes) || policyCap;
   const localTarget = hw.isMobile ? 4 : Math.max(8, Math.min(20, Number(hw.cpuCores || 12)));
-  const maxLanes = localAvailable ? localTarget : Math.max(2, Math.min(20, Math.min(serverFetchCap, policyCap, hwCap)));
-  const initialLanes = Math.min(Math.max(1, pendingIndices.length), localAvailable ? (maxLanes <= 8 ? maxLanes : 8) : Math.min(4, maxLanes));
+  const maxLanes = localAvailable ? localTarget : Math.max(2, Math.min(4, Math.min(serverFetchCap, policyCap, hwCap)));
+  const initialLanes = Math.min(Math.max(1, pendingIndices.length), localAvailable ? (maxLanes <= 8 ? maxLanes : 8) : Math.min(3, maxLanes));
   const targetLeads = Math.max(0, Number(cfg.targetLeads || 0));
   const etaTracker = createWorkerEtaTracker({
     totalZones: zones.length,

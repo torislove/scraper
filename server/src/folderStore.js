@@ -288,6 +288,7 @@ function attachSessionToFolder({ folderId, sessionId, query, city, stateName = '
       completedZones: Math.max(mergedIndices.length, Number(completedZones || 0)),
       completedZoneIndices: mergedIndices,
       zonesSnapshot: sanitizeZonesSnapshot(zonesSnapshot),
+      zoneStates: {},
       subcategoriesPlanned: planned,
       createdAt: ts,
       updatedAt: ts
@@ -461,15 +462,120 @@ function startFolder({ sessionId, query, city, stateName = '', districtName = ''
   return folder;
 }
 
-function updateFolderProgress(sessionIdOrFolderId, { completedZones, completedZoneIndex = null, completedZoneIndices = null, resetCompletedIndices = false, status, totalZones, stopReason = '', zonesSnapshot = null, zoneMode = '' } = {}) {
+const ZONE_LEASE_TTL_MS = Math.max(10000, Number(process.env.ZONE_LEASE_TTL_MS || 90000));
+
+function ensureZoneStates(folder) {
+  if (!folder) return {};
+  if (!folder.zoneStates || typeof folder.zoneStates !== 'object' || Array.isArray(folder.zoneStates)) {
+    folder.zoneStates = {};
+  }
+  return folder.zoneStates;
+}
+
+function leaseZone(sessionIdOrFolderId, zoneIndex, now = Date.now()) {
+  const folder = resolveFolder(sessionIdOrFolderId);
+  const idx = Number(zoneIndex);
+  if (!folder || !Number.isInteger(idx) || idx < 0) return null;
+  const states = ensureZoneStates(folder);
+  const cur = states[idx];
+  if (cur?.status === 'completed') return cur;
+  states[idx] = { status: 'in_progress', leasedAt: Number(now) || Date.now() };
+  folder.updatedAt = Date.now();
+  return states[idx];
+}
+
+function markZoneStatus(sessionIdOrFolderId, zoneIndex, status = 'completed', now = Date.now()) {
+  const folder = resolveFolder(sessionIdOrFolderId);
+  const idx = Number(zoneIndex);
+  if (!folder || !Number.isInteger(idx) || idx < 0) return null;
+  const states = ensureZoneStates(folder);
+  const validStatus = ['pending', 'in_progress', 'completed', 'failed'].includes(status) ? status : 'pending';
+  states[idx] = {
+    status: validStatus,
+    leasedAt: validStatus === 'in_progress' ? (Number(now) || Date.now()) : 0
+  };
+  if (validStatus === 'completed') {
+    folder.completedZoneIndices = mergeCompletedIndices(folder.completedZoneIndices, idx);
+    folder.completedZones = Math.max(folder.completedZones || 0, folder.completedZoneIndices.length);
+  }
+  folder.updatedAt = Date.now();
+  summaryCache.delete(folder.id);
+  return states[idx];
+}
+
+function releaseInProgressZones(sessionIdOrFolderId, { includeExpiredBeforeMs = 0 } = {}) {
+  const folder = resolveFolder(sessionIdOrFolderId);
+  if (!folder) return 0;
+  const states = ensureZoneStates(folder);
+  let released = 0;
+  for (const [key, entry] of Object.entries(states)) {
+    if (!entry || entry.status !== 'in_progress') continue;
+    if (includeExpiredBeforeMs > 0 && Number(entry.leasedAt || 0) > includeExpiredBeforeMs) continue;
+    states[key] = { status: 'pending', leasedAt: 0 };
+    released += 1;
+  }
+  if (released > 0) {
+    folder.updatedAt = Date.now();
+    summaryCache.delete(folder.id);
+    scheduleSave(false);
+  }
+  return released;
+}
+
+function reclaimExpiredZoneLeases(sessionIdOrFolderId, ttlMs = ZONE_LEASE_TTL_MS, now = Date.now()) {
+  return releaseInProgressZones(sessionIdOrFolderId, {
+    includeExpiredBeforeMs: (Number(now) || Date.now()) - Math.max(1000, Number(ttlMs) || ZONE_LEASE_TTL_MS)
+  });
+}
+
+function getZoneLeaseState(sessionIdOrFolderId, zoneIndex) {
+  const folder = resolveFolder(sessionIdOrFolderId);
+  const idx = Number(zoneIndex);
+  if (!folder || !Number.isInteger(idx) || idx < 0) return { status: 'pending', leasedAt: 0 };
+  const states = ensureZoneStates(folder);
+  if (Array.isArray(folder.completedZoneIndices) && folder.completedZoneIndices.includes(idx)) {
+    return { status: 'completed', leasedAt: 0 };
+  }
+  return states[idx] || { status: 'pending', leasedAt: 0 };
+}
+
+function getPendingAndFailedZoneIndices(sessionIdOrFolderId, { totalZones = 0, ttlMs = ZONE_LEASE_TTL_MS, now = Date.now() } = {}) {
+  const folder = resolveFolder(sessionIdOrFolderId);
+  if (!folder) return [];
+  reclaimExpiredZoneLeases(folder.id, ttlMs, now);
+  const states = ensureZoneStates(folder);
+  const doneSet = new Set(Array.isArray(folder.completedZoneIndices) ? folder.completedZoneIndices.map(Number).filter((n) => Number.isInteger(n) && n >= 0) : []);
+  const total = Math.max(Number(totalZones || 0), Number(folder.totalZones || 0), Array.isArray(folder.zonesSnapshot) ? folder.zonesSnapshot.length : 0);
+  const pending = [];
+  for (let i = 0; i < total; i += 1) {
+    if (doneSet.has(i)) continue;
+    const st = states[i]?.status || 'pending';
+    if (st === 'pending' || st === 'failed') pending.push(i);
+  }
+  return pending;
+}
+
+function updateFolderProgress(sessionIdOrFolderId, { completedZones, completedZoneIndex = null, completedZoneIndices = null, failedZoneIndices = null, resetCompletedIndices = false, status, totalZones, stopReason = '', zonesSnapshot = null, zoneMode = '' } = {}) {
   const folder = resolveFolder(sessionIdOrFolderId);
   if (!folder) return null;
   const runSid = folder.runsMeta?.[sessionIdOrFolderId]
     ? sessionIdOrFolderId
     : (Array.isArray(folder.sessionIds) && folder.sessionIds.length ? folder.sessionIds[folder.sessionIds.length - 1] : null);
+  const states = ensureZoneStates(folder);
   folder.completedZoneIndices = resetCompletedIndices && Array.isArray(completedZoneIndices)
     ? mergeCompletedIndices([], completedZoneIndex, completedZoneIndices)
     : mergeCompletedIndices(folder.completedZoneIndices, completedZoneIndex, completedZoneIndices);
+  for (const idx of folder.completedZoneIndices) {
+    states[idx] = { status: 'completed', leasedAt: 0 };
+  }
+  if (Array.isArray(failedZoneIndices)) {
+    for (const rawFailIdx of failedZoneIndices) {
+      const fIdx = Number(rawFailIdx);
+      if (Number.isInteger(fIdx) && fIdx >= 0 && !folder.completedZoneIndices.includes(fIdx)) {
+        states[fIdx] = { status: 'failed', leasedAt: 0 };
+      }
+    }
+  }
   const effectiveDone = resetCompletedIndices
     ? folder.completedZoneIndices.length
     : Math.max(folder.completedZones || 0, folder.completedZoneIndices.length, Number.isFinite(completedZones) ? Number(completedZones) : 0);
@@ -483,11 +589,14 @@ function updateFolderProgress(sessionIdOrFolderId, { completedZones, completedZo
   if (status) {
     folder.status = status;
     folder.interrupted = status === 'stopped' || status === 'error';
+    if (status === 'stopped' || status === 'error' || status === 'complete' || status === 'completed') {
+      releaseInProgressZones(folder.id);
+    }
   }
   if (stopReason) folder.stopReason = String(stopReason);
   folder.updatedAt = Date.now();
   summaryCache.delete(folder.id);
-  scheduleSave(status === 'complete' || status === 'stopped' || status === 'error' || Number.isInteger(completedZoneIndex));
+  scheduleSave(status === 'complete' || status === 'completed' || status === 'stopped' || status === 'error');
   return folder;
 }
 
@@ -843,5 +952,12 @@ module.exports = {
   getFolderZonesSnapshot,
   persistZonesSnapshotSql,
   isCompactServerProfile,
+  leaseZone,
+  markZoneStatus,
+  releaseInProgressZones,
+  reclaimExpiredZoneLeases,
+  getZoneLeaseState,
+  getPendingAndFailedZoneIndices,
+  ZONE_LEASE_TTL_MS,
   slugKey
 };

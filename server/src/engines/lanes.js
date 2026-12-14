@@ -239,6 +239,41 @@ function statsSnapshot() {
   };
 }
 
+const internationalEngineAdapters = new Map();
+
+function registerInternationalEngine(key, spec) {
+  const cleanKey = String(key || '').trim();
+  if (!cleanKey || typeof spec !== 'object' || !spec) return false;
+  internationalEngineAdapters.set(cleanKey, {
+    key: cleanKey,
+    countries: Array.isArray(spec.countries) ? spec.countries.map((c) => String(c).toUpperCase()) : [],
+    layer: spec.layer || 'zone',
+    fetchZone: typeof spec.fetchZone === 'function' ? spec.fetchZone : null
+  });
+  return true;
+}
+
+function listInternationalEngines(countryCode = '') {
+  const cc = String(countryCode || '').trim().toUpperCase();
+  const out = [];
+  for (const adapter of internationalEngineAdapters.values()) {
+    if (!cc || adapter.countries.includes(cc)) out.push(adapter);
+  }
+  return out;
+}
+
+for (const preset of [
+  { key: '2gis', countries: ['AE'], layer: 'zone' },
+  { key: 'bbb', countries: ['US'], layer: 'zone' },
+  { key: 'chamberOfCommerce', countries: ['US'], layer: 'zone' },
+  { key: 'companiesHouse', countries: ['GB'], layer: 'zone' },
+  { key: 'freeIndex', countries: ['GB'], layer: 'zone' },
+  { key: 'trueLocal', countries: ['AU'], layer: 'zone' },
+  { key: 'localsearch', countries: ['AU'], layer: 'zone' }
+]) {
+  registerInternationalEngine(preset.key, preset);
+}
+
 module.exports = {
   LANGUAGES,
   BROWSER_HEADERS,
@@ -252,5 +287,7 @@ module.exports = {
   translate,
   fetchChain,
   toTranslateUrl,
-  statsSnapshot
+  statsSnapshot,
+  registerInternationalEngine,
+  listInternationalEngines
 };

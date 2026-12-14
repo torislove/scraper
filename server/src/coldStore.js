@@ -53,9 +53,21 @@ function createColdStore(dbDir) {
           data_json TEXT NOT NULL,
           updated_at INTEGER NOT NULL
         );
-        CREATE INDEX IF NOT EXISTS idx_cold_place_id ON cold_leads(place_id) WHERE place_id IS NOT NULL AND place_id != '';
         CREATE INDEX IF NOT EXISTS idx_cold_city ON cold_leads(city);
       `);
+      try {
+        db.exec(`
+          DELETE FROM cold_leads
+          WHERE place_id IS NOT NULL AND place_id != ''
+            AND rowid NOT IN (
+              SELECT MAX(rowid) FROM cold_leads
+              WHERE place_id IS NOT NULL AND place_id != ''
+              GROUP BY place_id
+            );
+          DROP INDEX IF EXISTS idx_cold_place_id;
+          CREATE UNIQUE INDEX IF NOT EXISTS idx_cold_place_id_unique ON cold_leads(place_id) WHERE place_id IS NOT NULL AND place_id != '';
+        `);
+      } catch (_) {}
       for (const colDef of ['lat REAL', 'lng REAL', 'keys_json TEXT', 'sids_json TEXT']) {
         try { db.exec(`ALTER TABLE cold_leads ADD COLUMN ${colDef}`); } catch (_) { }
       }
@@ -109,11 +121,14 @@ function createColdStore(dbDir) {
     if (!Array.isArray(leads) || leads.length === 0) return 0;
     const handle = ensureOpen();
     if (!handle || !stmtUpsert) return 0;
+    const stmtDeleteOtherByPlaceId = handle.prepare("DELETE FROM cold_leads WHERE place_id = ? AND id != ? AND place_id != ''");
     const runTx = handle.transaction((items) => {
       let saved = 0;
       for (const lead of items) {
         if (!lead || !lead.id) continue;
-        stmtUpsert.run(serializeRow(lead, getKeysFn));
+        const row = serializeRow(lead, getKeysFn);
+        if (row.placeId) stmtDeleteOtherByPlaceId.run(row.placeId, row.id);
+        stmtUpsert.run(row);
         saved++;
       }
       return saved;

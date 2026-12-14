@@ -64,9 +64,8 @@ function isCompactServerRuntime() {
 function buildWorkerPolicy(req, edition) {
   const maxLanes = resolvePlanLanes(req.user);
   const compactServer = isCompactServerRuntime();
-  // Cap concurrent HTTP zone-fetch sockets hitting compact <=768MB containers (prevents 502/OOM storms)
-  // while keeping client-RAM dedupe & local-engine lanes uncapped.
-  const serverFetchLanes = compactServer ? Math.min(3, maxLanes) : Math.min(16, maxLanes);
+  // Cap concurrent HTTP zone-fetch sockets to 3-4 so compact or burst sessions never saturate or 502/499.
+  const serverFetchLanes = compactServer ? Math.min(3, maxLanes) : Math.min(4, maxLanes);
   return {
     version: POLICY_VERSION,
     edition,
@@ -267,10 +266,19 @@ function registerUserRamRoutes(app) {
     }
   });
 
-  // 2. Stateless Single-Zone Fetch Gateway (zero job state held in server RAM; streams NDJSON when ?stream=1).
+  // 2. Stateless Single-Zone Fetch Gateway (zero job state held in server RAM; hard 35s AbortController cap).
   app.post('/api/scrape/zone-fetch', async (req, res) => {
     const reqCtrl = new AbortController();
-    res.on('close', () => { if (!res.writableEnded) reqCtrl.abort(); });
+    const hardTimeoutMs = Math.min(35000, Math.max(250, Number(process.env.ZONE_FETCH_TIMEOUT_MS || 35000)));
+    let timedOut = false;
+    let leaseSid = '';
+    let leaseIdx = -1;
+    let settledStatus = 'pending';
+    const hardTimer = setTimeout(() => {
+      timedOut = true;
+      try { reqCtrl.abort(new Error('zone_fetch_timeout')); } catch (_) {}
+    }, hardTimeoutMs);
+    res.on('close', () => { if (!res.writableEnded) reqCtrl.abort(new Error('client_closed')); });
     const wantStream = req.query?.stream === '1' || String(req.headers?.accept || '').includes('application/x-ndjson');
     let untrackCtrl = () => {};
     try {
@@ -293,6 +301,9 @@ function registerUserRamRoutes(app) {
       }
       untrackCtrl = trackZoneController(zoneSid, reqCtrl);
       const zoneIndex = Math.max(0, Number(b.zoneIndex) || 0);
+      leaseSid = zoneSid;
+      leaseIdx = zoneIndex;
+      if (zoneSid) folderStore.leaseZone?.(zoneSid, zoneIndex);
       const zone = b.zone && typeof b.zone === 'object' ? b.zone : { name: claims.city };
       const cc = assertCountryEnabled(b.country || claims.cc || 'IN');
       const city = String(b.city || claims.city || '').trim();
@@ -359,7 +370,7 @@ function registerUserRamRoutes(app) {
         emitAccepted(norm, engineKey);
       };
 
-      const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(22000)]);
+      const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(Math.min(22000, hardTimeoutMs))]);
       const radiusM = Math.max(2500, Math.min(12000, Math.round((Number(zone.radiusKm) || 2.5) * 1000)));
       const hardwareTier = String(b.hardwareTier || '');
       const compactServer = isCompactServerRuntime();
@@ -473,61 +484,81 @@ function registerUserRamRoutes(app) {
         }
       }
 
-      await Promise.allSettled(tasks);
-      if (deferredPhoneless.length > 0) {
-        if (!reqCtrl.signal.aborted) {
-          try {
-            const { lookupPlaceInGoogleMaps } = require('../engines/gmapDirect');
-            await Promise.race([
-              Promise.allSettled(deferredPhoneless.map(async (item) => {
-                if (reqCtrl.signal.aborted) return;
-                const found = await lookupPlaceInGoogleMaps({
-                  name: item.norm.name,
-                  locality: item.norm.locality || item.norm.area || zone.name,
-                  city: item.norm.city || zoneHubCity,
-                  lat: item.norm.lat ?? zone.lat ?? null,
-                  lng: item.norm.lng ?? zone.lng ?? null,
-                  country: cc
-                }).catch(() => null);
-                if (found && (found.phone || found.mobilePhone || found.landlinePhone)) {
-                  item.norm.phone = found.phone || item.norm.phone;
-                  item.norm.mobilePhone = found.mobilePhone || item.norm.mobilePhone;
-                  item.norm.landlinePhone = found.landlinePhone || item.norm.landlinePhone;
-                  item.norm.mobileVerified = found.mobileVerified || item.norm.mobileVerified;
-                  item.norm.isMobile = Boolean(found.isMobile || item.norm.isMobile);
-                  item.norm.whatsappLink = found.whatsappLink || item.norm.whatsappLink;
-                  item.norm.whatsappAvailable = Boolean(found.whatsappLink || found.mobilePhone || item.norm.whatsappAvailable);
-                  item.norm.phones = Array.from(new Set([...(item.norm.phones || []), ...(found.phones || []), found.phone].filter(Boolean)));
-                  item.norm.placeId = found.placeId || item.norm.placeId;
-                  item.norm.mapsLink = found.mapsLink || item.norm.mapsLink;
-                  item.norm.website = item.norm.website || found.website || '';
-                }
-              })),
-              new Promise((resolve) => setTimeout(resolve, 2600))
-            ]);
-          } catch (_) {}
+      const runEnginesAndRescue = async () => {
+        await Promise.allSettled(tasks);
+        if (deferredPhoneless.length > 0) {
+          if (!reqCtrl.signal.aborted) {
+            try {
+              const { lookupPlaceInGoogleMaps } = require('../engines/gmapDirect');
+              await Promise.race([
+                Promise.allSettled(deferredPhoneless.map(async (item) => {
+                  if (reqCtrl.signal.aborted) return;
+                  const found = await lookupPlaceInGoogleMaps({
+                    name: item.norm.name,
+                    locality: item.norm.locality || item.norm.area || zone.name,
+                    city: item.norm.city || zoneHubCity,
+                    lat: item.norm.lat ?? zone.lat ?? null,
+                    lng: item.norm.lng ?? zone.lng ?? null,
+                    country: cc
+                  }).catch(() => null);
+                  if (found && (found.phone || found.mobilePhone || found.landlinePhone)) {
+                    item.norm.phone = found.phone || item.norm.phone;
+                    item.norm.mobilePhone = found.mobilePhone || item.norm.mobilePhone;
+                    item.norm.landlinePhone = found.landlinePhone || item.norm.landlinePhone;
+                    item.norm.mobileVerified = found.mobileVerified || item.norm.mobileVerified;
+                    item.norm.isMobile = Boolean(found.isMobile || item.norm.isMobile);
+                    item.norm.whatsappLink = found.whatsappLink || item.norm.whatsappLink;
+                    item.norm.whatsappAvailable = Boolean(found.whatsappLink || found.mobilePhone || item.norm.whatsappAvailable);
+                    item.norm.phones = Array.from(new Set([...(item.norm.phones || []), ...(found.phones || []), found.phone].filter(Boolean)));
+                    item.norm.placeId = found.placeId || item.norm.placeId;
+                    item.norm.mapsLink = found.mapsLink || item.norm.mapsLink;
+                    item.norm.website = item.norm.website || found.website || '';
+                  }
+                })),
+                new Promise((resolve) => setTimeout(resolve, 2600))
+              ]);
+            } catch (_) {}
+          }
+          for (const item of deferredPhoneless) emitAccepted(item.norm, item.engineKey);
         }
-        for (const item of deferredPhoneless) emitAccepted(item.norm, item.engineKey);
+      };
+
+      const abortPromise = new Promise((resolve) => {
+        if (reqCtrl.signal.aborted) return resolve();
+        reqCtrl.signal.addEventListener('abort', () => resolve(), { once: true });
+      });
+      await Promise.race([runEnginesAndRescue(), abortPromise]);
+
+      if (reqCtrl.signal.aborted && !timedOut) {
+        settledStatus = 'pending';
+      } else {
+        settledStatus = timedOut ? 'pending' : 'completed';
       }
+
       if (wantStream) {
         if (!res.writableEnded) {
-          res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: emittedCount, engineStats })}\n`);
+          res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: emittedCount, timedOut, engineStats })}\n`);
           res.end();
         }
-      } else {
-        res.json({ ok: true, zoneIndex, count: collected.length, leads: collected, engineStats });
+      } else if (!res.headersSent) {
+        res.json({ ok: true, zoneIndex, count: collected.length, leads: collected, timedOut, engineStats });
       }
     } catch (err) {
+      settledStatus = 'failed';
       if (wantStream) {
         if (!res.writableEnded) {
-          res.write(`${JSON.stringify({ type: 'error', error: err.message })}\n`);
+          res.write(`${JSON.stringify({ type: 'error', error: err.message, timedOut })}\n`);
           res.end();
         }
-      } else {
-        res.status(err.statusCode || 400).json({ ok: false, error: err.message });
+      } else if (!res.headersSent) {
+        res.status(err.statusCode || 400).json({ ok: false, error: err.message, timedOut });
       }
     } finally {
+      clearTimeout(hardTimer);
       untrackCtrl();
+      if (leaseSid && leaseIdx >= 0) {
+        folderStore.markZoneStatus?.(leaseSid, leaseIdx, settledStatus);
+      }
     }
   });
 
@@ -639,34 +670,46 @@ function registerUserRamRoutes(app) {
         ingested = Number(bulk?.ingested) || 0;
         for (const lead of ready) {
           sse.broadcastVendor(lead, sid, { ownerUserId });
-          if (process.env.DISABLE_BACKGROUND_ENRICHER !== '1') {
-            const storedLead = lead.id ? (store.getVendorById?.(lead.id) || store.vendors?.get?.(lead.id)) : null;
-            queueLeadEnrichment(storedLead || lead, sid, cc);
-          }
+        }
+        if (process.env.DISABLE_BACKGROUND_ENRICHER !== '1') {
+          setImmediate(() => {
+            for (const lead of ready) {
+              const storedLead = lead.id ? (store.getVendorById?.(lead.id) || store.vendors?.get?.(lead.id)) : null;
+              queueLeadEnrichment(storedLead || lead, sid, cc);
+            }
+          });
         }
       }
 
       const completedIndices = Array.isArray(b.completedZoneIndices)
         ? b.completedZoneIndices.slice(0, 5000).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < 100000)
         : [];
+      const failedIndices = Array.isArray(b.failedZoneIndices)
+        ? b.failedZoneIndices.slice(0, 5000).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n < 100000)
+        : [];
+      const terminalSet = new Set(['complete', 'completed', 'stopped', 'target_reached', 'error']);
+      const isTerminal = terminalSet.has(String(b.status || '').toLowerCase());
       let updatedFolder = null;
-      if (completedIndices.length > 0 || b.status) {
+      if (completedIndices.length > 0 || failedIndices.length > 0 || b.status) {
         updatedFolder = folderStore.updateFolderProgress(sid, {
           completedZoneIndices: completedIndices.length > 0 ? completedIndices : undefined,
+          failedZoneIndices: failedIndices.length > 0 ? failedIndices : undefined,
           status: b.status || undefined
         });
-        if (['complete', 'completed', 'stopped', 'target_reached', 'error'].includes(String(b.status || '').toLowerCase())) {
+        if (isTerminal) {
           scrapeSandbox.finalizeScrapeSandbox(sid, b.status);
         }
       }
-      folderStore.scheduleSave?.(true);
-      if (typeof store.flushAdminVaultSync === 'function') store.flushAdminVaultSync().catch(() => {});
+      folderStore.scheduleSave?.(isTerminal);
+      if (typeof store.flushAdminVaultSync === 'function') {
+        setImmediate(() => { store.flushAdminVaultSync().catch(() => {}); });
+      }
 
       const syncedFolder = updatedFolder || existingFolder || (folderStore.resolveFolder ? folderStore.resolveFolder(sid) : null);
       const sidsForCount = Array.isArray(syncedFolder?.sessionIds) && syncedFolder.sessionIds.length ? syncedFolder.sessionIds : [sid];
-      const folderTotalLeads = typeof store.getVendorsBySessionIds === 'function'
-        ? store.getVendorsBySessionIds(sidsForCount).length
-        : ingested;
+      const folderTotalLeads = typeof store.getSessionLeadCount === 'function'
+        ? store.getSessionLeadCount(sidsForCount)
+        : (typeof store.getVendorsBySessionIds === 'function' ? store.getVendorsBySessionIds(sidsForCount).length : ingested);
 
       res.json({
         ok: true,

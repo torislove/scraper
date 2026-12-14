@@ -313,7 +313,9 @@ function registerMasterRoutes(app, orchestrator) {
       if (folder) {
         const targetSid = sid || (Array.isArray(folder.sessionIds) && folder.sessionIds[folder.sessionIds.length - 1]) || folder.id;
         if (targetSid && targetSid !== sid) markSessionStopped(targetSid);
+        folderStore.releaseInProgressZones?.(targetSid || folder.id);
         folderStore.updateFolderProgress(targetSid, { status: 'stopped', stopReason: 'user_stopped' });
+        try { require('../store').flushSync?.(); } catch (_) {}
         folderStore.scheduleSave?.(true);
       }
       try { require('../services/leadEnricher').abortSessionEnrichment?.(sid || folder?.id); } catch (_) {}

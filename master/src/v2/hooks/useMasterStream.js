@@ -257,7 +257,11 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
         if (['complete', 'completed', 'target_reached', 'stopped', 'error'].includes(String(job.status || '').toLowerCase())) {
           finalizeIfTerminal(job);
         }
-        try { window.dispatchEvent(new Event('scraper:folders-refresh')); } catch (_) {}
+        try {
+          window.dispatchEvent(new CustomEvent('scraper:folder-counts', {
+            detail: { sessionId: sid, folderId: job.folderId || '', folderTotalLeads: job.vendorsFound, completedZones: job.overallCompletedMandals }
+          }));
+        } catch (_) {}
       } catch (_) { /* ignore transient error */ }
     };
     const timer = setInterval(syncJob, 2000);

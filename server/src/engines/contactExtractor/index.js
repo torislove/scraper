@@ -387,7 +387,7 @@ async function mergeParsedContacts(lead, parsed, countryCode) {
 }
 
 const DOMAIN_EMAIL_CACHE = new Map();
-const DOMAIN_EMAIL_TTL_MS = 12 * 60 * 60 * 1000;
+const DOMAIN_EMAIL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_DOMAIN_EMAIL_CACHE = 800;
 
 function setDomainEmailCache(domain, entry) {

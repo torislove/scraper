@@ -61,6 +61,56 @@ const corsMiddleware = cors(buildCorsOptions());
 app.use(securityHeaders);
 app.use(corsMiddleware);
 app.options('*', corsMiddleware);
+
+let lastFastHealthSnapshot = null;
+let lastFastHealthAt = 0;
+function triggerFastHealthRefresh() {
+  getEngineHealth().then((h) => {
+    lastFastHealthSnapshot = h;
+    lastFastHealthAt = Date.now();
+  }).catch(() => {});
+}
+
+// Fast-path lightweight probes MUST run before heavy body parsers / auth middleware (<50ms)
+app.get('/robots.txt', (_req, res) => {
+  res.type('text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.send('User-agent: *\nDisallow: /api/\n');
+});
+
+app.get('/api/health', async (req, res) => {
+  const now = Date.now();
+  let engineHealth = (lastFastHealthSnapshot && (now - lastFastHealthAt < 10000)) ? lastFastHealthSnapshot : null;
+  if (!engineHealth) {
+    if (lastFastHealthSnapshot) triggerFastHealthRefresh();
+    engineHealth = await Promise.race([
+      getEngineHealth().then((h) => { lastFastHealthSnapshot = h; lastFastHealthAt = Date.now(); return h; }).catch(() => null),
+      new Promise((r) => setTimeout(() => r(lastFastHealthSnapshot), 35))
+    ]);
+  }
+  const healthy = engineHealth ? Boolean(engineHealth.healthy) : true;
+  const commit = String(process.env.RAILWAY_GIT_COMMIT_SHA || process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || '').trim().slice(0, 10);
+  res.json({
+    ok: true,
+    healthy,
+    status: healthy ? 'online' : 'unhealthy',
+    ...(commit ? { commit } : {}),
+    timestamp: Date.now()
+  });
+});
+
+app.get('/api/deep-profile/health', async (req, res) => {
+  if (req.query?.detail === '1') {
+    try {
+      const health = await getEngineHealth();
+      return res.json({ ok: true, healthy: Boolean(health?.healthy), status: health?.healthy ? 'healthy' : 'degraded', ...health, timestamp: Date.now() });
+    } catch (err) {
+      return res.json({ ok: true, healthy: false, status: 'degraded', error: err.message, timestamp: Date.now() });
+    }
+  }
+  res.json({ ok: true, healthy: true, status: 'healthy', markets: engineMatrix.getMarkets(), timestamp: Date.now() });
+});
+
 app.use(express.json({
   limit: '16mb',
   verify: (req, _res, buf) => {
@@ -241,37 +291,6 @@ require('./src/routes/localUplinkRoutes').registerLocalUplinkRoutes(app);
 require('./src/routes/userRamRoutes').registerUserRamRoutes(app);
 require('./src/routes/geoIpRoutes').registerGeoIpRoutes(app);
 require('./src/routes/paymentRoutes').registerPaymentRoutes(app, { requireAuth });
-
-app.get('/api/health', async (req, res) => {
-  let healthy;
-  try {
-    const engineHealth = await getEngineHealth();
-    healthy = Boolean(engineHealth?.healthy);
-  } catch {
-    healthy = false;
-  }
-  const commit = String(process.env.RAILWAY_GIT_COMMIT_SHA || process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || '').trim().slice(0, 10);
-  // Stealth public health: never expose internal engines, RAM, OS, or worker queues
-  res.json({
-    ok: true,
-    healthy,
-    status: healthy ? 'online' : 'unhealthy',
-    ...(commit ? { commit } : {}),
-    timestamp: Date.now()
-  });
-});
-
-app.get('/api/deep-profile/health', async (req, res) => {
-  if (req.query?.detail === '1') {
-    try {
-      const health = await getEngineHealth();
-      return res.json({ ok: true, healthy: Boolean(health?.healthy), status: health?.healthy ? 'healthy' : 'degraded', ...health, timestamp: Date.now() });
-    } catch (err) {
-      return res.json({ ok: true, healthy: false, status: 'degraded', error: err.message, timestamp: Date.now() });
-    }
-  }
-  res.json({ ok: true, healthy: true, status: 'healthy', markets: engineMatrix.getMarkets(), timestamp: Date.now() });
-});
 
 // Engine contract snapshot — markets derive from countryRegistry (AdminCountries),
 // so toggling a country automatically rewires this report.
@@ -954,7 +973,9 @@ const handleStopScrape = (req, res) => {
       const targetSid = sessionId || (Array.isArray(folder.sessionIds) && folder.sessionIds[folder.sessionIds.length - 1]) || folder.id;
       if (targetSid && targetSid !== sessionId) markSessionStopped(targetSid);
       if (targetSid) finalizeScrapeSandbox(targetSid, 'stopped');
+      folderStore.releaseInProgressZones?.(targetSid || folder.id);
       folderStore.updateFolderProgress(targetSid, { status: 'stopped', stopReason: 'user_stopped' });
+      try { store.flushSync?.(); } catch (_) {}
       folderStore.scheduleSave?.(true);
       try { require('./src/services/leadEnricher').abortSessionEnrichment?.(targetSid); } catch (_) {}
       return res.status(200).json({ ok: true, status: 'stopped', sessionId: targetSid, folderId: folder.id || '', abortedInFlight });

@@ -84,9 +84,22 @@ export function createWorkerStreamBridge({
 
   const maybeRefreshFolders = (force = false) => {
     const now = Date.now();
-    if (!force && now - lastFolderRefreshMs < 3000) return;
+    if (!force && now - lastFolderRefreshMs < 25000) return;
     lastFolderRefreshMs = now;
     try { window.dispatchEvent(new Event('scraper:folders-refresh')); } catch (_) {}
+  };
+
+  const emitFolderCounts = (sid, folderId, folderTotalLeads, completedZones) => {
+    try {
+      window.dispatchEvent(new CustomEvent('scraper:folder-counts', {
+        detail: {
+          sessionId: sid,
+          folderId: folderId || currentFolderId || '',
+          ...(Number.isFinite(folderTotalLeads) ? { folderTotalLeads } : {}),
+          ...(Number.isFinite(completedZones) ? { completedZones } : {})
+        }
+      }));
+    } catch (_) {}
   };
 
   const flushLeadQueue = (sid) => {
@@ -196,7 +209,10 @@ export function createWorkerStreamBridge({
             speed: `${rate}/min`
           };
           });
-          if (msg.type === 'ZONE_DONE') maybeRefreshFolders(false);
+          if (msg.type === 'ZONE_DONE') {
+            emitFolderCounts(sid, msg.folderId, Number(msg.totalSaved), Number(msg.completedZones));
+            maybeRefreshFolders(false);
+          }
         } else if (msg.type === 'ZONE_ERROR') {
           const w0 = msg.activeWorkers?.[0];
           setActivePoint?.((prev) => ({
@@ -211,7 +227,7 @@ export function createWorkerStreamBridge({
               vendorsFound: Math.max(0, Number(msg.folderTotalLeads))
             }));
           }
-          maybeRefreshFolders(false);
+          emitFolderCounts(sid, msg.folderId, msg.folderTotalLeads, Array.isArray(msg.zoneIndices) ? msg.zoneIndices.length : undefined);
         } else if (msg.type === 'COMPLETE') {
           if (stopFallbackTimer) {
             clearTimeout(stopFallbackTimer);

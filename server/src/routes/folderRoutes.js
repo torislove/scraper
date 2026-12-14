@@ -141,6 +141,7 @@ function registerFolderRoutes(app, orchestrator) {
         } catch (_) {}
       }
       const totalZones = Math.max(zonesSnapshot.length, Number(f.totalZones || 0));
+      folderStore.reclaimExpiredZoneLeases?.(f.id, folderStore.ZONE_LEASE_TTL_MS || 90000);
       const completedSet = new Set(Array.isArray(f.completedZoneIndices) ? f.completedZoneIndices.map(Number).filter((n) => Number.isInteger(n) && n >= 0) : []);
       const clientKnown = Array.isArray(req.body?.knownCompletedZoneIndices) ? req.body.knownCompletedZoneIndices : [];
       for (const rawIdx of clientKnown) {
@@ -152,9 +153,15 @@ function registerFolderRoutes(app, orchestrator) {
         for (let i = 0; i < capped; i += 1) completedSet.add(i);
       }
       const completedZoneIndices = Array.from(completedSet).sort((a, b) => a - b);
+      const leasedRemaining = typeof folderStore.getPendingAndFailedZoneIndices === 'function'
+        ? folderStore.getPendingAndFailedZoneIndices(f.id, { totalZones })
+        : [];
+      const leasedSet = new Set(leasedRemaining);
       const remainingZoneIndices = [];
       for (let i = 0; i < totalZones; i += 1) {
-        if (!completedSet.has(i)) remainingZoneIndices.push(i);
+        if (!completedSet.has(i) && (leasedRemaining.length === 0 || leasedSet.has(i))) {
+          remainingZoneIndices.push(i);
+        }
       }
       if (req.user && !req.user.isLocalDev) {
         searchUsage.reserveResume(req.user, {

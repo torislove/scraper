@@ -177,8 +177,14 @@ function parseAddress(rawAddress = '', countryCode = 'IN', fallbackCity = '') {
 
   if (cc === 'US' || cc === 'CA') {
     const stateZipMatch = addr.match(/\b(?:AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\s+(\d{5})(?:-\d{4})?\b/i);
+    const fullStateZipMatch = !stateZipMatch && cc === 'US'
+      ? addr.match(new RegExp(`\\b(${Object.keys(US_STATE_NAMES).join('|')})\\s+(\\d{5})(?:-\\d{4})?\\b`, 'i'))
+      : null;
     if (stateZipMatch) {
       out.postalCode = stateZipMatch[1];
+    } else if (fullStateZipMatch) {
+      out.state = US_STATE_NAMES[fullStateZipMatch[1].toLowerCase()] || out.state;
+      out.postalCode = fullStateZipMatch[2];
     } else {
       const caMatch = addr.match(/\b([A-Z]\d[A-Z]\s?\d[A-Z]\d)\b/i);
       if (caMatch) {
@@ -393,6 +399,25 @@ function getKnownLocalityAndPin(rawText = '', cityName = '') {
   return null;
 }
 
+function normalizeStateForCountry(rawState = '', countryCode = 'IN') {
+  const s = String(rawState || '').trim();
+  if (!s) return '';
+  const cc = String(countryCode || 'IN').toUpperCase();
+  if (cc === 'US') {
+    const upper = s.toUpperCase();
+    if (US_STATES.has(upper)) return upper;
+    const mapped = US_STATE_NAMES[s.toLowerCase()];
+    if (mapped) return mapped;
+  }
+  if (cc === 'AU') {
+    const upper = s.toUpperCase();
+    if (AU_STATES.has(upper)) return upper;
+    const mapped = AU_STATE_NAMES[s.toLowerCase()];
+    if (mapped) return mapped;
+  }
+  return s;
+}
+
 module.exports = {
   US_STATES,
   US_STATE_NAMES,
@@ -404,6 +429,7 @@ module.exports = {
   AU_CITY_STATE_MAP,
   AE_CITY_STATE_MAP,
   extractStreetToken,
+  normalizeStateForCountry,
   parseAddress,
   getKnownLocalityAndPin
 };

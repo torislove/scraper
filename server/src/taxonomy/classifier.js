@@ -55,6 +55,7 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
   }
 
   if (!lead || !lead.name || isUnsafeLeadOrUrl(lead)) return false;
+  if (String(lead.businessStatus || lead.business_status || '').toUpperCase() === 'CLOSED_PERMANENTLY') return false;
   const rawName = String(lead.name).trim();
   const rawCat = String(lead.category || '').trim();
 

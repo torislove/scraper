@@ -12,7 +12,7 @@ const { isUnsafeLeadOrUrl, isValidBusinessEmail, isSharedDirectoryHost, getRegis
 const { haversineKm } = require('./geo/osmPolygon');
 const { isDummyPhoneDigits, isTollFreeNumber, isVirtualProxyInPhone, isCoordinateLikePhone, parsePhoneDetails, BLACKLISTED_PHONES } = require('./engines/phoneUtils');
 const { trustRank, tokenSetRatio, extractBrandCore, computeQualityScore, computeRelevanceScore, dedupeByCompanyDomain, applyUniversalFilters } = require('./services/goldenMerger');
-const { parseAddress } = require('./services/addressParser');
+const { parseAddress, normalizeStateForCountry } = require('./services/addressParser');
 const { sanitizeCsvCell } = require('./middleware/security');
 const { createAdminVaultSync } = require('./services/adminVaultSync');
 const { createColdStore } = require('./coldStore');
@@ -231,19 +231,21 @@ function getAllDedupeKeys(lead) {
   const allPh = new Set([mob10, ph10, ll10, ...(Array.isArray(lead.phones) ? lead.phones.map((p) => lastDigits(p, 8)) : [])].filter(Boolean));
   for (const d of allPh) keys.push(`ph:${d}`);
 
-  // Pass 2b: Root domain dedupe ONLY for official websites (never Facebook/Justdial/Yell aggregators)
+  // Pass 2b: Root domain dedupe scoped by city+state+country (never merge chain stores across cities!)
+  const city = String(lead.city || '').trim().toLowerCase();
+  const stateLow = normalizeStateForCountry(String(lead.state || ''), lead.country || 'IN').toLowerCase();
+  const ccLow = String(lead.country || 'IN').trim().toLowerCase();
+  const locScope = `${city}_${stateLow || ccLow}`;
   const dom = lead.website && !isSharedDirectoryHost(lead.website) ? getRegistrableDomain(lead.website) : '';
-  if (dom) keys.push(`dom:${dom}`);
-  if (nameStem && dom) keys.push(`wn:${dom}_${nameStem}`);
+  if (dom) keys.push(`dom:${dom}_${locScope}`);
+  if (nameStem && dom) keys.push(`wn:${dom}_${nameStem}_${locScope}`);
 
   // Pass 2c: Non-generic Name Stem + City (enables merging coordinate-free directory leads)
-  const city = String(lead.city || '').trim().toLowerCase();
   if (nameStem && nameStem.length >= 5 && city && !isGenericBusinessName(lead.name)) {
     keys.push(`nc:${nameStem}_${city}`);
   }
 
   // Pass 2c-state: Phone-less / cross-zone village rescue within same state (dist-guarded in findExistingLead)
-  const stateLow = String(lead.state || '').trim().toLowerCase();
   if (nameStem && nameStem.length >= 6 && stateLow && !isGenericBusinessName(lead.name)) {
     keys.push(`ns:${nameStem}_${stateLow}`);
   }
@@ -255,6 +257,31 @@ function getAllDedupeKeys(lead) {
   }
 
   return keys;
+}
+
+function sameLocationOrNearby(a, b) {
+  if (!a || !b) return false;
+  const aLat = Number(a.lat), aLng = Number(a.lng);
+  const bLat = Number(b.lat), bLng = Number(b.lng);
+  const aHas = Number.isFinite(aLat) && Number.isFinite(aLng) && (aLat !== 0 || aLng !== 0);
+  const bHas = Number.isFinite(bLat) && Number.isFinite(bLng) && (bLat !== 0 || bLng !== 0);
+  if (aHas && bHas) {
+    const km = haversineKm(aLat, aLng, bLat, bLng);
+    if (km <= 0.55) return true;
+  }
+  const ccA = String(a.country || '').trim().toUpperCase();
+  const ccB = String(b.country || '').trim().toUpperCase();
+  if (ccA && ccB && ccA !== ccB) return false;
+  const stA = normalizeStateForCountry(String(a.state || ''), ccA || 'IN').toLowerCase();
+  const stB = normalizeStateForCountry(String(b.state || ''), ccB || 'IN').toLowerCase();
+  if (stA && stB && stA !== stB) return false;
+  const cA = String(a.city || '').trim().toLowerCase();
+  const cB = String(b.city || '').trim().toLowerCase();
+  if (cA && cB && cA !== cB) {
+    const aliasPair = (cA === 'bengaluru' && cB === 'bangalore') || (cA === 'bangalore' && cB === 'bengaluru');
+    if (!aliasPair) return false;
+  }
+  return true;
 }
 
 function indexLeadKeys(lead) {
@@ -283,10 +310,11 @@ function findExistingLead(lead) {
   }
 
   // Pass 2: Strong Contact Match (E.164 Phone/STD OR non-directory Root Domain across OSM + Maps)
+  // NEVER match across distinct cities/states (>550m) even for national chain stores sharing a brand or domain.
   const mob10 = lastDigits(lead.mobilePhone, 10) || (lead.isMobile ? lastDigits(lead.phone, 10) : '');
   if (mob10 && !isDummyPhoneDigits(mob10) && !isTollFreeNumber(mob10) && dedupeIndex.has(`mob:${mob10}`)) {
     const found = getLeadRaw(dedupeIndex.get(`mob:${mob10}`), { promote: false });
-    if (found) {
+    if (found && sameLocationOrNearby(lead, found)) {
       const sim = tokenSetRatio(lead.name, found.name);
       if (sim >= 0.55 || !lead.name || !found.name) {
         setHotLead(found);
@@ -300,6 +328,7 @@ function findExistingLead(lead) {
     if (id) {
       const cand = getLeadRaw(id, { promote: false });
       if (!cand) continue;
+      if (!k.startsWith('place:') && !sameLocationOrNearby(lead, cand)) continue;
       if (k.startsWith('ns:')) {
         if (hasCoords && Number.isFinite(Number(cand.lat)) && Number.isFinite(Number(cand.lng))) {
           const km = haversineKm(Number(lead.lat), Number(lead.lng), Number(cand.lat), Number(cand.lng));
@@ -878,6 +907,13 @@ function sanitizeStoredLead(lead) {
       lead.state = parsed.state;
       dirty = true;
     }
+    if (lead.state) {
+      const normSt = normalizeStateForCountry(lead.state, cc);
+      if (normSt && normSt !== lead.state) {
+        lead.state = normSt;
+        dirty = true;
+      }
+    }
     if (!lead.city && parsed.city) {
       lead.city = parsed.city;
       dirty = true;
@@ -1186,6 +1222,7 @@ function saveVendorsBulk(rawLeads = [], defaultSessionId = '', options = {}) {
   const specCache = new Map(); // query+country -> classifyQuery spec (batched)
   const newLeads = [];
   const mergedLeads = [];
+  const coldBatchUpserts = [];
   const changedSessionIds = new Set();
 
   for (const raw of list) {
@@ -1234,7 +1271,10 @@ function saveVendorsBulk(rawLeads = [], defaultSessionId = '', options = {}) {
         existing.sessionIds = Array.from(new Set([...(existing.sessionIds || []), sessionId]));
       }
       if (enriched || isNewForSession) {
-        persistVendorUpdate(existing, { skipVaultSync: true });
+        indexLeadKeys(existing);
+        if (leadsById.has(existing.id)) setHotLead(existing);
+        else if (coldStore.isAvailable()) coldBatchUpserts.push(existing);
+        enqueueJournalWrite(existing);
         mergedLeads.push(existing);
         result.merged += 1;
       }
@@ -1255,8 +1295,14 @@ function saveVendorsBulk(rawLeads = [], defaultSessionId = '', options = {}) {
     }
     enqueueJournalWrite(lead);
     newLeads.push(lead);
+    if (coldStore.isAvailable()) coldBatchUpserts.push(lead);
     result.created += 1;
     result.ingested += 1;
+  }
+
+  // Single SQLite transaction for the whole incoming batch (<5ms for 100 leads)
+  if (coldBatchUpserts.length > 0 && coldStore.isAvailable()) {
+    coldStore.upsertMany(coldBatchUpserts, getAllDedupeKeys);
   }
 
   // Batched side-effects: single outbox append for all persisted leads
@@ -1346,8 +1392,10 @@ function getAllVendors(filters = {}) {
   return applyUniversalFilters(base, filters);
 }
 
-function buildCsvForLeads(leads = [], opts = {}) {
+function dedupeLeadsForExport(leads = [], opts = {}) {
   const unique = new Map();
+  const seenPlaceIdToKey = new Map();
+  const seenMapsLinkToKey = new Map();
   const nonGenericByNameState = new Map();
   const hasGeoClip = Boolean(opts && (opts.targetState || opts.bounds || opts.targetCity));
   let passesGeoBoundaryGate = null;
@@ -1358,6 +1406,7 @@ function buildCsvForLeads(leads = [], opts = {}) {
   const stateFallbackSlug = cleanStr(opts?.targetState || '');
   for (const source of leads) {
     if (!source || typeof source !== 'object') continue;
+    if (String(source.businessStatus || source.business_status || '').toUpperCase() === 'CLOSED_PERMANENTLY') continue;
     if (passesGeoBoundaryGate && hasGeoClip) {
       const check = passesGeoBoundaryGate(source, {
         country: opts.country || source.country || 'IN',
@@ -1374,17 +1423,22 @@ function buildCsvForLeads(leads = [], opts = {}) {
     const name = cleanStr(source.name);
     const city = cleanStr(source.city);
     const stateSlug = cleanStr(source.state) || stateFallbackSlug;
-    const pid = String(source.placeId || '').trim();
+    const rawMaps = String(source.mapsLink || source.googleMapsUrl || '').trim();
+    const pid = String(source.placeId || source.place_id || '').trim()
+      || (rawMaps.match(/place_id:([^&\s]+)/i)?.[1] || '').trim();
+    const mapsHref = rawMaps || (pid ? `https://www.google.com/maps/place/?q=place_id:${pid}` : '');
     const latNum = Number(source.lat), lngNum = Number(source.lng);
     const hasCoords = Number.isFinite(latNum) && Number.isFinite(lngNum) && (latNum !== 0 || lngNum !== 0);
-    let key = mobile
-      ? `m:${mobile}`
-      : pid
-        ? `p:${pid}`
+    let key = pid
+      ? `p:${pid}`
+      : mobile
+        ? `m:${mobile}`
         : (name && stateSlug)
           ? (hasCoords ? `ng:${name}:${stateSlug}:${Math.round(latNum * 10)}_${Math.round(lngNum * 10)}` : `ns:${name}:${stateSlug}`)
           : (name && city ? `n:${name}:${city}` : `id:${source.id || unique.size}`);
-    if (!mobile && name && name.length >= 6 && (stateSlug || city) && !isGenericBusinessName(source.name)) {
+    if (pid && seenPlaceIdToKey.has(pid)) key = seenPlaceIdToKey.get(pid);
+    else if (mapsHref && seenMapsLinkToKey.has(mapsHref)) key = seenMapsLinkToKey.get(mapsHref);
+    else if (!pid && !mobile && name && name.length >= 6 && (stateSlug || city) && !isGenericBusinessName(source.name)) {
       const nsKey = `ns:${name}:${stateSlug || city}`;
       const existingKey = nonGenericByNameState.get(nsKey);
       if (existingKey && unique.has(existingKey)) {
@@ -1396,6 +1450,8 @@ function buildCsvForLeads(leads = [], opts = {}) {
         nonGenericByNameState.set(nsKey, key);
       }
     }
+    if (pid && !seenPlaceIdToKey.has(pid)) seenPlaceIdToKey.set(pid, key);
+    if (mapsHref && !seenMapsLinkToKey.has(mapsHref)) seenMapsLinkToKey.set(mapsHref, key);
     if (!unique.has(key)) { unique.set(key, { ...source }); continue; }
     const target = unique.get(key);
     for (const [field, value] of Object.entries(source)) {
@@ -1406,6 +1462,11 @@ function buildCsvForLeads(leads = [], opts = {}) {
       if (merged.length) target[field] = merged;
     }
   }
+  return Array.from(unique.values());
+}
+
+function buildCsvForLeads(leads = [], opts = {}) {
+  const dedupedLeads = dedupeLeadsForExport(leads, opts);
   const headers = [
     'Business Name', 'Search Group', 'Business Subcategory', 'Business Category', 'Primary Mobile', 'Mobile Verified',
     'WhatsApp Link', 'Secondary / STD Phone', 'Email', 'All Emails', 'Website', 'Instagram', 'Facebook', 'LinkedIn', 'YouTube',
@@ -1414,7 +1475,7 @@ function buildCsvForLeads(leads = [], opts = {}) {
   ];
   const rows = [headers.join(',')];
   const { sanitizePublicLead } = require('./services/leadSanitizer');
-  for (const rawLead of unique.values()) {
+  for (const rawLead of dedupedLeads) {
     const l = sanitizePublicLead(rawLead);
     const escape = sanitizeCsvCell;
     const primaryMobile = l.mobilePhone || (l.isMobile ? l.phone : '');
@@ -1719,7 +1780,19 @@ module.exports = {
   findExistingLeadsForSearch,
   bindLeadsToSession,
   markSessionActive,
-  getSessionLeadCount: (sid) => (sessionLeadsMap.get(sid)?.size || 0),
+  getSessionLeadCount: (sidOrList) => {
+    if (Array.isArray(sidOrList)) {
+      if (sidOrList.length === 1) return sessionLeadsMap.get(sidOrList[0])?.size || 0;
+      const seen = new Set();
+      for (const sid of sidOrList) {
+        const s = sessionLeadsMap.get(sid);
+        if (!s) continue;
+        for (const id of s) seen.add(id);
+      }
+      return seen.size;
+    }
+    return sessionLeadsMap.get(sidOrList)?.size || 0;
+  },
   getStoreStats,
   closeStore,
   getSessionIds: () => Array.from(sessionLeadsMap.keys()),
@@ -1728,6 +1801,7 @@ module.exports = {
   evictOverflowLeads,
   getVaultSummary,
   buildCsvForLeads,
+  dedupeLeadsForExport,
   exportCsv,
   deleteSession,
   purgeLeadsByQuery,

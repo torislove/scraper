@@ -7,7 +7,7 @@
 
 const crypto = require('crypto');
 const { parsePhoneDetails, isDummyPhoneDigits, isVirtualProxyInPhone, isCoordinateLikePhone, BLACKLISTED_PHONES } = require('./phoneUtils');
-const { parseAddress } = require('../services/addressParser');
+const { parseAddress, normalizeStateForCountry } = require('../services/addressParser');
 const { sanitizeSafeUrl } = require('../middleware/security');
 const { sanitizeSocialUrl, getRegistrableDomain } = require('../taxonomy/safetyFilter');
 
@@ -172,7 +172,7 @@ function normalizeLead(raw = {}, source = 'unknown') {
     mandal: String(raw.mandal || '').trim(),
     city: decodeHtmlEntities(cleanCity),
     district: decodeHtmlEntities(raw.district || ''),
-    state: decodeHtmlEntities(ISO_ONLY_LOC_RE.test(String(raw.state || '').trim()) ? (parsedAddr.state || '') : (raw.state || parsedAddr.state || '')),
+    state: decodeHtmlEntities(normalizeStateForCountry(ISO_ONLY_LOC_RE.test(String(raw.state || '').trim()) ? (parsedAddr.state || '') : (raw.state || parsedAddr.state || ''), cc)),
     country: cc,
     pincode: String(raw.pincode || raw.postalCode || parsedAddr.postalCode || '').trim(),
     postalCode: String(raw.postalCode || raw.pincode || parsedAddr.postalCode || '').trim(),

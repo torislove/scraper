@@ -258,6 +258,7 @@ jobs:
           node tests/http2_sse_502_backoff_and_compact_cap.test.js
           node tests/intl_directories_and_batch_email_crawler.test.js
           node tests/taxonomy_all_doctors_hospitals_products_purity.test.js
+          node tests/production_hardening_zone_leases_accuracy.test.js
 
       - name: Optional Desktop syntax check
         run: |
