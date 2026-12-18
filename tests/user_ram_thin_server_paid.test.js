@@ -85,15 +85,11 @@ async function reqJson(baseUrl, method, urlPath, body) {
     assert.strictEqual(orderUs.currency, 'USD');
     assert.strictEqual(orderUs.amountMajor, 9);
 
-    // 3b. Verify monthly + annual (-20%) + time passes + Developer API plans & packs quote cleanly
+    // 3b. Verify monthly + annual (-20%) + time passes quote cleanly
     const proMonthly = resolvePlanOrderAmount('pro', 'IN', '', 'monthly');
     const proAnnual = resolvePlanOrderAmount('pro', 'IN', '', 'annual');
     assert.strictEqual(proAnnual.amountMajor, Math.round(proMonthly.amountMajor * 12 * 0.8), 'Annual pro must apply 20% discount');
     assert.strictEqual(resolvePlanOrderAmount('pass_1h', 'US').amountMajor, 12);
-    assert.strictEqual(resolvePlanOrderAmount('api_builder', 'US').amountMajor, 69);
-    assert.strictEqual(resolvePlanOrderAmount('api_pack_25', 'US').amountMajor, 39);
-    assert.strictEqual(resolvePlanOrderAmount('api_client_day', 'IN').amountMajor, 1499);
-    assert.strictEqual(resolvePlanOrderAmount('api_master_week', 'US').amountMajor, 349);
 
     // 3c. Verify annual activation grants 12x scrapes and pack stacking is additive
     const annQuota = searchUsage.activatePaidPlan('usr_annual_test', 'pro', { billingCycle: 'annual' });
@@ -101,12 +97,6 @@ async function reqJson(baseUrl, method, urlPath, body) {
     searchUsage.activatePaidPlan('usr_stack_test', 'pack_1_scrape');
     const stacked = searchUsage.activatePaidPlan('usr_stack_test', 'pack_5_scrapes');
     assert.strictEqual(stacked.remaining_scrapes, 6, 'Pay-per-scrape packs must stack additively (1 + 5 = 6)');
-
-    // 3d. Verify siteConfigStore persists developerApiPricing across reload
-    siteConfigStore.updateDeveloperApiPricing({ countryRates: { IN: { clientDay: 1999 } }, offer: { active: true, discountPercent: 10, label: '10% LAUNCH' } });
-    siteConfigStore.loadFromDisk?.();
-    const reloadedPricing = siteConfigStore.getSiteConfig()?.pricing?.developerApiPricing;
-    assert.strictEqual(reloadedPricing?.countryRates?.IN?.clientDay, 1999, 'developerApiPricing must persist across disk reload');
 
     // 4. Mount thin stateless server routes
     let activeUser = { id: 'usr_paid_e2e', uid: 'usr_paid_e2e', email: 'buyer@example.com', plan: 'starter', role: 'user' };

@@ -1436,11 +1436,14 @@ function dedupeLeadsForExport(leads = [], opts = {}) {
         : (name && stateSlug)
           ? (hasCoords ? `ng:${name}:${stateSlug}:${Math.round(latNum * 10)}_${Math.round(lngNum * 10)}` : `ns:${name}:${stateSlug}`)
           : (name && city ? `n:${name}:${city}` : `id:${source.id || unique.size}`);
+    const nonGenericStem = String(source.name || '').toLowerCase()
+      .replace(/\b(?:of|the|and|for|in|at|pvt|ltd|inc|llc|guntur|college|colleges|university|institute)\b/g, ' ')
+      .replace(/[^a-z0-9]/g, '');
     if (pid && seenPlaceIdToKey.has(pid)) key = seenPlaceIdToKey.get(pid);
     else if (mapsHref && seenMapsLinkToKey.has(mapsHref)) key = seenMapsLinkToKey.get(mapsHref);
-    else if (!pid && !mobile && name && name.length >= 6 && (stateSlug || city) && !isGenericBusinessName(source.name)) {
+    else if (name && name.length >= 6 && (stateSlug || city) && !isGenericBusinessName(source.name)) {
       const nsKey = `ns:${name}:${stateSlug || city}`;
-      const existingKey = nonGenericByNameState.get(nsKey);
+      const existingKey = nonGenericByNameState.get(nsKey) || (nonGenericStem.length >= 6 ? nonGenericByNameState.get(`cs:${nonGenericStem}:${city || stateSlug}`) : null);
       if (existingKey && unique.has(existingKey)) {
         const prev = unique.get(existingKey);
         const prevHasCoords = Number.isFinite(Number(prev.lat)) && Number.isFinite(Number(prev.lng)) && (Number(prev.lat) !== 0 || Number(prev.lng) !== 0);
@@ -1448,6 +1451,7 @@ function dedupeLeadsForExport(leads = [], opts = {}) {
         if (withinDist) key = existingKey;
       } else if (!unique.has(key)) {
         nonGenericByNameState.set(nsKey, key);
+        if (nonGenericStem.length >= 6) nonGenericByNameState.set(`cs:${nonGenericStem}:${city || stateSlug}`, key);
       }
     }
     if (pid && !seenPlaceIdToKey.has(pid)) seenPlaceIdToKey.set(pid, key);
@@ -1483,6 +1487,20 @@ function buildCsvForLeads(leads = [], opts = {}) {
     const emails = Array.isArray(l.emails) && l.emails.length ? l.emails : [l.email].filter(Boolean);
     const matched = l.matchedSubcategory || l.subcategory || '';
     const businessSubcategory = matched && String(matched).toLowerCase() !== String(l.query || '').toLowerCase() ? matched : '';
+    const rawFolderLabel = String(opts.folderName || l.folderName || l.searchFolder || '').trim();
+    const safeFolderLabel = rawFolderLabel && !/^(?:u?ram|fld|run|sess)[_-]/i.test(rawFolderLabel)
+      ? rawFolderLabel
+      : [l.query || opts.query || '', l.city || opts.targetCity || ''].filter(Boolean).join(' — ');
+    const cleanAddr = String(l.address || '').replace(/^(?:'[-–—,\s]+|[-–—,\s]+)/, '').trim();
+    const cleanZoneField = (val) => String(val || '')
+      .replace(/\b[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\b/gi, '')
+      .replace(/^(?:near|opp\.?|opposite|beside|behind|next\s+to)\b.*$/i, '')
+      .replace(/^commercial\s+zone$/i, '')
+      .replace(/[\u0600-\u06FF]+/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    const zoneLabel = cleanZoneField(l.zone || l.locality || l.searchZone || '') || (l.city ? `${l.city} Urban Area` : '');
+    const areaLabel = cleanZoneField(l.area || l.locality || zoneLabel) || zoneLabel;
     rows.push([
       escape(l.name),
       escape(l.query),
@@ -1499,9 +1517,9 @@ function buildCsvForLeads(leads = [], opts = {}) {
       escape(l.facebook),
       escape(l.linkedin),
       escape(l.youtube),
-      escape(l.searchZone || l.zone || l.zoneName || ''),
-      escape(l.area || l.locality),
-      escape(l.address),
+      escape(zoneLabel),
+      escape(areaLabel),
+      escape(cleanAddr),
       escape(l.city),
       escape(l.state),
       escape(l.postalCode || l.pincode),
@@ -1513,7 +1531,7 @@ function buildCsvForLeads(leads = [], opts = {}) {
         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([l.name, l.locality || l.zone, l.city].filter(Boolean).join(', '))}`)),
       escape(l.photo || ''),
       escape(l.logo || ''),
-      escape(l.sessionId || ''),
+      escape(safeFolderLabel),
       escape(l.crmStage || 'new'),
       escape('Scraper'),
       escape('https://scraper.co.in')

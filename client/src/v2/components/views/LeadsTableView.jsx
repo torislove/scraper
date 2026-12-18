@@ -1,5 +1,4 @@
 import React, { useMemo, useState, useRef, useCallback, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Clock, Search, X } from 'lucide-react';
 import FloatingActionDock from '../cards/FloatingActionDock';
@@ -11,8 +10,8 @@ import { exportLeadsToVcf } from '../../../utils/whatsappCatalog';
 import { getAllDisplayPhones, getDisplayPhone } from '../../../utils/phoneClassify';
 import { downloadLeadCsv } from '../../utils/leadSource';
 import { safeLeadId } from '../../utils/safeTypes';
-import { workspaceRequest } from '@shared/utils/workspaceApi';
 import { openPublishContactsModal } from '@shared/ui/PublishContactsModal';
+import { getLeadDisplayTaxonomy } from '@shared/data/leadDisplayTaxonomy';
 
 const ROW_HEIGHT = 104;
 const OVERSCAN = 8;
@@ -54,9 +53,9 @@ export default function LeadsTableView({
   syncNonce = 0
 }) {
   const originLat = Array.isArray(mapCenter) ? mapCenter[0] : mapCenter?.lat || null;
-  const navigate = useNavigate();
   const originLng = Array.isArray(mapCenter) ? mapCenter[1] : mapCenter?.lng || null;
   const [selectedIds, setSelectedIds] = useState(new Set());
+  const [activeSubcat, setActiveSubcat] = useState('');
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(560);
   const scrollWrapRef = useRef(null);
@@ -89,13 +88,41 @@ export default function LeadsTableView({
   }, [currentPage, syncNonce, activeSelection?.folderId, activeSelection?.subcategory, activeSelection?.sublocation, activeSelection?.segment]);
 
   useEffect(() => {
-    const maxTop = Math.max(0, pageRows.length * ROW_HEIGHT - viewportHeight + 48);
+    setActiveSubcat('');
+  }, [query, activeSelection?.folderId, syncNonce]);
+
+  const subcatBuckets = useMemo(() => {
+    const map = new Map();
+    for (const v of filteredVendors) {
+      const sub = String(getLeadDisplayTaxonomy(v, query, country).subcategory || '').trim();
+      if (!sub) continue;
+      map.set(sub, (map.get(sub) || 0) + 1);
+    }
+    return Array.from(map.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [filteredVendors, query, country]);
+
+  const activeRows = useMemo(() => {
+    if (!activeSubcat) return pageRows;
+    return filteredVendors
+      .filter((v) => String(getLeadDisplayTaxonomy(v, query, country).subcategory || '').trim() === activeSubcat)
+      .slice(0, pageSize);
+  }, [activeSubcat, pageRows, filteredVendors, query, country, pageSize]);
+
+  const scopedSubcatTotal = useMemo(() => {
+    if (!activeSubcat) return filteredVendors.length;
+    return subcatBuckets.find((b) => b.name === activeSubcat)?.count || 0;
+  }, [activeSubcat, filteredVendors.length, subcatBuckets]);
+
+  useEffect(() => {
+    const maxTop = Math.max(0, activeRows.length * ROW_HEIGHT - viewportHeight + 48);
     if (scrollTop > maxTop) {
       const clamped = Math.max(0, maxTop);
       if (scrollWrapRef.current) scrollWrapRef.current.scrollTop = clamped;
       setScrollTop(clamped);
     }
-  }, [pageRows.length, viewportHeight, scrollTop]);
+  }, [activeRows.length, viewportHeight, scrollTop]);
 
   const onScroll = useCallback((e) => {
     const top = e.currentTarget.scrollTop;
@@ -108,26 +135,26 @@ export default function LeadsTableView({
 
   const gpuTier = typeof document !== 'undefined' ? (document.documentElement?.getAttribute('data-gpu-tier') || 'mid_integrated') : 'mid_integrated';
   const adaptiveOverscan = gpuTier === 'high_discrete' ? 12 : (gpuTier === 'low_software' ? 4 : OVERSCAN);
-  const useVirtual = pageRows.length > 48;
+  const useVirtual = activeRows.length > 48;
   const { visibleRows, topSpacer, bottomSpacer } = useMemo(() => {
     if (!useVirtual) {
-      return { visibleRows: pageRows, topSpacer: 0, bottomSpacer: 0 };
+      return { visibleRows: activeRows, topSpacer: 0, bottomSpacer: 0 };
     }
-    const maxStart = Math.max(0, pageRows.length - 1);
+    const maxStart = Math.max(0, activeRows.length - 1);
     const startIdx = Math.min(maxStart, Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - adaptiveOverscan));
-    const endIdx = Math.min(pageRows.length, Math.max(startIdx + 1, Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + adaptiveOverscan));
+    const endIdx = Math.min(activeRows.length, Math.max(startIdx + 1, Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + adaptiveOverscan));
     return {
-      visibleRows: pageRows.slice(startIdx, endIdx),
+      visibleRows: activeRows.slice(startIdx, endIdx),
       topSpacer: startIdx * ROW_HEIGHT,
-      bottomSpacer: Math.max(0, (pageRows.length - endIdx) * ROW_HEIGHT)
+      bottomSpacer: Math.max(0, (activeRows.length - endIdx) * ROW_HEIGHT)
     };
-  }, [useVirtual, pageRows, scrollTop, viewportHeight, adaptiveOverscan]);
+  }, [useVirtual, activeRows, scrollTop, viewportHeight, adaptiveOverscan]);
 
   const toggleSelectAll = () => {
-    if (selectedIds.size === pageRows.length && pageRows.length > 0) {
+    if (selectedIds.size === activeRows.length && activeRows.length > 0) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(pageRows.map((v) => safeLeadId(v))));
+      setSelectedIds(new Set(activeRows.map((v) => safeLeadId(v))));
     }
   };
 
@@ -178,32 +205,6 @@ export default function LeadsTableView({
     });
   };
 
-  const handlePushCrmSelected = async () => {
-    const target = pageRows.filter((v) => selectedIds.has(safeLeadId(v)));
-    if (!target.length) return toast.error('Select businesses first.');
-    const tId = toast.loading('Checking CRM connections...');
-    try {
-      const conns = await workspaceRequest('/crm/connections');
-      const active = (conns?.connections || []).find((c) => c.enabled !== false);
-      if (!active) {
-        toast('Configure a CRM connector first — opening CRM Sync', { id: tId });
-        navigate('/crm');
-        return;
-      }
-      const res = await workspaceRequest('/crm/push', {
-        method: 'POST',
-        body: JSON.stringify({
-          connectionId: active.id,
-          leadIds: target.map((v) => safeLeadId(v)).filter(Boolean),
-          leads: target
-        })
-      });
-      toast.success(`Pushed ${res?.totalDelivered ?? target.length} leads to ${active.name || active.provider || active.connectorId}.`, { id: tId });
-    } catch (e) {
-      toast.error(e?.message || 'CRM push failed.', { id: tId });
-    }
-  };
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, gap: 8 }}>
       {/* One live search bar for everything scraped + live scrape ETA */}
@@ -234,9 +235,56 @@ export default function LeadsTableView({
           </span>
         )}
         <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', flexShrink: 0 }}>
-          {pageRows.length.toLocaleString()} / {filteredVendors.length.toLocaleString()}
+          {activeRows.length.toLocaleString()} / {scopedSubcatTotal.toLocaleString()}
         </span>
       </div>
+
+      {subcatBuckets.length > 1 && (
+        <div className="no-scrollbar" style={{ display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto', flexShrink: 0, paddingBottom: 2 }}>
+          <button
+            type="button"
+            onClick={() => setActiveSubcat('')}
+            style={{
+              padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 750, whiteSpace: 'nowrap', cursor: 'pointer',
+              border: `1px solid ${!activeSubcat ? '#0f172a' : 'rgba(15,23,42,0.12)'}`,
+              background: !activeSubcat ? '#0f172a' : '#ffffff',
+              color: !activeSubcat ? '#ffffff' : '#334155'
+            }}
+          >
+            All Categories ({filteredVendors.length.toLocaleString()})
+          </button>
+          {subcatBuckets.slice(0, 24).map((b) => {
+            const active = activeSubcat === b.name;
+            return (
+              <button
+                key={b.name}
+                type="button"
+                onClick={() => setActiveSubcat(active ? '' : b.name)}
+                style={{
+                  padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', cursor: 'pointer',
+                  border: `1px solid ${active ? '#d97706' : 'rgba(15,23,42,0.12)'}`,
+                  background: active ? '#fffbeb' : '#ffffff',
+                  color: active ? '#92400e' : '#475569'
+                }}
+              >
+                {b.name} ({b.count.toLocaleString()})
+              </button>
+            );
+          })}
+          {activeSubcat && (
+            <button
+              type="button"
+              onClick={() => {
+                const scoped = filteredVendors.filter((v) => String(getLeadDisplayTaxonomy(v, query, country).subcategory || '').trim() === activeSubcat);
+                downloadLeadCsv(scoped, `${activeSubcat.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_leads.csv`, { query: activeSubcat, country });
+              }}
+              style={{ padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 750, whiteSpace: 'nowrap', cursor: 'pointer', border: '1px solid rgba(5,150,105,0.3)', background: '#ecfdf5', color: '#047857' }}
+            >
+              Export Sub-category CSV
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Virtualised Scroll Container */}
       <div
@@ -244,7 +292,7 @@ export default function LeadsTableView({
         onScroll={onScroll}
         style={{ flex: 1, minHeight: 0, overflowY: 'auto', borderRadius: 12, border: '1px solid rgba(15, 23, 42, 0.08)', background: 'var(--cockpit-sheet, #ffffff)', contain: 'layout style paint', willChange: gpuTier === 'low_software' ? 'auto' : 'scroll-position', WebkitOverflowScrolling: 'touch' }}
       >
-        {pageRows.length === 0 ? (
+        {activeRows.length === 0 ? (
           <EmptyState
             icon={Search}
             title={scanning ? 'Searching your market…' : 'No matching leads in view'}
@@ -262,7 +310,7 @@ export default function LeadsTableView({
                       name="selectAllLeads"
                       aria-label="Select all visible leads"
                       type="checkbox"
-                      checked={selectedIds.size > 0 && selectedIds.size === pageRows.length}
+                      checked={selectedIds.size > 0 && selectedIds.size === activeRows.length}
                       onChange={toggleSelectAll}
                     />
                   </th>
@@ -315,7 +363,7 @@ export default function LeadsTableView({
 
             {/* Mobile & Tablet Touch Card Feed (< 1024px) */}
             <div className="lp-lead-feed flex flex-col gap-2.5 p-2.5 lg:hidden bg-slate-50/70">
-              {pageRows.slice(0, 120).map((v) => {
+              {activeRows.slice(0, 120).map((v) => {
                 const id = safeLeadId(v);
                 return (
                   <LeadMobileCard
@@ -359,7 +407,6 @@ export default function LeadsTableView({
             downloadLeadCsv(target, `selected_${target.length}_leads.csv`, { query, country });
           }}
           onShareSelected={handleShareSelected}
-          onPushCrmSelected={handlePushCrmSelected}
           onDeepEnrichSelected={typeof onDeepEnrichPage === 'function' ? () => {
             const target = pageRows.filter((v) => selectedIds.has(safeLeadId(v)));
             if (target.length) onDeepEnrichPage(target);

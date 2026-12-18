@@ -4,7 +4,7 @@
 /**
  * scripts/verify/post_deploy_smoke.mjs
  * Post-deploy production verification for scraper.co.in + api.scraper.co.in.
- * Checks health, 100% paid-only config, Developer API pricing, SEO sitemap & OG card.
+ * Checks health, 100% paid-only config, SEO sitemap & OG card.
  */
 
 const WEB_ORIGIN = (process.env.SMOKE_WEB_ORIGIN || 'https://scraper.co.in').replace(/\/+$/, '');
@@ -44,14 +44,6 @@ async function check(name, fn) {
     const packs = j?.config?.pricing?.payPerScrapePacks || j?.pricing?.payPerScrapePacks || [];
     if (!packs.some((p) => p.id === 'pack_1_scrape')) throw new Error('pack_1_scrape missing');
     return 'freeQuota=0/0, pack_1_scrape=present';
-  }));
-
-  results.push(await check('Developer API /api/v1/pricing?country=IN', async () => {
-    const r = await fetch(`${API_ORIGIN}/api/v1/pricing?country=IN`, { signal: AbortSignal.timeout(10000) });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const j = await r.json();
-    if (!j.ok || !Array.isArray(j.plans) || j.plans.length < 4) throw new Error('Incomplete API plans');
-    return `passes=${j.plans.length}, monthly=${(j.monthlyPlans || []).length}, packs=${(j.creditPacks || []).length}`;
   }));
 
   results.push(await check('SEO sitemap.xml & OG card', async () => {

@@ -15,8 +15,7 @@ export const NAV_ITEMS = [
   { id: 'clients', label: 'Clients', kicker: 'Accounts & access', desc: 'Provision operators, plans and reset codes.' },
   { id: 'vault', label: 'Data vault', kicker: 'Permanent retention', desc: 'Folders retained even after a client deletes them.' },
   { id: 'popups', label: 'Popups & Push', kicker: 'Live campaigns', desc: 'Scheduled popups, offers and immediate SSE broadcasts.' },
-  { id: 'pricing', label: 'Pricing & Offers', kicker: 'Plans & promos', desc: '5-market plan pricing, flash discounts and System-RAM lane caps.' },
-  { id: 'api', label: 'Developer API', kicker: 'Access & keys', desc: 'Developer API requests, plan approvals and issued keys.' }
+  { id: 'pricing', label: 'Pricing & Offers', kicker: 'Plans & promos', desc: '5-market plan pricing, flash discounts and System-RAM lane caps.' }
 ];
 
 export const PLAN_OPTIONS = [

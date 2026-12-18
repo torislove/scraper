@@ -135,6 +135,9 @@ jobs:
       - name: Install Server Python dependencies
         run: pip install --no-cache-dir -r server/python/requirements.txt
 
+      - name: Run Python sidecar & Geo Policy / H3 / STRtree tests
+        run: python3 -m unittest discover -s server/python -p "test_*.py" -v
+
       - name: Install Server production dependencies
         run: npm install --prefix server --omit=dev --no-audit --no-fund
 
@@ -224,7 +227,6 @@ jobs:
           node tests/all_india_geo_and_pincode.test.js
           node tests/troy_multicity_on_prep_and_landing.test.js
           node scripts/verify/taxonomy_audit.cjs
-          node tests/share_crm_api_v1.test.js
           node tests/strict_pricing_quota.test.js
           node tests/pricing_promos_5countries_admin.test.js
           node tests/free_trial_exhaustion_and_device_lock.test.js
@@ -242,12 +244,10 @@ jobs:
           node tests/local_compute_uplink.test.js
           node tests/zero_crash_512mb_and_infra.test.js
           node tests/practo_taxonomy_and_zone_coverage.test.js
-          node tests/developer_api_crm_pricing.test.js
           node tests/security_whitelabel_no_leak.test.js
           node tests/instant_zone_save_and_resume.test.js
           node tests/user_ram_thin_server_paid.test.js
           node tests/instant_resume_and_deploy_persistence.test.js
-          node tests/api_free_trial_promo_razorpay_readiness.test.js
           node tests/taxonomy_all_umbrellas_master_gmap.test.js
           node tests/five_country_geo_clipping_dedupe_csv.test.js
           node tests/user_ram_2gb_uncapped_eta_server_thin.test.js
@@ -261,6 +261,9 @@ jobs:
           node tests/random_5country_client_master_e2e.test.js
           node tests/education_india_statewide_and_5countries.test.js
           node tests/all_major_categories_trending_search_sync.test.js
+          node --test tests/global_country_policy_and_zero_leak.test.js
+          node server/scripts/tests/guntur_audit_universal_fixes.test.js
+          node server/scripts/tests/engine_health_and_router.test.js
 
       - name: Optional Desktop syntax check
         run: |

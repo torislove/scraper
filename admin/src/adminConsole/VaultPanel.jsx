@@ -115,7 +115,7 @@ export default function VaultPanel({ folders, sweeps = [], loading, onExport, on
                 <input className="ac-select" value={targetSessionId} onChange={(e) => setTargetSessionId(e.target.value)} placeholder="Target sessionId (e.g. sweep_...)" required style={{ minWidth: 210 }} />
               )
             ) : (
-              <input className="ac-select" value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} placeholder="https://your-crm-or-webhook.com/hook" required style={{ minWidth: 240 }} />
+              <input className="ac-select" value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} placeholder="https://hooks.example.com/leads" required style={{ minWidth: 240 }} />
             )}
             <button type="submit" className="ac-icon-text-btn" disabled={pushing} style={{ background: '#0b1220', color: '#ffffff', borderColor: '#0b1220' }}>
               <Send size={12} /> {pushing ? 'Pushing…' : 'Push Leads'}

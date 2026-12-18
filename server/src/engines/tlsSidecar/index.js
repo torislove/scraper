@@ -125,16 +125,24 @@ async function crawlWebsiteContactsTls(url, timeoutSec = 8, signal) {
   });
 }
 
-async function crawlWebsiteContactsBatchTls(urls = [], timeoutSec = 5, maxWorkers = 8, signal) {
+async function crawlWebsiteContactsBatchTls(urls = [], timeoutSec = 6, maxWorkers = 8, signal) {
   const list = Array.isArray(urls) ? urls.filter(Boolean).slice(0, 16) : [];
   if (!list.length || signal?.aborted || !(await isTlsSidecarHealthy())) return {};
   return tlsSemaphore.run(async () => {
     try {
+      const httpTimeoutMs = Math.max(18000, Math.round(timeoutSec * 3200));
       const data = await postTlsSidecar('/crawl/contacts-batch', {
         urls: list, timeout: timeoutSec, maxWorkers
-      }, (timeoutSec + 4) * 1000, signal);
-      return data?.results && typeof data.results === 'object' ? data.results : {};
-    } catch (_) {
+      }, httpTimeoutMs, signal);
+      if (!data?.results || typeof data.results !== 'object') {
+        console.warn(`[TLS Contacts Batch] Empty/invalid response for ${list.length} urls (ok=${data?.ok})`);
+        return {};
+      }
+      return data.results;
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        console.warn(`[TLS Contacts Batch] Error (${list.length} urls): ${err.message}`);
+      }
       return {};
     }
   });

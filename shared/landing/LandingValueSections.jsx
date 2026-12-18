@@ -11,7 +11,7 @@ const STATS = [
   { value: 'IN+', suffix: '4 markets', label: 'Made in India · IN, US, GB, AU, AE' },
   { value: '~80', suffix: ' MB', label: 'Zero-Chromium RAM (40x lighter)' },
   { value: '1', suffix: ' credit', label: 'Full city sweep + free resumes' },
-  { value: 'API', suffix: ' + CSV', label: 'REST/SSE API v1, Sheets & vCard' }
+  { value: '0', suffix: ' dupes', label: 'Multi-engine dedupe, CSV & vCard' }
 ];
 
 const PILLARS = [
@@ -27,8 +27,8 @@ const PILLARS = [
   },
   {
     icon: FileSpreadsheet,
-    title: 'Developer API v1 + Sheet Ready',
-    body: 'REST & SSE Developer API (/api/v1/search, /api/v1/master/search), CRM webhooks, vCard, CSV & interactive Sheet Viewer.'
+    title: 'CSV, vCard & Google Sheets Ready',
+    body: 'Instant CSV downloads, mobile .vcf contacts, Share Portals, and 1-click interactive Google Sheets viewer.'
   }
 ];
 

@@ -8,7 +8,6 @@ const store = require('../server/src/store');
 const shareStore = require('../server/src/services/shareStore');
 const { registerShareRoutes } = require('../server/src/routes/shareRoutes');
 const { registerGoogleSheetsRoutes } = require('../server/src/routes/googleSheetsRoutes');
-const crmService = require('../server/src/services/crmService');
 
 async function requestJson(baseUrl, method, path, body = null) {
   const res = await fetch(`${baseUrl}${path}`, {
@@ -86,15 +85,6 @@ async function run() {
     assert.strictEqual(sheetsRes.json?.mode, 'clipboard_sheets_new');
     assert.strictEqual(sheetsRes.json?.platform, 'Scraper');
     assert.strictEqual(sheetsRes.json?.platformUrl, 'https://scraper.co.in');
-
-    // 3. Verify CRM Sync / Webhook payload includes Scraper attribution
-    const mapped = crmService.mapLeadForConnector({ name: 'Test Lead', phone: '+91 98480 00001' }, { name: 'name', phone: 'phone' }, 'google_sheets');
-    assert.strictEqual(mapped.sourcePlatform, 'Scraper');
-    assert.strictEqual(mapped.platformUrl, 'https://scraper.co.in');
-
-    const envelope = crmService.buildDeliveryPayload({ connectorId: 'custom_webhook' }, [mapped], { query: 'jewellery', city: 'Guntur' });
-    assert.strictEqual(envelope.sourcePlatform, 'Scraper');
-    assert.strictEqual(envelope.platformUrl, 'https://scraper.co.in');
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

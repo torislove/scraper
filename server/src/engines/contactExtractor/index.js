@@ -18,9 +18,9 @@ const { parsePhoneDetails, extractPhonesFromText, BLACKLISTED_PHONES } = require
 const { isValidBusinessEmail, checkDomainMx, getRegistrableDomain, sanitizeSocialUrl, isSharedDirectoryHost } = require('../../taxonomy/safetyFilter');
 const { resolveSafePublicHost } = require('../../middleware/security');
 
-const IGNORE_IG = new Set(['p', 'reel', 'reels', 'stories', 'explore', 'popular', 'tags', 'hashtag', 'directory', 'search', 'about', 'legal', 'accounts', 'developer', 'o1']);
-const IGNORE_FB = new Set(['2008', 'people', 'p', 'sharer', 'sharer.php', 'share', 'share.php', 'wordpresscom', 'groups', 'events', 'help', 'pages', 'tr', 'plugins', 'dialog', 'privacy', 'policies', 'login', 'recover', 'watch', 'marketplace', 'pg', 'directory', 'hashtag', 'search']);
-const IGNORE_EMAIL_RE = /\.(png|jpe?g|webp|gif|svg|css|js)$|sentry|example\.com|wixpress|domain\.com|noreply@|john@email\.com|robert@broofa\.com|@broofa\.com|@email\.com|@crazygames\.com|@test\.com|@yourdomain|@company\.com/i;
+const IGNORE_IG = new Set(['p', 'reel', 'reels', 'stories', 'explore', 'popular', 'tags', 'hashtag', 'directory', 'search', 'about', 'legal', 'accounts', 'developer', 'o1', 'whatsapp', 'bdthemes', 'elementor', 'wordpress', 'shopify', 'woocommerce']);
+const IGNORE_FB = new Set(['2008', 'people', 'p', 'sharer', 'sharer.php', 'share', 'share.php', 'wordpresscom', 'groups', 'events', 'help', 'pages', 'tr', 'plugins', 'dialog', 'privacy', 'policies', 'login', 'recover', 'watch', 'marketplace', 'pg', 'directory', 'hashtag', 'search', 'whatsapp', 'bdthemes', 'elementor']);
+const IGNORE_EMAIL_RE = /\.(png|jpe?g|webp|gif|svg|css|js)$|sentry|example\.com|example@mail\.com|^xxx@|@qq\.com$|latofonts\.com|impallari@gmail\.com|wixpress|domain\.com|noreply@|john@email\.com|robert@broofa\.com|@broofa\.com|@email\.com|@crazygames\.com|@test\.com|@yourdomain|@company\.com/i;
 
 function normalizeUrl(targetUrl) {
   if (!targetUrl) return '';
@@ -211,7 +211,13 @@ function parseContactDataFromHtml(html, countryCode = 'IN') {
     try { telMatches.push(decodeURIComponent(tm[1]).trim()); } catch (_) { telMatches.push(tm[1].trim()); }
   }
 
-  const textEmails = (html.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,15}/g) || []).map(e => e.toLowerCase());
+  const htmlWithoutCommentsAndStyles = html
+    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, ' ')
+    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ');
+  const strippedText = htmlWithoutCommentsAndStyles.replace(/<[^>]+>/g, ' ');
+
+  const textEmails = (strippedText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,15}/g) || []).map(e => e.toLowerCase());
   const cfEmails = [];
   const cfRe = /data-cfemail=["']([0-9a-f]+)["']/gi;
   let cfM;
@@ -219,15 +225,10 @@ function parseContactDataFromHtml(html, countryCode = 'IN') {
     const decoded = decodeCfEmail(cfM[1]);
     if (decoded) cfEmails.push(decoded.toLowerCase());
   }
-  const obfuscatedEmails = decodeObfuscatedEmails(html);
+  const obfuscatedEmails = decodeObfuscatedEmails(strippedText);
   const emails = Array.from(new Set([...ldSignals.emails, ...mailtoMatches, ...textEmails, ...cfEmails, ...obfuscatedEmails]))
     .filter((e) => !IGNORE_EMAIL_RE.test(e) && isValidBusinessEmail(e))
     .slice(0, 6);
-
-  const strippedText = html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, ' ')
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ');
 
   let mobilePhone = null;
   let landlinePhone = null;
@@ -284,11 +285,11 @@ function parseContactDataFromHtml(html, countryCode = 'IN') {
   }
 
   const extraLinksText = ldSignals.links.join('\n');
-  const igHandle = matchSocialHandle(html, extraLinksText, /instagram\.com\/([a-zA-Z0-9_.-]+)/gi, IGNORE_IG);
-  const fbHandle = matchSocialHandle(html, extraLinksText, /(?:www\.|m\.|mbasic\.)?(?:facebook|fb)\.com\/([a-zA-Z0-9_.-]+)/gi, IGNORE_FB);
-  const liMatch = `${extraLinksText}\n${html}`.match(/linkedin\.com\/((?:company|in)\/[a-zA-Z0-9_.-]+)/i);
-  const twMatch = `${extraLinksText}\n${html}`.match(/(?:twitter|x)\.com\/([a-zA-Z0-9_]{2,})/i);
-  const ytMatch = `${extraLinksText}\n${html}`.match(/youtube\.com\/(?:@|channel\/|c\/)([a-zA-Z0-9_.-]+)/i);
+  const igHandle = matchSocialHandle(htmlWithoutCommentsAndStyles, extraLinksText, /instagram\.com\/([a-zA-Z0-9_.-]+)/gi, IGNORE_IG);
+  const fbHandle = matchSocialHandle(htmlWithoutCommentsAndStyles, extraLinksText, /(?:www\.|m\.|mbasic\.)?(?:facebook|fb)\.com\/([a-zA-Z0-9_.-]+)/gi, IGNORE_FB);
+  const liMatch = `${extraLinksText}\n${htmlWithoutCommentsAndStyles}`.match(/linkedin\.com\/((?:company|in)\/[a-zA-Z0-9_.-]+)/i);
+  const twMatch = `${extraLinksText}\n${htmlWithoutCommentsAndStyles}`.match(/(?:twitter|x)\.com\/([a-zA-Z0-9_]{2,})/i);
+  const ytMatch = `${extraLinksText}\n${htmlWithoutCommentsAndStyles}`.match(/youtube\.com\/(?:@|channel\/|c\/)([a-zA-Z0-9_.-]+)/i);
 
   const ogM = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
     || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
@@ -417,28 +418,77 @@ function adaptTlsContacts(tlsRes, countryCode) {
   };
 }
 
+function canonicalSiteKey(rawUrl = '') {
+  try {
+    const u = new URL(normalizeUrl(rawUrl));
+    const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+    const p = u.pathname.replace(/\/+$/, '');
+    return `${host}${p}`;
+  } catch (_) {
+    return String(rawUrl || '').trim().toLowerCase().replace(/^https?:\/\/(?:www\.)?/, '').replace(/\/+$/, '');
+  }
+}
+
 async function extractBatchBusinessContacts(leads = [], countryCode = 'IN') {
   const targets = (Array.isArray(leads) ? leads : []).filter((l) => l?.website && !isSharedDirectoryHost(l.website));
   if (!targets.length) return [];
-  const updated = [];
-  if (await isTlsSidecarHealthy().catch(() => false)) {
-    for (let i = 0; i < targets.length; i += 12) {
-      const chunk = targets.slice(i, i + 12);
+  const updatedSet = new Set();
+  const sidecarUp = await isTlsSidecarHealthy().catch(() => false);
+  const unresolved = [];
+
+  if (sidecarUp) {
+    for (let i = 0; i < targets.length; i += 8) {
+      const chunk = targets.slice(i, i + 8);
       const urls = Array.from(new Set(chunk.map((l) => normalizeUrl(l.website).replace(/\/$/, ''))));
-      const map = await crawlWebsiteContactsBatchTls(urls, 4.5, 8).catch(() => ({}));
+      const map = await crawlWebsiteContactsBatchTls(urls, 6, 8).catch(() => ({}));
+      const byCanon = new Map();
+      for (const [k, val] of Object.entries(map || {})) {
+        if (val && typeof val === 'object') byCanon.set(canonicalSiteKey(k), val);
+      }
       for (const lead of chunk) {
         const normUrl = normalizeUrl(lead.website).replace(/\/$/, '');
-        const tlsRes = map[normUrl] || map[lead.website];
+        const tlsRes = map[normUrl] || map[lead.website] || map[`${normUrl}/`] || byCanon.get(canonicalSiteKey(normUrl));
         const adapted = adaptTlsContacts(tlsRes, lead.country || countryCode);
-        if (adapted && await mergeParsedContacts(lead, adapted, lead.country || countryCode)) {
+        const hasSignal = Boolean(adapted && (adapted.emails?.length || adapted.mobilePhone || adapted.landlinePhone || adapted.instagram || adapted.facebook || adapted.linkedin || adapted.youtube));
+        if (hasSignal && await mergeParsedContacts(lead, adapted, lead.country || countryCode)) {
           const dom = getRegistrableDomain(normUrl);
           if (dom && lead.email) setDomainEmailCache(dom, { emails: lead.emails?.slice(0, 6) || [lead.email], expiresAt: Date.now() + DOMAIN_EMAIL_TTL_MS });
-          updated.push(lead);
+          updatedSet.add(lead);
+        } else if (!lead.email && !lead.instagram && !lead.facebook) {
+          unresolved.push(lead);
         }
       }
     }
+  } else {
+    unresolved.push(...targets);
   }
-  return updated;
+
+  // Bounded pure-HTTP fallback for sites where the TLS batch returned empty (e.g. HTTP->HTTPS redirects)
+  const fallbackTargets = unresolved.slice(0, 12);
+  if (fallbackTargets.length > 0) {
+    let idx = 0;
+    const runFallback = async () => {
+      while (idx < fallbackTargets.length) {
+        const lead = fallbackTargets[idx++];
+        try {
+          const baseUrl = normalizeUrl(lead.website).replace(/\/$/, '');
+          const homeHtml = await fetchText(baseUrl, 4000);
+          if (!homeHtml) continue;
+          const subPages = discoverContactSubpages(homeHtml, baseUrl).slice(0, 2);
+          const subHtmls = await Promise.all(subPages.map((u) => fetchText(u, 3000).catch(() => '')));
+          const parsed = parseContactDataFromHtml([homeHtml, ...subHtmls].filter(Boolean).join('\n'), lead.country || countryCode);
+          if (parsed && await mergeParsedContacts(lead, parsed, lead.country || countryCode)) {
+            const dom = getRegistrableDomain(baseUrl);
+            if (dom && lead.email) setDomainEmailCache(dom, { emails: lead.emails?.slice(0, 6) || [lead.email], expiresAt: Date.now() + DOMAIN_EMAIL_TTL_MS });
+            updatedSet.add(lead);
+          }
+        } catch (_) {}
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, fallbackTargets.length) }, () => runFallback()));
+  }
+
+  return Array.from(updatedSet);
 }
 
 async function extractDeepBusinessContacts(lead, countryCode = 'IN', opts = {}) {

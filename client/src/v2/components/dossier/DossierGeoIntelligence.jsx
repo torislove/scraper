@@ -1,6 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { MapPin, Navigation, Tag, MessageSquare, Send, Layers, Copy, Check } from 'lucide-react';
-import { updateVendorCrm } from '../../api';
+import React, { useState } from 'react';
+import { MapPin, Navigation, Layers, Copy, Check } from 'lucide-react';
 
 const CARD_STYLE = {
   padding: 14, borderRadius: 16, background: '#ffffff',
@@ -14,17 +13,7 @@ const LABEL_STYLE = {
 };
 
 export default function DossierGeoIntelligence({ vendor, country = 'IN' }) {
-  const [crmNote, setCrmNote] = useState('');
-  const [notes, setNotes] = useState(Array.isArray(vendor?.crmNotes) ? vendor.crmNotes : []);
-  const [stage, setStage] = useState(vendor?.crmStage || 'new');
-  const [saving, setSaving] = useState(false);
   const [copiedKey, setCopiedKey] = useState('');
-
-  useEffect(() => {
-    setNotes(Array.isArray(vendor?.crmNotes) ? vendor.crmNotes : []);
-    setStage(vendor?.crmStage || 'new');
-    setCrmNote('');
-  }, [vendor?.id]);
 
   if (!vendor) return null;
 
@@ -38,17 +27,6 @@ export default function DossierGeoIntelligence({ vendor, country = 'IN' }) {
     navigator.clipboard?.writeText(txt);
     setCopiedKey(k);
     setTimeout(() => setCopiedKey(''), 1800);
-  };
-
-  const handleAddNote = async (e) => {
-    e.preventDefault();
-    if (!crmNote.trim() || saving) return;
-    const newNote = { text: crmNote.trim(), timestamp: new Date().toISOString() };
-    const nextNotes = [...notes, newNote];
-    setNotes(nextNotes);
-    setCrmNote('');
-    setSaving(true);
-    try { if (vendor.id) await updateVendorCrm(vendor.id, { crmNotes: nextNotes, crmStage: stage }); } catch (_) {} finally { setSaving(false); }
   };
 
   const rows = [
@@ -97,51 +75,6 @@ export default function DossierGeoIntelligence({ vendor, country = 'IN' }) {
             </div>
           ))}
         </div>
-      </div>
-
-      {/* CRM Pipeline & Notes */}
-      <div style={CARD_STYLE}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <span style={LABEL_STYLE}><Tag size={13} color="#d97706" /> CRM Stage &amp; Notes</span>
-          <select
-            value={stage}
-            onChange={(e) => {
-              setStage(e.target.value);
-              if (vendor.id) updateVendorCrm(vendor.id, { crmStage: e.target.value }).catch(() => {});
-            }}
-            style={{ fontSize: 11.5, fontWeight: 800, background: '#fffbeb', color: '#92400e', border: '1px solid rgba(217,119,6,0.34)', borderRadius: 8, padding: '3px 8px', cursor: 'pointer' }}
-          >
-            <option value="new">New Lead</option>
-            <option value="PROSPECT">Prospect</option>
-            <option value="CONTACTED">Contacted</option>
-            <option value="QUALIFIED">Qualified</option>
-            <option value="CLOSED">Closed Won</option>
-          </select>
-        </div>
-
-        <form onSubmit={handleAddNote} style={{ display: 'flex', gap: 6 }}>
-          <input
-            type="text"
-            value={crmNote}
-            onChange={(e) => setCrmNote(e.target.value)}
-            placeholder="Add follow-up note or contact outcome…"
-            style={{ flex: 1, fontSize: 12, padding: '6px 10px', borderRadius: 10, border: '1px solid rgba(15,23,42,0.14)', background: '#f8fafc', outline: 'none' }}
-          />
-          <button type="submit" disabled={!crmNote.trim() || saving} style={{ padding: '6px 12px', borderRadius: 10, border: 'none', background: '#d97706', color: '#ffffff', fontWeight: 800, cursor: 'pointer', opacity: !crmNote.trim() || saving ? 0.5 : 1 }}>
-            <Send size={13} />
-          </button>
-        </form>
-
-        {notes.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 8, maxHeight: 110, overflowY: 'auto' }}>
-            {notes.map((n, i) => (
-              <div key={i} style={{ fontSize: 11.5, color: '#334155', background: '#f8fafc', borderRadius: 8, padding: '5px 8px', border: '1px solid rgba(15,23,42,0.06)', display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-                <MessageSquare size={12} color="#94a3b8" style={{ marginTop: 2, flexShrink: 0 }} />
-                <span>{n.text || n}</span>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </div>
   );

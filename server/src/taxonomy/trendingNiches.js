@@ -580,12 +580,13 @@ const TRENDING_5_COUNTRY_NICHES = [
   },
   {
     key: 'carpentry_joinery',
-    patterns: [/\b(chipp(?:y|ie|ies)|carpenters?|carpentry|joiners?|joinery|cabinet\s*makers?)\b/i],
+    patterns: [/\b(chipp(?:y|ie|ies)|carpenters?|carpentry|joiners?|joinery|cabinet\s*makers?|woodwork\w*|modular\s*kitchen\s*carpenter|door\s*(?:fitting|repair))\b/i],
     categoryFamily: 'construction',
     label: 'Carpenters, Joiners & Cabinet Makers',
     intentType: 'service',
-    strictFilterRe: /\b(carpenters?|carpentry|chippies?|chippy|joiners?|joinery|cabinet\s*mak|woodwork|bespoke\s*kitchen|wardrobe\s*mak|decking|timber\s*frame|furniture\s*repair)\b/i,
-    rejectRe: /\b(fish\s*and\s*chip|chippy\s*takeaway|hospital|clinic|lawyer|salon|supermarket)\b/i,
+    strictFilterRe: /\b(carpenters?|carpentry|chippies?|chippy|joiners?|joinery|cabinet\s*mak|woodwork|bespoke\s*kitchen|modular\s*kitchen|door\s*fitting|wardrobe\s*mak|decking|timber\s*frame|furniture\s*repair)\b/i,
+    hardRejectRe: /\b(furniture\s*(?:store|shop|showroom|mall)|plywood\s*(?:store|dealer)|timber\s*(?:merchant|yard|depot)|saw\s*mill|fish\s*and\s*chip|chippy\s*takeaway|hospital|clinic)\b/i,
+    rejectRe: /\b(fish\s*and\s*chip|chippy\s*takeaway|stores?|shops?|showrooms?|dealers?|wholesalers?|hospital|clinic|lawyer|salon|supermarket)\b/i,
     synonyms: {
       IN: ['Residential Carpenters & Woodworkers', 'Custom Wardrobe & Kitchen Carpenters', 'Teak Door & Window Frame Makers'],
       US: ['Finish Carpenters & Cabinet Makers', 'Framing & Custom Trim Carpenters', 'Deck & Pergola Woodworkers'],

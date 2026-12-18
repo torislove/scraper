@@ -1,7 +1,7 @@
 /**
  * shared/utils/liveEventsHub.js
  * Singleton EventSource fan-out per stream URL so multiple hooks/components
- * (useAuthSession, useSiteConfig, ApiPricingCards) share one /public/live-events
+ * (useAuthSession, useSiteConfig) share one /public/live-events
  * connection instead of opening 3+ parallel HTTP/2 streams per browser tab.
  */
 

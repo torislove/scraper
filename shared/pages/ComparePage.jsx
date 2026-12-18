@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Code2, Cpu, HelpCircle, PhoneCall, ShieldCheck, XCircle, Zap } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Cpu, HelpCircle, PhoneCall, ShieldCheck, XCircle, Zap } from 'lucide-react';
 import SingleScreenShell from '../ui/SingleScreenShell';
 import LiquidButton from '../ui/LiquidButton';
 import SeoHead from '../seo/SeoHead';
@@ -12,8 +12,7 @@ const DEFAULT_MATRIX = [
   ['Engine RAM Footprint', '~80 MB Zero-Chromium User-RAM Web Workers', '1.8–3.4 GB Headless Chromium / Extension tabs'],
   ['Geographic Coverage', 'All named wards, towns, mandals, ZIP & postcode zones', 'Often capped to top 20–120 map results per query'],
   ['Interrupted Sweeps', '100% free exact checkpoint resume (0 extra credits)', 'Re-billed or manual restart required'],
-  ['Developer API', 'Only 3 bundled REST/SSE endpoints + HMAC webhooks', 'Complex Actor configs, polling scripts & proxy setup'],
-  ['Contact Verification', 'Verified Mobiles, WhatsApp links, Emails, CSV/vCard & 15 CRMs', 'Extra credit charges for phone/email enrichment']
+  ['Contact Verification', 'Verified Mobiles, WhatsApp links, Emails, CSV, vCard & Sheets', 'Extra credit charges for phone/email enrichment']
 ];
 
 export default function ComparePage({ pillarSlug = '' }) {
@@ -60,9 +59,6 @@ export default function ComparePage({ pillarSlug = '' }) {
             </LiquidButton>
             <LiquidButton variant="glass" size="lg" icon={PhoneCall} onClick={() => navigate('/contact')}>
               Contact Sales / Custom City Scrape
-            </LiquidButton>
-            <LiquidButton variant="glass" size="lg" icon={Code2} onClick={() => navigate('/api-docs')}>
-              Explore Developer API v1
             </LiquidButton>
           </div>
         </section>

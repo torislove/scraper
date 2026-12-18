@@ -3,7 +3,7 @@
 /**
  * server/src/routes/siteConfigRoutes.js
  * Admin-controlled Popups, Immediate SSE Live Push Broadcasts,
- * 5-Market Pricing & Offers, and Developer API Interest/Keys.
+ * and 5-Market Pricing & Offers.
  */
 
 const siteConfigStore = require('../services/siteConfigStore');
@@ -100,16 +100,6 @@ function registerSiteConfigRoutes(app, { requireAdmin } = {}) {
     });
   });
 
-  // Public Developer API Interest Capture
-  app.post('/api/public/api-interest', (req, res) => {
-    try {
-      const entry = siteConfigStore.addApiInterest(req.body || {});
-      res.status(201).json({ ok: true, id: entry.id, message: 'API access request received.' });
-    } catch (err) {
-      res.status(err.statusCode || 400).json({ ok: false, error: err.message });
-    }
-  });
-
   // ---- Admin-Only Control Routes ----
 
   app.get('/api/admin/site-config', adminGuard, (_req, res) => {
@@ -184,161 +174,6 @@ function registerSiteConfigRoutes(app, { requireAdmin } = {}) {
     const deleted = siteConfigStore.deletePromoCode(req.params.id);
     broadcastLiveEvent('site_config_updated', { reason: 'promo_deleted', ts: Date.now() });
     res.json({ ok: true, success: true, deleted, promoCodes: siteConfigStore.getSiteConfig().pricing?.promoCodes || [] });
-  });
-
-  app.get('/api/admin/api-program', adminGuard, (_req, res) => {
-    res.json({ ok: true, success: true, apiProgram: siteConfigStore.getSiteConfig().apiProgram });
-  });
-
-  app.post('/api/admin/api-interest/:id/approve', adminGuard, (req, res) => {
-    try {
-      const out = siteConfigStore.approveApiInterest({
-        requestId: req.params.id,
-        apiPlanId: req.body?.apiPlanId,
-        rateLimitPerMin: req.body?.rateLimitPerMin,
-        editionScope: req.body?.editionScope
-      });
-      res.json({ ok: true, success: true, ...out });
-    } catch (err) {
-      res.status(err.statusCode || 400).json({ ok: false, error: err.message });
-    }
-  });
-
-  app.post('/api/admin/api-interest/:id/reject', adminGuard, (req, res) => {
-    const updated = siteConfigStore.rejectApiInterest(req.params.id);
-    if (!updated) return res.status(404).json({ ok: false, error: 'Developer API request not found.' });
-    res.json({ ok: true, success: true });
-  });
-
-  app.delete('/api/admin/api-keys/:id', adminGuard, (req, res) => {
-    const revoked = siteConfigStore.revokeApiKey(req.params.id);
-    res.json({ ok: true, success: true, revoked });
-  });
-
-  // ---- Workspace Self-Serve API Keys (Client & Master Authenticated Users) ----
-
-  app.get('/api/workspace/api-interest', (req, res) => {
-    if (!req.user?.id && !req.user?.uid && !req.user?.email) {
-      return res.status(401).json({ ok: false, error: 'Sign in to check API access requests.' });
-    }
-    res.json({ ok: true, requests: siteConfigStore.listWorkspaceApiInterests(req.user.email) });
-  });
-
-  app.post('/api/workspace/api-interest/:id/claim', (req, res) => {
-    if (!req.user?.id && !req.user?.uid && !req.user?.email) {
-      return res.status(401).json({ ok: false, error: 'Sign in with the email used for the API request.' });
-    }
-    try {
-      const issued = siteConfigStore.claimApprovedApiInterest({
-        requestId: req.params.id,
-        ownerEmail: req.user.email,
-        ownerUserId: req.user.id || req.user.uid || ''
-      });
-      res.status(201).json({ ok: true, rawKey: issued.rawKey, record: issued.record });
-    } catch (err) {
-      res.status(err.statusCode || 400).json({ ok: false, error: err.message });
-    }
-  });
-
-  app.get('/api/workspace/api-keys', (req, res) => {
-    if (!req.user?.id && !req.user?.uid && !req.user?.email) {
-      return res.status(401).json({ ok: false, error: 'Sign in required to view workspace API keys.' });
-    }
-    const uid = req.user.id || req.user.uid || '';
-    const email = req.user.email || '';
-    const keys = siteConfigStore.listWorkspaceApiKeys(uid, email);
-    res.json({ ok: true, keys });
-  });
-
-  app.post('/api/workspace/api-keys', (req, res) => {
-    if (!req.user?.id && !req.user?.uid && !req.user?.email) {
-      return res.status(401).json({ ok: false, error: 'Sign in required to create a workspace API key.' });
-    }
-    const uid = req.user.id || req.user.uid || '';
-    const email = req.user.email || '';
-    const b = req.body || {};
-    const plan = String(req.user.plan || 'starter').toLowerCase();
-    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
-    const existingSelfKeys = siteConfigStore.listWorkspaceApiKeys(uid, email).filter((k) => k.createdBy === 'self');
-    const priorSelfScrapes = existingSelfKeys.reduce((sum, k) => sum + Number(k.scrapesUsed || 0), 0);
-
-    let apiTier = 'sandbox';
-    let quotaTotal = 2;
-    let maxRate = 30;
-    if (isAdmin || plan === 'premium_server' || plan === 'api_enterprise') {
-      apiTier = isAdmin ? 'admin' : 'enterprise';
-      quotaTotal = isAdmin ? null : 620;
-      maxRate = 240;
-    } else if (plan === 'enterprise' || plan === 'api_scale') {
-      apiTier = 'scale';
-      quotaTotal = 150;
-      maxRate = 120;
-    } else if (plan === 'api_builder') {
-      apiTier = 'builder';
-      quotaTotal = 50;
-      maxRate = 60;
-    } else if (plan === 'pro' || plan === 'professional') {
-      apiTier = 'pro';
-      quotaTotal = 10;
-      maxRate = 60;
-    }
-
-    const scrapeCredits = quotaTotal === null ? null : Math.max(0, quotaTotal - priorSelfScrapes);
-    if (scrapeCredits === 0 && !isAdmin) {
-      return res.status(402).json({
-        ok: false,
-        code: 'api_credits_exhausted',
-        error: 'Your workspace sandbox API credits (2 test scrapes) are already used. Upgrade to an API Builder / Scale plan or Pay-As-You-Go API Pack at /pricing?tab=api.'
-      });
-    }
-
-    const created = siteConfigStore.createApiKey({
-      label: String(b.label || 'Workspace Key').trim(),
-      ownerEmail: email,
-      ownerUserId: uid,
-      editionScope: b.editionScope || 'both',
-      createdBy: 'self',
-      apiTier,
-      scrapeCredits,
-      rateLimitPerMin: Math.min(maxRate, Math.max(5, Number(b.rateLimitPerMin) || 30))
-    });
-    res.status(201).json({ ok: true, ...created });
-  });
-
-  // Admin control over Developer API Day/Week pricing & offers across all countries.
-  app.get('/api/admin/api-pricing', adminGuard, (req, res) => {
-    const { getDeveloperApiPlans, COUNTRY_RATES } = require('../services/apiPricingCatalog');
-    const country = String(req.query?.country || 'IN').toUpperCase().trim();
-    const overrides = siteConfigStore.getSiteConfig()?.pricing?.developerApiPricing || null;
-    res.json({
-      ok: true,
-      overrides,
-      defaultCountries: Object.keys(COUNTRY_RATES),
-      preview: getDeveloperApiPlans(country, overrides)
-    });
-  });
-
-  app.post('/api/admin/api-pricing', adminGuard, (req, res) => {
-    const { getDeveloperApiPlans } = require('../services/apiPricingCatalog');
-    const saved = siteConfigStore.updateDeveloperApiPricing(req.body || {});
-    broadcastLiveEvent('pricing_updated', { type: 'developer_api', updatedAt: saved.updatedAt });
-    broadcastLiveEvent('site_config_updated', { reason: 'developer_api', ts: Date.now() });
-    res.json({
-      ok: true,
-      overrides: saved,
-      preview: getDeveloperApiPlans(String(req.body?.previewCountry || 'IN'), saved)
-    });
-  });
-
-  app.delete('/api/workspace/api-keys/:id', (req, res) => {
-    if (!req.user?.id && !req.user?.uid && !req.user?.email) {
-      return res.status(401).json({ ok: false, error: 'Sign in required.' });
-    }
-    const uid = req.user.id || req.user.uid || '';
-    const email = req.user.email || '';
-    const isAdmin = req.user.role === 'admin' || req.user.role === 'superadmin';
-    const out = siteConfigStore.revokeWorkspaceApiKey(req.params.id, uid, email, isAdmin);
-    res.status(out.statusCode || 200).json(out);
   });
 }
 

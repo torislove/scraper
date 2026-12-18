@@ -306,26 +306,6 @@ export async function resumeDeepJob(jobId) {
   return data?.job || null;
 }
 
-export async function updateCrmStatus(vendorId, crmStatus, notes = '') {
-  const { data } = await client.put(`/vendors/${encodeURIComponent(vendorId)}/crm`, { crmStatus, notes });
-  return data;
-}
-
-export async function updateVendorCrm(vendorId, payload = {}) {
-  const { data } = await client.put(`/vendors/${encodeURIComponent(vendorId)}/crm`, payload);
-  return data;
-}
-
-export async function addCrmNote(vendorId, text) {
-  const { data } = await client.post(`/vendors/${encodeURIComponent(vendorId)}/crm/notes`, { text });
-  return data;
-}
-
-export async function saveCrmTasks(vendorId, tasks = []) {
-  const { data } = await client.post(`/vendors/${encodeURIComponent(vendorId)}/crm/tasks`, { tasks });
-  return data;
-}
-
 export async function getSessionVault(sessionId) {
   const { data } = await client.get(`/sessions/${encodeURIComponent(sessionId)}`);
   return data?.session || null;
@@ -450,16 +430,6 @@ export const getMasterNotifications = async () => { const { data } = await clien
 export const getMasterLeads = async (params = {}) => (await client.get('/master/leads', { params })).data;
 export const sendMasterNotification = async (payload) => (await client.post('/master/notifications', payload)).data?.notification || null;
 export const deleteMasterNotification = async (id) => (await client.delete(`/master/notifications/${encodeURIComponent(id)}`)).data;
-
-import { createWaApi } from './apiWa';
-const waApi = createWaApi(client);
-export const {
-  getWaStatus, connectWa, disconnectWa, syncWaChats, getWaLeads,
-  getWaConversations, createWaConversation, getWaConversation, updateWaConversation,
-  sendWaMessage, sendWaBulk, getWaProducts, saveWaProduct, deleteWaProduct,
-  getWaSnippets, saveWaSnippet, deleteWaSnippet, getWaAutomations, saveWaAutomation,
-  getWaAnalytics, updateWaSettings
-} = waApi;
 
 /* â”€â”€ Master Client Auth Provisioning â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 

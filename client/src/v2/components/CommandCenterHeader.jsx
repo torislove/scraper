@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, FolderArchive, Wifi, WifiOff, Menu, X, Share2, Webhook, Code2 } from 'lucide-react';
+import { Search, FolderArchive, Wifi, WifiOff, Menu, X, Share2 } from 'lucide-react';
 import { StatusPill } from '../ui';
 import HeroBrandLockup from '@shared/ui/HeroBrandLockup';
 import { formatNumber } from '../uiFormatters';
@@ -119,8 +119,6 @@ export default function CommandCenterHeader({
               <FolderArchive size={12} /> Folders ({countBadge})
             </button>
             <button type="button" data-guide-target="share" onClick={() => navigate?.('/share')} style={{ minHeight: 36, flexShrink: 0, border: 'none', borderRadius: 9, background: 'transparent', padding: '0 10px', color: '#0f172a', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Share</button>
-            <button type="button" data-guide-target="crm" onClick={() => navigate?.('/crm')} style={{ minHeight: 36, flexShrink: 0, border: 'none', borderRadius: 9, background: 'transparent', padding: '0 10px', color: '#0f172a', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>CRM</button>
-            <button type="button" data-guide-target="api" onClick={() => navigate?.('/api-docs')} style={{ minHeight: 36, flexShrink: 0, border: 'none', borderRadius: 9, background: 'transparent', padding: '0 10px', color: '#0f172a', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>API</button>
           </div>
 
           {mobileMenuOpen && (
@@ -214,28 +212,6 @@ export default function CommandCenterHeader({
               style={{ height: 36, padding: '0 11px', fontSize: 12, borderRadius: 9, flexShrink: 0 }}
             >
               Share
-            </LiquidButton>
-            <LiquidButton
-              size="sm"
-              variant="ghost"
-              icon={Webhook}
-              onClick={() => navigate?.('/crm')}
-              guideTarget="crm"
-              className="is-nav-link"
-              style={{ height: 36, padding: '0 11px', fontSize: 12, borderRadius: 9, flexShrink: 0 }}
-            >
-              CRM
-            </LiquidButton>
-            <LiquidButton
-              size="sm"
-              variant="ghost"
-              icon={Code2}
-              onClick={() => navigate?.('/api-docs')}
-              guideTarget="api"
-              className="is-nav-link"
-              style={{ height: 36, padding: '0 11px', fontSize: 12, borderRadius: 9, flexShrink: 0 }}
-            >
-              API
             </LiquidButton>
           </nav>
 

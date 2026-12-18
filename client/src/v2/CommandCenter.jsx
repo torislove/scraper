@@ -269,11 +269,12 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
 
   const handleExportCsv = useCallback(async () => {
     try {
+      const fId = activeFolderIdRef.current || scrapedFolders.activeSelection?.folderId || '';
+      if (fId && scrapedFolders.exportFolderCsv) return void (await scrapedFolders.exportFolderCsv(fId, 'filtered'), toast.success('Enriched CSV downloaded.'));
       const exported = await vault.exportCsv(`${query || 'leads'}_${city || country}.csv`, { query, country, city });
-      if (exported) toast.success(`CSV downloaded with ${vault.metrics.filtered.toLocaleString()} visible leads.`);
-      else toast.error('There are no visible leads to export. Clear filters or load a saved folder first.');
+      if (exported) toast.success(`CSV downloaded with ${vault.metrics.filtered.toLocaleString()} visible leads.`); else toast.error('No visible leads to export.');
     } catch (err) { toast.error(err?.message || 'CSV export failed.'); }
-  }, [vault, query, city, country]);
+  }, [vault, scrapedFolders, query, city, country]);
 
   const handleResumeSweep = useCallback(async () => {
     if (Date.now() < stopCooldownUntilRef.current) return;

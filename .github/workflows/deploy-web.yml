@@ -73,8 +73,8 @@ jobs:
       name: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release)) && 'production' || 'validation' }}
     timeout-minutes: 20
     env:
-      VITE_API_URL: ${{ vars.VITE_API_URL || 'https://api.scraper.co.in/api' }}
-      VITE_BACKEND_URL: ${{ vars.VITE_BACKEND_URL || 'https://api.scraper.co.in' }}
+      VITE_API_URL: ${{ vars.VITE_API_URL || 'https://144-79-192-109.sslip.io/api' }}
+      VITE_BACKEND_URL: ${{ vars.VITE_BACKEND_URL || 'https://144-79-192-109.sslip.io' }}
       VITE_CLIENT_URL: ${{ vars.VITE_CLIENT_URL || 'https://scraper.co.in' }}
       VITE_MASTER_URL: ${{ vars.VITE_MASTER_URL || 'https://master.scraper.co.in' }}
       VITE_ADMIN_URL: ${{ vars.VITE_ADMIN_URL || 'https://admin.scraper.co.in' }}
@@ -102,7 +102,7 @@ jobs:
       - name: Verify production API readiness
         if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release)
         env:
-          HEALTH_URL: ${{ vars.VITE_BACKEND_URL || 'https://api.scraper.co.in' }}
+          HEALTH_URL: ${{ vars.VITE_BACKEND_URL || 'https://144-79-192-109.sslip.io' }}
         run: |
           for i in $(seq 1 12); do
             if curl -fsS --max-time 8 "${HEALTH_URL%/}/api/health" >/dev/null; then
@@ -182,8 +182,8 @@ jobs:
       name: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release)) && 'production' || 'validation' }}
     timeout-minutes: 20
     env:
-      VITE_API_URL: ${{ vars.VITE_API_URL || 'https://api.scraper.co.in/api' }}
-      VITE_BACKEND_URL: ${{ vars.VITE_BACKEND_URL || 'https://api.scraper.co.in' }}
+      VITE_API_URL: ${{ vars.VITE_API_URL || 'https://144-79-192-109.sslip.io/api' }}
+      VITE_BACKEND_URL: ${{ vars.VITE_BACKEND_URL || 'https://144-79-192-109.sslip.io' }}
       VITE_CLIENT_URL: ${{ vars.VITE_CLIENT_URL || 'https://scraper.co.in' }}
       VITE_MASTER_URL: ${{ vars.VITE_MASTER_URL || 'https://master.scraper.co.in' }}
       VITE_ADMIN_URL: ${{ vars.VITE_ADMIN_URL || 'https://admin.scraper.co.in' }}
@@ -215,7 +215,7 @@ jobs:
       - name: Verify production API readiness
         if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release)
         env:
-          HEALTH_URL: ${{ vars.VITE_BACKEND_URL || 'https://api.scraper.co.in' }}
+          HEALTH_URL: ${{ vars.VITE_BACKEND_URL || 'https://144-79-192-109.sslip.io' }}
         run: |
           for i in $(seq 1 12); do
             if curl -fsS --max-time 8 "${HEALTH_URL%/}/api/health" >/dev/null; then
@@ -285,8 +285,8 @@ jobs:
       name: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release)) && 'production' || 'validation' }}
     timeout-minutes: 15
     env:
-      VITE_API_URL: ${{ vars.VITE_API_URL || 'https://api.scraper.co.in/api' }}
-      VITE_BACKEND_URL: ${{ vars.VITE_BACKEND_URL || 'https://api.scraper.co.in' }}
+      VITE_API_URL: ${{ vars.VITE_API_URL || 'https://144-79-192-109.sslip.io/api' }}
+      VITE_BACKEND_URL: ${{ vars.VITE_BACKEND_URL || 'https://144-79-192-109.sslip.io' }}
       VITE_CLIENT_URL: ${{ vars.VITE_CLIENT_URL || 'https://scraper.co.in' }}
       VITE_MASTER_URL: ${{ vars.VITE_MASTER_URL || 'https://master.scraper.co.in' }}
       VITE_ADMIN_URL: ${{ vars.VITE_ADMIN_URL || 'https://admin.scraper.co.in' }}
@@ -309,7 +309,7 @@ jobs:
       - name: Verify production API readiness
         if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release)
         env:
-          HEALTH_URL: ${{ vars.VITE_BACKEND_URL || 'https://api.scraper.co.in' }}
+          HEALTH_URL: ${{ vars.VITE_BACKEND_URL || 'https://144-79-192-109.sslip.io' }}
         run: |
           for i in $(seq 1 12); do
             if curl -fsS --max-time 8 "${HEALTH_URL%/}/api/health" >/dev/null; then

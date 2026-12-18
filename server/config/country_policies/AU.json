@@ -1,0 +1,40 @@
+{
+  "country_code": "AU",
+  "country_name": "Australia",
+  "hierarchy_labels": {
+    "level1": "Country",
+    "level2": "State / Territory",
+    "level3": "LGA / Metro Region",
+    "level4": "City",
+    "level5": "Suburb / Locality"
+  },
+  "urban_boundary_rules": {
+    "preferred_admin_levels": [9, 10, 7],
+    "place_fallback": ["city", "town"],
+    "avoid_rural_shire_admin_level": 6,
+    "exclude_place_tags_when_urban": ["hamlet", "isolated_dwelling", "rural_shire"],
+    "default_include_outskirts": false,
+    "h3_default_resolution": 6,
+    "h3_max_resolution": 9
+  },
+  "postal_rules": {
+    "postal_system": "postcode_au",
+    "regex": "\\b[0-9]{4}\\b",
+    "normalize_upper": false,
+    "invalid_placeholders": ["0000"]
+  },
+  "phone_rules": {
+    "default_region": "AU",
+    "calling_code": "+61",
+    "legal_suffixes": ["pty ltd", "pty limited", "ltd", "limited", "group"]
+  },
+  "noise_cleanup_rules": {
+    "suffix_strip_regex": "\\b(?:City Council|Shire Council|Regional Council)\\b",
+    "synthetic_label_banlist": [
+      "\\bgrid\\s*sector(?:\\s*\\d+)?\\b",
+      "\\b(?:north|south|east|west|central)(?:[-\\s]+(?:east|west))?\\s+sector(?:\\s*\\d+)?\\b",
+      "^\\d{4}$"
+    ],
+    "allowed_real_sector_cities": []
+  }
+}

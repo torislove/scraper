@@ -36,14 +36,14 @@ export const PRIVACY_SECTIONS = [
     heading: '3. Local Browser Storage & Zero Tracking of Queries',
     paragraphs: [
       'When using the Scraper Client Cockpit and its browser Web Workers, local caching and UI filters operate in your device\'s browser memory/IndexedDB. All scraping executes signed, logged-out public HTTP requests (`credentials: "omit"`) directly from your device and never reads your personal browsing history, cookies, banking tabs, or logged-in sessions.',
-      'We do not sell, rent, or auction your search history, exported lead folders, or CRM credentials to other customers or third-party data brokers. All user folders and scrapes are strictly tenant-isolated per account.'
+      'We do not sell, rent, or auction your search history or exported lead folders to other customers or third-party data brokers. All user folders and scrapes are strictly tenant-isolated per account.'
     ]
   },
   {
     id: 'security-retention',
     heading: '4. Security Controls, Sub-Processors & Data Retention',
     paragraphs: [
-      'All network traffic uses HTTPS/TLS encryption, authentication sessions use HMAC-SHA256 signed tokens with HttpOnly secure cookies, and API/CRM webhooks support HMAC-SHA256 payload signatures.',
+      'All network traffic uses HTTPS/TLS encryption and authentication sessions use HMAC-SHA256 signed tokens with HttpOnly secure cookies.',
       'Key Infrastructure Sub-Processors: Firebase Authentication / Hosting (Google Cloud), Railway (application hosting), Razorpay (India payments), and Stripe (international payments). Account records are retained while your workspace is active and deleted upon verified account deletion request, except minimal billing/tax/consent audit logs required by law.'
     ]
   },
@@ -63,7 +63,7 @@ export const DPA_SECTIONS = [
     heading: '1. Scope & Roles (Data Controller / Data Fiduciary vs. Data Processor)',
     paragraphs: [
       'This Data Processing Addendum ("DPA") forms an integral part of Scraper\'s Terms of Service and applies whenever Customer uses Scraper to process commercial contact data subject to the India DPDP Act 2023, UK GDPR / EU GDPR (Article 28), California CCPA/CPRA (Service Provider terms), Australia Privacy Act 1988, or UAE PDPL.',
-      'Customer is the sole Data Controller (or Data Fiduciary under India DPDP Act / Business under CCPA). Scraper acts strictly as a Data Processor (or Service Provider) processing data exclusively on documented instructions submitted through Customer\'s workspace, API keys, or CRM sync settings.'
+      'Customer is the sole Data Controller (or Data Fiduciary under India DPDP Act / Business under CCPA). Scraper acts strictly as a Data Processor (or Service Provider) processing data exclusively on documented instructions submitted through Customer\'s workspace.'
     ]
   },
   {
@@ -73,7 +73,7 @@ export const DPA_SECTIONS = [
       'Scraper commits to process Customer workspace data solely to deliver the requested software functionality and never to sell, retain, or use Customer\'s private workspace exports for unrelated commercial purposes.'
     ],
     bullets: [
-      'Strict Tenant Isolation: Every lead folder, share link, API key, and CRM connector is isolated by authenticated ownerUserId.',
+      'Strict Tenant Isolation: Every lead folder and share link is isolated by authenticated ownerUserId.',
       'Confidentiality & Security: Access to production infrastructure is restricted to authorized administrators using encrypted credentials and TLS transport.',
       'No Unauthorized Sub-Processing: Scraper uses only vetted cloud/payment infrastructure providers (Google Firebase, Railway, Razorpay, Stripe) bound by industry-standard security obligations.',
       'Assistance with Data Subject Requests: Upon written notice from Customer or directly from a Data Principal/Subject via /opt-out, Scraper deletes matching records from public share links and workspace storage within 48 hours.',

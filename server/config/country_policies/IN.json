@@ -1,0 +1,68 @@
+{
+  "country_code": "IN",
+  "country_name": "India",
+  "hierarchy_labels": {
+    "level1": "Country",
+    "level2": "State / UT",
+    "level3": "District",
+    "level4": "City / Municipal Corp",
+    "level5": "Locality / Zone"
+  },
+  "urban_boundary_rules": {
+    "preferred_admin_levels": [8, 7],
+    "local_authority_whitelist": ["municipal_corporation", "municipality", "nagar_panchayat", "cantonment"],
+    "exclude_place_tags_when_urban": ["village", "hamlet", "gram_panchayat", "isolated_dwelling"],
+    "exclude_admin_levels_by_default": [5],
+    "allow_twin_municipalities": true,
+    "default_include_outskirts": false,
+    "h3_default_resolution": 7,
+    "h3_max_resolution": 9
+  },
+  "postal_rules": {
+    "postal_system": "pin",
+    "regex": "\\b[1-9][0-9]{5}\\b",
+    "normalize_upper": false,
+    "invalid_placeholders": ["000000", "999999", "00000"]
+  },
+  "phone_rules": {
+    "default_region": "IN",
+    "calling_code": "+91",
+    "legal_suffixes": ["pvt ltd", "private limited", "llp", "ltd", "limited", "enterprises", "india", "traders", "co"]
+  },
+  "noise_cleanup_rules": {
+    "suffix_strip_regex": "\\b(?:H\\.?O\\.?|T\\.?S\\.?|S\\.?O\\.?|B\\.?O\\.?|A\\.?V\\.?|R\\.?S\\.?|M\\.?\\s*Corp|N\\.?P\\.?|C\\.?T\\.?|O\\.?G\\.?)\\b",
+    "spelling_aliases": {
+      "vagholi": "Wagholi",
+      "mundhva": "Mundhwa",
+      "mundhva av": "Mundhwa",
+      "lohogaon": "Lohegaon",
+      "wanowarie": "Wanowrie",
+      "yerandwane": "Erandwane",
+      "bhamburda": "Shivajinagar",
+      "yerwada ts": "Yerwada",
+      "pune ho": "Camp / MG Road",
+      "poona": "Pune",
+      "bellary": "Ballari"
+    },
+    "mega_bucket_splits": {
+      "pune ho": [
+        { "name": "Camp / MG Road", "lat": 18.5158, "lng": 73.8794, "pincode": "411001" },
+        { "name": "Deccan Gymkhana", "lat": 18.5177, "lng": 73.8419, "pincode": "411004" },
+        { "name": "FC Road", "lat": 18.5226, "lng": 73.8415, "pincode": "411004" },
+        { "name": "Sadashiv Peth", "lat": 18.5082, "lng": 73.8453, "pincode": "411030" },
+        { "name": "Swargate", "lat": 18.5018, "lng": 73.8636, "pincode": "411042" },
+        { "name": "Shivajinagar", "lat": 18.5308, "lng": 73.8475, "pincode": "411005" }
+      ]
+    },
+    "rural_exclusions_by_city": {
+      "pune": ["velhe", "sasvad", "saswad", "pimparkhed", "bhor", "baramati", "indapur", "junnar", "khed rajgurunagar", "maval rural", "shirur", "daund", "purandar", "ambegaon"]
+    },
+    "synthetic_label_banlist": [
+      "\\bgrid\\s*sector(?:\\s*\\d+)?\\b",
+      "\\b(?:north|south|east|west|central)(?:[-\\s]+(?:east|west))?\\s+sector(?:\\s*\\d+)?\\b",
+      "^\\d{4,6}$",
+      "\\bpune\\s+ho\\b"
+    ],
+    "allowed_real_sector_cities": ["noida", "greater noida", "chandigarh", "gurgaon", "gurugram", "faridabad", "panchkula", "mohali", "gandhinagar", "pcmc pradhikaran", "pradhikaran", "navi mumbai", "salt lake"]
+  }
+}

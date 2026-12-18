@@ -3,7 +3,6 @@ import toast from 'react-hot-toast';
 import { Save, Tag, Cpu, Sparkles } from 'lucide-react';
 import { adminFetch } from '../apiConfig';
 import PromoCodesControl from './PromoCodesControl';
-import DevApiPricingControl from './DevApiPricingControl';
 import PaymentsGatewayPanel from './PaymentsGatewayPanel';
 
 const MARKETS = ['IN', 'US', 'GB', 'AU', 'AE'];
@@ -181,14 +180,10 @@ export default function PricingControlPanel() {
       {/* Promo Codes Manager */}
       <PromoCodesControl pricing={pricing} setPricing={setPricing} onReload={load} />
 
-      {/* Live Admin-Controlled Developer API Day & Week Pricing + Offers */}
-      <DevApiPricingControl />
-
       {/* Full Price Editors (Increase or Decrease every tier across IN, US, GB, AU, AE) */}
       {renderPriceSection('Subscription Plans (IN · US · GB · AU · AE)', 'plans', pricing.plans)}
       {renderPriceSection('Time Passes (1h / 5h / 1w)', 'timePasses', pricing.timePasses)}
       {renderPriceSection('Pay-Per-Scrape Packs (Never Expire)', 'payPerScrapePacks', pricing.payPerScrapePacks)}
-      {renderPriceSection('Developer API v1 Plans', 'apiPlans', pricing.apiPlans)}
 
       <div>
         <button type="button" onClick={handleSave} disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '12px 22px', borderRadius: 11, border: 'none', background: '#059669', color: '#ffffff', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>

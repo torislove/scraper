@@ -8,7 +8,7 @@
 
 const EDU_COMMON_NOISE_RE = /(driving\s*school|motor\s*training|dog\s*training|pet\s*school|bookstore|book\s*store|stationery|uniform\s*shop|plant\s*nursery|garden\s*cent(?:er|re)|hairdresser|beauty\s*(?:parlou?r|salon|spa|studio|school|therapy)|makeup\s*studio|scuba|diving\s*instructor|martial\s*arts|karate|taekwondo|kickboxing|kung\s*fu|samba\s*school|flamenco\s*school|salsa\s*school|dance\s*(?:school|studio|class)|ballet\s*school|swim\s*school|playground|sports\s*ground|stadium|cricket\s*ground|rice\s*wholesaler|computer\s*(?:store|shop|hardware)|laptop\s*store)/i;
 
-const EDU_STRICT_ALL_RE = /(school|college|university|universities|institution|institute|academy|vidyalaya|vidyalay|vidyapeeth|pathshala|prashala|shala|gurukul|madrasa|darul\s*uloom|montessori|kindergarten|preschool|pre[\s-]*school|playschool|play\s*school|daycare|creche|balvatika|anganwadi|polytechnic|\biti\b|industrial\s*training|pu\s*college|pre[\s-]*university|junior\s*college|inter\s*college|intermediate|higher\s*secondary|senior\s*secondary|vhse|sarvodaya|navodaya|kendriya|sainik|eklavya|convent|sixth\s*form|tafe|rto\b|charter|magnet|grammar\s*school|preparatory|prep\s*school|coaching|tuition|tutorial|seminary|conservatoire|conservatory|schule|[eé]cole|lyc[eé]e|hochschule|universit[eé]|gymnasium|realschule|grundschule|kita\b|berufsschule)/i;
+const EDU_STRICT_ALL_RE = /(school|college|university|universities|institution|institute|academy|facult(?:y|ies)|vidyalaya|vidyalay|vidyapeeth|pathshala|prashala|shala|gurukul|madrasa|darul\s*uloom|montessori|kindergarten|preschool|pre[\s-]*school|playschool|play\s*school|daycare|creche|balvatika|anganwadi|early\s*learning|eyfs|polytechnic|\biti\b|industrial\s*training|pu\s*college|pre[\s-]*university|junior\s*college|inter\s*college|intermediate|higher\s*secondary|senior\s*secondary|vhse|sarvodaya|navodaya|kendriya|sainik|eklavya|convent|sixth\s*form|tafe|rto\b|charter|magnet|grammar\s*school|preparatory|prep\s*school|coaching|tuition|tutoring|tutorial|seminary|conservatoire|conservatory|schule|[eé]cole|lyc[eé]e|hochschule|universit[eé]|gymnasium|realschule|grundschule|kita\b|berufsschule)/i;
 
 const EDU_INSTITUTIONS_SUBS_BY_COUNTRY = {
   IN: [
@@ -138,7 +138,7 @@ const SCHOOLS_SUBS_BY_COUNTRY = {
     'International, IB & Cambridge IGCSE Schools',
     'State Board High & Higher Secondary Schools (HSS)',
     'Primary & Upper Primary Schools (MPPS / LP / UP)',
-    'Montessori, Kindergarten & Play Schools',
+    'CBSE & ICSE Primary Schools',
     'Kendriya Vidyalayas (KV) & Navodaya Vidyalayas (JNV)',
     'Sainik Schools, Military & Army Public Schools',
     'ZPHS, Sarvodaya, CM Rise, SAGES, OAV & Govt Model Schools',
@@ -151,7 +151,6 @@ const SCHOOLS_SUBS_BY_COUNTRY = {
     'Public High Schools (9-12)',
     'Charter Schools & STEM Magnet Academies',
     'Private, Preparatory & Boarding Schools',
-    'Montessori, Preschools & Pre-K Centers',
     'Parochial, Catholic & Christian Schools',
     'Special Education & Alternative Schools'
   ],
@@ -161,7 +160,6 @@ const SCHOOLS_SUBS_BY_COUNTRY = {
     'Grammar Schools (11+ Selective)',
     'Independent, Public & Preparatory Schools',
     'Sixth Form Schools & Colleges',
-    'Nurseries, Pre-Schools & Early Years (EYFS)',
     'Faith & SEN (Special Educational Needs) Schools'
   ],
   AU: [
@@ -169,8 +167,7 @@ const SCHOOLS_SUBS_BY_COUNTRY = {
     'State High Schools & Secondary Colleges',
     'Independent & Grammar Schools',
     'Catholic Primary & Regional Colleges',
-    'Early Learning Centres (ELC), Preschools & Kindys',
-    'Montessori, Steiner & Special Assistance (SSP) Schools'
+    'Steiner & Special Assistance (SSP) Schools'
   ],
   AE: [
     'British (IGCSE / A-Level) Curriculum Schools',
@@ -178,13 +175,12 @@ const SCHOOLS_SUBS_BY_COUNTRY = {
     'American Curriculum (AP) Schools',
     'Indian CBSE, ICSE & State Curriculum Schools',
     'MOE National & Bilingual Emirati Schools',
-    'EYFS Nurseries & Early Learning Centers'
+    'Foundation & Primary International Schools'
   ],
   default: [
     'Primary & Elementary Schools',
     'High & Secondary Schools',
     'International & Private Schools',
-    'Montessori & Preschools',
     'Residential & Boarding Schools',
     'Special Education Schools'
   ]
@@ -222,59 +218,73 @@ const RESIDENTIAL_GOVT_SCHOOLS_SUBS_BY_COUNTRY = {
 
 const COLLEGES_SUBS_BY_COUNTRY = {
   IN: [
-    'Central, State, Deemed & Private Universities',
-    'Engineering & Technology Colleges (B.Tech / IIT / NIT)',
-    'Medical, Dental & AYUSH (BAMS / BHMS / BUMS) Colleges',
-    'Nursing, Pharmacy & Paramedical Colleges',
+    'Central, State, Deemed & Open Universities',
+    'Private & Autonomous Universities',
+    'Engineering & Technology Colleges (B.Tech / M.Tech / IIT / NIT)',
+    'Medical Colleges & Teaching Hospitals (MBBS / MD / AIIMS)',
+    'Dental Colleges & Hospitals (BDS / MDS)',
+    'Nursing Colleges & Schools (B.Sc Nursing / GNM / ANM)',
+    'Pharmacy Colleges (B.Pharm / D.Pharm / Pharm.D)',
+    'Paramedical, Physiotherapy (BPT) & Allied Health Colleges',
+    'AYUSH Colleges (BAMS / BHMS / BUMS / Naturopathy)',
     'Degree Colleges (Arts, Science, Commerce, BBA & BCA)',
-    'Intermediate, PU & Junior Colleges (+2 / FYJC-SYJC)',
-    'MBA, PGDM & Management Business Schools',
-    'Law Colleges (NLU / LLB / BA LLB)',
+    'Government Degree Colleges & Women\'s Colleges',
+    'Intermediate, PU & Junior Colleges (+2 / FYJC-SYJC / GIC)',
+    'MBA, PGDM & Management Business Schools (IIM)',
+    'Law Colleges & National Law Universities (LLB / BA LLB / NLU)',
     'Polytechnic & Diploma Engineering Institutes',
     'ITI & ITC (Industrial Training & Skill Institutes)',
-    'B.Ed, D.El.Ed, DIET & Teacher Training Colleges',
-    'Agricultural, Veterinary, Dairy & Fisheries Colleges',
-    'Architecture (B.Arch), Fashion (NIFT) & Design Colleges'
+    'B.Ed, M.Ed, D.El.Ed, DIET & Teacher Training Colleges',
+    'Agricultural (ICAR), Veterinary (BVSc), Dairy & Fisheries Colleges',
+    'Architecture (B.Arch), Fashion (NIFT), Design (NID) & Mass Comm Colleges',
+    'Hotel Management (IHM), Culinary, Aviation & Maritime Colleges',
+    'Sanskrit Mahavidyalayas, Vedic Vidyapeeths & Theological Seminaries'
   ],
   US: [
-    '4-Year Public & Private Universities',
+    '4-Year Public & Private Research Universities',
     'Community & Junior Colleges',
     'Liberal Arts Colleges & HBCUs',
-    'Engineering & Technical Institutes',
-    'Medical, Nursing & Allied Health Schools',
+    'Engineering, STEM & Technical Institutes',
+    'Medical, Dental & Nursing Schools',
+    'Pharmacy & Allied Health Colleges',
     'Business & MBA Schools',
     'Law Schools',
-    'Vocational, Trade & Career Colleges'
+    'Teacher Education, Art, Design & Culinary Institutes',
+    'Vocational, Trade, Aviation & Career Colleges'
   ],
   GB: [
     'UK Universities & Higher Education',
     'Further Education (FE) Colleges',
     'Sixth Form Colleges (A-Level)',
-    'Medical, Dental & Nursing Schools',
+    'Medical, Dental, Pharmacy & Nursing Schools',
     'Business & Law Schools',
-    'Art, Music & Drama Conservatoires'
+    'Teacher Training (PGCE), Engineering & Maritime Colleges',
+    'Art, Music, Fashion & Drama Conservatoires'
   ],
   AU: [
     'Australian Universities & Campuses',
     'TAFE & Vocational Institutes (RTOs)',
-    'Medical, Nursing & Allied Health Faculties',
-    'Business, Law & Hospitality Colleges'
+    'Medical, Dental, Nursing & Pharmacy Faculties',
+    'Business, Law, Engineering & Architecture Colleges',
+    'Hospitality, Culinary & Aviation Academies'
   ],
   AE: [
-    'International University Branch Campuses',
-    'Higher Colleges of Technology (HCT)',
+    'International University Branch Campuses (KHDA / ADEK)',
+    'Federal Universities & Higher Colleges of Technology (HCT)',
     'Business, Finance & Management Institutes',
-    'Engineering, Aviation & Maritime Academies',
-    'Medical & Health Sciences Colleges'
+    'Engineering, AI, Aviation & Maritime Academies',
+    'Medical, Dental, Nursing & Health Sciences Colleges'
   ],
   default: [
     'Universities & State Colleges',
     'Engineering & Technology Colleges',
-    'Medical, Nursing & Pharmacy Colleges',
-    'Degree, Arts & Science Colleges',
+    'Medical, Dental, Nursing & Pharmacy Colleges',
+    'Degree, Arts, Science & Commerce Colleges',
+    'Intermediate, Junior & Pre-University Colleges',
     'Management & MBA Institutes',
     'Law & Teacher Training Colleges',
-    'Polytechnic & Vocational Institutes'
+    'Polytechnic, ITI & Vocational Institutes',
+    'Agriculture, Architecture, Design & Hotel Management Colleges'
   ]
 };
 

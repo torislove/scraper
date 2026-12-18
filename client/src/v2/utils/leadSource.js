@@ -83,41 +83,77 @@ function cleanSocialCell(val, kind = '') {
   return s;
 }
 
-export function buildLeadCsv(leads, { city = '', query = '', country = '' } = {}) {
+export function buildLeadCsv(leads, { city = '', query = '', country = '', folderName = '' } = {}) {
   const headers = [
     'Business Name', 'Search Group', 'Business Subcategory', 'Business Category', 'Primary Mobile', 'Mobile Verified',
     'WhatsApp Link', 'Secondary / STD Phone', 'Email', 'All Emails', 'Website',
     'Instagram', 'Facebook', 'LinkedIn', 'YouTube',
     'Zone / Ward', 'Area', 'Address', 'City', 'State', 'Pincode', 'Country',
-    'Rating', 'Reviews', 'Google Maps Link', 'Search Folder', 'CRM Stage',
+    'Rating', 'Reviews', 'Quality Score', 'Google Maps Link', 'Search Folder', 'CRM Stage',
     'Source Platform', 'Platform Link'
   ];
-  const seenExport = new Set();
-  const deduped = [];
+  const mergedMap = new Map();
+  const normNameKey = (v) => String(v || '').toLowerCase()
+    .replace(/\b(?:of|the|and|for|in|at|pvt|ltd|inc|llc|guntur|college|colleges|university|institute)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+  const pickRich = (a, b) => {
+    const out = { ...a };
+    for (const [k, v] of Object.entries(b)) {
+      if ((out[k] === '' || out[k] == null) && v != null && v !== '') out[k] = v;
+    }
+    if (!out.placeId && b.placeId) out.placeId = b.placeId;
+    if (Array.isArray(b.emails) && b.emails.length) {
+      out.emails = [...new Set([...(Array.isArray(out.emails) ? out.emails : []), ...b.emails].filter(Boolean))];
+    }
+    return out;
+  };
+  const nameCityToKey = new Map();
   for (const lead of (Array.isArray(leads) ? leads : [])) {
     if (!lead) continue;
     const phones = exportPhones(lead);
     const pid = String(lead.placeId || lead.place_id || '').trim();
     const lid = String(lead.id || '').trim();
-    const nameKey = String(lead.name || lead.title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-    const addressKey = String(lead.address || lead.formattedAddress || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const fullName = String(lead.name || lead.title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const coreName = normNameKey(lead.name || lead.title || '');
+    const cityKey = String(lead.city || city || '').toLowerCase().replace(/[^a-z0-9]+/g, '').trim();
     const mobileKey = (phones.primary || '').replace(/\D/g, '').slice(-10);
-    const identity = pid ? `p:${pid}` : lid ? `id:${lid}` : nameKey && addressKey
-      ? `na:${nameKey}|${addressKey}` : mobileKey.length === 10 ? `m:${mobileKey}` : '';
-    if (identity && seenExport.has(identity)) continue;
-    if (identity) seenExport.add(identity);
-    deduped.push({ lead, phones });
+    const ncKey = fullName.length >= 6 && cityKey ? `nc:${fullName}|${cityKey}` : (coreName.length >= 5 && cityKey ? `cc:${coreName}|${cityKey}` : '');
+    let identity = pid ? `p:${pid}` : mobileKey.length === 10 ? `m:${mobileKey}` : ncKey || (lid ? `id:${lid}` : '');
+    if (ncKey && nameCityToKey.has(ncKey)) {
+      identity = nameCityToKey.get(ncKey);
+    }
+    if (identity && mergedMap.has(identity)) {
+      const prev = mergedMap.get(identity);
+      const merged = pickRich(prev.lead, lead);
+      mergedMap.set(identity, { lead: merged, phones: exportPhones(merged) });
+    } else if (identity) {
+      mergedMap.set(identity, { lead, phones });
+    }
+    if (ncKey && identity && !nameCityToKey.has(ncKey)) nameCityToKey.set(ncKey, identity);
   }
+  const deduped = Array.from(mergedMap.values());
   const rows = deduped.map(({ lead, phones }) => {
     const displayTaxonomy = getLeadDisplayTaxonomy(lead, query, country || lead.country);
-    const zoneName = lead.locality || lead.area || lead.zone || lead.searchZone || '';
-    const area = lead.area || lead.locality || zoneName;
+    const cleanZoneStr = (v) => String(v || '')
+      .replace(/\b[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\b/gi, '')
+      .replace(/^(?:near|opp\.?|opposite|beside|behind|next\s+to)\b.*$/i, '')
+      .replace(/^commercial\s+zone$/i, '')
+      .replace(/[\u0600-\u06FF]+/g, '')
+      .replace(/\s+\b(?:HO|TS|SO|BO|AV|RS)\b\.?$/i, '')
+      .replace(/^.*·\s*(?:North|South|East|West|Central)(?:-(?:East|West))?\s+Sector.*$/i, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    const zoneName = cleanZoneStr(lead.locality || lead.area || lead.zone || lead.searchZone || '') || (city ? `${city} Urban Area` : 'City Center');
+    const area = cleanZoneStr(lead.area || lead.locality || zoneName) || zoneName;
     const rawCity = String(lead.city || lead.village || city || '').trim();
     const safeRawCity = /^(?:IN|US|GB|UK|AU|AE|UAE)$/i.test(rawCity) ? '' : rawCity;
     const cityVal = /\blondon\s+colony\b/i.test(safeRawCity) ? 'London' : safeRawCity;
-    const addr = String(lead.address || '');
+    const addr = String(lead.address || '').replace(/^(?:'[-–—,\s]+|[-–—,\s]+)/, '').trim();
     const cc = String(lead.country || country || '').toUpperCase();
     let pinVal = String(lead.postalCode || lead.pincode || '').trim();
+    if (/^(?:0{4,}|9{5}|n\/?a|none|null)$/i.test(pinVal) || /\b(?:p\.?\s*o\.?\s*box|post\s*box)\b/i.test(pinVal)) {
+      pinVal = '';
+    }
     const trailingAddr = addr.includes(',') ? addr.split(',').slice(1).join(',') : '';
     // Re-parse US/AU street-number false positives (e.g. "45520 Utica Park Blvd... MI 48315")
     if ((cc === 'US' || cc === 'CA') && pinVal && addr) {
@@ -224,10 +260,11 @@ export function buildLeadCsv(leads, { city = '', query = '', country = '' } = {}
       lead.country || '',
       lead.rating != null ? lead.rating : '',
       lead.reviewsCount != null ? lead.reviewsCount : '',
+      lead.quality_score != null ? lead.quality_score : '',
       lead.googleMapsUrl || lead.mapsLink || (lead.placeId
         ? `https://www.google.com/maps/place/?q=place_id:${lead.placeId}`
         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([lead.name, area, cityVal].filter(Boolean).join(', '))}`),
-      lead.sessionId || '',
+      (folderName || (lead.folderName && !/^(?:u?ram|fld|run|sess)[_-]/i.test(String(lead.folderName)) ? lead.folderName : [query || lead.query || '', cityVal].filter(Boolean).join(' — '))),
       lead.crmStage || 'new',
       BRAND_NAME,
       BRAND_URL

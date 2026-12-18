@@ -9,14 +9,14 @@ const folderStore = require('../folderStore');
 const store = require('../store');
 const sse = require('../sse');
 const searchUsage = require('../services/searchUsage');
-const crmService = require('../services/crmService');
 const { startMasterSweep } = require('../master/masterOrchestrator');
 const { pushBatchesDirect } = require('../services/adminVaultSync');
-const { safeContentDispositionFilename } = require('../middleware/security');
+const { safeContentDispositionFilename, sanitizeSafeUrl, isPrivateHostOrIp } = require('../middleware/security');
 const { signJobToken } = require('../services/jobToken');
 const { clearStoppedSession } = require('../services/stoppedSessionGate');
 const { buildWorkerPolicy } = require('./userRamRoutes');
 const { sanitizePublicZones, sanitizePublicLeads } = require('../services/leadSanitizer');
+const { getClientHierarchyLabels } = require('../geo/countryPolicyRegistry');
 
 function viewerId(req) {
   return req.user?.id || req.user?.uid || null;
@@ -55,6 +55,7 @@ function registerFolderRoutes(app, orchestrator) {
     res.json({
       ok: true,
       ...detail,
+      hierarchyLabels: getClientHierarchyLabels(detail.folder.country || 'IN'),
       folder: {
         ...detail.folder,
         zonesSnapshot: sanitizePublicZones(rawSnap)
@@ -84,8 +85,9 @@ function registerFolderRoutes(app, orchestrator) {
         const lastRunSid = Array.isArray(detail.folder.sessionIds) && detail.folder.sessionIds.length
           ? detail.folder.sessionIds[detail.folder.sessionIds.length - 1]
           : detail.folder.id;
-        await drainSessionEnrichment(lastRunSid, 1800);
-        await drainWebsiteBatchForExport(detail.leads, detail.folder.country || 'IN', 24, 3000);
+        const bigVps = Number(process.env.MEMORY_LIMIT_MB || 512) >= 2048;
+        await drainSessionEnrichment(lastRunSid, bigVps ? 4500 : 1800);
+        await drainWebsiteBatchForExport(detail.leads, detail.folder.country || 'IN', bigVps ? 80 : 24, bigVps ? 10000 : 3000);
       } catch (_) {}
     }
 
@@ -489,7 +491,7 @@ function registerFolderRoutes(app, orchestrator) {
       if (leads.length === 0) return res.status(400).json({ ok: false, error: 'No leads in this folder to push.' });
 
       const body = req.body || {};
-      const targetType = String(body.targetType || (body.targetSessionId ? 'session' : (body.connectionId ? 'crm' : 'webhook'))).toLowerCase();
+      const targetType = String(body.targetType || (body.targetSessionId ? 'session' : 'webhook')).toLowerCase();
 
       if (targetType === 'session') {
         const targetSessionId = String(body.targetSessionId || '').trim();
@@ -524,22 +526,12 @@ function registerFolderRoutes(app, orchestrator) {
         return res.json({ ok: true, targetType: 'session', targetSessionId, totalRequested: leads.length, delivered, streaming: false });
       }
 
-      if (targetType === 'crm') {
-        const connectionId = String(body.connectionId || '').trim();
-        if (!connectionId) return res.status(400).json({ ok: false, error: 'connectionId is required.' });
-        const result = await crmService.pushLeads({
-          connectionId,
-          ownerUserId: req.user?.id || req.user?.uid || 'admin',
-          isAdmin: true,
-          leads,
-          meta: { query: detail.folder?.query, city: detail.folder?.city, country: detail.folder?.country, source: 'admin_vault_push' }
-        });
-        return res.json({ ok: true, targetType: 'crm', ...result });
-      }
-
       const webhookUrl = String(body.webhookUrl || '').trim();
       if (!webhookUrl) return res.status(400).json({ ok: false, error: 'webhookUrl is required.' });
-      const safeWebhookUrl = crmService.validateOutboundEndpoint(webhookUrl);
+      const safeWebhookUrl = sanitizeSafeUrl(webhookUrl);
+      if (!safeWebhookUrl || isPrivateHostOrIp(new URL(safeWebhookUrl).hostname)) {
+        return res.status(400).json({ ok: false, error: 'Unsafe or invalid webhook URL.' });
+      }
       const t0 = Date.now();
       const resp = await fetch(safeWebhookUrl, {
         method: 'POST',
@@ -561,6 +553,33 @@ function registerFolderRoutes(app, orchestrator) {
     } catch (err) {
       res.status(err.statusCode || 500).json({ ok: false, error: err.message });
     }
+  });
+
+  // Admin-only H3 / retry / silent-throttling telemetry for any job/folder (never exposed on Client APIs)
+  app.get('/api/admin/jobs/:jobId/telemetry', (req, res) => {
+    if (!isAdminReq(req)) return res.status(403).json({ ok: false, error: 'Admin access required.' });
+    const telemetry = folderStore.getAdminJobTelemetry?.(req.params.jobId);
+    if (!telemetry) return res.status(404).json({ ok: false, error: 'Job/folder not found.' });
+    res.json({ ok: true, ...telemetry });
+  });
+
+  // Admin 1-click requeue for failed or silently throttled Tier-1 commercial hubs
+  app.post('/api/admin/jobs/:jobId/retry-failed-hubs', (req, res) => {
+    if (!isAdminReq(req)) return res.status(403).json({ ok: false, error: 'Admin access required.' });
+    const indices = folderStore.getFailedTier1HubIndices?.(req.params.jobId) || [];
+    const now = Date.now();
+    for (const idx of indices) {
+      folderStore.markZoneStatus?.(req.params.jobId, idx, 'pending', now, { anomalyFlag: false });
+    }
+    folderStore.scheduleSave?.(true);
+    res.json({ ok: true, jobId: req.params.jobId, retriedIndices: indices, count: indices.length });
+  });
+
+  // Admin-only live per-(engine, country) health & circuit-breaker matrix
+  app.get('/api/admin/engines/health', (req, res) => {
+    if (!isAdminReq(req)) return res.status(403).json({ ok: false, error: 'Admin access required.' });
+    const { getEngineHealthMatrix } = require('../services/engineHealthRegistry');
+    res.json({ ok: true, engines: getEngineHealthMatrix(), updatedAt: Date.now() });
   });
 }
 

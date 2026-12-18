@@ -52,7 +52,24 @@ export function getLeadDisplayTaxonomy(lead = {}, query = '', country = 'IN') {
     || normalizeLabel(matched) === normalizeLabel(queryLabel)
     || isBadRestaurantEcho
   );
-  const subcategory = actualCategory || (!isQueryEcho ? matched : '');
+  const genericRawCat = /^(?:hospital|hospitals|clinic|clinics|doctor|doctors|college|colleges|school|schools|electrician|electricians|plumber|plumbers|painter|painters|contractor|contractors|restaurant|restaurants|hotel|hotels|store|stores|shop|shops|business|establishment)$/i.test(actualCategory);
+  // Prefer the searched/resolved specialty (matchedSubcategory) over generic container categories (e.g. "Hospital")
+  // so Live Leads, Folders & CSV clearly surface the exact sub-category that harvested each lead.
+  const umbrellaSubs = umbrella?.subcategories || [];
+  let inferredFromUmbrella = '';
+  if (isQueryEcho || !matched || genericRawCat) {
+    const probe = `${lead.name || ''} ${actualCategory}`.toLowerCase();
+    for (const sub of umbrellaSubs) {
+      const toks = String(sub).toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 4 && !/^(?:hospitals?|colleges?|schools?|clinics?|services?|stores?|shops?|centers?|all)$/i.test(t));
+      if (toks.some((t) => probe.includes(t))) {
+        inferredFromUmbrella = sub;
+        break;
+      }
+    }
+  }
+  const subcategory = (!isQueryEcho && matched && (!genericRawCat || matched.toLowerCase() !== actualCategory.toLowerCase()))
+    ? matched
+    : (inferredFromUmbrella || actualCategory || (!isQueryEcho ? matched : ''));
   const resolvedIntent = umbrella ? (SECTOR_INTENT_MAP[umbrella.key] || lead.intentType || 'service') : (classified?.intentType || lead.intentType || 'service');
   const intentBadge = INTENT_META?.[resolvedIntent]?.badge || '';
 

@@ -1,3 +1,5 @@
+import { getSocialSameAsUrls } from '../data/socialLinks.js';
+
 const SITE_ORIGIN = 'https://scraper.co.in';
 
 export function absoluteCanonical(path = '/') {
@@ -43,6 +45,7 @@ export function buildFaqSchema(faqs = []) {
 }
 
 export function buildDefaultJsonLd(meta, extra = null, { faqs = null, breadcrumbs = null } = {}) {
+  const sameAs = getSocialSameAsUrls();
   const graph = [
     {
       '@type': 'Organization',
@@ -50,6 +53,7 @@ export function buildDefaultJsonLd(meta, extra = null, { faqs = null, breadcrumb
       name: 'Scraper',
       url: SITE_ORIGIN,
       logo: `${SITE_ORIGIN}/icons/icon-512.png`,
+      ...(sameAs.length ? { sameAs } : {}),
       foundingLocation: { '@type': 'Country', name: 'India' },
       description: 'Global hyperlocal & enterprise B2B lead extraction platform covering India, US, UK, Australia & UAE.',
       contactPoint: [
@@ -87,7 +91,7 @@ export function buildDefaultJsonLd(meta, extra = null, { faqs = null, breadcrumb
         'Zero-Chromium ~80 MB User-RAM Web Worker Extraction Engine',
         'All-Zones City & District Splitting (Wards, Towns, Mandals, ZIP, Postcode)',
         '0-Duplicate Deduplication & Verified Mobile vs Landline Classifier',
-        'WhatsApp Links, Email Enrichment, CSV/vCard Export & 3-Endpoint Developer API'
+        'WhatsApp Links, Email Enrichment, CSV/vCard Export & Google Sheets Ready'
       ],
       offers: {
         '@type': 'AggregateOffer',

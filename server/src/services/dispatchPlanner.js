@@ -199,10 +199,14 @@ function withCoverageGuarantee(rawTarget, zoneMode = 'smart') {
       for (let lng = bounds.minLng + dLng * 0.4; lng <= bounds.maxLng && merged.length < maxMerged; lng += dLng) {
         if (pushIfUncovered({
           name: `${target.locationName || 'Territory'} Grid Sector ${sectorNum}`,
+          displayName: `${target.locationName || 'Territory'} Commercial Zone`,
           lat: Number(lat.toFixed(5)),
           lng: Number(lng.toFixed(5)),
           radiusKm: needsSparseStateFill ? 4.5 : 2.0,
-          stage: 'grid_fill'
+          stage: 'grid_fill',
+          isInternalGrid: true,
+          internalTileId: `tile_m_${sectorNum}`,
+          tileDepth: 0
         })) {
           sectorNum += 1;
         }
@@ -317,7 +321,10 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
       || zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: cleanLoc });
     const cityHit = territoryMatchesMeta(rawCityHit, locationMeta) ? rawCityHit : null;
     const isAdminArea = ADMIN_AREA_NAMES.has(String(cleanLoc || '').toLowerCase().trim());
-    if (!isAdminArea && cityHit?.allZones?.length > 0) {
+    const hasCuratedHub = Boolean(require('../geo/countryPolicyRegistry').loadCuratedCityHub(cleanLoc, cc));
+    const hasHubTier = Array.isArray(cityHit?.allZones) && cityHit.allZones.some((z) => Number(z?.hubTier) === 1);
+    const hasPolluted = Array.isArray(cityHit?.allZones) && cityHit.allZones.some((z) => /\b(?:HO|TS|SO|BO|AV|RS)\b/.test(String(z?.name || '')));
+    if (!isAdminArea && cityHit?.allZones?.length > 0 && (!hasCuratedHub || hasHubTier) && !hasPolluted) {
       return withCoverageGuarantee({
         scope: 'city',
         country: cc,
@@ -373,16 +380,23 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
     }
   }
 
-  const cityRes = await geo.resolveZonesAsync(qualifiedLoc, cc, { zoneMode, lockCountry: true, locationMeta });
+  const cityRes = await geo.resolveZonesAsync(qualifiedLoc, cc, {
+    zoneMode,
+    lockCountry: true,
+    locationMeta,
+    includeOutskirts: Boolean(isMaster)
+  });
   return withCoverageGuarantee({
     scope: 'city',
     country: cc,
     locationName: cityRes.cityName || cleanLoc,
     stateName: cityRes.state || '',
-    districtName: '',
+    districtName: cityRes.district || '',
     hqCity: cityRes.cityName || cleanLoc,
     center: cityRes.center,
     bounds: cityRes.bounds,
+    corridors: cityRes.corridors || [],
+    hierarchyLabels: cityRes.hierarchyLabels || null,
     counts: { total: cityRes.zones?.length || 0, smart: cityRes.smartCount || 0 },
     zones: cityRes.zones || [],
     cached: Boolean(cityRes.resolutionMeta?.cached),

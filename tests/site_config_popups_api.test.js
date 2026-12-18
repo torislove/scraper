@@ -12,7 +12,6 @@ process.on('exit', () => {
 });
 const siteConfigStore = require('../server/src/services/siteConfigStore');
 const { registerSiteConfigRoutes, liveEventClients } = require('../server/src/routes/siteConfigRoutes');
-const { registerDeveloperApiRoutes } = require('../server/src/routes/developerApiRoutes');
 const { resolvePlanLanes } = require('../server/src/routes/userRamRoutes');
 
 let passed = 0;
@@ -78,18 +77,9 @@ async function runRoute(handlers, req, res) {
     return next();
   };
   registerSiteConfigRoutes(app, { requireAdmin });
-  registerDeveloperApiRoutes(app, {
-    geo: {
-      async resolveZonesAsync(city, country) {
-        return { cityName: city, country, zones: [{ name: 'Banjara Hills' }, { name: 'Jubilee Hills' }] };
-      }
-    },
-    store: { getSessionVendors: () => [] },
-    orchestrator: { activeSessions: new Map(), startSweep: async () => ({ sessionId: 'job_test_1' }) }
-  });
 
-  await test('requireAdmin blocks unauthenticated popup/pricing/API-key writes', async () => {
-    for (const routeKey of ['POST /api/admin/popups/push-now', 'PUT /api/admin/pricing', 'POST /api/admin/api-interest/:id/approve']) {
+  await test('requireAdmin blocks unauthenticated popup/pricing writes', async () => {
+    for (const routeKey of ['POST /api/admin/popups/push-now', 'PUT /api/admin/pricing']) {
       const res = makeMockRes();
       await runRoute(app.routes[routeKey], { headers: {}, body: { title: 'x' } }, res);
       assert.strictEqual(res.statusCode, 401, `${routeKey} must reject unauthenticated requests`);
@@ -139,48 +129,6 @@ async function runRoute(handlers, req, res) {
     } finally {
       liveEventClients.delete(mockSseRes);
     }
-  });
-
-  await test('Developer API v1 enforces x-api-key auth, serves /zones, and enforces rate limits', async () => {
-    const noKeyRes = makeMockRes();
-    await runRoute(app.routes['GET /api/v1/health'], { headers: {} }, noKeyRes);
-    assert.strictEqual(noKeyRes.statusCode, 401);
-
-    const issueRes = makeMockRes();
-    await runRoute(app.routes['POST /api/workspace/api-keys'], {
-      headers: {},
-      user: { id: 'test_dev', email: 'dev@test.com' },
-      body: { label: 'TestKey', rateLimitPerMin: 5 }
-    }, issueRes);
-    assert.strictEqual(issueRes.statusCode, 201);
-    const rawKey = issueRes.body.rawKey;
-    const keyId = issueRes.body.record.id;
-    assert.ok(rawKey.startsWith('sk_live_'));
-
-    const okHealth = makeMockRes();
-    await runRoute(app.routes['GET /api/v1/health'], { headers: { 'x-api-key': rawKey } }, okHealth);
-    assert.strictEqual(okHealth.statusCode, 200);
-    assert.strictEqual(okHealth.body.ok, true);
-
-    const zonesRes = makeMockRes();
-    await runRoute(app.routes['GET /api/v1/zones'], { headers: { 'x-api-key': rawKey }, query: { city: 'Hyderabad', country: 'IN' } }, zonesRes);
-    assert.strictEqual(zonesRes.statusCode, 200);
-    assert.strictEqual(zonesRes.body.count, 2);
-
-    // Trigger rate limit (limit is 5/min; 2 used so 3 more ok, 6th -> 429)
-    for (let i = 0; i < 3; i++) {
-      const r = makeMockRes();
-      await runRoute(app.routes['GET /api/v1/health'], { headers: { 'x-api-key': rawKey } }, r);
-      assert.strictEqual(r.statusCode, 200);
-    }
-    const limitedRes = makeMockRes();
-    await runRoute(app.routes['GET /api/v1/health'], { headers: { 'x-api-key': rawKey } }, limitedRes);
-    assert.strictEqual(limitedRes.statusCode, 429);
-
-    // Revoke key
-    const revRes = makeMockRes();
-    await runRoute(app.routes['DELETE /api/admin/api-keys/:id'], { headers: { 'x-admin-ok': '1' }, params: { id: keyId } }, revRes);
-    assert.strictEqual(revRes.body.revoked, true);
   });
 
   await test('user-RAM plan lanes adopt id-keyed defaults & Admin ramLanes overrides automatically', async () => {

@@ -1,6 +1,15 @@
 'use strict';
 
 const crypto = require('crypto');
+const {
+  resolveCleanClientZone,
+  sanitizeLeadPostal,
+  computeQualityScore
+} = require('./localityMapper');
+const {
+  cleanZoneLocalityName,
+  isSyntheticBanlistedLabel
+} = require('../geo/countryPolicyRegistry');
 
 /**
  * server/src/services/leadSanitizer.js
@@ -25,8 +34,25 @@ const INTERNAL_FIELDS = [
   'cid',
   'fid',
   'internalScore',
-  'engine'
+  'engine',
+  'engine_name',
+  'engineName',
+  'source_provider',
+  'sourceProvider',
+  'h3_cell',
+  'h3Cell',
+  'tile_depth',
+  'tileDepth',
+  'retry_count',
+  'retryCount',
+  'internal_tile_id',
+  'internalTileId',
+  'raw_html',
+  'rawHtml',
+  'isInternalGrid'
 ];
+
+const ENGINE_TOKEN_RE = /\b(practo|justdial|sulekha|lybrate|indiamart|yellowpages|nppes|qlever|gosom|osm|overpass|nominatim|lightpanda|selectolax|lxml|playwright)\b/gi;
 
 function isInternalUrl(url = '') {
   const s = String(url || '').trim();
@@ -38,18 +64,25 @@ function isInternalUrl(url = '') {
  * Neutralize spreadsheet formula injection (=, +, -, @, tab, CR) on CSV cells
  * while preserving legitimate international phone numbers (+91..., +1...).
  */
+function isSafeMultiPhoneCsvCell(text = '') {
+  if (!/^\+\d/.test(text)) return false;
+  const parts = text.split(/\s*[,;]\s*/).filter(Boolean);
+  if (!parts.length) return false;
+  return parts.every((p) => /^\+\d[\d\s\-()]{6,}$/.test(p) || /^\d[\d\s\-()]{6,}$/.test(p));
+}
+
 function sanitizeCsvCell(value) {
   const raw = value === null || value === undefined ? '' : String(value);
   const trimmed = raw.trimStart();
   if (!trimmed) return '';
-  if (/^\+\d[\d\s\-()]{6,}$/.test(trimmed)) return raw;
+  if (isSafeMultiPhoneCsvCell(trimmed)) return raw;
   if (/^[=+\-@\t\r]/.test(trimmed)) return `'${raw}`;
   return raw;
 }
 
 function scrubEngineTokens(text = '') {
   return String(text || '')
-    .replace(/\b(practo|justdial|sulekha|lybrate|indiamart|yellowpages|nppes|qlever)\b/gi, '')
+    .replace(ENGINE_TOKEN_RE, '')
     .replace(/\s*\(\s*\)\s*/g, ' ')
     .replace(/\s{2,}/g, ' ')
     .replace(/^[\s\-|,]+|[\s\-|,]+$/g, '')
@@ -70,10 +103,34 @@ function sanitizePublicLead(raw) {
     if (field in clean) delete clean[field];
   }
   for (const tf of ['name', 'category', 'subcategory', 'matchedSubcategory', 'businessModel', 'address']) {
-    if (clean[tf] && /\b(practo|justdial|sulekha|lybrate|indiamart|yellowpages|nppes|qlever)\b/i.test(String(clean[tf]))) {
+    if (clean[tf] && ENGINE_TOKEN_RE.test(String(clean[tf]))) {
+      ENGINE_TOKEN_RE.lastIndex = 0;
       clean[tf] = scrubEngineTokens(clean[tf]);
     }
+    ENGINE_TOKEN_RE.lastIndex = 0;
   }
+  const cc = String(clean.country || 'IN').toUpperCase();
+  const cleanZoneVal = (val) => {
+    const s = String(val || '').trim();
+    if (!s) return '';
+    if (isSyntheticBanlistedLabel(s, cc, clean.city || '') || /\b(?:HO|TS|SO|BO|AV|RS)\b/.test(s)) {
+      return resolveCleanClientZone(clean, { cityName: clean.city || '', countryCode: cc }).zone;
+    }
+    return cleanZoneLocalityName(s, cc, clean.city || '') || s;
+  };
+  for (const zf of ['zone', 'locality', 'area', 'searchZone', 'zoneName']) {
+    if (clean[zf]) clean[zf] = cleanZoneVal(clean[zf]);
+  }
+  if ((clean.zone || clean.locality || clean.area) && !clean.corridor) {
+    const mapped = resolveCleanClientZone(clean, { cityName: clean.city || '', countryCode: cc });
+    if (mapped.corridor) clean.corridor = mapped.corridor;
+  }
+  if (clean.pincode || clean.postalCode) {
+    const normP = sanitizeLeadPostal(clean.postalCode || clean.pincode, cc);
+    if ('pincode' in clean) clean.pincode = normP;
+    if ('postalCode' in clean) clean.postalCode = normP;
+  }
+  clean.quality_score = computeQualityScore(clean);
   if (clean.profileUrl && isInternalUrl(clean.profileUrl)) {
     delete clean.profileUrl;
   }
@@ -95,11 +152,18 @@ function sanitizePublicLeads(list) {
   return list.map(sanitizePublicLead);
 }
 
-/** Strip internal topology/atlas fields from external API zone lists. */
+/** Strip internal topology/atlas fields and synthetic grid markers from external API zone lists. */
 function sanitizePublicZone(zone) {
   if (!zone || typeof zone !== 'object') return zone;
+  const rawName = String(zone.displayName || zone.name || '').trim();
+  const cc = String(zone.country || 'IN').toUpperCase();
+  const cleaned = cleanZoneLocalityName(rawName, cc) || rawName;
+  const safeName = (zone.isInternalGrid || zone.source === 'polygon_grid' || isSyntheticBanlistedLabel(cleaned, cc))
+    ? (String(zone.client_fallback_label || zone.displayName || zone.corridor || '').trim() || 'City Center')
+    : cleaned;
   return {
-    name: String(zone.name || '').trim(),
+    name: safeName,
+    ...(zone.corridor ? { corridor: String(zone.corridor) } : {}),
     lat: Number.isFinite(Number(zone.lat)) ? Number(zone.lat) : null,
     lng: Number.isFinite(Number(zone.lng)) ? Number(zone.lng) : null,
     radiusKm: Number.isFinite(Number(zone.radiusKm)) ? Number(zone.radiusKm) : 2.5

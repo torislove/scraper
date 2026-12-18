@@ -1,0 +1,45 @@
+{
+	email ops@scraper.co.in
+}
+
+:80 {
+	encode zstd gzip
+
+	reverse_proxy scraper-server:5002 {
+		flush_interval -1
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 120s
+			read_timeout 600s
+		}
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+144-79-192-109.sslip.io {
+	encode zstd gzip
+
+	reverse_proxy scraper-server:5002 {
+		flush_interval -1
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 120s
+			read_timeout 600s
+		}
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+# Re-enable once Cloudflare DNS A record `api` -> 144.79.192.109 (DNS only):
+# api.scraper.co.in {
+# 	encode zstd gzip
+# 	reverse_proxy scraper-server:5002 {
+# 		flush_interval -1
+# 		transport http {
+# 			dial_timeout 5s
+# 			response_header_timeout 120s
+# 			read_timeout 600s
+# 		}
+# 		header_up X-Real-IP {remote_host}
+# 	}
+# }

@@ -1,12 +1,10 @@
 import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Code2, CreditCard, FolderOpen, Globe2, Plug, Share2, Sparkles, X } from 'lucide-react';
+import { ArrowRight, CreditCard, FolderOpen, Globe2, Share2, Sparkles, X } from 'lucide-react';
 
 const PRIMARY = [
   { to: '/folders', label: 'Saved leads', description: 'Review finished and running searches, then export contacts.', icon: FolderOpen },
-  { to: '/share', label: 'Share contacts', description: 'Create a private contacts page for invited users.', icon: Share2 },
-  { to: '/crm', label: 'Connect a CRM', description: 'Save a destination, test it, and send a folder.', icon: Plug },
-  { to: '/api-docs', label: 'Build with the API', description: 'Create one key and open a live endpoint guide.', icon: Code2 }
+  { to: '/share', label: 'Share contacts', description: 'Create a private contacts page for invited users.', icon: Share2 }
 ];
 
 const MORE = [

@@ -14,6 +14,10 @@
 
 const { haversineKm, isPointInGeoJson } = require('./osmPolygon');
 const { stripDiacritics, cleanPlaceLabel, STRICT_NOISE_RE } = require('./externalHarvesters');
+const {
+  isExcludedRuralPlace,
+  isSyntheticBanlistedLabel
+} = require('./countryPolicyRegistry');
 
 function cleanSectorBaseName(rawName = '') {
   const first = String(rawName || '').split(',')[0].trim();
@@ -28,13 +32,13 @@ function sectorDirectionLabel(cityName, lat, lng, center) {
   return `${cleanSectorBaseName(cityName)} · ${dir} Sector`;
 }
 
-function dedupeZones(candidates, cityName) {
+function dedupeZones(candidates, cityName, countryCode = 'IN', includeOutskirts = false) {
   const byKey = new Map();
   const cleanCity = stripDiacritics(cityName).toLowerCase();
 
   for (const c of candidates) {
     if (!c || !c.name || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) continue;
-    let clean = cleanPlaceLabel(c.name);
+    let clean = cleanPlaceLabel(c.name, countryCode, cityName);
     // "Downtown Dubai (Dubai)" and "Downtown Dubai" are one place.
     if (cleanCity) {
       const suffix = new RegExp(`\\s*\\(${cleanCity.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)$`, 'i');
@@ -46,6 +50,8 @@ function dedupeZones(candidates, cityName) {
     if (!key || lowClean === cleanCity) continue;
     if (cleanCity && (lowClean === `${cleanCity} district` || lowClean === `${cleanCity} city`)) continue;
     if (STRICT_NOISE_RE && STRICT_NOISE_RE.test(clean)) continue;
+    if (c.source !== 'polygon_grid' && isSyntheticBanlistedLabel(clean, countryCode, cityName)) continue;
+    if (isExcludedRuralPlace(clean, countryCode, cityName, includeOutskirts)) continue;
 
     const prev = byKey.get(key);
     if (!prev || (c.weight || 0) > (prev.weight || 0)) {
@@ -56,7 +62,10 @@ function dedupeZones(candidates, cityName) {
         radiusKm: Number((c.radiusKm || 2.0).toFixed(2)),
         placeTag: c.placeTag || 'neighbourhood',
         source: c.source || 'osm',
-        weight: c.weight || 80
+        weight: c.weight || 80,
+        ...(c.corridor ? { corridor: c.corridor } : {}),
+        ...(c.hubTier ? { hubTier: c.hubTier } : {}),
+        ...(Array.isArray(c.pincodes) && c.pincodes.length ? { pincodes: c.pincodes } : {})
       });
     }
   }
@@ -69,19 +78,25 @@ function addOuterGapSectors(zones, { cityName, sectorBaseName = '', center, boun
   const labelBase = cleanSectorBaseName(sectorBaseName || cityName);
   const used = new Set(list.map((z) => z.name.toLowerCase()));
 
+  let gridCounter = 0;
   const pushSector = (lat, lng, rKm, weight = 58) => {
     const baseLabel = sectorDirectionLabel(labelBase, lat, lng, center);
     let label = baseLabel;
     let idx = 2;
     while (used.has(label.toLowerCase())) label = `${baseLabel} ${idx++}`;
     used.add(label.toLowerCase());
+    gridCounter += 1;
     list.push({
       name: label,
+      displayName: `${labelBase} Urban Zone`,
       lat: Number(lat.toFixed(5)),
       lng: Number(lng.toFixed(5)),
       radiusKm: Number(rKm.toFixed(2)),
       placeTag: 'sector',
       source: 'polygon_grid',
+      isInternalGrid: true,
+      internalTileId: `tile_g_${gridCounter}`,
+      tileDepth: 0,
       weight
     });
   };
@@ -172,11 +187,15 @@ function addRingSectors(zones, { cityName, center, minZones = 20 }) {
       used.add(label.toLowerCase());
       list.push({
         name: label,
+        displayName: `${safeCity} Urban Zone`,
         lat: Number(lat.toFixed(5)),
         lng: Number(lng.toFixed(5)),
         radiusKm: 1.2,
         placeTag: 'sector',
-        source: 'polygon_grid'
+        source: 'polygon_grid',
+        isInternalGrid: true,
+        internalTileId: `tile_r_${list.length + 1}`,
+        tileDepth: 0
       });
     }
     if (list.length >= minZones) break;
@@ -237,7 +256,7 @@ function selectSmartCoverage(allZones, center) {
   return dedupeByRadius(allZones, 0.65, center, 220);
 }
 
-function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geojson, candidates, otherTowns = [] }) {
+function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geojson, candidates, otherTowns = [], countryCode = 'IN', includeOutskirts = false }) {
   const inside = candidates.filter((c) => {
     if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return false;
     if (c.lat < bounds.minLat - 0.008 || c.lat > bounds.maxLat + 0.008) return false;
@@ -263,7 +282,7 @@ function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geoj
   const spanKm = bounds ? Math.max(Math.abs(bounds.maxLat - bounds.minLat) * 111, Math.abs(bounds.maxLng - bounds.minLng) * 95) : 14;
   const coreRadiusKm = Math.max(3.2, Math.min(5.5, spanKm * 0.36));
 
-  let allClean = dedupeZones(inside, cityName);
+  let allClean = dedupeZones(inside, cityName, countryCode, includeOutskirts);
   allClean = addOuterGapSectors(allClean, {
     cityName,
     sectorBaseName: sectorBaseName || cityName,

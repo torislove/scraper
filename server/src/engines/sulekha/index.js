@@ -107,7 +107,7 @@ function parseSulekhaCards(html, city, queryLabel) {
       locality: area || city,
       city,
       country: 'IN',
-      category: chip || queryLabel,
+      category: chip || '',
       matchedSubcategory: queryLabel,
       source: 'sulekha_directory',
       verified: Boolean(info.primary || website)

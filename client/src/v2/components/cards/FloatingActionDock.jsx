@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Copy, Contact, FileSpreadsheet, X, CheckSquare, Folder, Sparkles, Share2, Plug } from 'lucide-react';
+import { Copy, Contact, FileSpreadsheet, X, CheckSquare, Folder, Sparkles, Share2 } from 'lucide-react';
 
 export default function FloatingActionDock({
   selectedCount = 0,
@@ -9,7 +9,6 @@ export default function FloatingActionDock({
   onExportVcf,
   onExportCsv,
   onShareSelected,
-  onPushCrmSelected,
   onSaveToFolder,
   onDeepEnrichSelected
 }) {
@@ -104,19 +103,6 @@ export default function FloatingActionDock({
               >
                 <Share2 size={13} />
                 <span>Share Link</span>
-              </button>
-            )}
-
-            {onPushCrmSelected && (
-              <button
-                type="button"
-                className="v2-dock-btn"
-                style={{ background: '#0f172a', color: '#ffffff', border: 'none' }}
-                onClick={onPushCrmSelected}
-                title="Push selected leads to connected CRM or Webhook"
-              >
-                <Plug size={13} />
-                <span>Push CRM</span>
               </button>
             )}
 

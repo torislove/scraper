@@ -83,10 +83,28 @@ export const EDUCATION_PARTICULAR_EXPANSIONS_CLIENT = [
     subcategories: ['Engineering Colleges (B.Tech / M.Tech)', 'IIT, NIT & Autonomous Engineering Institutes', 'Polytechnic & Diploma Institutes', 'Architecture (B.Arch) & IT Colleges']
   },
   {
+    key: 'pharmacy_colleges',
+    label: 'Pharmacy Colleges (B.Pharm / D.Pharm / Pharm.D)',
+    matchRe: /\b(pharmacy\s*(?:college|institute|school)\w*|b\.?pharm\w*|d\.?pharm\w*|pharm\.?d\w*)\b/i,
+    subcategories: ['Pharmacy Colleges (B.Pharm / D.Pharm / Pharm.D)', 'Pharmaceutical Sciences Institutes']
+  },
+  {
+    key: 'nursing_colleges',
+    label: 'Nursing & Allied Health Colleges (B.Sc Nursing / GNM / ANM)',
+    matchRe: /\b(nursing\s*(?:college|school|institute)\w*|gnm\s*nursing|anm\s*nursing|b\.?sc\s*nursing|paramedical\s*(?:college|institute)\w*|physiotherapy\s*college\w*)\b/i,
+    subcategories: ['Nursing Colleges & Schools (B.Sc Nursing / GNM / ANM)', 'Physiotherapy (BPT) & Paramedical Colleges']
+  },
+  {
     key: 'medical_colleges',
-    label: 'Medical, Dental, Nursing, Pharmacy & AYUSH Colleges',
-    matchRe: /\b(medical\s*college\w*|nursing\s*(?:college|school)\w*|pharmacy\s*college\w*|dental\s*college\w*|ayush\s*college\w*|ayurvedic\s*college\w*|bams\s*college\w*|bhms\s*college\w*|physiotherapy\s*college\w*|paramedical\s*(?:college|institute)\w*|mbbs\s*college\w*)\b/i,
-    subcategories: ['Medical Colleges & Hospitals (MBBS)', 'Dental (BDS), Nursing & Pharmacy Colleges', 'AYUSH (BAMS / BHMS / BUMS) Colleges', 'Physiotherapy & Paramedical Institutes']
+    label: 'Medical, Dental & AYUSH Colleges',
+    matchRe: /\b(medical\s*college\w*|dental\s*college\w*|ayush\s*college\w*|ayurvedic\s*college\w*|bams\s*college\w*|bhms\s*college\w*|mbbs\s*college\w*)\b/i,
+    subcategories: ['Medical Colleges & Teaching Hospitals (MBBS)', 'Dental Colleges (BDS / MDS)', 'AYUSH Colleges (BAMS / BHMS / BUMS)']
+  },
+  {
+    key: 'hotel_management_colleges',
+    label: 'Hotel Management (IHM), Culinary, Aviation & Maritime Colleges',
+    matchRe: /\b(hotel\s*management\s*(?:college|institute|school)\w*|\bihm\b|culinary\s*(?:college|institute|school)\w*|aviation\s*(?:college|academy|institute)\w*|maritime\s*(?:college|institute|academy)\w*)\b/i,
+    subcategories: ['Hotel Management & Catering Institutes (IHM)', 'Culinary Arts & Hospitality Colleges', 'Aviation, Cabin Crew & Maritime Academies']
   },
   {
     key: 'teacher_training_colleges',

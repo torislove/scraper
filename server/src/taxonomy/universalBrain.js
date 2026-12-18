@@ -21,6 +21,7 @@ const fs = require('fs');
 const eduSubs = require('./educationSubcategories');
 const secExp = require('./sectorExpansionSubs');
 const { TRAVEL_TOURISM_SUBS_BY_COUNTRY, VETERINARY_SUBS_BY_COUNTRY } = require('./umbrellaSubs');
+const { HOSPITAL_SUBS_BY_COUNTRY } = require('./umbrellas');
 const { TRENDING_5_COUNTRY_NICHES } = require('./trendingNiches');
 
 // ─── 1. MASTER ENTRY TABLE ────────────────────────────────────────────────────
@@ -29,9 +30,9 @@ const MASTER_ENTRIES = [
 
   // ══ HEALTHCARE ════════════════════════════════════════════════════════════
   { key: 'hospitals', sector: 'healthcare', intentType: 'service',
-    label: 'Hospitals & Medical Centers',
+    label: 'Hospitals, Multi-Specialty & Medical Centers',
     aliases: ['hospital','hospitals','nursing home','nursing homes','medical center','medicity','health center','multi speciality hospital','super speciality hospital','general hospital','trauma hospital','private hospital','krankenhaus','hopital'],
-    subvectors: { IN: ['Multi-Speciality Hospitals','Super Speciality Hospitals','General Hospitals & Nursing Homes','Dental & Maxillofacial Hospitals','Orthopedic & Joint Replacement Hospitals','Eye Hospitals & Netralayam','Maternity, Gynecology & IVF Hospitals','Children & Pediatric Hospitals','Cardiac & Heart Care Hospitals','Cancer & Oncology Hospitals','Neurology, Brain & Spine Hospitals','ENT, Head & Neck Hospitals','Gastroenterology & Liver Hospitals','Urology, Kidney & Dialysis Hospitals','Dermatology & Laser Surgery Hospitals','Trauma & 24/7 Emergency Hospitals','Psychiatry & Mental Health Hospitals','Pulmonology & Chest Hospitals','Plastic, Burns & Cosmetic Surgery Hospitals','Ayurveda & Homeopathy Hospitals','Government & Medical College Hospitals'], US: ['Regional Medical Centers','Acute Care & General Hospitals','Multi-Specialty Health Systems','Orthopedic & Spine Hospitals','Ophthalmic & Eye Hospitals','Women & Maternity Hospitals','Children\'s Hospitals','Heart & Vascular Institutes','Cancer & Oncology Treatment Hospitals','Neurology & Stroke Hospitals','Level I Trauma & Emergency Hospitals'], default: ['Multi-Speciality Hospitals','Orthopedic & Spine Hospitals','Eye & Ophthalmic Hospitals','Maternity & IVF Hospitals','Children & Pediatric Hospitals','Cardiac Hospitals','Cancer & Oncology Hospitals','Neurology & Neurosurgery Hospitals','ENT, Head & Neck Hospitals','Gastroenterology & Liver Hospitals','Urology & Dialysis Hospitals'] }
+    subvectors: HOSPITAL_SUBS_BY_COUNTRY
   },
 
   { key: 'clinics', sector: 'healthcare', intentType: 'service',
@@ -155,25 +156,85 @@ const MASTER_ENTRIES = [
   },
 
   { key: 'medical_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
-    label: 'Medical, Dental, Nursing, Pharmacy & AYUSH Colleges',
-    aliases: ['medical college','medical colleges','medical school','medical schools','nursing college','nursing colleges','gnm nursing','anm nursing','pharmacy college','pharmacy colleges','b.pharm college','d.pharm','dental college','dental colleges','bds college','ayush college','ayurvedic college','bams college','homeopathic college','bhms college','unani college','physiotherapy college','bpt college','paramedical college','paramedical institute'],
-    strictFilterRe: /(medical\s*(?:college|school|institute)|nursing\s*(?:college|school)|pharmacy\s*(?:college|school)|dental\s*(?:college|school)|allied\s*health\s*(?:college|school)|ayush|bams|bhms|bums|ayurved\w*\s*college|homeopath\w*\s*college|paramedical|physiotherapy\s*college|mbbs|aiims)/i,
-    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college|pu\s*college)/i,
+    label: 'Medical Colleges & Teaching Hospitals (MBBS / MD / AIIMS)',
+    aliases: ['medical college','medical colleges','medical school','medical schools','mbbs college','govt medical college','government medical college','aiims','medical university','physiotherapy college','bpt college','paramedical college','paramedical institute'],
+    strictFilterRe: /(medical\s*(?:college|school|institute|university)|mbbs|aiims|paramedical|physiotherapy\s*college|allied\s*health\s*(?:college|school))/i,
+    rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college|pu\s*college|nursing\s*school|pharmacy\s*shop)/i,
     subvectors: {
       IN: [
         'Medical Colleges & Teaching Hospitals (MBBS / NMC / AIIMS)',
         'Govt Medical Colleges',
-        'Dental Colleges & Hospitals (BDS / MDS / DCI)',
-        'Nursing Colleges & Schools (B.Sc Nursing / GNM / ANM)',
-        'Pharmacy Colleges (B.Pharm / D.Pharm / Pharm.D / PCI)',
-        'AYUSH Colleges (BAMS / BHMS / BUMS / Siddha / BNYS)',
-        'Physiotherapy (BPT) & Paramedical Institutes'
+        'Private Medical Colleges & Deemed Medical Universities',
+        'Physiotherapy (BPT / MPT) & Paramedical Institutes'
       ],
-      default: [
-        'Medical Schools & Teaching Hospitals',
-        'Dental & Pharmacy Schools',
-        'Nursing & Allied Health Colleges'
-      ]
+      US: ['Allopathic Medical Schools (MD / LCME)', 'Osteopathic Medical Schools (DO / COCA)', 'Academic Teaching Hospitals'],
+      GB: ['University Medical Schools (MBBS / GMC)', 'NHS Teaching Hospitals'],
+      AU: ['University Medical Schools (MD / AMC)', 'Teaching & Clinical Schools'],
+      AE: ['Medical & Health Sciences Universities (MBBS / MD)', 'Academic Health & Medical Colleges'],
+      default: ['Medical Schools & Teaching Hospitals', 'Physiotherapy & Paramedical Colleges']
+    }
+  },
+
+  { key: 'pharmacy_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Pharmacy Colleges & Pharmaceutical Institutes',
+    aliases: ['pharmacy college','pharmacy colleges','pharmacy institute','b.pharm college','b pharm college','d.pharm','pharm.d college','pharmaceutical sciences college','school of pharmacy'],
+    strictFilterRe: /(pharmacy\s*(?:college|school|institute|university)|pharmaceutical\s*(?:sciences|college|institute)|b\.?\s*pharm|d\.?\s*pharm|pharm\.?\s*d)/i,
+    rejectRe: /(medical\s*store|chemist\b|druggist|apollo\s*pharmacy|medplus|primary\s*school|intermediate\s*college)/i,
+    subvectors: {
+      IN: ['Pharmacy Colleges (B.Pharm / M.Pharm / PCI)', 'D.Pharm & Pharm.D Institutes', 'Government & University Pharmacy Faculties'],
+      US: ['Colleges & Schools of Pharmacy (PharmD / ACPE)'],
+      GB: ['Schools of Pharmacy (MPharm / GPhC)'],
+      AU: ['Schools of Pharmacy (BPharm / APC)'],
+      AE: ['Colleges of Pharmacy (BPharm / CAA)'],
+      default: ['Pharmacy Colleges & Schools of Pharmacy']
+    }
+  },
+
+  { key: 'nursing_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Nursing Colleges & GNM / ANM Nursing Schools',
+    aliases: ['nursing college','nursing colleges','nursing school','nursing schools','bsc nursing college','b.sc nursing','gnm nursing','anm nursing','college of nursing','school of nursing'],
+    strictFilterRe: /(nursing\s*(?:college|school|institute|academy)|college\s*of\s*nursing|school\s*of\s*nursing|gnm\b|anm\b|midwifery)/i,
+    rejectRe: /(old\s*age\s*home|elderly\s*care|home\s*nursing\s*service|primary\s*school|intermediate\s*college)/i,
+    subvectors: {
+      IN: ['B.Sc Nursing & M.Sc Nursing Colleges (INC)', 'GNM & ANM Nursing Schools', 'Government Colleges of Nursing'],
+      US: ['Schools & Colleges of Nursing (BSN / ADN / CCNE)'],
+      GB: ['University Schools of Nursing & Midwifery (NMC)'],
+      AU: ['University Nursing Schools & TAFE Nursing'],
+      AE: ['Colleges of Nursing & Midwifery'],
+      default: ['Nursing Colleges & Midwifery Schools']
+    }
+  },
+
+  { key: 'dental_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Dental Colleges & Dental Hospitals (BDS / MDS)',
+    aliases: ['dental college','dental colleges','dental school','dental schools','bds college','mds college','college of dental sciences'],
+    strictFilterRe: /(dental\s*(?:college|school|institute|sciences)|college\s*of\s*dental|bds\b|mds\b)/i,
+    rejectRe: /(primary\s*school|intermediate\s*college|pharmacy\s*college)/i,
+    subvectors: {
+      IN: ['Dental Colleges & Hospitals (BDS / MDS / DCI)', 'Govt Dental Colleges'],
+      default: ['Schools & Colleges of Dentistry']
+    }
+  },
+
+  { key: 'ayush_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'AYUSH, Ayurveda, Homeopathy & Unani Colleges',
+    aliases: ['ayush college','ayurveda college','ayurvedic college','bams college','homeopathic college','bhms college','unani college','bums college','siddha college','naturopathy college','bnys college'],
+    strictFilterRe: /(ayush|ayurved\w*\s*(?:college|medical|institute)|homeopath\w*\s*(?:college|medical|institute)|unani\s*(?:college|medical)|siddha|bnys|bams\b|bhms\b|bums\b|naturopathy\s*college)/i,
+    rejectRe: /(primary\s*school|intermediate\s*college|medical\s*store)/i,
+    subvectors: {
+      IN: ['Ayurvedic Medical Colleges (BAMS / NCISM)', 'Homeopathic Medical Colleges (BHMS / NCH)', 'Unani, Siddha & Naturopathy Colleges (BUMS / BNYS)'],
+      default: ['Naturopathic & Integrative Medicine Colleges']
+    }
+  },
+
+  { key: 'hotel_management_colleges', sector: 'education', intentType: 'venue', isParticular: true, mode: 'laser_domain_purity',
+    label: 'Hotel Management, Culinary & Hospitality Colleges',
+    aliases: ['hotel management college','hotel management colleges','hotel management institute','ihm','culinary college','culinary institute','hospitality college','catering college','tourism college'],
+    strictFilterRe: /(hotel\s*management|hospitality\s*(?:college|institute|school)|culinary\s*(?:college|institute|academy)|ihm\b|catering\s*technology)/i,
+    rejectRe: /(oyorooms|resort\b|lodge\b|primary\s*school)/i,
+    subvectors: {
+      IN: ['Hotel Management & Catering Technology Colleges (IHM / NCHMCT)', 'Culinary & Hospitality Management Institutes'],
+      default: ['Hospitality & Culinary Arts Colleges']
     }
   },
 
@@ -244,7 +305,7 @@ const MASTER_ENTRIES = [
     subvectors: { IN: ['Tiffin Centers & Dabba Service','Mess & Hostel Meals','Cloud Kitchen & Home Delivery','Corporate Lunch Delivery'], default: ['Meal Prep & Delivery Services','Cloud Kitchen','Dabba & Home Food Delivery'] }
   },
 
-  { key: 'sweet_shops', sector: 'food_dining', intentType: 'service',
+  { key: 'sweet_shops', sector: 'food_dining', intentType: 'store',
     label: 'Sweet Shops & Mithai',
     aliases: ['sweet shop','sweet stall','mithai','mithai shop','sweets','halwa','laddu','gulab jamun','confectionery','bakery sweets','indian sweets'],
     subvectors: { IN: ['Traditional Mithai & Sweet Stalls','Dry Fruit & Ghee Sweets Outlets','Bakery & Confectionery Marts'], default: ['Sweet Shops & Confectioneries','Dessert Stores'] }
@@ -375,14 +436,119 @@ const MASTER_ENTRIES = [
 
   { key: 'plumbers', sector: 'construction', intentType: 'service',
     label: 'Plumbers & Plumbing Services',
-    aliases: ['plumber','plumbers','plumbing','pipe repair','drain cleaning','blocked drain','water leak','boiler repair','sewer repair','klempner','plombier'],
-    subvectors: { IN: ['Plumbers','Emergency Plumbing Services','Drainage & Septic Tank Cleaning','Water Leak Detection','Bathroom & Kitchen Pipe Fitting'], default: ['Plumbers & Plumbing Contractors','Emergency Drain Repair','Water Heater & Boiler Repair'] }
+    aliases: ['plumber','plumbers','plumbing','plumbing service','plumbing contractor','pipe repair','leaking pipe','tap repair','tap leak','toilet repair','blocked toilet','drain cleaning','blocked drain','water leak','leak detection','bathroom fitting','water tank cleaning','geyser installation','boiler repair','sewer repair','rooter','gas safe engineer','heating engineer','gasfitter','klempner','plombier'],
+    subvectors: {
+      IN: ['Plumbers','Plumbing Contractors','Emergency Plumbing Services','Bathroom & Kitchen Pipe Fitting','Drainage & Septic Tank Cleaning','Water Leak Detection Services'],
+      US: ['Plumbers','Emergency Plumbing & Rooter','Drain Cleaning & Hydro Jetting','Water Heater & Tankless Repair','Commercial Plumbing Contractors'],
+      GB: ['Plumbers & Heating Engineers','Gas Safe Boiler Repair','Emergency Drainage & Blocked Drains','Bathroom Fitters & Plumbing'],
+      AU: ['Licensed Plumbers & Gasfitters','Blocked Drains & Hydro-Jetting','Hot Water System Specialists','Commercial Plumbing Contractors'],
+      AE: ['Plumbing Contractors & Maintenance','MEP Plumbing Services','Drainage & Pipe Repair','Emergency Leak Repair'],
+      default: ['Plumbers & Plumbing Contractors','Emergency Drain Repair','Water Heater & Boiler Repair']
+    }
   },
 
   { key: 'electricians', sector: 'construction', intentType: 'service',
     label: 'Electricians & Electrical Contractors',
-    aliases: ['electrician','electricians','electrical','wiring','house wiring','inverter repair','ups repair','solar installer','electrical contractor','elektriker','electricien'],
-    subvectors: { IN: ['Electricians','Electrical Contractors','Inverter & UPS Battery Repair','House Wiring & Switchboard Repair','Generator & Transformer Maintenance'], default: ['Licensed Electricians','Commercial Electrical Contractors','EV Charger Installers'] }
+    aliases: ['electrician','electricians','electrical contractor','electrical contractors','electrical work','electrical service','electrical maintenance','wiring','house wiring','rewiring','wireman','short circuit repair','switchboard repair','switchboard fitting','mcb repair','db box repair','earthing work','ceiling fan installation','commercial electrician','residential electrician','industrial electrician','motor rewinding','panel board technician','ev charger installer','licensed electrician','master electrician','sparkie','sparkies','niceic electrician','dewa electrician','elektriker','electricien'],
+    subvectors: {
+      IN: ['Electricians','Electrical Contractors','Residential House Wiring & Rewiring','Commercial & Office Electrical Contractors','Electrical Panel, MCB & Switchboard Technicians','Industrial Electrical & Motor Rewinding Contractors'],
+      US: ['Licensed Electricians','Electrical Contractors','Residential Wiring & Panel Upgrade','Commercial Electrical Contractors','EV Charger & Circuit Installers'],
+      GB: ['NICEIC Approved Electricians','Domestic & House Rewiring Electricians','Commercial Electrical Contractors','Consumer Unit & Fuse Box Electricians'],
+      AU: ['Master Electricians & Sparkies','Electrical Contractors','Residential Wiring & Switchboard Upgrades','Commercial & Strata Electricians'],
+      AE: ['DEWA Approved Electricians','Electrical Contractors & MEP Wiring','Residential Villa & Apartment Electricians','Commercial Panel & Fit-Out Electricians'],
+      default: ['Licensed Electricians','Electrical Contractors','Residential & Commercial Wiring','Electrical Panel & Switchboard Repair']
+    }
+  },
+
+  { key: 'painters', sector: 'construction', intentType: 'service',
+    label: 'Painters & Painting Contractors',
+    aliases: ['painter','painters','house painter','house painters','painting','painting service','painting contractor','painting contractors','wall painting','home painting','exterior painting','texture painting','whitewash','putty work','painter and decorator','painters and decorators','decorating contractor','rangai','maler','peintre'],
+    subvectors: {
+      IN: ['Painting Contractors','House & Apartment Painters','Interior & Exterior Wall Painting','Texture, Putty & Waterproof Painting'],
+      US: ['Painting Contractors','Residential House Painters','Commercial Painting Contractors','Interior & Exterior Painters'],
+      GB: ['Painters & Decorators','Residential Decorating Contractors','Commercial Painting & Decorating','Exterior Masonry Painters'],
+      AU: ['House Painters & Decorators','Residential & Commercial Painters','Exterior & Roof Painters'],
+      AE: ['Villa & Apartment Painting Contractors','Commercial Fit-Out Painters','Interior Texture & Coating Painters'],
+      default: ['House Painters','Painting Contractors','Interior & Exterior Painting Services']
+    }
+  },
+
+  { key: 'carpenters', sector: 'construction', intentType: 'service',
+    label: 'Carpenters, Joiners & Woodwork Contractors',
+    aliases: ['carpenter','carpenters','carpentry','woodwork','wood worker','woodworker','furniture repair','custom woodwork','door fitting','door lock repair','wardrobe maker','kitchen carpenter','modular kitchen carpenter','joiner','joiners','cabinet maker','chippy','chippies','badhai','tischler','menuisier'],
+    subvectors: {
+      IN: ['Carpenters & Woodwork Services','Custom Furniture & Wardrobe Carpenters','Door, Window & Lock Carpentry Repair','Modular Kitchen & False Ceiling Carpenters'],
+      US: ['Finish Carpenters & Woodworkers','Custom Cabinet Makers','Framing & Trim Carpenters','Door & Window Installation Carpenters'],
+      GB: ['Carpenters & Joiners','Bespoke Joinery & Cabinet Makers','Kitchen Fitters & Door Hanging','Roof & First Fix Carpenters'],
+      AU: ['Carpenters & Chippies','Custom Cabinetry & Joinery','Decking, Pergola & Framing Carpenters','Commercial Fit-Out Carpenters'],
+      AE: ['Carpenters & Joinery Contractors','Custom Door & Wardrobe Carpentry','Fit-Out Woodwork & Furniture Repair'],
+      default: ['Carpenters & Joiners','Custom Cabinet Makers','Furniture & Door Carpentry Services']
+    }
+  },
+
+  { key: 'welders', sector: 'construction', intentType: 'service',
+    label: 'Welders & Metal Fabrication Works',
+    aliases: ['welder','welders','welding','welding shop','welding work','welding works','metal fabrication','steel fabrication','ms grill','gate fabrication','ss railing','truss work','tig welding','arc welding','mobile welding','lohar','grill work'],
+    subvectors: {
+      IN: ['Welding & Fabrication Works','MS Grill, Gate & Rolling Shutter Works','SS Railing, Balcony & Staircase Fabrication','Roofing Truss & Shed Fabrication'],
+      US: ['Welding & Metal Fabrication Services','Mobile Welding & Structural Steel Repair','Custom Gate, Railing & Ironworks'],
+      GB: ['Coded Welders & Metal Fabricators','Bespoke Gates, Railings & Steelwork','Mobile On-Site Welding Engineers'],
+      AU: ['Licensed Welders & Metal Fabricators','Structural Steel & Gate Fabrication','Mobile Welding Services'],
+      AE: ['Steel Fabrication & Welding Workshops','Aluminium, Gate & Railing Fabrication','Structural MEP Welding Contractors'],
+      default: ['Welding & Metal Fabrication','Gate, Grill & Railing Works','Mobile Welding Services']
+    }
+  },
+
+  { key: 'handyman', sector: 'construction', intentType: 'service',
+    label: 'Handyman & Home Maintenance Services',
+    aliases: ['handyman','handymen','home maintenance','property maintenance','odd jobs','home repair service','building maintenance'],
+    subvectors: {
+      IN: ['Home Repair & Maintenance Technicians','Building & Society Maintenance Contractors','Locksmith, Curtain & Drilling Handyman Services'],
+      US: ['Handyman & Home Repair Services','Commercial Property Maintenance','Drywall, Door & Fixture Repair Handymen'],
+      GB: ['Handyman & Property Maintenance','Home Odd Jobs & Flat Pack Assembly','Commercial Building Maintenance'],
+      AU: ['Local Handyman & Odd Jobs','Strata & Property Maintenance Tradies','Home Repair & Installation Services'],
+      AE: ['Villa & Apartment Handyman Services','MEP Home Maintenance Contracts','Snagging & Property Repair Technicians'],
+      default: ['Handyman & Home Repair','Property Maintenance Services']
+    }
+  },
+
+  { key: 'auto_electrical', sector: 'automotive', intentType: 'service',
+    label: 'Auto Electrical, Battery & ECM Repair Services',
+    aliases: ['auto electrician','auto electrical','car electrician','car electrical repair','starter alternator repair','vehicle wiring','bike electrician'],
+    subvectors: {
+      IN: ['Car & Bike Auto Electricians','Starter, Alternator & Wiring Repair','Car Battery & ECM Scanning Specialists'],
+      US: ['Automotive Electricians','Car Electrical & Alternator Repair','Auto Diagnostic & Wiring Specialists'],
+      GB: ['Auto Electricians & Vehicle Diagnostics','Car Battery, Alternator & Starter Repair'],
+      AU: ['Auto Electricians & Aircon Specialists','Car Electrical & 12V Wiring Repairs'],
+      AE: ['Auto Electrical & Computer Diagnostics','Car AC, Battery & Alternator Repair'],
+      default: ['Auto Electricians','Car Electrical & Diagnostics']
+    }
+  },
+
+  { key: 'electrical_stores', sector: 'construction', intentType: 'store',
+    label: 'Electrical Goods, Wires & Lighting Stores',
+    aliases: ['electrical shop','electrical shops','electrical store','electrical stores','electrical goods','electrical supplies','switchgear dealer','wire and cable dealer','led light shop','lighting showroom','havells dealer','polycab dealer','finolex dealer'],
+    subvectors: {
+      IN: ['Electrical Goods & Cable Stores','Lighting & Chandelier Showrooms','Inverter, Battery & Solar Dealers','Switchgear & Motor Shops'],
+      US: ['Electrical Supply Houses','Lighting & Ceiling Fan Showrooms','Wire & Conduit Supply Stores'],
+      GB: ['Electrical Wholesalers & Factors','Lighting Showrooms','Switchgear & Cable Merchants'],
+      AU: ['Electrical Wholesalers & Trade Outlets','Lighting & Fan Showrooms'],
+      AE: ['Electrical & Lighting Showrooms','Switchgear & Cable Trading Stores','LED & Chandelier Galleries'],
+      default: ['Electrical Goods & Cable Stores','Lighting & Chandelier Showrooms','Switchgear & Supply Stores']
+    }
+  },
+
+  { key: 'plumbing_stores', sector: 'construction', intentType: 'store',
+    label: 'Sanitaryware, Pipe & Plumbing Supply Stores',
+    aliases: ['plumbing store','plumbing shop','plumbing supply','sanitaryware','sanitary ware','sanitary shop','bathroom fittings','pipe dealer','pvc pipe shop','plumbers merchant','jaquar dealer','hindware dealer'],
+    subvectors: {
+      IN: ['Plumbing Supply Stores','Sanitaryware & Bathroom Showrooms','PVC & CPVC Pipe Dealers','Water Tank Dealers'],
+      US: ['Plumbing Supply Stores','Kitchen & Bath Showrooms','Pipe & Valve Supply Houses'],
+      GB: ['Plumbers Merchants','Bathroom Showrooms','Pipe & Sanitary Supply Stores'],
+      AU: ['Plumbing Supplies & Trade Stores','Bathroom & Tapware Showrooms','PVC Pipe & Irrigation Stores'],
+      AE: ['Sanitaryware & Bath Showrooms','Building Pipe & Valve Suppliers','Plumbing Material Trading Stores'],
+      default: ['Plumbing Supply Stores','Sanitaryware & Bathroom Showrooms','Pipe & Fitting Dealers']
+    }
   },
 
   { key: 'borewell', sector: 'construction', intentType: 'service',
@@ -485,9 +651,15 @@ const MASTER_ENTRIES = [
 
   // ══ AUTOMOTIVE ════════════════════════════════════════════════════════════
   { key: 'automotive', sector: 'automotive', intentType: 'service',
-    label: 'Car Service & Auto Workshops',
-    aliases: ['car service','auto repair','garage','mechanic','car workshop','automobile repair','tyre shop','wheel alignment','battery','car wash','body shop','auto service','vehicle service'],
-    subvectors: { IN: ['Multi-Brand Car Service Centers','Tyre & Wheel Alignment Centers','Car AC & Electrical Repairs','Body Shop & Denting-Painting','Battery & Accessories'], default: ['General Auto Repair Shops','Tyre & Wheel Service','Car Electrical & AC Repair'] }
+    label: 'Car Service, Garages & Auto Repair Workshops',
+    aliases: ['car service','auto repair','garage','mechanic','car workshop','automobile repair','car wash','body shop','auto service','vehicle service'],
+    subvectors: { IN: ['Multi-Brand Car Service Centers','Car AC & Electrical Repairs','Body Shop & Denting-Painting','Two-Wheeler Service Garages'], default: ['General Auto Repair Shops','Car Electrical & AC Repair','Auto Body & Collision Repair'] }
+  },
+
+  { key: 'tyre_battery_shops', sector: 'automotive', intentType: 'store',
+    label: 'Tyre Showrooms, Wheel Alignment & Car Battery Shops',
+    aliases: ['tyre shop','tire shop','tyre showroom','tyre dealer','wheel alignment','car battery shop','battery dealer','alloy wheels'],
+    subvectors: { IN: ['Tyre Dealers & Showrooms (MRF / Apollo / Bridgestone)','Wheel Alignment & Balancing Centers','Car & Bike Battery Dealers'], default: ['Tire Shops & Wheel Alignment','Car Battery & Auto Accessories'] }
   },
 
   { key: 'car_dealers', sector: 'automotive', intentType: 'store',
@@ -613,20 +785,27 @@ const MASTER_ENTRIES = [
 
   { key: 'ac_repair', sector: 'services', intentType: 'service',
     label: 'AC Repair & HVAC Services',
-    aliases: ['ac repair','air conditioner repair','ac service','hvac','split ac','window ac','central ac','aircon','air conditioning','ac installation','ac gas refill'],
-    subvectors: { IN: ['AC Repair & Service Centers','Split & Window AC Installation','HVAC & Commercial VRF Systems','AC Gas Refill & AMC Services'], default: ['AC Repair & Service','HVAC Contractors','Air Conditioning Installation'] }
+    aliases: ['ac repair','air conditioner repair','ac service','hvac','hvac technician','split ac','split ac service','window ac','central ac','aircon','aircon mechanic','air conditioning','ac installation','ac gas refill','chiller repair','duct cleaning'],
+    subvectors: {
+      IN: ['AC Repair & Service Centers','Split & Window AC Installation','AC Gas Refill & AMC Services','HVAC & Commercial VRF Systems'],
+      US: ['HVAC Contractors','Air Conditioning Repair & Service','Heating & Furnace Repair','Duct Cleaning & Ventilation'],
+      GB: ['Air Conditioning Engineers','Commercial HVAC & Heat Pump Contractors','Ventilation & Chiller Engineers'],
+      AU: ['Air Conditioning Installers & Repair','Ducted HVAC Specialists','Commercial Refrigeration & Cooling'],
+      AE: ['AC Maintenance & Duct Cleaning','HVAC Chillers & VRF Contractors','District Cooling Maintenance'],
+      default: ['AC Repair & Service','HVAC Contractors','Air Conditioning Installation']
+    }
   },
 
   { key: 'appliance_repair', sector: 'services', intentType: 'service',
-    label: 'Home Appliance Repair Services',
-    aliases: ['appliance repair','washing machine repair','refrigerator repair','fridge repair','geyser repair','water heater repair','microwave repair','tv repair','led tv repair'],
-    subvectors: { IN: ['Geyser & Water Heater Repair','Washing Machine & Fridge Repair','LED TV & Electronics Repair','Home Appliance Service Centers'], default: ['Home Appliance Repair','White Goods Repair Services'] }
+    label: 'Home Appliance & Electronics Repair Services',
+    aliases: ['appliance repair','electronics repair','washing machine repair','refrigerator repair','fridge repair','fridge mechanic','geyser repair','water heater repair','microwave repair','ro purifier repair','water purifier repair','tv repair','led tv repair','mobile repair'],
+    subvectors: { IN: ['Geyser & Water Heater Repair','Washing Machine & Fridge Repair','RO Water Purifier Repair & Service','LED TV & Electronics Repair','Home Appliance Service Centers'], default: ['Home Appliance Repair','White Goods & Electronics Repair'] }
   },
 
   // ══ MANUFACTURING ════════════════════════════════════════════════════════
   { key: 'manufacturing', sector: 'manufacturing', intentType: 'b2b',
     label: 'Manufacturing & Industrial Units',
-    aliases: ['manufacturing','manufacturer','manufacturers','factory','factories','industrial','industries','fabrication','machining','cnc','plastic','packaging','processing','engineering works','maschinenbau'],
+    aliases: ['manufacturing','manufacturer','manufacturers','factory','factories','industrial','industries','contract manufacturing','machining','cnc','plastic','packaging','processing','engineering works','maschinenbau'],
     subvectors: { IN: ['Plastic & Polymer Manufacturing','Packaging & Printing Industries','Metal Fabrication & CNC Machining','Engineering Components & Auto Parts'], default: ['General Manufacturing Units','Metal Fabrication & Engineering','Plastic & Polymer Production'] }
   },
 
@@ -788,21 +967,38 @@ function resolveQuerySync(rawQuery = '', countryCode = 'IN') {
   const exactEntry = _aliasMap.get(term) || _aliasMap.get(coreTerm);
   if (exactEntry) return _buildResult(exactEntry, cc);
 
-  // Step 1b: word-boundary partial match ONLY when query does not introduce an uncataloged domain qualifier
+  // Step 1b: word-boundary partial/phrase match while preventing qualified containers
   // (e.g. "business schools" / "driving schools" / "culinary schools" must NOT collapse into K-12 "schools")
-  if (coreWords.length <= 1) {
+  const UNCATALOGED_QUALIFIER_CONTAINER_RE = /\b(schools?|colleges?|universit(?:y|ies)|institutes?|academ(?:y|ies))\b/i;
+  {
     let bestEntry = null;
     let bestLen = 0;
+    let bestTokens = 0;
+    const isMultiWordContainerQuery = coreWords.length >= 2 && UNCATALOGED_QUALIFIER_CONTAINER_RE.test(coreTerm);
     for (const [alias, entry] of _aliasMap) {
       if (alias.length < 3) continue;
+      if (coreWords.length >= 2 && !alias.includes(' ') && isMultiWordContainerQuery) continue;
       const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const boundaryHit = new RegExp(`(?:^|\\s)${escaped}(?:$|\\s)`, 'i').test(coreTerm);
-      if (boundaryHit && alias.length > bestLen) {
-        bestLen = alias.length;
-        bestEntry = entry;
+      if (boundaryHit) {
+        const aliasTokens = alias.split(/\s+/).length;
+        // Skip bare 1-word matches when user typed a multi-word store vs service modifier conflict
+        if (coreWords.length >= 2 && aliasTokens === 1) {
+          const isStoreQuery = /\b(?:stores?|shops?|showrooms?|dealers?|suppliers?|wholesalers?|merchants?|goods|fittings|materials)\b/i.test(coreTerm);
+          const isServiceQuery = /\b(?:repair|service|services|contractor|contractors|technician|installer|maintenance|wiring|leak|fitting)\b/i.test(coreTerm);
+          if (isStoreQuery && entry.intentType === 'service') continue;
+          if (isServiceQuery && entry.intentType === 'store') continue;
+        }
+        if (aliasTokens > bestTokens || (aliasTokens === bestTokens && alias.length > bestLen)) {
+          bestTokens = aliasTokens;
+          bestLen = alias.length;
+          bestEntry = entry;
+        }
       }
     }
-    if (bestEntry) return _buildResult(bestEntry, cc);
+    if (bestEntry && (coreWords.length <= 1 || bestTokens >= 2 || bestLen >= 5)) {
+      return _buildResult(bestEntry, cc);
+    }
   }
 
   // Step 2: SQLite FTS5 trigram match — normalize typos & query per-token OR/AND safely

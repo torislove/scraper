@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Compass, Globe2, Laptop, Layers, LogIn, MapPin, Share2, Webhook, Code2, FolderOpen, CreditCard, Sparkles, Keyboard,
+  Compass, Globe2, Laptop, Layers, LogIn, MapPin, Share2, FolderOpen, CreditCard, Sparkles, Keyboard,
   RefreshCw, Rocket, Search, Server, X
 } from 'lucide-react';
 import {
@@ -86,22 +86,6 @@ export default function CommandPalette({ workspaceActions = null }) {
         hint: '/share',
         icon: Share2,
         run: () => navigate('/share')
-      },
-      {
-        id: 'nav-crm',
-        group: 'Single-Screen Workspace',
-        label: 'CRM & Webhooks — HubSpot, Zoho, Sheets, n8n',
-        hint: '/crm',
-        icon: Webhook,
-        run: () => navigate('/crm')
-      },
-      {
-        id: 'nav-apidocs',
-        group: 'Single-Screen Workspace',
-        label: 'Developer API (v1) — Keys, Playground & Docs',
-        hint: '/api-docs',
-        icon: Code2,
-        run: () => navigate('/api-docs')
       },
       {
         id: 'nav-pricing',

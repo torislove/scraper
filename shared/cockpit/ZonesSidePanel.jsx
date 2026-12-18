@@ -66,14 +66,21 @@ function normalizeZoneList(zones = [], sweepProgress = null, activePoint = null,
       : recentRaw.map((n) => (typeof n === 'string' ? { name: n } : n)));
 
   return baseList.map((z, idx) => {
-    const name = String(typeof z === 'string' ? z : (z?.name || z?.label || `Zone ${idx + 1}`)).trim();
-    const low = name.toLowerCase();
+    const rawName = String(typeof z === 'string' ? z : (z?.displayName || z?.name || z?.label || `Zone ${idx + 1}`)).trim();
+    const name = rawName
+      .replace(/\s+\b(?:HO|TS|SO|BO|AV|RS)\b\.?$/i, '')
+      .replace(/^.*·\s*(?:North|South|East|West|Central)(?:-(?:East|West))?\s+Sector.*$/i, 'Commercial Zone')
+      .trim() || `Zone ${idx + 1}`;
+    const low = String(typeof z === 'string' ? z : (z?.name || name)).trim().toLowerCase();
     const worker = activeByIdx.get(idx) || activeByName.get(low) || null;
     const isActive = Boolean(scanning) && Boolean(worker || (activeName && low === activeName));
-    const isDone = !isActive && (doneSet.size > 0 ? doneSet.has(idx) : idx < doneCount);
-    const status = isActive ? 'active' : isDone ? 'done' : 'pending';
+    const explicitSt = typeof z === 'object' ? z?.status : '';
+    const isRetrying = !isActive && explicitSt === 'retry_backoff';
+    const isDone = !isActive && !isRetrying && (doneSet.size > 0 ? doneSet.has(idx) : idx < doneCount);
+    const status = isActive ? 'active' : isRetrying ? 'retrying' : isDone ? 'done' : 'pending';
     const leadsCount = Math.max(
       leadCounts.get(low) || 0,
+      leadCounts.get(name.toLowerCase()) || 0,
       Number(worker?.leadsInZone || 0),
       recentByName.get(low) || 0,
       Number(z?.leadsCount || 0)
@@ -81,6 +88,7 @@ function normalizeZoneList(zones = [], sweepProgress = null, activePoint = null,
     return {
       index: idx,
       name,
+      corridor: typeof z === 'object' ? String(z?.corridor || '').trim() : '',
       status,
       activeSubcategory: String(worker?.activeSubcategory || (isActive ? activePoint?.activeSubcategory : '') || '').trim(),
       leadsCount
@@ -107,6 +115,7 @@ function ZonesSidePanelInner({
 }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [showEmptyZones, setShowEmptyZones] = useState(false);
 
   const items = useMemo(
     () => normalizeZoneList(zones, sweepProgress, activePoint, leads, scanning),
@@ -135,17 +144,23 @@ function ZonesSidePanelInner({
   const activeLanes = scanning && activeItems.length > 0 ? activeItems.length : (hw?.lanes || 4);
   const gpuTag = hw?.gpu?.tier === 'high_discrete' ? 'GPU Turbo' : (hw?.gpu?.tier === 'low_software' ? 'CPU Safe' : 'GPU Boost');
 
+  const emptyDoneCount = useMemo(
+    () => items.filter((z) => z.status === 'done' && z.leadsCount === 0).length,
+    [items]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const matched = items.filter((z) => {
       if (statusFilter !== 'all' && z.status !== statusFilter) return false;
-      if (q && !z.name.toLowerCase().includes(q)) return false;
+      if (!showEmptyZones && !q && statusFilter === 'all' && z.status === 'done' && z.leadsCount === 0) return false;
+      if (q && !z.name.toLowerCase().includes(q) && !z.corridor.toLowerCase().includes(q)) return false;
       return true;
     });
     if (statusFilter !== 'all' || q) return matched;
-    const rank = { active: 0, done: 1, pending: 2 };
+    const rank = { active: 0, retrying: 1, done: 2, pending: 3 };
     return [...matched].sort((a, b) => (rank[a.status] - rank[b.status]) || (a.index - b.index));
-  }, [items, search, statusFilter]);
+  }, [items, search, statusFilter, showEmptyZones]);
 
   const activeHeadline = activeItems.length > 0
     ? activeItems.slice(0, 2).map((z) => z.name).join(' · ') + (activeItems.length > 2 ? ` +${activeItems.length - 2}` : '')
@@ -278,6 +293,17 @@ function ZonesSidePanelInner({
               {f.label} ({counts[f.id] ?? 0})
             </button>
           ))}
+          {emptyDoneCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowEmptyZones((v) => !v)}
+              className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold transition-colors ${
+                showEmptyZones ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+              }`}
+            >
+              {showEmptyZones ? 'Hide empty' : `Show 0-lead (${emptyDoneCount})`}
+            </button>
+          )}
         </div>
 
         <div className="zsp-zones-list">
@@ -305,10 +331,15 @@ function ZonesSidePanelInner({
                         <Clock size={13} className="text-slate-400 shrink-0" />
                       )}
                       <span className="text-xs font-semibold text-slate-800 truncate">{z.name}</span>
+                      {z.status === 'retrying' && (
+                        <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 shrink-0">Retrying</span>
+                      )}
                     </div>
-                    {z.status === 'active' && z.activeSubcategory && (
+                    {z.status === 'active' && z.activeSubcategory ? (
                       <div className="text-[10px] font-medium text-emerald-700 truncate pl-5">{z.activeSubcategory}</div>
-                    )}
+                    ) : z.corridor ? (
+                      <div className="text-[10px] font-medium text-slate-400 truncate pl-5">{z.corridor}</div>
+                    ) : null}
                   </div>
                   <span className={`font-mono text-[10.5px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
                     z.leadsCount > 0 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-500'

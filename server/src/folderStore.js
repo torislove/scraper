@@ -484,15 +484,26 @@ function leaseZone(sessionIdOrFolderId, zoneIndex, now = Date.now()) {
   return states[idx];
 }
 
-function markZoneStatus(sessionIdOrFolderId, zoneIndex, status = 'completed', now = Date.now()) {
+function markZoneStatus(sessionIdOrFolderId, zoneIndex, status = 'completed', now = Date.now(), meta = null) {
   const folder = resolveFolder(sessionIdOrFolderId);
   const idx = Number(zoneIndex);
   if (!folder || !Number.isInteger(idx) || idx < 0) return null;
   const states = ensureZoneStates(folder);
-  const validStatus = ['pending', 'in_progress', 'completed', 'failed'].includes(status) ? status : 'pending';
+  const prev = states[idx] || {};
+  const validStatus = ['pending', 'in_progress', 'completed', 'failed', 'retry_backoff'].includes(status) ? status : 'pending';
   states[idx] = {
+    ...prev,
     status: validStatus,
-    leasedAt: validStatus === 'in_progress' ? (Number(now) || Date.now()) : 0
+    leasedAt: validStatus === 'in_progress' ? (Number(now) || Date.now()) : 0,
+    ...(meta && typeof meta === 'object' ? {
+      retryCount: Number(meta.retryCount ?? prev.retryCount ?? 0),
+      hitCount: Number.isFinite(Number(meta.hitCount)) ? Number(meta.hitCount) : prev.hitCount,
+      errorCode: meta.errorCode ? String(meta.errorCode) : prev.errorCode,
+      h3Cell: meta.h3Cell || prev.h3Cell || undefined,
+      tileDepth: Number.isFinite(Number(meta.tileDepth)) ? Number(meta.tileDepth) : prev.tileDepth,
+      isTier1Hub: meta.isTier1Hub !== undefined ? Boolean(meta.isTier1Hub) : prev.isTier1Hub,
+      anomalyFlag: meta.anomalyFlag !== undefined ? Boolean(meta.anomalyFlag) : prev.anomalyFlag
+    } : {})
   };
   if (validStatus === 'completed') {
     folder.completedZoneIndices = mergeCompletedIndices(folder.completedZoneIndices, idx);
@@ -930,6 +941,58 @@ function restoreFolderSnapshot(payload = {}, ownerUserId = 'default') {
 
 initFolderStore();
 
+function getFailedTier1HubIndices(sessionIdOrFolderId) {
+  const folder = resolveFolder(sessionIdOrFolderId);
+  if (!folder) return [];
+  const states = ensureZoneStates(folder);
+  const zones = Array.isArray(folder.zonesSnapshot) ? folder.zonesSnapshot : [];
+  const out = [];
+  for (const [k, st] of Object.entries(states)) {
+    const idx = Number(k);
+    if (!Number.isInteger(idx) || idx < 0) continue;
+    const z = zones[idx];
+    const isHub = Boolean(st?.isTier1Hub || Number(z?.hubTier) === 1 || z?.source === 'curated');
+    if (isHub && (st?.status === 'failed' || st?.status === 'retry_backoff' || st?.anomalyFlag)) {
+      out.push(idx);
+    }
+  }
+  return out.sort((a, b) => a - b);
+}
+
+function getAdminJobTelemetry(sessionIdOrFolderId) {
+  const folder = resolveFolder(sessionIdOrFolderId);
+  if (!folder) return null;
+  const states = ensureZoneStates(folder);
+  const zones = Array.isArray(folder.zonesSnapshot) ? folder.zonesSnapshot : [];
+  const tiles = Object.entries(states).map(([k, st]) => {
+    const idx = Number(k);
+    const z = zones[idx] || {};
+    return {
+      zoneIndex: idx,
+      name: z.name || `Zone ${idx + 1}`,
+      corridor: z.corridor || '',
+      hubTier: z.hubTier || null,
+      h3Cell: st?.h3Cell || z.h3Cell || z.internalTileId || null,
+      tileDepth: Number(st?.tileDepth ?? z.tileDepth ?? 0),
+      status: st?.status || 'pending',
+      retryCount: Number(st?.retryCount || 0),
+      hitCount: Number.isFinite(Number(st?.hitCount)) ? Number(st.hitCount) : null,
+      errorCode: st?.errorCode || null,
+      anomalyFlag: Boolean(st?.anomalyFlag)
+    };
+  });
+  return {
+    folderId: folder.id,
+    city: folder.city,
+    country: folder.country,
+    status: folder.status,
+    totalZones: folder.totalZones,
+    completedZones: folder.completedZones,
+    failedHubIndices: getFailedTier1HubIndices(folder.id),
+    tiles
+  };
+}
+
 module.exports = {
   resolveFolder,
   startFolder,
@@ -958,6 +1021,8 @@ module.exports = {
   reclaimExpiredZoneLeases,
   getZoneLeaseState,
   getPendingAndFailedZoneIndices,
+  getFailedTier1HubIndices,
+  getAdminJobTelemetry,
   ZONE_LEASE_TTL_MS,
   slugKey
 };

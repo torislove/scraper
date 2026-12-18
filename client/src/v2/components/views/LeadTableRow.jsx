@@ -51,8 +51,11 @@ function LeadTableRow({
   const socialCount = vendor?._socialCount ?? countSocialProfiles(vendor);
   const isStore = String(displayTaxonomy.intentType || vendor.businessModel || '').toLowerCase().includes('store');
   const isHealth = String(displayTaxonomy.intentType || vendor.businessModel || '').toLowerCase().includes('health');
-  const rawCategory = safeStr(displayTaxonomy.subcategory || vendor.category || vendor.primary_type);
+  const rawSubcategory = safeStr(displayTaxonomy.subcategory);
+  const rawCategory = safeStr(displayTaxonomy.category || vendor.category || vendor.primary_type);
+  const cleanSubcategory = rawSubcategory.split('·')[0].trim();
   const cleanCategory = rawCategory.split('·')[0].trim() || 'Business';
+  const showDistinctCat = Boolean(cleanSubcategory && cleanCategory && cleanSubcategory.toLowerCase() !== cleanCategory.toLowerCase());
   const modelText = displayTaxonomy.businessIntent || (isStore ? 'Store' : isHealth ? 'Healthcare' : 'Service');
   const badgeBg = isStore ? '#f0f9ff' : isHealth ? '#ecfdf5' : '#fffbeb';
   const badgeColor = isStore ? '#0369a1' : isHealth ? '#047857' : '#92400e';
@@ -107,7 +110,12 @@ function LeadTableRow({
             </div>
 
             <div className="lx-biz-meta" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 11, fontWeight: 650, color: '#64748b' }}>
-              <span>{cleanCategory}</span>
+              {cleanSubcategory && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', padding: '1px 7px', borderRadius: 6, background: '#f1f5f9', color: '#0f172a', fontWeight: 750, fontSize: 10.5 }} title="Searched Sub-Category">
+                  {cleanSubcategory}
+                </span>
+              )}
+              {(!cleanSubcategory || showDistinctCat) && <span>{cleanCategory}</span>}
               {vendor.pincode && <span style={{ color: '#475569', fontFamily: 'var(--lp-font-mono)' }}>· {vendor.pincode}</span>}
               {quality != null && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: quality >= 70 ? '#047857' : '#b45309', fontWeight: 750 }}>

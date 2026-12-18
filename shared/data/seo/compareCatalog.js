@@ -13,8 +13,7 @@ export const COMPARE_PAGES = [
       ['Memory Architecture', '~80 MB Zero-Chromium User-RAM Web Workers', '3.4 GB Heavy Chrome Farm Cloud Queue'],
       ['Coverage Depth', 'Every named ward, town, mandal & gap-fill grid', 'Single query caps & surface results'],
       ['Resume After Interrupt', '100% Free exact zone checkpoint resume', 'Re-billed compute when jobs restart'],
-      ['Free Test Allowance', '1 Free Client + 1 Free Master Scrape (1/device)', 'Small metered row cap (~500 free rows)'],
-      ['Developer API', '3 clean REST/SSE endpoints + HMAC webhooks', 'Multi-job async polling wrapper required']
+      ['Free Test Allowance', '1 Free Client + 1 Free Master Scrape (1/device)', 'Small metered row cap (~500 free rows)']
     ],
     faqs: [
       { q: 'Why switch from Outscraper to Scraper?', a: 'Scraper bills per completed city or district scrape rather than charging per individual lead or per email enrichment lookup, making city-wide extraction 5x–15x more predictable.' },
@@ -28,21 +27,20 @@ export const COMPARE_PAGES = [
     competitorKey: 'apify',
     path: '/compare/apify-alternative',
     title: 'Best Apify Google Maps Alternative (Zero Actors, ~80 MB RAM) | Scraper',
-    description: 'Compare Scraper vs Apify: zero JSON Actor configs, zero 2.6 GB headless Chrome containers, plain-English category + city search, and 3 bundled Developer APIs.',
+    description: 'Compare Scraper vs Apify: zero JSON Actor configs, zero 2.6 GB headless Chrome containers, plain-English category + city search, and instant CSV/vCard export.',
     competitorPain: 'Forces teams to stitch together custom Actors, proxy pools, compute units, and heavy 2.6 GB+ Playwright/Chromium containers.',
-    scraperWin: 'Type plain English ("Hospitals in Hyderabad") — automatic ward/mandal zone splitting, User-RAM Web Workers, instant server persistence, and 3 REST/SSE endpoints.',
+    scraperWin: 'Type plain English ("Hospitals in Hyderabad") — automatic ward/mandal zone splitting, User-RAM Web Workers, instant server persistence, and clean CSV/Sheets export.',
     matrixRows: [
       ['Setup Complexity', 'Plain-English Category + City (zero config)', 'Actor JSON inputs, proxy groups & compute units'],
       ['Container Footprint', '~80 MB Zero-Chromium HTTP + Web Worker engine', '2.6 GB+ Headless Playwright Containers'],
       ['India & Regional Geo', 'All named wards, towns, mandals & districts built in', 'Manual geolocation polygons needed per city'],
-      ['CRM & Sheet Delivery', 'Native 1-click CSV, vCard, Google Sheets & 15 CRMs', 'Separate dataset transformer Actors'],
-      ['Developer API', 'Single x-api-key unlocks Taxonomies, Zones & Scrape', 'Per-actor run triggers & dataset polling'],
+      ['Sheet & Portal Delivery', 'Native 1-click CSV, vCard, Google Sheets & Share Links', 'Separate dataset transformer Actors'],
       ['Resume Reliability', 'Exact out-of-order zone set checkpointing', 'Manual request queue migration needed']
     ],
     faqs: [
       { q: 'Do I need proxies or Actor scripts like Apify?', a: 'No. Scraper includes built-in 5-country geo resolution (India, US, UK, Australia, UAE), User-RAM orchestration, and instant server storage with zero proxy management.' },
       { q: 'How fast is User-RAM execution compared to Playwright Actors?', a: 'Because Scraper avoids spawning headless Chromium tabs (~80 MB vs ~2.6 GB), browsers and phones orchestrate multiple zone lanes simultaneously without stalling.' },
-      { q: 'Does Scraper offer a Developer API like Apify?', a: 'Yes — Developer API v1 gives you 3 bundled REST/SSE endpoints with live streaming, 0-credit job resume, CSV/vCard export, and HMAC webhooks.' }
+      { q: 'How clean are exported files compared to raw Apify datasets?', a: 'Every export separates verified mobile phones, generates wa.me links, normalizes state/PIN codes, removes duplicates, and opens straight in Excel, Google Sheets, or iOS/Android Contacts (.vcf).' }
     ]
   },
   {
@@ -53,7 +51,7 @@ export const COMPARE_PAGES = [
     title: 'Best Apollo.io Alternative for Local & Hyperlocal B2B Leads | Scraper',
     description: 'Compare Scraper vs Apollo.io: live zone-by-zone local business discovery across India, US, UK, Australia & UAE with direct mobile numbers & WhatsApp links.',
     competitorPain: 'Static corporate database with stale SMB/clinic/retail records and expensive per-seat & per-mobile credit gates.',
-    scraperWin: 'Live hyperlocal extraction across every city ward, town, and district with verified business mobiles, WhatsApp links, and instant CSV/CRM sync.',
+    scraperWin: 'Live hyperlocal extraction across every city ward, town, and district with verified business mobiles, WhatsApp links, and instant CSV/vCard export.',
     matrixRows: [
       ['Data Freshness', 'Live multi-engine zone scrape at search time', 'Static cached corporate contact repository'],
       ['SMB, Clinic & Retail Coverage', 'Built for local clinics, contractors, shops & B2B', 'Strong for SaaS corporate, weak for local SMBs'],
@@ -64,7 +62,7 @@ export const COMPARE_PAGES = [
     ],
     faqs: [
       { q: 'When is Scraper better than Apollo.io?', a: 'Whenever you target local or regional businesses — hospitals, doctors, dental clinics, builders, plumbers, restaurants, realtors, salons — where Apollo has sparse or outdated records.' },
-      { q: 'Can I push Scraper leads directly into my CRM?', a: 'Yes. Export RFC-compliant CSV, vCard (.vcf), copy-ready Google Sheets TSV, or push straight into HubSpot, Zoho, Salesforce, Pipedrive, and GoHighLevel.' },
+      { q: 'How do teams import Scraper leads into their workflow?', a: 'Export RFC-compliant CSV, vCard (.vcf) phone contacts, copy-ready Google Sheets TSV, or publish password-protected Share Portals on contacts.scraper.co.in.' },
       { q: 'Are mobile numbers separated from landlines?', a: 'Yes. Every market pipeline distinguishes true carrier mobile formats (supporting WhatsApp links) from STD/landline numbers.' }
     ]
   },
@@ -74,7 +72,7 @@ export const COMPARE_PAGES = [
     competitorKey: 'phantombuster',
     path: '/compare/phantombuster-alternative',
     title: 'Best PhantomBuster Alternative (Zero Browser Extensions or Cookies) | Scraper',
-    description: 'Compare Scraper vs PhantomBuster: zero session cookie risk, zero browser extensions, instant all-zones city coverage, and native CRM push.',
+    description: 'Compare Scraper vs PhantomBuster: zero session cookie risk, zero browser extensions, instant all-zones city coverage, and clean CSV/Sheets export.',
     competitorPain: 'Relies on browser extensions, fragile personal session cookies, and strict cloud execution-hour limits.',
     scraperWin: '100% extension-free, zero-cookie architecture powered by User-RAM Web Workers and stateless cloud zone fetches.',
     matrixRows: [
@@ -99,7 +97,7 @@ export const COMPARE_PAGES = [
     title: 'Best Instant Data Scraper Alternative (Full City & State Coverage) | Scraper',
     description: 'Compare Scraper vs Instant Data Scraper: scale beyond single-tab DOM pagination to full city & state sweeps with instant server saving and WhatsApp/email enrichment.',
     competitorPain: 'Desktop Chrome extension tied to a single open tab, fragile manual pagination, and zero phone/WhatsApp/email verification.',
-    scraperWin: 'Full-city and full-state multi-zone coverage, automatic mobile vs landline separation, instant server vault saving, and 1-click vCard/CRM export.',
+    scraperWin: 'Full-city and full-state multi-zone coverage, automatic mobile vs landline separation, instant server vault saving, and 1-click CSV/vCard export.',
     matrixRows: [
       ['Installation', 'Zero Chrome Extension — instant web & PWA app', 'Mandatory Chrome Web Store extension'],
       ['Pagination Scope', 'Parallel spatial zones across entire cities & states', 'One open browser tab scrolling manually'],
@@ -111,7 +109,7 @@ export const COMPARE_PAGES = [
     faqs: [
       { q: 'Why outgrow Instant Data Scraper?', a: 'Manual tab extensions miss 90% of a city because map searches only show nearby results around one viewport. Scraper splits the entire city or state into named wards and towns.' },
       { q: 'What happens if I switch tabs or close my laptop mid-scrape?', a: 'Completed leads are persisted incrementally to the server folder vault and IndexedDB WAL, letting you resume the exact remaining zones anytime at zero extra credit.' },
-      { q: 'Does it work cleanly with Google Sheets?', a: 'Yes — open any scrape directly in Sheet Viewer, copy formula-injection-safe TSV in one tap, or push via webhook/CRM.' }
+      { q: 'Does it work cleanly with Google Sheets?', a: 'Yes — open any scrape directly in Sheet Viewer, copy formula-injection-safe TSV in one tap, or download clean UTF-8 CSV and vCard files.' }
     ]
   },
   {
@@ -145,18 +143,18 @@ export const COMPARE_PAGES = [
     title: 'Best Bright Data Alternative for Ready-to-Use B2B Business Leads | Scraper',
     description: 'Compare Scraper vs Bright Data: skip enterprise proxy minimums ($500+) and custom scraper code — run turn-key Client & Master B2B scrapes from ₹299 / $9.',
     competitorPain: 'Enterprise proxy infrastructure with steep minimum deposits, complex unlocker billing, and raw HTML payloads instead of clean sales-ready contacts.',
-    scraperWin: 'Turn-key business lead workspace & 3-endpoint Developer API delivering normalized, geo-clipped mobile phones, WhatsApp links, emails, CSV/vCard, and CRM sync.',
+    scraperWin: 'Turn-key business lead workspace delivering normalized, geo-clipped mobile phones, WhatsApp links, emails, CSV/vCard, Google Sheets, and Share Portals.',
     matrixRows: [
-      ['Target Audience', 'SMBs, agencies, SaaS & developers needing clean leads', 'Infrastructure teams buying raw proxies & unlockers'],
+      ['Target Audience', 'SMBs, agencies & sales teams needing clean leads', 'Infrastructure teams buying raw proxies & unlockers'],
       ['Minimum Spend', '1 Free Test Scrape, packs starting at ₹299 / $9', 'High monthly minimums & bandwidth overages'],
       ['Output Format', 'Normalized Leads (Mobile, WhatsApp, Email, State, PIN)', 'Raw HTML/SERP blobs requiring parser engineering'],
-      ['Built-In UI Workspace', 'Full Command Cockpit, Folders Vault, Share Portal & CRM', 'Console metrics only — must build your own UI'],
+      ['Built-In UI Workspace', 'Full Command Cockpit, Folders Vault & Share Portal', 'Console metrics only — must build your own UI'],
       ['Time to First Lead', 'Under 10 seconds from landing page search bar', 'Days/weeks of integration & QA'],
       ['Resume & Dedupe', 'Automatic Client Worker + Server SQLite vault sync', 'Self-managed database & retry logic']
     ],
     faqs: [
-      { q: 'How is Scraper different from Bright Data?', a: 'Bright Data sells raw proxy bandwidth and enterprise scraping infrastructure; Scraper is a complete B2B lead product delivering deduplicated contacts, territory maps, CSV/vCard exports, and a ready Developer API.' },
-      { q: 'Can developers still integrate programmatically?', a: 'Yes — Developer API v1 gives engineers JSON + SSE streaming, HMAC-SHA256 webhooks, Day/Week passes, and 0-credit resume endpoints without proxy plumbing.' },
+      { q: 'How is Scraper different from Bright Data?', a: 'Bright Data sells raw proxy bandwidth and enterprise scraping infrastructure; Scraper is a complete B2B lead product delivering deduplicated contacts, territory maps, CSV/vCard exports, and live Google Sheets.' },
+      { q: 'Can non-technical teams launch scrapes without coding?', a: 'Yes — enter any category and city on desktop or mobile to stream normalized leads, download CSV/vCard files, and share password-protected client portals.' },
       { q: 'How are cloud costs kept low?', a: 'Our ~80 MB Zero-Chromium stateless fetches pair with User-RAM Web Workers so neither you nor our infrastructure wastes gigabytes on headless browsers.' }
     ]
   },
@@ -175,7 +173,7 @@ export const COMPARE_PAGES = [
       ['Cross-Border Support', 'India + US, UK, Australia & UAE in one workspace', 'India-only Chrome script'],
       ['Mobile vs STD Detection', 'Clean +91 Mobile (+ wa.me) separated from STD landline', 'Mixed unformatted strings with virtual relays'],
       ['Zero Extension Risk', 'Runs purely in standard web browser & PWA', 'Breaks whenever Chrome or directory DOM changes'],
-      ['Export Destinations', 'Sheet Viewer, CSV, vCard, Custom Share Links & 15 CRMs', 'Basic unformatted CSV download']
+      ['Export Destinations', 'Sheet Viewer, CSV, vCard & Custom Share Links', 'Basic unformatted CSV download']
     ],
     faqs: [
       { q: 'Does Scraper cover Indian mandals, towns, and Tier-2/3 cities?', a: 'Yes. Master and Client geo engines resolve districts, HQ towns, mandals, and municipal wards across every Indian state — from Hyderabad and Bengaluru to Sikkim, Agra, and Guntur.' },

@@ -21,36 +21,18 @@ export const PILLAR_PAGES = [
     slug: 'whatsapp-business-finder',
     path: '/whatsapp-business-finder',
     title: 'WhatsApp Business Number Scraper & Mobile Lead Extractor | Scraper',
-    description: 'Find verified local business mobile numbers and one-click WhatsApp links (wa.me) across India, US, UK, Australia & UAE. Export clean CSV, vCard, or push to CRM.',
+    description: 'Find verified local business mobile numbers and one-click WhatsApp links (wa.me) across India, US, UK, Australia & UAE. Export clean CSV, vCard, or open in Google Sheets.',
     headline: 'Verified Mobile & WhatsApp Business Number Scraper',
     summary: 'Separates verified carrier mobile phones from STD/landline relays, constructs clean wa.me click-to-chat links, and exports ready-to-import CSV & vCard (.vcf) contact sheets.',
     highlights: [
       'Automatic Mobile vs Landline classifier tuned cleanly for +91 (India), +1 (US), +44 (UK), +61 (AU), and +971 (UAE).',
       'Formula-injection-safe CSV formatting and 1-click vCard downloads for instant phone contact sync.',
-      'Direct CRM integrations for HubSpot, Zoho CRM, Salesforce, Pipedrive, GoHighLevel, and Google Sheets.'
+      'Direct Google Sheets formatting and branded private Share Portals (contacts.scraper.co.in).'
     ],
     faqs: [
       { q: 'How does Scraper verify WhatsApp-capable numbers?', a: 'Our normalization pipeline validates regional carrier mobile number prefixes separately from landlines/toll-free numbers and attaches direct wa.me outreach links for verified mobile entries.' },
       { q: 'Will mobile numbers get mangled in Excel or Google Sheets?', a: 'No — exported CSV cells preserve E.164 formatting cleanly and protect against spreadsheet formula injection while allowing instant Google Sheets & Excel viewing.' },
       { q: 'Is the 1 Free Scrape full-featured for testing mobile accuracy?', a: 'Yes — your free Client & Master test scrapes output real unmasked mobile numbers, WhatsApp links, websites, and full CSV exports.' }
-    ]
-  },
-  {
-    slug: 'b2b-lead-api',
-    path: '/b2b-lead-api',
-    title: 'Developer B2B Lead & Web Scraper API v1 (3 Endpoints + SSE) | Scraper',
-    description: 'Automate Taxonomies, Multi-Zone Planning, and Live Scraping with just 3 bundled REST/SSE endpoints. Includes AI prompt packs, HMAC-SHA256 webhooks & API Day/Week passes.',
-    headline: '3-Endpoint Developer Lead & Zones Extraction API v1',
-    summary: 'One x-api-key unlocks category taxonomies, spatial zone manifests, and live SSE/REST scraping for both City Client and State/District Master scopes.',
-    highlights: [
-      'Zero complex Actor configs: call /api/v1/taxonomies, /api/v1/zones, and POST /api/v1/search (or /master/search).',
-      'Stream deduplicated leads in real time over Server-Sent Events (SSE) or receive signed HMAC-SHA256 completion webhooks.',
-      'Flexible API pricing: Pay-Per-Call Packs (25 / 100 calls), 24h Day Passes, 7d Week Passes, and Builder/Scale/Enterprise subscriptions.'
-    ],
-    faqs: [
-      { q: 'What formats can the Developer API export?', a: 'Poll normalized JSON arrays, stream live SSE vendor events, or download ready RFC-compliant CSV and vCard files directly via job export endpoints.' },
-      { q: 'Do resumed API jobs cost extra API calls?', a: 'No. Resuming an interrupted job from /api/v1/jobs/:id/resume finishes remaining zones with zero double-charging.' },
-      { q: 'How is authentication handled?', a: 'Authenticate securely using your x-api-key header (or Authorization: Bearer sk_live_...) generated inside the Developer API Portal.' }
     ]
   },
   {
@@ -77,7 +59,7 @@ export const PILLAR_PAGES = [
     title: 'B2B Lead Scraper & Business Data Extractor Across 5 Countries | Scraper',
     description: 'Generate targeted B2B lead lists across India, United States, United Kingdom, Australia & UAE. Try 1 Free Lead Scrape, export CSV/vCard, or share branded live portals.',
     headline: 'Precision B2B Lead Scraper & Verified Contact Engine',
-    summary: 'Turn any industry keyword and location into a clean, deduplicated prospect list complete with decision-maker phones, WhatsApp links, websites, and CRM pipeline stages.',
+    summary: 'Turn any industry keyword and location into a clean, deduplicated prospect list complete with verified business phones, WhatsApp links, websites, and social profiles.',
     highlights: [
       'Search Anything: handles specific subcategories ("Dental Implants", "Eye Hospital") as well as broad multi-category umbrellas.',
       'Built-in branded share links (contacts.scraper.co.in) let agencies preview and deliver clean client lists without sending messy attachments.',

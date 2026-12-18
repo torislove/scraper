@@ -289,7 +289,15 @@ function cardsToLeads(cards, category, city, country) {
 
     const text = `${title} ${snippet}`;
     const phoneInfo = extractPhonesFromText(text, country);
-    const emailMatches = (text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,15}/g) || []).filter(isValidBusinessEmail);
+    const FOREIGN_METRO_RE = /\b(?:mumbai|delhi|ncr|gurgaon|gurugram|noida|bengaluru|bangalore|chennai|kolkata|pune|ahmedabad|jaipur|surat|lucknow)\b/i;
+    const baseCityLow = baseCity.toLowerCase();
+    const emailMatches = (text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,15}/g) || [])
+      .filter(isValidBusinessEmail)
+      .filter((em) => {
+        const localM = em.toLowerCase().match(FOREIGN_METRO_RE);
+        if (localM && baseCityLow && !baseCityLow.includes(localM[0].toLowerCase())) return false;
+        return true;
+      });
     const email = emailMatches[0] ? emailMatches[0].toLowerCase() : '';
 
     let website = '';

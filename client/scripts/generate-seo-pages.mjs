@@ -3,7 +3,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COUNTRIES } from '../../shared/data/countries.js';
 import { SEO_PAGES, COMPARE_PAGES, PILLAR_PAGES, USE_CASE_PAGES, buildLocationFaqs } from '../../shared/data/seoPages.js';
-import { API_ENDPOINTS } from '../../shared/pages/apiDocsData.js';
 
 const clientRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distRoot = path.join(clientRoot, 'dist');
@@ -96,7 +95,7 @@ const renderFaqsHtml = (faqs = []) => !faqs.length ? '' : `
 const footerLinksHtml = `
   <hr style="margin:32px 0;border:0;border-top:1px solid #e2e8f0" />
   <p><strong>Explore All 5 Markets:</strong> <a href="/leads/in">India</a> · <a href="/leads/us">United States</a> · <a href="/leads/gb">United Kingdom</a> · <a href="/leads/au">Australia</a> · <a href="/leads/ae">UAE / Dubai</a></p>
-  <p><strong>Flagship Scrapers:</strong> <a href="/google-maps-scraper">Google Maps Scraper</a> · <a href="/whatsapp-business-finder">WhatsApp Business Finder</a> · <a href="/web-scraper">Web Scraper</a> · <a href="/lead-scraper">Lead Scraper</a> · <a href="/justdial-scraper">India / Justdial Scraper</a> · <a href="/b2b-lead-api">Developer API v1</a></p>
+  <p><strong>Flagship Scrapers:</strong> <a href="/google-maps-scraper">Google Maps Scraper</a> · <a href="/whatsapp-business-finder">WhatsApp Business Finder</a> · <a href="/web-scraper">Web Scraper</a> · <a href="/lead-scraper">Lead Scraper</a> · <a href="/justdial-scraper">India / Justdial Scraper</a></p>
   <p><strong>Use Cases:</strong> ${USE_CASE_PAGES.map((u) => `<a href="${escapeHtml(u.path)}">${escapeHtml(u.audience)}</a>`).join(' · ')}</p>
   <p><strong>Compare:</strong> ${COMPARE_PAGES.map((c) => `<a href="${escapeHtml(c.path)}">vs ${escapeHtml(c.competitor)}</a>`).join(' · ')}</p>`;
 
@@ -151,27 +150,6 @@ const corePlatformPages = [
     </main>${pageCss}`
   },
   {
-    urlPath: '/api-docs',
-    priority: '0.95',
-    title: 'Developer B2B Lead & Scraper API v1 (Client, Master, Zones, SSE, CRM) | Scraper',
-    description: 'Integrate Taxonomies, Zones & Live Scraping via 3 bundled REST/SSE endpoints. CSV/vCard/JSON exports, 0-credit resume & HMAC-SHA256 webhooks.',
-    breadcrumbs: [{ name: 'Scraper', path: '/' }, { name: 'Developer API v1', path: '/api-docs' }],
-    content: `<main id="seo-page" class="seo-static-page">
-      <nav aria-label="Breadcrumb"><a href="/">Scraper</a> / Developer API v1</nav>
-      <h1>Scraper Developer API v1 — 3-Endpoint Extraction &amp; Zones API</h1>
-      <p>Base URL: <code>https://api.scraper.co.in/api/v1</code>. Launch Client city sweeps, Master District/State sweeps, stream live leads over SSE, export CSV/vCard, and integrate webhooks.</p>
-      ${dualCtaBar('US')}
-      <h2>Complete REST &amp; SSE API Endpoint Reference</h2>
-      <table class="seo-table">
-        <thead><tr><th>Method</th><th>Endpoint</th><th>Scope</th><th>What It Does</th></tr></thead>
-        <tbody>
-          ${API_ENDPOINTS.map((ep) => `<tr><td><strong>${escapeHtml(ep.method)}</strong></td><td><code>${escapeHtml(ep.path)}</code></td><td>${escapeHtml(ep.scope || 'client+master')}</td><td>${escapeHtml(ep.plainTitle || ep.desc)}</td></tr>`).join('')}
-        </tbody>
-      </table>
-      ${footerLinksHtml}
-    </main>${pageCss}`
-  },
-  {
     urlPath: '/pricing',
     priority: '0.92',
     title: 'Flat Pay-Per-Scrape Pricing & 1 Free Test Scrape (Razorpay & Stripe) | Scraper',
@@ -185,7 +163,7 @@ const corePlatformPages = [
       <ul>
         <li><strong>Free Trial Allowance:</strong> 1 Free Client city scrape + 1 Free Master district/state sample per device with full CSV/vCard export and 0-credit resume.</li>
         <li><strong>1-Scrape Pack &amp; Multi-Packs:</strong> Starting at ₹299 / $9 (never expires, unlimited leads inside each city sweep).</li>
-        <li><strong>Monthly Tiers, Time Passes &amp; Developer API Passes:</strong> Instant activation across all 5 markets.</li>
+        <li><strong>Monthly Tiers &amp; Time Passes:</strong> Instant activation across all 5 markets.</li>
       </ul>
       ${footerLinksHtml}
     </main>${pageCss}`
@@ -411,7 +389,7 @@ for (const page of SEO_PAGES) {
     <article>
       <h1>${escapeHtml(page.category)} Leads in ${escapeHtml(page.city)}, ${escapeHtml(page.state)}</h1>
       <p>Scrape verified <strong>${escapeHtml(page.category.toLowerCase())}</strong> in <strong>${escapeHtml(page.city)}, ${escapeHtml(page.state)}, ${escapeHtml(page.countryName)}</strong> across every spatial sector under ${escapeHtml(page.hierarchy)}. Unlike 20-pin single-viewport plugins, Scraper runs ~80 MB Zero-Chromium Web Workers inside your own browser RAM with strict state/postal clipping and 0-duplicate phone/name deduplication.</p>
-      <p>Whether you are building an outreach pipeline, mapping ${escapeHtml(page.category.toLowerCase())} clinics, vendors, or agencies across ${escapeHtml(page.city)}, or automating nightly syncs through our 3-endpoint Developer API v1, every completed zone saves directly into your folder vault so interrupted sweeps resume cleanly at zero extra cost.</p>
+      <p>Whether you are building an outreach pipeline, mapping ${escapeHtml(page.category.toLowerCase())} clinics, vendors, or agencies across ${escapeHtml(page.city)}, or exporting clean CSV, vCard, or Share Portal links, every completed zone saves directly into your folder vault so interrupted sweeps resume cleanly at zero extra cost.</p>
       <p>Market Billing: <strong>${escapeHtml(cInfo?.currency || 'Local')}</strong> via ${escapeHtml(cInfo?.paymentRail || 'Razorpay / Stripe')} · Dial Prefix: <strong>${escapeHtml(cInfo?.phone || '')}</strong> · Test first with 1 Free Client + 1 Free Master Scrape (1 per device).</p>
       ${dualCtaBar(page.countryCode)}
       <p><a href="${escapeHtml(workspace)}">Launch Pre-Filled Workspace for ${escapeHtml(page.category)} in ${escapeHtml(page.city)} →</a></p>

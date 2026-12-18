@@ -17,6 +17,7 @@ import {
   resolveSeoLocationGuide
 } from '../shared/data/seoPages.js';
 import { buildDefaultJsonLd, buildPageMetadata } from '../shared/seo/pageMetadata.js';
+import { getActiveSocialChannels } from '../shared/data/socialLinks.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -62,9 +63,9 @@ test('every published guide has complete page metadata and a supported country',
   }
 });
 
-test('all 8 competitor comparison pages and 6 flagship pillar pages are registered', () => {
+test('all 8 competitor comparison pages and 5 flagship pillar pages are registered', () => {
   assert.equal(COMPARE_PAGES.length, 8);
-  assert.equal(PILLAR_PAGES.length, 6);
+  assert.equal(PILLAR_PAGES.length, 5);
   for (const slug of [
     'outscraper-alternative',
     'apify-alternative',
@@ -85,7 +86,6 @@ test('all 8 competitor comparison pages and 6 flagship pillar pages are register
   for (const slug of [
     'google-maps-scraper',
     'whatsapp-business-finder',
-    'b2b-lead-api',
     'web-scraper',
     'lead-scraper',
     'justdial-scraper'
@@ -93,13 +93,12 @@ test('all 8 competitor comparison pages and 6 flagship pillar pages are register
     assert.ok(getPillarPage(slug), `Missing pillar page ${slug}`);
   }
 
-  assert.equal(USE_CASE_PAGES.length, 5);
+  assert.equal(USE_CASE_PAGES.length, 4);
   for (const slug of [
     'digital-marketing-agencies',
     'freelancers-and-web-developers',
     'b2b-sales-and-distributors',
-    'real-estate-and-loan-agents',
-    'developers-and-saas-teams'
+    'real-estate-and-loan-agents'
   ]) {
     assert.ok(getUseCasePage(slug), `Missing use case page ${slug}`);
   }
@@ -139,4 +138,12 @@ test('white-background favicons and 1-free-scrape popup host are properly config
   }
   const indexHtml = fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8');
   assert.ok(indexHtml.includes('https://scraper.co.in/og-image.png'), 'client/index.html must reference PNG OG image');
+
+  const activeSocials = getActiveSocialChannels();
+  assert.ok(activeSocials.some((c) => c.id === 'youtube' && c.url === 'https://www.youtube.com/@user-tx1pp8gs3c'));
+  assert.ok(activeSocials.every((c) => Boolean(c.url)), 'Unconfigured social slots must not emit empty links');
+  const orgNode = buildDefaultJsonLd(buildPageMetadata({ path: '/' }))['@graph'].find((n) => n['@type'] === 'Organization');
+  assert.ok(Array.isArray(orgNode?.sameAs) && orgNode.sameAs.includes('https://www.youtube.com/@user-tx1pp8gs3c'));
+  const footerSrc = fs.readFileSync(path.join(ROOT, 'shared/landing/LegalFooter.jsx'), 'utf8');
+  assert.ok(footerSrc.includes('SocialLinksBar'), 'LegalFooter must mount SocialLinksBar');
 });

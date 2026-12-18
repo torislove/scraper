@@ -3,7 +3,24 @@
 # Multi-tenant Sandbox Isolation + Proprietary Python Sidecar Engines
 # ==============================================================================
 
-FROM node:22-bookworm-slim AS base
+# ==============================================================================
+# Scraper.co.in - Zero-Chromium Polyglot Backend Server (:5002 / :8080)
+# Multi-stage Build: Node native addon compile + lean Python TLS runtime
+# ==============================================================================
+
+FROM node:22-bookworm-slim AS deps
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    make \
+    g++ \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app/server
+COPY server/package*.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+
+FROM node:22-bookworm-slim AS runtime
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
@@ -11,26 +28,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     python3 \
     python3-pip \
-    make \
-    g++ \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
-
-COPY server/package*.json ./server/
-
 WORKDIR /app/server
-RUN npm ci --omit=dev && npm cache clean --force
-
+COPY --from=deps /app/server/node_modules ./node_modules
+COPY server/package*.json ./
 COPY server/ ./
-RUN pip install --no-cache-dir --break-system-packages -r /app/server/python/requirements.txt
-RUN mkdir -p /app/server/data /app/server/db /app/server/bin /storage \
+RUN pip install --no-cache-dir --retries 5 --timeout 60 --break-system-packages -r /app/server/python/requirements.txt \
+    && mkdir -p /app/server/data /app/server/db /app/server/bin /storage \
     && chmod -R 775 /storage /app/server/data /app/server/db
 
-ENV PORT=8080
+ENV PORT=5002
 ENV SCRAPER_HOST=0.0.0.0
 ENV NODE_ENV=production
 ENV UV_THREADPOOL_SIZE=8
+ENV MALLOC_ARENA_MAX=2
+ENV PYTHONDONTWRITEBYTECODE=1
 ENV COMPUTE_MODE=hybrid
 ENV TLS_SIDECAR_URL=http://127.0.0.1:5003
 ENV TLS_PRIMP_FALLBACK=0
@@ -39,10 +52,10 @@ ENV SANDBOX_USER_ID=default
 ENV FREE_TRIAL_DAYS=7
 # Dynamic cgroup-aware MEMORY_LIMIT_MB and NODE_OPTIONS computed at container startup
 
-EXPOSE 8080
+EXPOSE 5002 8080
 
-HEALTHCHECK --interval=20s --timeout=4s --start-period=10s --retries=3 \
-  CMD sh -c 'curl -f http://127.0.0.1:${PORT:-8080}/api/health || exit 1'
+HEALTHCHECK --interval=20s --timeout=4s --start-period=15s --retries=3 \
+  CMD sh -c 'curl -fsS http://127.0.0.1:${PORT:-5002}/health || exit 1'
 
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
 CMD ["sh", "-c", "CGROUP_BYTES=''; if [ -r /sys/fs/cgroup/memory.max ]; then CGROUP_BYTES=$(cat /sys/fs/cgroup/memory.max 2>/dev/null); elif [ -r /sys/fs/cgroup/memory/memory.limit_in_bytes ]; then CGROUP_BYTES=$(cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null); fi; case \"$CGROUP_BYTES\" in ''|*[!0-9]*) CGROUP_BYTES='' ;; esac; if [ -n \"$CGROUP_BYTES\" ] && [ \"$CGROUP_BYTES\" -gt 0 ] && [ \"$CGROUP_BYTES\" -lt 100000000000 ]; then CGROUP_MB=$((CGROUP_BYTES / 1048576)); else CGROUP_MB=${MEMORY_LIMIT_MB:-2048}; fi; [ \"$CGROUP_MB\" -lt 256 ] && CGROUP_MB=256; if [ \"$CGROUP_MB\" -le 640 ]; then HEAP_MB=$((CGROUP_MB * 40 / 100)); [ \"$HEAP_MB\" -lt 160 ] && HEAP_MB=160; [ \"$HEAP_MB\" -gt 224 ] && HEAP_MB=224; else HEAP_MB=$((CGROUP_MB * 55 / 100)); [ \"$HEAP_MB\" -lt 320 ] && HEAP_MB=320; [ \"$HEAP_MB\" -gt 4096 ] && HEAP_MB=4096; fi; export MEMORY_LIMIT_MB=\"${MEMORY_LIMIT_MB:-$CGROUP_MB}\"; export NODE_OPTIONS=\"${NODE_OPTIONS:---max-old-space-size=$HEAP_MB}\"; case \"$TLS_SIDECAR_URL\" in http://127.0.0.1:*|http://localhost:*|\"\") export NO_AUTOSPAWN_SIDECAR=\"${NO_AUTOSPAWN_SIDECAR:-1}\"; (while true; do python3 -u /app/server/python/tls_engine.py 5003; sleep 2; done) & ;; esac; exec node --expose-gc /app/server/index.js"]

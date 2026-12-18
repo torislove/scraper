@@ -105,6 +105,25 @@ async function run() {
     assert.strictEqual(expiring.status, 201);
     await new Promise((resolve) => setTimeout(resolve, 15));
     assert.strictEqual((await reqJson(baseUrl, 'GET', `/api/public/shares/${expiring.json.share.token}`, null, 'invitee')).status, 410);
+
+    // 6. Verify Share Portal passcode lock + brute-force 429 lockout
+    const pinRes = await reqJson(baseUrl, 'POST', '/api/shares', {
+      title: 'Locked Share Batch',
+      recipientEmails: ['guest@test.local'],
+      passcode: '2468',
+      leads: [{ id: 'c_pin_1', name: 'Locked Shop', mobilePhone: '+91 98480 24680' }]
+    });
+    assert.strictEqual(pinRes.status, 201);
+    const pinToken = pinRes.json.share.token;
+    assert.strictEqual((await reqJson(baseUrl, 'GET', `/api/public/shares/${pinToken}`, null, 'invitee')).status, 401);
+    const goodUnlock = await reqJson(baseUrl, 'POST', `/api/public/shares/${pinToken}/unlock`, { passcode: '2468' }, 'invitee');
+    assert.strictEqual(goodUnlock.status, 200);
+    for (let i = 0; i < 5; i += 1) {
+      const bad = await reqJson(baseUrl, 'POST', `/api/public/shares/${pinToken}/unlock`, { passcode: '9999' }, 'invitee');
+      assert.strictEqual(bad.status, 401);
+    }
+    const lockedOut = await reqJson(baseUrl, 'POST', `/api/public/shares/${pinToken}/unlock`, { passcode: '9999' }, 'invitee');
+    assert.strictEqual(lockedOut.status, 429, 'Share Portal must return 429 after repeated failed passcodes');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     try { fs.rmSync(TMP_ROOT, { recursive: true, force: true }); } catch (_) {}

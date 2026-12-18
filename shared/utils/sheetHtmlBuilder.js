@@ -59,9 +59,16 @@ export function normalizeCellText(value) {
   return String(value ?? '').replace(/\s*\r?\n+\s*/g, ', ').replace(/,\s*,+/g, ',').replace(/\t+/g, ' ').trim();
 }
 
+function isSafeMultiPhoneCsvCell(text = '') {
+  if (!/^\+\d/.test(text)) return false;
+  const parts = text.split(/\s*[,;]\s*/).filter(Boolean);
+  if (!parts.length) return false;
+  return parts.every((p) => /^\+\d[\d\s\-()]{6,}$/.test(p) || /^\d[\d\s\-()]{6,}$/.test(p));
+}
+
 export function sanitizeCsvFormulaCell(value) {
   const text = normalizeCellText(value);
-  if (/^\+\d[\d\s\-()]{6,22}$/.test(text.trimStart())) return text;
+  if (isSafeMultiPhoneCsvCell(text.trimStart())) return text;
   return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
 }
 

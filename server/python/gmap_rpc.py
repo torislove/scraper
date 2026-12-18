@@ -28,10 +28,7 @@ if os.environ.get('TLS_PRIMP_FALLBACK', '0') == '1':
     except ImportError:
         pass
 
-try:
-    from bs4 import BeautifulSoup
-except ImportError:
-    BeautifulSoup = None
+from html_parser import has_html_parser, node_text, parse_html
 
 try:
     import phonenumbers
@@ -647,25 +644,27 @@ def scrape_justdial_web_tls(category, city, max_pages=3, ncatid=None, zone=""):
         if not html:
             return []
         out, _ = _parse_justdial_next_data_rows(html, city, category, zone=zone)
-        if out or not BeautifulSoup:
+        if out or not has_html_parser():
             return out
-        soup = BeautifulSoup(html, "html.parser")
-        for card in soup.select(".resultbox, .jsx-1647039535, li.cntanr"):
-            name_el = card.select_one(".resultbox_title_anchor, .lng_cont_name, a.resultbox_title")
+        tree = parse_html(html)
+        if tree is None:
+            return out
+        for card in tree.css(".resultbox, .jsx-1647039535, li.cntanr"):
+            name_el = card.css_first(".resultbox_title_anchor, .lng_cont_name, a.resultbox_title")
             if not name_el:
                 continue
-            name = name_el.get_text(strip=True)
+            name = node_text(name_el)
             if not name or len(name) < 2:
                 continue
-            phone_el = card.select_one('.callcontent, .contact-info, a[href^="tel:"]')
-            phone = ((phone_el.get("href") or "").replace("tel:", "").strip() or phone_el.get_text(strip=True)) if phone_el else ""
-            addr_el = card.select_one(".resultbox_address, .cont_fl_addr, .address-info")
-            address = addr_el.get_text(strip=True) if addr_el else city
-            rating_el = card.select_one(".resultbox_totalrate, .star_val")
-            r_txt = rating_el.get_text(strip=True) if rating_el else ""
+            phone_el = card.css_first('.callcontent, .contact-info, a[href^="tel:"]')
+            phone = ((phone_el.attributes.get("href") or "").replace("tel:", "").strip() or node_text(phone_el)) if phone_el else ""
+            addr_el = card.css_first(".resultbox_address, .cont_fl_addr, .address-info")
+            address = node_text(addr_el) or city
+            rating_el = card.css_first(".resultbox_totalrate, .star_val")
+            r_txt = node_text(rating_el)
             rating = float(r_txt) if re.match(r"^\d+(\.\d+)?$", r_txt) else None
-            img_el = card.select_one("img.resultbox_image, img.comp-logo, img.thumb, .resultbox_image img, img[data-src]")
-            img_url = (img_el.get("data-src") or img_el.get("src") or "") if img_el else ""
+            img_el = card.css_first("img.resultbox_image, img.comp-logo, img.thumb, .resultbox_image img, img[data-src]")
+            img_url = (img_el.attributes.get("data-src") or img_el.attributes.get("src") or "") if img_el else ""
             if img_url.startswith("//"):
                 img_url = "https:" + img_url
             out.append({
@@ -720,7 +719,7 @@ def _unwrap_yp_website(href):
 
 def scrape_yellowpages_paginated(category, city, state="", country="US", max_pages=3):
     leads = []
-    if not category or not city or curl_requests is None or BeautifulSoup is None:
+    if not category or not city or curl_requests is None or not has_html_parser():
         return leads
     import json as _json
     clean_term = urllib.parse.quote(category)
@@ -736,29 +735,31 @@ def scrape_yellowpages_paginated(category, city, state="", country="US", max_pag
         html = _http_get(url, timeout=9)
         if not html:
             return []
-        soup = BeautifulSoup(html, "html.parser")
+        tree = parse_html(html)
+        if tree is None:
+            return []
         out = []
 
         # 1. DOM business cards (organic + paid .phone/.adr + CA .listing)
-        for item in soup.select(".result, .v-card, .srp-listing, .listing"):
-            name_el = item.select_one(".business-name, .listing__name--link, h2 a, h3 a")
+        for item in tree.css(".result, .v-card, .srp-listing, .listing"):
+            name_el = item.css_first(".business-name, .listing__name--link, h2 a, h3 a")
             if not name_el:
                 continue
-            name = name_el.get_text(" ", strip=True)
+            name = node_text(name_el)
             if not name or len(name) < 2:
                 continue
-            tel_link = item.select_one('a[href^="tel:"]')
-            phone_el = item.select_one(".phones, .phone, .mlr__item--phone .mlr__sub-text, .mlr__item--phone")
-            raw_phone = (tel_link.get("href", "")[4:] if tel_link else "") or (phone_el.get_text(" ", strip=True) if phone_el else "")
+            tel_link = item.css_first('a[href^="tel:"]')
+            phone_el = item.css_first(".phones, .phone, .mlr__item--phone .mlr__sub-text, .mlr__item--phone")
+            raw_phone = ((tel_link.attributes.get("href") or "")[4:] if tel_link else "") or node_text(phone_el)
             phone = _clean_yp_phone(raw_phone)
-            street_el = item.select_one(".street-address, .adr, .listing__address--full, .listing__address")
-            locality_el = item.select_one(".locality")
-            addr_parts = [_clean_yp_addr(el.get_text(" ", strip=True)) for el in (street_el, locality_el) if el]
+            street_el = item.css_first(".street-address, .adr, .listing__address--full, .listing__address")
+            locality_el = item.css_first(".locality")
+            addr_parts = [_clean_yp_addr(node_text(el)) for el in (street_el, locality_el) if el]
             addr = ", ".join([p for p in addr_parts if p]) or f"{city}, {state}".strip(", ")
-            site_el = item.select_one("a.track-visit-website, a.listing__mlr__link--website, a.mlr__item__cta[href*='gourl'], a[data-analytics*='website']")
-            website = _unwrap_yp_website(site_el.get("href", "") if site_el else "")
-            cat_el = item.select_one(".categories a, .listing__headings a")
-            raw_cat = cat_el.get_text(" ", strip=True) if cat_el else ""
+            site_el = item.css_first("a.track-visit-website, a.listing__mlr__link--website, a.mlr__item__cta[href*='gourl'], a[data-analytics*='website']")
+            website = _unwrap_yp_website((site_el.attributes.get("href") or "") if site_el else "")
+            cat_el = item.css_first(".categories a, .listing__headings a")
+            raw_cat = node_text(cat_el)
             out.append({
                 "name": name, "phone": phone, "address": addr,
                 "locality": city, "city": city, "country": cc,
@@ -766,9 +767,9 @@ def scrape_yellowpages_paginated(category, city, state="", country="US", max_pag
             })
 
         # 2. JSON-LD LocalBusiness boost when cards lacked phone/website or top slots
-        for script in soup.select('script[type="application/ld+json"]'):
+        for script in tree.css('script[type="application/ld+json"]'):
             try:
-                data = _json.loads(script.string or "")
+                data = _json.loads(script.text(strip=False) or "")
                 items = data if isinstance(data, list) else (data.get("itemListElement") or [data])
                 for entry in items:
                     obj = entry.get("item", entry) if isinstance(entry, dict) else None

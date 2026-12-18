@@ -25,8 +25,8 @@
  *   • immediate reconnect when the tab becomes visible or the network returns.
  */
 
-const MAX_BACKOFF_MS = 6000;
-const SILENCE_LIMIT_MS = 45000;
+const MAX_BACKOFF_MS = 5000;
+const SILENCE_LIMIT_MS = 65000;
 const WATCHDOG_MS = 4000;
 
 export function createLiveStream({ url, fallbackUrl = '', onSource, onStatus, onAttempt }) {

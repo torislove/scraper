@@ -249,13 +249,23 @@ function bingMatchesLeadIdentity(rawHtml, lead = {}) {
   const street = extractStreetToken(lead.address || '');
   if (zip && street && hay.includes(zip) && hay.includes(street)) return true;
 
-  // Name + City/Domain identity match so zero-phone dossier rescues & Python /enrich/lead responses aren't discarded
+  // Name + City/Domain identity match so zero-phone dossier rescues & Python /enrich/lead responses aren't discarded.
+  // Reject celebrity/entertainment social profiles matched solely on a single common first name (e.g. Tarun, Manoj, Raju, Sandeep).
+  if (/\b(?:actor|actress|comedian|cartoon|netflix|nickelodeon|wikipedia|imdb|biography|net\s*worth|motivational\s*speaker|filmography|movies?)\b/i.test(hay)) {
+    return false;
+  }
   const cleanName = String(lead.name || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim();
-  const nameTokens = cleanName.split(/\s+/).filter((t) => t.length >= 3 && !/^(?:clinic|hospital|centre|center|services|india|private|limited|ltd|llc|inc|dr)$/.test(t));
+  const nameTokens = cleanName.split(/\s+/).filter((t) => t.length >= 3 && !/^(?:clinic|hospital|centre|center|services|india|private|limited|ltd|llc|inc|dr|works|enterprises|solutions|associates|traders|store|stores|shop|shops)$/.test(t));
   const cleanCity = String(lead.city || lead.locality || '').toLowerCase().trim();
+  const catTokens = String(lead.category || lead.matchedSubcategory || '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 4 && !/^(?:service|services|shop|store|company)$/.test(t));
+  const hasTradeOrDomain = (catTokens.some((t) => hay.includes(t)))
+    || (lead.website && (() => { try { return hay.includes(new URL(lead.website).hostname.replace(/^www\./, '').toLowerCase()); } catch (_) { return false; } })());
   const matchedTokens = nameTokens.filter((t) => hay.includes(t));
-  if (nameTokens.length >= 2 && matchedTokens.length >= 2 && (!cleanCity || hay.includes(cleanCity))) return true;
-  if (nameTokens.length === 1 && cleanName.length >= 5 && hay.includes(cleanName) && cleanCity && hay.includes(cleanCity)) return true;
+  if (nameTokens.length >= 2 && matchedTokens.length >= 2 && (!cleanCity || hay.includes(cleanCity)) && (hasTradeOrDomain || matchedTokens.length >= nameTokens.length)) return true;
+  if (nameTokens.length === 1 && cleanName.length >= 5 && hay.includes(cleanName) && cleanCity && hay.includes(cleanCity) && hasTradeOrDomain) return true;
   return false;
 }
 
@@ -649,9 +659,9 @@ function abortSessionEnrichment(sessionId) {
 function getWorkerLimits() {
   const prof = HardwareSafetyEngine.getProfile();
   return {
-    maxWeb: prof.isThrottled ? 2 : Math.max(2, Math.min(4, Number(prof.webEnrichWorkers) || 4)),
+    maxWeb: prof.isThrottled ? 2 : Math.max(2, Math.min(16, Number(prof.webEnrichWorkers) || 4)),
     maxRescue: Math.max(1, Math.min(10, Number(prof.huntWorkers) || 1)),
-    maxSocial: prof.isThrottled ? 1 : Math.max(1, Math.min(4, Number(prof.huntWorkers) || 1))
+    maxSocial: prof.isThrottled ? 1 : Math.max(1, Math.min(6, Number(prof.huntWorkers) || 1))
   };
 }
 

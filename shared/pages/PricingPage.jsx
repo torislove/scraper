@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Check, Zap, Globe2, Rocket, Building2, Tag, Cpu, ArrowRight, Server, Coins, Clock, MapPin, Code2 } from 'lucide-react';
+import { Check, Zap, Globe2, Rocket, Building2, Tag, Cpu, ArrowRight, Server, Coins, Clock, MapPin } from 'lucide-react';
 import { usePricingCountry } from '../hooks/usePricingCountry';
 import { useSiteConfig } from '../hooks/useSiteConfig';
-import { formatPlanPrice, PAY_PER_SCRAPE_PACKS, TIME_PASSES, CITY_SCRAPE_PROOFS, API_PLANS, API_CREDIT_PACKS } from '../data/pricingModels';
+import { formatPlanPrice, PAY_PER_SCRAPE_PACKS, TIME_PASSES, CITY_SCRAPE_PROOFS } from '../data/pricingModels';
 import { API_URL } from '../utils/apiConfig';
 import { getDeviceHeaders } from '../utils/deviceFingerprint';
 import SingleScreenShell from '../ui/SingleScreenShell';
@@ -14,8 +14,8 @@ const MARKET_NAMES = { IN: 'India', US: 'United States', GB: 'United Kingdom', A
 
 const FALLBACK_PLANS = [
   { id: 'pro', name: 'Pro Growth', priceKey: 'proMonthly', cadence: '/ month', scrapesLabel: '40 Full Scrapes / mo', popular: true, ramLanes: 10, points: ['40 full city scrapes (never per lead)', 'Client + Master unlocked simultaneously', 'Email + Phone + WhatsApp + 10 User-RAM lanes'] },
-  { id: 'enterprise', name: 'Enterprise Master', priceKey: 'enterpriseMonthly', cadence: '/ month', scrapesLabel: '150 Full Scrapes / mo', ramLanes: 16, points: ['150 full city/state scrapes (unlimited leads)', 'Client + Master (5 Sovereign Countries)', 'Developer API v1 + 16 User-RAM lanes'] },
-  { id: 'premium_server', name: 'Premium Server Access', priceKey: 'premiumServerMonthly', cadence: '/ month', scrapesLabel: '500 Full Scrapes / mo', ramLanes: 24, points: ['500 scrapes/mo — dedicated server RAM', 'Dedicated Server RAM · Client + Master', 'Priority multi-engine + 120 req/min API v1'] }
+  { id: 'enterprise', name: 'Enterprise Master', priceKey: 'enterpriseMonthly', cadence: '/ month', scrapesLabel: '150 Full Scrapes / mo', ramLanes: 16, points: ['150 full city/state scrapes (unlimited leads)', 'Client + Master (5 Sovereign Countries)', 'Share Portals + 16 User-RAM lanes'] },
+  { id: 'premium_server', name: 'Premium Server Access', priceKey: 'premiumServerMonthly', cadence: '/ month', scrapesLabel: '500 Full Scrapes / mo', ramLanes: 24, points: ['500 scrapes/mo — dedicated server RAM', 'Dedicated Server RAM · Client + Master', 'Priority multi-engine + 24 User-RAM lanes'] }
 ];
 
 const PLAN_STYLE = {
@@ -35,8 +35,7 @@ export default function PricingPage() {
   const { country, setCountry, pricing, markets } = usePricingCountry('IN');
   const { config } = useSiteConfig();
   const searchParams = new URLSearchParams(location.search || '');
-  const initialTab = searchParams.get('tab') === 'api' ? 'api' : 'subscriptions';
-  const [billingMode, setBillingMode] = useState(initialTab); // 'subscriptions' | 'passes' | 'scrapes' | 'api' | 'proof'
+  const [billingMode, setBillingMode] = useState('subscriptions'); // 'subscriptions' | 'passes' | 'scrapes' | 'proof'
   const [annualBilling, setAnnualBilling] = useState(false);
   const [activatingTrial, setActivatingTrial] = useState(false);
   const [checkoutPlanId, setCheckoutPlanId] = useState('');
@@ -178,9 +177,6 @@ export default function PricingPage() {
   const scrapePacks = Array.isArray(config?.pricing?.payPerScrapePacks) && config.pricing.payPerScrapePacks.length
     ? config.pricing.payPerScrapePacks
     : PAY_PER_SCRAPE_PACKS;
-  const apiPlans = Array.isArray(config?.pricing?.apiPlans) && config.pricing.apiPlans.length
-    ? config.pricing.apiPlans
-    : API_PLANS;
   const offer = config?.pricing?.offerBanner || {};
   const paidComingSoon = config?.pricing?.paidPlansComingSoon !== false;
   const activePromoForCc = appliedPromo && (!appliedPromo.country || appliedPromo.country === 'ALL' || appliedPromo.country === country)
@@ -327,7 +323,6 @@ export default function PricingPage() {
               { id: 'subscriptions', label: 'Monthly Plans', icon: Server },
               { id: 'passes', label: 'Time Passes (1h / 5h / 1w)', icon: Clock },
               { id: 'scrapes', label: 'Pay-Per-Scrape Packs', icon: Coins },
-              { id: 'api', label: 'Developer API Plans', icon: Code2 },
               { id: 'proof', label: 'Real City Cost Proof', icon: MapPin }
             ].map((tab) => {
               const Icon = tab.icon;
@@ -352,59 +347,6 @@ export default function PricingPage() {
         <div style={{ flex: 1, minHeight: 0, minWidth: 0, overflowY: 'auto', overflowX: 'hidden', paddingRight: 2 }}>
           {billingMode === 'passes' && renderScrapeCards(timePasses, 'passes')}
           {billingMode === 'scrapes' && renderScrapeCards(scrapePacks, 'scrapes')}
-          {billingMode === 'api' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div style={{ padding: '12px 16px', borderRadius: 14, background: '#ffffff', border: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <div style={{ minWidth: 0, flex: '1 1 240px' }}>
-                  <strong style={{ fontSize: 13.5, color: '#0b1220' }}>Scraper Developer API v1 — Per-Scrape Metering</strong>
-                  <div style={{ fontSize: 12, color: '#475569', marginTop: 2, wordBreak: 'break-word' }}>
-                    Call <code>POST /api/v1/search</code> (Client Cities) or <code>POST /api/v1/master/search</code> (Districts/Counties/States) · 1 Credit = full territory with unlimited contacts inside.
-                  </div>
-                </div>
-                <button type="button" onClick={() => navigate('/api-docs')} className="lp-btn lp-btn--sm lp-btn--primary">
-                  <Code2 size={14} color="#fbbf24" /> Open API Docs &amp; Playground
-                </button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 245px), 1fr))', gap: 14 }}>
-                {apiPlans.map((ap) => {
-                  const rawAmt = Number(ap.prices?.[country] ?? ap.prices?.US ?? 0);
-                  const amt = rawAmt > 0 && discountPct > 0 ? Math.max(1, Math.round(rawAmt * (1 - discountPct / 100))) : rawAmt;
-                  return (
-                    <article key={ap.id} style={{ background: '#ffffff', border: ap.popular ? '2px solid #d97706' : '1px solid #e2e8f0', borderRadius: 16, padding: 18, display: 'flex', flexDirection: 'column', gap: 9 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: 10, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: paidComingSoon ? '#fffbeb' : (ap.popular ? '#d97706' : '#f1f5f9'), color: paidComingSoon ? '#b45309' : (ap.popular ? '#ffffff' : '#334155'), border: paidComingSoon ? '1px solid #fde68a' : 'none' }}>{paidComingSoon ? 'COMING SOON' : ap.badge}</span>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: '#0284c7' }}>{ap.rateLimitPerMin}/min · {ap.concurrentJobs} jobs</span>
-                      </div>
-                      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 850, color: '#0b1220' }}>{ap.name}</h2>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                        <span style={{ fontSize: 28, fontWeight: 900, color: '#0b1220' }}>{formatPlanPrice(amt, country)}</span>
-                        <span style={{ fontSize: 12, color: '#64748b' }}>{ap.cadence}</span>
-                      </div>
-                      <div style={{ fontSize: 12, fontWeight: 750, color: '#047857' }}>{ap.scrapesLabel || `${ap.scrapes} API Scrapes / mo`}</div>
-                      <ul style={{ listStyle: 'none', padding: 0, margin: '4px 0 auto', display: 'flex', flexDirection: 'column', gap: 5 }}>
-                        {(ap.points || ['Full Client + Master REST & SSE endpoints', 'Unlimited leads inside each scrape']).map((pt) => (
-                          <li key={pt} style={{ display: 'flex', gap: 6, fontSize: 12, color: '#334155' }}>
-                            <Check size={14} color="#059669" style={{ flexShrink: 0, marginTop: 2 }} /> <span>{pt}</span>
-                          </li>
-                        ))}
-                      </ul>
-                      <button
-                        type="button"
-                        disabled={paidComingSoon || checkoutPlanId === ap.id}
-                        onClick={() => !paidComingSoon && handlePaidCheckout(ap.id)}
-                        className={`lp-btn lp-btn--md ${paidComingSoon ? 'lp-btn--glass' : (ap.popular ? 'lp-btn--amber' : 'lp-btn--primary')}`}
-                        style={{ marginTop: 8, width: '100%' }}
-                      >
-                        {paidComingSoon ? 'Coming Soon' : `Get ${ap.name}`}
-                      </button>
-                    </article>
-                  );
-                })}
-              </div>
-              <div style={{ fontSize: 12.5, fontWeight: 800, color: '#0b1220', marginTop: 4 }}>Pay-As-You-Go API Scrape Credit Packs</div>
-              {renderScrapeCards(API_CREDIT_PACKS, 'scrapes')}
-            </div>
-          )}
           {billingMode === 'subscriptions' && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 235px), 1fr))', gap: 14 }}>
               {adminPlans.map((plan) => {

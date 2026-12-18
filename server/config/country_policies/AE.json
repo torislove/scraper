@@ -1,0 +1,52 @@
+{
+  "country_code": "AE",
+  "country_name": "United Arab Emirates",
+  "hierarchy_labels": {
+    "level1": "Country",
+    "level2": "Emirate",
+    "level3": "Municipality / Sector",
+    "level4": "City",
+    "level5": "District / Community"
+  },
+  "urban_boundary_rules": {
+    "preferred_admin_levels": [4],
+    "urban_place_tags": ["suburb", "neighbourhood", "quarter"],
+    "clip_to_urban_cluster": true,
+    "exclude_desert_by_default": true,
+    "default_include_outskirts": false,
+    "h3_default_resolution": 7,
+    "h3_max_resolution": 9
+  },
+  "postal_rules": {
+    "postal_system": "none",
+    "regex": "\\b[0-9]{10}\\b",
+    "po_box_regex": "\\bP\\.?\\s*O\\.?\\s*Box\\s*[:#]?\\s*([0-9]{3,7})\\b",
+    "makani_regex": "\\b[0-9]{5}\\s*[0-9]{5}\\b",
+    "never_dedupe_on_postal": true,
+    "invalid_placeholders": ["00000", "99999", "000000", "p.o. box"]
+  },
+  "phone_rules": {
+    "default_region": "AE",
+    "calling_code": "+971",
+    "legal_suffixes": ["llc", "l.l.c", "fze", "fzco", "fzc", "pjsc", "est", "trading"]
+  },
+  "noise_cleanup_rules": {
+    "suffix_strip_regex": "\\b(?:Community\\s+\\d+|Sector\\s+E\\d+[-\\d]*)\\b",
+    "spelling_aliases": {
+      "al qawz": "Al Quoz",
+      "al satwah": "Al Satwa",
+      "abu hayl": "Abu Hail",
+      "al barsha south": "Al Barsha",
+      "al karama": "Karama",
+      "deira dubai": "Deira",
+      "bur dubai": "Bur Dubai"
+    },
+    "synthetic_label_banlist": [
+      "\\bgrid\\s*sector(?:\\s*\\d+)?\\b",
+      "\\b(?:north|south|east|west|central)(?:[-\\s]+(?:east|west))?\\s+sector(?:\\s*\\d+)?\\b",
+      "^0{4,6}$",
+      "^9{4,6}$"
+    ],
+    "allowed_real_sector_cities": ["dubai", "abu dhabi", "sharjah", "al barsha", "al quoz", "sector e"]
+  }
+}

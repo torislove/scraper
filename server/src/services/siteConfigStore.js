@@ -156,79 +156,16 @@ function buildDefaultConfig() {
           scrapes: 100,
           badge: 'AGENCY BULK',
           blurb: 'Lowest cost per scrape for outbound teams & agencies',
-          points: ['100 full city/state scrapes (unlimited leads each)', 'Client + Master simultaneously + Developer API v1', 'Priority server compute lane · Never expires'],
+          points: ['100 full city/state scrapes (unlimited leads each)', 'Client + Master simultaneously · Unlimited CSV exports', 'Priority server compute lane · Never expires'],
           prices: { IN: 11999, US: 299, GB: 239, AU: 449, AE: 1099 }
         }
-      ],
-      apiPlans: [
-        {
-          id: 'api_builder',
-          name: 'API Builder (Client)',
-          cadence: '/ month',
-          scrapes: 50,
-          rateLimitPerMin: 600,
-          concurrentJobs: 3,
-          badge: 'CLIENT API',
-          prices: { IN: 4999, US: 69, GB: 55, AU: 105, AE: 249 }
-        },
-        {
-          id: 'api_scale',
-          name: 'API Scale (Client + Master)',
-          cadence: '/ month',
-          scrapes: 150,
-          rateLimitPerMin: 1200,
-          concurrentJobs: 8,
-          badge: 'POPULAR',
-          popular: true,
-          prices: { IN: 14999, US: 199, GB: 159, AU: 299, AE: 729 }
-        },
-        {
-          id: 'api_enterprise',
-          name: 'API Enterprise Fleet',
-          cadence: '/ month',
-          scrapes: 620,
-          rateLimitPerMin: 2400,
-          concurrentJobs: 20,
-          badge: 'ENTERPRISE API',
-          prices: { IN: 39999, US: 499, GB: 399, AU: 749, AE: 1849 }
-        }
-      ],
-      apiCreditPacks: [
-        {
-          id: 'api_pack_25',
-          name: 'API 25-Scrape Pack',
-          cadence: '12 months',
-          scrapes: 25,
-          rateLimitPerMin: 600,
-          concurrentJobs: 3,
-          badge: '12-MONTH PACK',
-          prices: { IN: 2499, US: 39, GB: 31, AU: 59, AE: 145 }
-        },
-        {
-          id: 'api_pack_100',
-          name: 'API 100-Scrape Pack',
-          cadence: '12 months',
-          scrapes: 100,
-          rateLimitPerMin: 1200,
-          concurrentJobs: 8,
-          badge: 'BEST API PACK',
-          popular: true,
-          prices: { IN: 7999, US: 119, GB: 95, AU: 179, AE: 439 }
-        }
       ]
-    },
-    apiProgram: {
-      enabled: true,
-      publicDocsEnabled: true,
-      interestRequests: [],
-      apiKeys: []
     },
     updatedAt: new Date().toISOString()
   };
 }
 
 let state = buildDefaultConfig();
-const keyRateWindows = new Map(); // keyId -> { count, resetAt }
 
 function mergeWithDefaults(parsed) {
   const def = buildDefaultConfig();
@@ -251,15 +188,6 @@ function mergeWithDefaults(parsed) {
   if (defaultPack1 && !payPerScrapePacks.some((p) => p.id === 'pack_1_scrape')) {
     payPerScrapePacks.unshift(defaultPack1);
   }
-  const apiPlans = isV5 && Array.isArray(parsed.pricing?.apiPlans) && parsed.pricing.apiPlans.length
-    ? parsed.pricing.apiPlans
-    : def.pricing.apiPlans;
-  const apiCreditPacks = isV5 && Array.isArray(parsed.pricing?.apiCreditPacks) && parsed.pricing.apiCreditPacks.length
-    ? parsed.pricing.apiCreditPacks
-    : def.pricing.apiCreditPacks;
-  const developerApiPricing = (parsed.pricing?.developerApiPricing && typeof parsed.pricing.developerApiPricing === 'object')
-    ? parsed.pricing.developerApiPricing
-    : undefined;
   const promoCodes = Array.isArray(parsed.pricing?.promoCodes) && parsed.pricing.promoCodes.length
     ? parsed.pricing.promoCodes
     : def.pricing.promoCodes;
@@ -286,16 +214,7 @@ function mergeWithDefaults(parsed) {
       promoCodes,
       plans,
       timePasses,
-      payPerScrapePacks,
-      apiPlans,
-      apiCreditPacks,
-      ...(developerApiPricing ? { developerApiPricing } : {})
-    },
-    apiProgram: {
-      enabled: parsed.apiProgram?.enabled !== false,
-      publicDocsEnabled: parsed.apiProgram?.publicDocsEnabled !== false,
-      interestRequests: Array.isArray(parsed.apiProgram?.interestRequests) ? parsed.apiProgram.interestRequests : [],
-      apiKeys: Array.isArray(parsed.apiProgram?.apiKeys) ? parsed.apiProgram.apiKeys : []
+      payPerScrapePacks
     },
     updatedAt: parsed.updatedAt || def.updatedAt
   };
@@ -380,13 +299,7 @@ function isPopupScheduledNow(popup, nowMs = Date.now()) {
 }
 
 function getSiteConfig() {
-  return {
-    ...state,
-    apiProgram: {
-      ...state.apiProgram,
-      apiKeys: state.apiProgram.apiKeys.map(({ keyHash, ...safe }) => safe)
-    }
-  };
+  return { ...state };
 }
 
 function getPublicSiteConfig() {
@@ -394,10 +307,6 @@ function getPublicSiteConfig() {
   return {
     popups: state.popups.filter((p) => isPopupScheduledNow(p, now)),
     pricing: state.pricing,
-    apiProgram: {
-      enabled: state.apiProgram.enabled,
-      publicDocsEnabled: state.apiProgram.publicDocsEnabled
-    },
     updatedAt: state.updatedAt
   };
 }
@@ -508,15 +417,6 @@ function updatePricing(patch = {}) {
       prices: normalizePricesObj(pk.prices)
     }));
   }
-  if (Array.isArray(patch.apiPlans) && patch.apiPlans.length) {
-    state.pricing.apiPlans = patch.apiPlans.slice(0, 8).map((ap) => ({
-      ...ap,
-      name: String(ap.name || 'API Plan').trim().slice(0, 48),
-      scrapes: Math.max(1, Math.floor(Number(ap.scrapes || 50))),
-      rateLimitPerMin: Math.max(5, Math.floor(Number(ap.rateLimitPerMin || 30))),
-      prices: normalizePricesObj(ap.prices)
-    }));
-  }
   if (Array.isArray(patch.promoCodes)) {
     state.pricing.promoCodes = patch.promoCodes.slice(0, 30).map(sanitizePromo);
   }
@@ -598,370 +498,6 @@ function redeemPromoCode({ code, country = 'IN', userId = '' } = {}) {
   };
 }
 
-function normalizeEditionScope(raw) {
-  const s = String(raw || '').trim().toLowerCase();
-  if (s === 'client' || s === 'master' || s === 'both') return s;
-  return 'both';
-}
-
-function addApiInterest(raw = {}) {
-  const name = String(raw.name || '').trim().slice(0, 80);
-  const email = String(raw.email || '').trim().toLowerCase().slice(0, 120);
-  if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw Object.assign(new Error('Valid name and email are required.'), { statusCode: 400 });
-  }
-  const entry = {
-    id: `apireq_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
-    name,
-    email,
-    company: String(raw.company || '').trim().slice(0, 100),
-    useCase: String(raw.useCase || '').trim().slice(0, 400),
-    expectedVolume: String(raw.expectedVolume || '').trim().slice(0, 64),
-    editionScope: normalizeEditionScope(raw.editionScope || raw.edition),
-    status: 'new',
-    issuedKeyId: '',
-    keyPrefix: '',
-    approvedAt: '',
-    createdAt: new Date().toISOString()
-  };
-  state.apiProgram.interestRequests.unshift(entry);
-  state.apiProgram.interestRequests = state.apiProgram.interestRequests.slice(0, 300);
-  persistToDisk();
-  return entry;
-}
-
-function createApiKey({
-  label = 'Developer Key',
-  ownerEmail = '',
-  ownerUserId = '',
-  editionScope = 'both',
-  requestId = '',
-  createdBy = 'admin',
-  rateLimitPerMin = 600,
-  apiTier = '',
-  scrapeCredits = null,
-  billingWindow = '',
-  expiresAt = ''
-} = {}) {
-  const rawSecret = `sk_live_${crypto.randomBytes(24).toString('hex')}`;
-  const resolvedTier = String(apiTier || (createdBy === 'self' ? 'sandbox' : 'enterprise')).toLowerCase();
-  const cleanOwnerId = String(ownerUserId || '').trim().slice(0, 120);
-  const cleanOwnerEmail = String(ownerEmail || '').trim().toLowerCase().slice(0, 120);
-  const alreadyClaimedFreeApi = createdBy === 'self' && (state.apiProgram?.apiKeys || []).some((k) =>
-    k && k.createdBy === 'self' && (
-      (cleanOwnerId && k.ownerUserId === cleanOwnerId) ||
-      (cleanOwnerEmail && k.ownerEmail === cleanOwnerEmail)
-    )
-  );
-  const resolvedCredits = scrapeCredits === null || scrapeCredits === undefined
-    ? (createdBy === 'self' ? (alreadyClaimedFreeApi ? 0 : 1) : null)
-    : Math.max(0, Number(scrapeCredits) || 0);
-  const isFreeTrialKey = createdBy === 'self' && resolvedCredits === 1 && !alreadyClaimedFreeApi;
-  const cleanWindow = ['day', 'week', 'month'].includes(String(billingWindow || '').toLowerCase())
-    ? String(billingWindow).toLowerCase()
-    : '';
-  let resolvedExpiresAt = String(expiresAt || '').trim();
-  if (!resolvedExpiresAt && cleanWindow) {
-    const hours = cleanWindow === 'day' ? 24 : cleanWindow === 'week' ? 168 : 720;
-    resolvedExpiresAt = new Date(Date.now() + hours * 3600 * 1000).toISOString();
-  }
-  const record = {
-    id: `key_${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`,
-    label: String(label || 'Developer Key').trim().slice(0, 64),
-    ownerEmail: String(ownerEmail || '').trim().toLowerCase().slice(0, 120),
-    ownerUserId: String(ownerUserId || '').trim().slice(0, 120),
-    editionScope: normalizeEditionScope(editionScope),
-    requestId: String(requestId || '').trim().slice(0, 80),
-    createdBy: createdBy === 'self' ? 'self' : 'admin',
-    apiTier: resolvedTier,
-    isFreeTrialKey,
-    billingWindow: cleanWindow,
-    expiresAt: resolvedExpiresAt,
-    scrapeCreditsTotal: resolvedCredits,
-    scrapeCreditsRemaining: resolvedCredits,
-    scrapesUsed: 0,
-    keyPrefix: rawSecret.slice(0, 16),
-    keyHash: sha256(rawSecret),
-    rateLimitPerMin: Math.max(5, Math.min(5000, Number(rateLimitPerMin) || 600)),
-    active: true,
-    usageCount: 0,
-    createdAt: new Date().toISOString(),
-    lastUsedAt: ''
-  };
-  state.apiProgram.apiKeys.unshift(record);
-  state.apiProgram.apiKeys = state.apiProgram.apiKeys.slice(0, 200);
-  persistToDisk();
-  const { keyHash, ...safe } = record;
-  return { rawKey: rawSecret, record: safe };
-}
-
-function reserveApiScrapeCredit(keyId, edition = 'client') {
-  const record = state.apiProgram.apiKeys.find((k) => k.id === String(keyId || ''));
-  if (!record || !record.active) {
-    return { ok: false, statusCode: 401, error: 'Invalid or revoked API key.' };
-  }
-  if (record.expiresAt) {
-    const expMs = Date.parse(record.expiresAt);
-    if (Number.isFinite(expMs) && Date.now() > expMs) {
-      return {
-        ok: false,
-        statusCode: 402,
-        error: `This ${record.billingWindow || 'timed'} API pass expired on ${record.expiresAt}. Renew or issue a new Day/Week pass.`
-      };
-    }
-  }
-  const hasMeter = record.scrapeCreditsRemaining !== null && record.scrapeCreditsRemaining !== undefined;
-  if (hasMeter) {
-    const rem = Math.max(0, Number(record.scrapeCreditsRemaining) || 0);
-    if (rem <= 0) {
-      return {
-        ok: false,
-        statusCode: 402,
-        paymentRequired: true,
-        reason: 'api_credits_exhausted',
-        error: record.isFreeTrialKey
-          ? 'Your 1 free developer API test scrape is used. Activate an API Day/Week Pass, Monthly Plan, or Credit Pack to continue.'
-          : `Developer API scrape credits exhausted (${record.scrapesUsed || 0} used on "${record.label}"). Activate an API Day/Week Pass, Monthly Plan, or Credit Pack at /api-docs.`,
-        remaining: 0
-      };
-    }
-    if (record.apiTier === 'sandbox' && edition === 'master' && Number(record.scrapesUsed || 0) >= 1) {
-      return {
-        ok: false,
-        statusCode: 402,
-        paymentRequired: true,
-        reason: 'api_sandbox_master_limit',
-        error: 'Your 1 free developer API test scrape is used. Upgrade to an API Pass or Scale plan at /api-docs.',
-        remaining: rem
-      };
-    }
-    record.scrapeCreditsRemaining = rem - 1;
-  }
-  const trialUsed = Boolean(record.isFreeTrialKey && Number(record.scrapesUsed || 0) === 0);
-  record.scrapesUsed = (Number(record.scrapesUsed) || 0) + 1;
-  persistToDisk();
-  return {
-    ok: true,
-    metered: hasMeter,
-    trialUsed,
-    remaining: hasMeter ? record.scrapeCreditsRemaining : null,
-    scrapesUsed: record.scrapesUsed
-  };
-}
-
-function refundApiScrapeCredit(keyId) {
-  const record = state.apiProgram.apiKeys.find((k) => k.id === String(keyId || ''));
-  if (!record) return;
-  if (record.scrapeCreditsRemaining !== null && record.scrapeCreditsRemaining !== undefined) {
-    record.scrapeCreditsRemaining = Number(record.scrapeCreditsRemaining || 0) + 1;
-  }
-  record.scrapesUsed = Math.max(0, Number(record.scrapesUsed || 0) - 1);
-  persistToDisk();
-}
-
-function approveApiInterest({ requestId, apiPlanId = '', rateLimitPerMin, editionScope } = {}) {
-  const item = state.apiProgram.interestRequests.find((r) => r.id === String(requestId || ''));
-  if (!item) {
-    throw Object.assign(new Error('Developer API request not found.'), { statusCode: 404 });
-  }
-  if (item.status === 'claimed') {
-    throw Object.assign(new Error('This request already has a claimed API key.'), { statusCode: 409 });
-  }
-  const plan = (state.pricing.apiPlans || []).find((candidate) => candidate.id === String(apiPlanId || ''));
-  if (!plan) {
-    throw Object.assign(new Error('Choose an API plan configured in Admin before approving this request.'), { statusCode: 400 });
-  }
-  const inferredLimit = rateLimitPerMin || plan.rateLimitPerMin;
-  const resolvedScope = normalizeEditionScope(editionScope || item.editionScope || 'both');
-  if (/builder.*client|client.*builder/i.test(`${plan.id} ${plan.name}`) && resolvedScope !== 'client') {
-    throw Object.assign(new Error('The selected API Builder plan is limited to Client city sweeps. Choose API Scale or Enterprise for Master access.'), { statusCode: 400 });
-  }
-  item.status = 'approved';
-  item.editionScope = resolvedScope;
-  item.approvedApiPlanId = plan.id;
-  item.approvedApiPlanName = plan.name;
-  item.approvedScrapeCredits = Math.max(0, Math.floor(Number(plan.scrapes) || 0));
-  item.approvedRateLimitPerMin = Math.max(5, Math.min(5000, Number(inferredLimit) || 600));
-  item.approvedAt = new Date().toISOString();
-  item.rejectedAt = '';
-  persistToDisk();
-  return { ok: true, request: item };
-}
-
-function rejectApiInterest(requestId) {
-  const item = state.apiProgram.interestRequests.find((r) => r.id === String(requestId || ''));
-  if (!item) return false;
-  if (item.status === 'claimed') return false;
-  item.status = 'rejected';
-  item.rejectedAt = new Date().toISOString();
-  persistToDisk();
-  return true;
-}
-
-function listWorkspaceApiInterests(ownerEmail = '') {
-  const email = String(ownerEmail || '').trim().toLowerCase();
-  if (!email) return [];
-  return (state.apiProgram.interestRequests || [])
-    .filter((item) => item.email === email)
-    .map(({ id, company, expectedVolume, editionScope, status, keyPrefix, approvedAt, createdAt, claimedAt }) => ({
-      id, company, expectedVolume, editionScope, status, keyPrefix, approvedAt, createdAt, claimedAt
-    }));
-}
-
-function claimApprovedApiInterest({ requestId, ownerEmail = '', ownerUserId = '' } = {}) {
-  const item = state.apiProgram.interestRequests.find((r) => r.id === String(requestId || ''));
-  if (!item) throw Object.assign(new Error('Developer API request not found.'), { statusCode: 404 });
-  if (item.email !== String(ownerEmail || '').trim().toLowerCase()) {
-    throw Object.assign(new Error('Sign in with the email address used for this API request.'), { statusCode: 403 });
-  }
-  if (item.status !== 'approved') {
-    throw Object.assign(new Error(item.status === 'claimed' ? 'This approved request already has a key.' : 'This request is not approved yet.'), { statusCode: item.status === 'claimed' ? 409 : 409 });
-  }
-  if (!item.approvedApiPlanId || !Number.isFinite(Number(item.approvedScrapeCredits))) {
-    throw Object.assign(new Error('Admin must review this older request and assign a current API plan before it can be claimed.'), { statusCode: 409 });
-  }
-  const issued = createApiKey({
-    label: item.company ? `${item.company} API (${item.name})` : `${item.name} API Key`,
-    ownerEmail: item.email,
-    ownerUserId,
-    editionScope: item.editionScope,
-    requestId: item.id,
-    createdBy: 'admin',
-    apiTier: item.approvedApiPlanId,
-    scrapeCredits: item.approvedScrapeCredits,
-    rateLimitPerMin: item.approvedRateLimitPerMin || 30
-  });
-  item.status = 'claimed';
-  item.issuedKeyId = issued.record.id;
-  item.keyPrefix = issued.record.keyPrefix;
-  item.claimedAt = new Date().toISOString();
-  persistToDisk();
-  return issued;
-}
-
-function listWorkspaceApiKeys(ownerUserId = '', ownerEmail = '') {
-  const uid = String(ownerUserId || '').trim();
-  const email = String(ownerEmail || '').trim().toLowerCase();
-  return (state.apiProgram.apiKeys || [])
-    .filter((k) => {
-      if (uid && k.ownerUserId && k.ownerUserId === uid) return true;
-      if (email && k.ownerEmail && k.ownerEmail === email) return true;
-      return false;
-    })
-    .map(({ keyHash, ...safe }) => safe);
-}
-
-function revokeWorkspaceApiKey(id, ownerUserId = '', ownerEmail = '', isAdmin = false) {
-  const key = state.apiProgram.apiKeys.find((k) => k.id === String(id));
-  if (!key) return { ok: false, statusCode: 404, error: 'API key not found.' };
-  const uid = String(ownerUserId || '').trim();
-  const email = String(ownerEmail || '').trim().toLowerCase();
-  const owned = isAdmin || (uid && key.ownerUserId === uid) || (email && key.ownerEmail === email);
-  if (!owned) return { ok: false, statusCode: 403, error: 'This API key belongs to another workspace.' };
-  key.active = false;
-  persistToDisk();
-  return { ok: true, revoked: true };
-}
-
-function revokeApiKey(id) {
-  const key = state.apiProgram.apiKeys.find((k) => k.id === String(id));
-  if (!key) return false;
-  key.active = false;
-  persistToDisk();
-  return true;
-}
-
-function verifyApiKey(rawKey) {
-  const clean = String(rawKey || '').trim();
-  if (!clean) return { ok: false, statusCode: 401, error: 'Missing API key (x-api-key header).' };
-  const hash = sha256(clean);
-  const record = state.apiProgram.apiKeys.find((k) => k.keyHash === hash);
-  if (!record || !record.active) {
-    return { ok: false, statusCode: 401, error: 'Invalid or revoked API key.' };
-  }
-  if (record.expiresAt) {
-    const expMs = Date.parse(record.expiresAt);
-    if (Number.isFinite(expMs) && Date.now() > expMs) {
-      return {
-        ok: false,
-        statusCode: 402,
-        error: `This ${record.billingWindow || 'timed'} API pass expired on ${record.expiresAt}. Renew or issue a new Day/Week pass.`
-      };
-    }
-  }
-
-  const now = Date.now();
-  let win = keyRateWindows.get(record.id);
-  if (!win || now > win.resetAt) {
-    win = { count: 0, resetAt: now + 60_000 };
-  }
-  win.count += 1;
-  keyRateWindows.set(record.id, win);
-
-  const limit = Math.max(1, Number(record.rateLimitPerMin) || 600);
-  const rateLimitRemaining = Math.max(0, limit - win.count);
-  const rateLimitResetAt = Math.ceil(win.resetAt / 1000);
-  if (win.count > limit) {
-    return {
-      ok: false,
-      statusCode: 429,
-      error: `Rate limit exceeded (${limit}/min).`,
-      rateLimitLimit: limit,
-      rateLimitRemaining,
-      rateLimitResetAt
-    };
-  }
-
-  record.usageCount = (Number(record.usageCount) || 0) + 1;
-  record.lastUsedAt = new Date().toISOString();
-  const { keyHash, ...safe } = record;
-  return {
-    ok: true,
-    statusCode: 200,
-    keyRecord: { ...safe, rateLimitRemaining, rateLimitResetAt }
-  };
-}
-
-function updateDeveloperApiPricing(patch = {}) {
-  state.pricing = state.pricing || {};
-  const cur = state.pricing.developerApiPricing && typeof state.pricing.developerApiPricing === 'object'
-    ? state.pricing.developerApiPricing
-    : { countryRates: {}, offer: null, planOffers: {} };
-  if (patch.countryRates && typeof patch.countryRates === 'object') {
-    cur.countryRates = { ...(cur.countryRates || {}) };
-    for (const [cc, vals] of Object.entries(patch.countryRates)) {
-      const code = String(cc || '').trim().toUpperCase().slice(0, 3);
-      if (!code || !vals || typeof vals !== 'object') continue;
-      cur.countryRates[code] = {
-        ...(cur.countryRates[code] || {}),
-        ...(Number(vals.clientDay) > 0 ? { clientDay: Math.round(Number(vals.clientDay)) } : {}),
-        ...(Number(vals.clientWeek) > 0 ? { clientWeek: Math.round(Number(vals.clientWeek)) } : {}),
-        ...(Number(vals.masterDay) > 0 ? { masterDay: Math.round(Number(vals.masterDay)) } : {}),
-        ...(Number(vals.masterWeek) > 0 ? { masterWeek: Math.round(Number(vals.masterWeek)) } : {})
-      };
-    }
-  }
-  if (patch.offer !== undefined) {
-    cur.offer = patch.offer && typeof patch.offer === 'object'
-      ? {
-          active: Boolean(patch.offer.active),
-          label: String(patch.offer.label || '').trim().slice(0, 80),
-          code: String(patch.offer.code || '').trim().toUpperCase().slice(0, 32),
-          discountPercent: Math.max(0, Math.min(90, Number(patch.offer.discountPercent || 0))),
-          flatDiscount: Math.max(0, Number(patch.offer.flatDiscount || 0))
-        }
-      : null;
-  }
-  if (patch.planOffers && typeof patch.planOffers === 'object') {
-    cur.planOffers = { ...(cur.planOffers || {}), ...patch.planOffers };
-  }
-  cur.updatedAt = new Date().toISOString();
-  state.pricing.developerApiPricing = cur;
-  state.updatedAt = cur.updatedAt;
-  persistToDisk();
-  return cur;
-}
-
 module.exports = {
   getSiteConfig,
   getPublicSiteConfig,
@@ -969,23 +505,10 @@ module.exports = {
   deletePopup,
   resetPopups,
   updatePricing,
-  updateDeveloperApiPricing,
   getPromosForCountry,
   upsertPromoCode,
   deletePromoCode,
   redeemPromoCode,
-  addApiInterest,
-  approveApiInterest,
-  rejectApiInterest,
-  listWorkspaceApiInterests,
-  claimApprovedApiInterest,
-  createApiKey,
-  reserveApiScrapeCredit,
-  refundApiScrapeCredit,
-  listWorkspaceApiKeys,
-  revokeWorkspaceApiKey,
-  revokeApiKey,
-  verifyApiKey,
   sanitizePopup,
   loadFromDisk
 };

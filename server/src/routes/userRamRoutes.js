@@ -25,7 +25,10 @@ const { isSessionStopped, trackZoneController, clearStoppedSession } = require('
 const siteConfigStore = require('../services/siteConfigStore');
 const { passesGeoBoundaryGate, unpackCompactBounds, packCompactBounds } = require('../services/geoBoundaryGate');
 const { parseAddress } = require('../services/addressParser');
+const { resolveCanonicalSubcategory } = require('../services/canonicalSubcategory');
 const { runBoundedSecondary, claimUniqueHubForSession } = require('../services/zoneEngineSpeed');
+const { recordEngineResult } = require('../services/engineHealthRegistry');
+const { planZoneEngineDispatch } = require('../engines/engineRouter');
 const scrapeSandbox = require('../services/scrapeSandbox');
 
 const { runGmapBulkZoneBatch } = require('../engines/gmapBulk');
@@ -64,8 +67,9 @@ function isCompactServerRuntime() {
 function buildWorkerPolicy(req, edition) {
   const maxLanes = resolvePlanLanes(req.user);
   const compactServer = isCompactServerRuntime();
-  // Cap concurrent HTTP zone-fetch sockets to 3-4 so compact or burst sessions never saturate or 502/499.
-  const serverFetchLanes = compactServer ? Math.min(3, maxLanes) : Math.min(4, maxLanes);
+  const memMb = Number(process.env.MEMORY_LIMIT_MB || 512);
+  const targetCloudLanes = compactServer ? 3 : (memMb >= 2048 ? 8 : 4);
+  const serverFetchLanes = Math.min(targetCloudLanes, maxLanes);
   return {
     version: POLICY_VERSION,
     edition,
@@ -276,6 +280,9 @@ function registerUserRamRoutes(app) {
     let leaseSid = '';
     let leaseIdx = -1;
     let settledStatus = 'pending';
+    let zoneMeta = {};
+    let zoneEmittedCount = 0;
+    let zoneRetryCount = 0;
     const hardTimer = setTimeout(() => {
       timedOut = true;
       try { reqCtrl.abort(new Error('zone_fetch_timeout')); } catch (_) {}
@@ -307,6 +314,7 @@ function registerUserRamRoutes(app) {
       leaseIdx = zoneIndex;
       if (zoneSid) folderStore.leaseZone?.(zoneSid, zoneIndex);
       const zone = b.zone && typeof b.zone === 'object' ? b.zone : { name: claims.city };
+      zoneMeta = zone;
       const cc = assertCountryEnabled(b.country || claims.cc || 'IN');
       const city = String(b.city || claims.city || '').trim();
       const targetState = String(claims.st || zone.stateName || b.stateName || '').trim();
@@ -337,6 +345,7 @@ function registerUserRamRoutes(app) {
         engineStats[engineKey] = (engineStats[engineKey] || 0) + 1;
         const pub = sanitizePublicLead(norm);
         emittedCount += 1;
+        zoneEmittedCount = emittedCount;
         if (wantStream && !res.writableEnded) {
           res.write(`${JSON.stringify({ type: 'lead', lead: pub })}\n`);
         } else {
@@ -364,6 +373,11 @@ function registerUserRamRoutes(app) {
           else if (zoneHub) norm.city = zoneHub;
         }
         if (!norm.state && targetState) norm.state = targetState;
+        const resolvedSub = resolveCanonicalSubcategory(norm, specificity, claims.q || queries[0], norm.matchedSubcategory || norm.subcategory);
+        if (resolvedSub) {
+          norm.matchedSubcategory = resolvedSub;
+          norm.subcategory = resolvedSub;
+        }
         const maxPhonelessQueue = isCompactServerRuntime() ? 4 : 8;
         if (!norm.phone && !norm.mobilePhone && !norm.landlinePhone && deferredPhoneless.length < maxPhonelessQueue && (engineKey === 'directories' || engineKey === 'socialDorks')) {
           deferredPhoneless.push({ norm, engineKey });
@@ -378,15 +392,20 @@ function registerUserRamRoutes(app) {
       const compactServer = isCompactServerRuntime();
       const isUltraHardware = !compactServer && hardwareTier === 'desktop_ultra';
       const isInnerCoreZone = zoneIndex < 16 || (Number.isFinite(Number(zone.radiusKm)) && Number(zone.radiusKm) <= 1.8);
-      const corePinned = isInnerCoreZone ? queries.slice(0, compactServer ? 3 : 4) : queries.slice(0, 1);
-      const bulkCap = compactServer ? 7 : (isUltraHardware ? 14 : 10);
-      const directCap = compactServer ? 6 : (isUltraHardware ? 10 : 8);
-      const bulkZoneQueries = Array.from(new Set([...corePinned, ...rotateZoneQueries(queries, zoneIndex, bulkCap)])).slice(0, bulkCap);
-      const directZoneQueries = Array.from(new Set([...corePinned, ...rotateZoneQueries(queries, zoneIndex, directCap)])).slice(0, directCap);
+      const dispatchPlan = planZoneEngineDispatch({
+        category: claims.q || queries[0],
+        queries,
+        zoneIndex,
+        countryCode: cc,
+        specificity,
+        compactServer,
+        isUltraHardware,
+        isInnerCoreZone
+      });
       const zoneHubCity = String(zone.searchLocation || zone.districtName || '').split(',')[0].replace(/\s+district$/i, '').trim() || city;
       const tasks = [
         runGmapBulkZoneBatch({
-          queries: bulkZoneQueries,
+          queries: dispatchPlan.bulkQueries,
           zone,
           baseCity: city,
           countryCode: cc,
@@ -398,7 +417,7 @@ function registerUserRamRoutes(app) {
           onLead: (r) => accept(r, 'gmapBulk')
         }).catch(() => []),
         scrapeDirectGoogleMapsBatch({
-          queries: directZoneQueries,
+          queries: dispatchPlan.directQueries,
           zone,
           baseCity: city,
           countryCode: cc,
@@ -424,18 +443,20 @@ function registerUserRamRoutes(app) {
             onLead: (r) => { hit(); accept(r, 'directories'); }
           })
         ),
-        runBoundedSecondary(zoneSid, 'socialDorks', zSignal, 3500, (sig, hit) =>
-          scrapeSocialDorks({
-            category: queries[zoneIndex % queries.length],
-            location: (!zone.name || zone.placeTag === 'sector' || zone.source === 'polygon_grid' || /·|\bsector\b/i.test(zone.name))
-              ? zoneHubCity
-              : `${zone.name}, ${zoneHubCity}`,
-            countryCode: cc,
-            maxPages: 1,
-            signal: sig,
-            onLead: (r) => { hit(); accept(r, 'socialDorks'); }
-          })
-        )
+        ...(dispatchPlan.runSocialDorks ? [
+          runBoundedSecondary(zoneSid, 'socialDorks', zSignal, 3500, (sig, hit) =>
+            scrapeSocialDorks({
+              category: queries[zoneIndex % queries.length],
+              location: (!zone.name || zone.placeTag === 'sector' || zone.source === 'polygon_grid' || /·|\bsector\b/i.test(zone.name))
+                ? zoneHubCity
+                : `${zone.name}, ${zoneHubCity}`,
+              countryCode: cc,
+              maxPages: 1,
+              signal: sig,
+              onLead: (r) => { hit(); accept(r, 'socialDorks'); }
+            })
+          )
+        ] : [])
       ];
 
       const isHubTrigger = zoneIndex === 0 || Boolean(b.isFirstBatchZone) || claimUniqueHubForSession(zoneSid, 'jdHubs', zoneHubCity, 4);
@@ -458,7 +479,8 @@ function registerUserRamRoutes(app) {
             )
           );
         }
-        if (zoneIndex === 0 || Boolean(b.isFirstBatchZone)) {
+        const isRegHubTrigger = zoneIndex === 0 || Boolean(b.isFirstBatchZone) || claimUniqueHubForSession(zoneSid, 'regHubs', zoneHubCity, 25);
+        if (isRegHubTrigger) {
           tasks.push(
             runBoundedSecondary(zoneSid, 'directoriesFull', zSignal, 7500, (sig, hit) =>
               scrapeSovereignDirectory({
@@ -493,8 +515,41 @@ function registerUserRamRoutes(app) {
         }
       }
 
+      let tier1RetryCount = 0;
+      const isTier1Hub = Boolean(Number(zone.hubTier) === 1 || zone.source === 'curated');
       const runEnginesAndRescue = async () => {
         await Promise.allSettled(tasks);
+        // Silent Throttling / Zero-Hit Anomaly Guard: retry suspiciously quiet Tier-1 commercial hubs once
+        if (isTier1Hub && emittedCount < 5 && !reqCtrl.signal.aborted && !timedOut) {
+          tier1RetryCount = 1;
+          zoneRetryCount = 1;
+          if (leaseSid && leaseIdx >= 0) {
+            folderStore.markZoneStatus?.(leaseSid, leaseIdx, 'retry_backoff', Date.now(), {
+              retryCount: 1,
+              hitCount: emittedCount,
+              isTier1Hub: true,
+              anomalyFlag: true,
+              h3Cell: zone.h3Cell || zone.internalTileId || undefined,
+              tileDepth: zone.tileDepth || 0
+            });
+          }
+          const jitterMs = 650 + Math.floor(Math.random() * 650);
+          await new Promise((r) => setTimeout(r, jitterMs));
+          if (!reqCtrl.signal.aborted) {
+            await scrapeDirectGoogleMapsBatch({
+              queries: dispatchPlan.directQueries.slice(0, 2),
+              zone,
+              baseCity: city,
+              countryCode: cc,
+              radius: Math.max(radiusM, 2400),
+              maxPages: 4,
+              secondaryMaxPages: 2,
+              concurrency: 2,
+              signal: AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(7000)]),
+              onLead: (r) => accept(r, 'gmapDirect')
+            }).catch(() => []);
+          }
+        }
         if (deferredPhoneless.length > 0) {
           if (!reqCtrl.signal.aborted) {
             try {
@@ -538,19 +593,27 @@ function registerUserRamRoutes(app) {
       });
       await Promise.race([runEnginesAndRescue(), abortPromise]);
 
+      const isAnomaly = Boolean(isTier1Hub && emittedCount === 0 && !timedOut);
       if (reqCtrl.signal.aborted && !timedOut) {
         settledStatus = 'pending';
+      } else if (isAnomaly) {
+        settledStatus = 'retry_backoff';
       } else {
         settledStatus = timedOut ? 'pending' : 'completed';
       }
 
+      const gmapTotal = (Number(engineStats.gmapBulk) || 0) + (Number(engineStats.gmapDirect) || 0);
+      const needsSubdivision = Boolean(isInnerCoreZone && Number(zone.tileDepth || 0) < 2 && gmapTotal >= 55);
+      for (const [ek, cnt] of Object.entries(engineStats || {})) {
+        recordEngineResult({ engine: ek, country: cc, leads: Number(cnt) || 0, tripCircuitOnEmpty: ek === 'justdialTurbo' || ek === 'socialDorks' });
+      }
       if (wantStream) {
         if (!res.writableEnded) {
-          res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: emittedCount, timedOut, engineStats })}\n`);
+          res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: emittedCount, timedOut, needsSubdivision, engineStats })}\n`);
           res.end();
         }
       } else if (!res.headersSent) {
-        res.json({ ok: true, zoneIndex, count: collected.length, leads: collected, timedOut, engineStats });
+        res.json({ ok: true, zoneIndex, count: collected.length, leads: collected, timedOut, needsSubdivision, engineStats });
       }
     } catch (err) {
       settledStatus = 'failed';
@@ -566,7 +629,14 @@ function registerUserRamRoutes(app) {
       clearTimeout(hardTimer);
       untrackCtrl();
       if (leaseSid && leaseIdx >= 0) {
-        folderStore.markZoneStatus?.(leaseSid, leaseIdx, settledStatus);
+        folderStore.markZoneStatus?.(leaseSid, leaseIdx, settledStatus, Date.now(), {
+          retryCount: zoneRetryCount,
+          hitCount: zoneEmittedCount,
+          isTier1Hub: Boolean(Number(zoneMeta?.hubTier) === 1 || zoneMeta?.source === 'curated'),
+          anomalyFlag: Boolean(Number(zoneMeta?.hubTier) === 1 && zoneEmittedCount === 0),
+          h3Cell: zoneMeta?.h3Cell || zoneMeta?.internalTileId || undefined,
+          tileDepth: zoneMeta?.tileDepth || 0
+        });
       }
     }
   });
@@ -667,6 +737,11 @@ function registerUserRamRoutes(app) {
         }
         if (!passesUniversalPurityGate(norm, specificity)) { dropped++; continue; }
         if (!norm.state && targetState) norm.state = targetState;
+        const resolvedSub = resolveCanonicalSubcategory(norm, specificity, query, norm.matchedSubcategory || norm.subcategory);
+        if (resolvedSub) {
+          norm.matchedSubcategory = resolvedSub;
+          norm.subcategory = resolvedSub;
+        }
         norm.ownerUserId = ownerUserId;
         norm.businessModel = specificity.businessModelLabel || norm.businessModel || 'Service';
         norm.intentType = specificity.intentType || 'service';

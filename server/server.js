@@ -72,6 +72,18 @@ function triggerFastHealthRefresh() {
 }
 
 // Fast-path lightweight probes MUST run before heavy body parsers / auth middleware (<50ms)
+app.get('/health', (_req, res) => {
+  const commit = String(process.env.COOLIFY_GIT_COMMIT_SHA || process.env.RAILWAY_GIT_COMMIT_SHA || process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || '').trim().slice(0, 10);
+  res.json({
+    ok: true,
+    healthy: true,
+    status: 'healthy',
+    service: 'scraper-api',
+    ...(commit ? { commit } : {}),
+    timestamp: Date.now()
+  });
+});
+
 app.get('/robots.txt', (_req, res) => {
   res.type('text/plain; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=3600');
@@ -89,7 +101,7 @@ app.get('/api/health', async (req, res) => {
     ]);
   }
   const healthy = engineHealth ? Boolean(engineHealth.healthy) : true;
-  const commit = String(process.env.RAILWAY_GIT_COMMIT_SHA || process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || '').trim().slice(0, 10);
+  const commit = String(process.env.COOLIFY_GIT_COMMIT_SHA || process.env.RAILWAY_GIT_COMMIT_SHA || process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || '').trim().slice(0, 10);
   res.json({
     ok: true,
     healthy,
@@ -243,6 +255,8 @@ function hasAdminRole(req) {
 function isLocalOpenEnv() {
   return process.env.NODE_ENV !== 'production'
     && !process.env.RAILWAY_ENVIRONMENT
+    && !process.env.COOLIFY_FQDN
+    && !process.env.COOLIFY_URL
     && process.env.ENFORCE_LOCAL_AUTH !== '1';
 }
 
@@ -275,7 +289,7 @@ app.use([
   '/api/scrape/stop', '/api/sweep/stop', '/api/stop', '/api/scrape/resume',
   '/api/scrape/job-init', '/api/scrape/zone-fetch', '/api/scrape/zone-plan', '/api/scrape/client-ingest',
   '/api/master/scrape',
-  '/api/folders', '/api/shares', '/api/crm', '/api/workspace/api-keys', '/api/vendors', '/api/leads', '/api/export', '/api/sessions',
+  '/api/folders', '/api/shares', '/api/vendors', '/api/leads', '/api/export', '/api/sessions',
   '/api/deep-profile/vendor',
   '/api/logs/stream', '/api/live/stream', '/api/scrape/stream', '/api/sweep/stream'
 ], requireAuth);
@@ -285,7 +299,6 @@ registerFolderRoutes(app, orchestrator);
 registerGeoRoutes(app);
 registerMasterRoutes(app, orchestrator);
 require('./src/routes/shareRoutes').registerShareRoutes(app, { requireAuth });
-require('./src/routes/crmRoutes').registerCrmRoutes(app);
 require('./src/routes/googleSheetsRoutes').registerGoogleSheetsRoutes(app);
 require('./src/routes/localUplinkRoutes').registerLocalUplinkRoutes(app);
 require('./src/routes/userRamRoutes').registerUserRamRoutes(app);
@@ -1308,7 +1321,7 @@ function requireAdmin(req, res, next) {
   if (!user || user.role !== 'admin') {
     return res.status(403).json({ ok: false, success: false, message: 'Forbidden: Admin access required' });
   }
-  if (process.env.RAILWAY_ENVIRONMENT && !auth.isStrictAdminEmail(user.email)) {
+  if ((process.env.RAILWAY_ENVIRONMENT || process.env.COOLIFY_FQDN || process.env.COOLIFY_URL || process.env.NODE_ENV === 'production') && !auth.isStrictAdminEmail(user.email)) {
     return res.status(403).json({ ok: false, success: false, message: `Forbidden: Admin access restricted to ${auth.STRICT_ADMIN_EMAIL}` });
   }
   req.adminUser = user;
@@ -1935,10 +1948,8 @@ app.get('/api/admin/vault/leads', (req, res) => {
 });
 
 const { registerSiteConfigRoutes } = require('./src/routes/siteConfigRoutes');
-const { registerDeveloperApiRoutes } = require('./src/routes/developerApiRoutes');
 
 registerSiteConfigRoutes(app, { requireAdmin });
-registerDeveloperApiRoutes(app, { orchestrator, store, geo, suggestFn: searchSuggest.suggest });
 app.get('/api/admin/trends/categories', (req, res) => res.json({ ok: true, success: true, trends: [] }));
 
 // Compatibility Stubs
@@ -2091,7 +2102,7 @@ process.once('beforeExit', flushDurableStateSync);
 
 // Auto-resume interrupted active sweeps on localhost restarts so scrapes continue seamlessly
 async function autoResumeInterruptedOnBoot() {
-  if (process.env.AUTO_RESUME_ON_RESTART === '0' || process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV === 'production') return;
+  if (process.env.AUTO_RESUME_ON_RESTART === '0' || process.env.RAILWAY_ENVIRONMENT || process.env.COOLIFY_FQDN || process.env.COOLIFY_URL || process.env.NODE_ENV === 'production') return;
   try {
     const candidates = folderStore.listRestartInterruptedFolders();
     if (!candidates || candidates.length === 0) return;

@@ -6,7 +6,6 @@
  * with graceful fallback to universal TSV + sheets.new on mobile and desktop.
  */
 
-const crmService = require('../services/crmService');
 const { sanitizeSafeUrl, resolveSafePublicHost } = require('../middleware/security');
 
 const SHEETS_BRAND_NAME = 'Scraper';
@@ -24,10 +23,8 @@ function registerGoogleSheetsRoutes(app) {
         return res.status(400).json({ ok: false, error: 'csv text is required.' });
       }
 
-      // Check user's saved Google Sheets Apps Script bridge or optional global bridge URL
-      const conns = crmService.listConnections(uid, isAdmin) || [];
-      const gsConn = conns.find((c) => c?.connectorId === 'google_sheets' && c?.endpointUrl);
-      const rawBridgeUrl = gsConn?.endpointUrl || process.env.GOOGLE_SHEETS_BRIDGE_URL || '';
+      // Check optional global Google Sheets Apps Script bridge URL
+      const rawBridgeUrl = process.env.GOOGLE_SHEETS_BRIDGE_URL || '';
       const cleanBridge = sanitizeSafeUrl(rawBridgeUrl);
 
       if (cleanBridge) {

@@ -14,21 +14,39 @@ import re
 import time
 import urllib.parse
 
-try:
-    try:
-        from selectolax.lexbor import LexborHTMLParser as HTMLParser
-    except ImportError:
-        from selectolax.parser import HTMLParser
-except ImportError:
-    HTMLParser = None
+from lxml import etree as _lxml_etree
+
+from html_parser import (
+    LexborHTMLParser as HTMLParser,
+    extract_schema_lead_fields,
+    is_business_schema_type,
+    iter_jsonld_objects,
+    node_text as _text,
+    parse_xpath,
+)
 
 from gmap_rpc import _http_get
 
 _CHAMBER_COOLDOWN_UNTIL = 0.0
 
+# Pre-compiled XPath queries at module startup (zero per-request XPath recompilation)
+_XP_PHONE_CARDS = _lxml_etree.XPath("//*[.//h3 or .//h2][.//*[contains(translate(text(), 'PHONE', 'phone'), 'phone')]]")
+_XP_CARD_TITLES = _lxml_etree.XPath(".//h3//text() | .//h2//text()")
+_XP_FOLLOWING_PHONE = _lxml_etree.XPath("string(.//*[contains(translate(text(), 'PHONE', 'phone'), 'phone')]/following-sibling::*[1])")
 
-def _text(node):
-    return node.text(strip=True) if node is not None else ""
+
+def _extract_label_phones_xpath(html_text):
+    """Fallback phone extractor using pre-compiled lxml XPath for Phone: label siblings."""
+    doc = parse_xpath(html_text)
+    if doc is None:
+        return {}
+    found = {}
+    for card in _XP_PHONE_CARDS(doc)[:40]:
+        title = " ".join(_XP_CARD_TITLES(card)).strip().lower()
+        phone = str(_XP_FOLLOWING_PHONE(card) or "").strip()
+        if title and phone and any(ch.isdigit() for ch in phone):
+            found.setdefault(title, phone)
+    return found
 
 
 def scrape_bbb_us(category, location, max_pages=2):
@@ -84,41 +102,38 @@ def scrape_bbb_us(category, location, max_pages=2):
                 card = card.parent
 
         page_hits = 0
-        for sc in tree.css('script[type="application/ld+json"]'):
-            try:
-                data = json.loads(sc.text(strip=False) or "")
-            except Exception:
+        xpath_phones = None
+        for obj in iter_jsonld_objects(tree):
+            if not is_business_schema_type(obj.get("@type")) and not obj.get("address"):
                 continue
-            main = data.get("mainEntity") if isinstance(data, dict) else None
-            items = (main or {}).get("itemListElement") if isinstance(main, dict) else []
-            for entry in items or []:
-                item = entry.get("item") if isinstance(entry, dict) else None
-                if not isinstance(item, dict):
-                    continue
-                name = str(item.get("name") or "").strip()
-                if not name:
-                    continue
-                addr_obj = item.get("address") if isinstance(item.get("address"), dict) else {}
-                street = str(addr_obj.get("streetAddress") or "").strip()
-                loc_city = str(addr_obj.get("addressLocality") or city_only).strip()
-                region = str(addr_obj.get("addressRegion") or "").strip()
-                postal = str(addr_obj.get("postalCode") or "").strip()
-                addr = ", ".join([p for p in (street, loc_city, region, postal) if p])
-                phone = str(item.get("telephone") or dom_phones.get(name.lower()) or "").strip()
-                push_unique({
-                    "name": name,
-                    "phone": phone,
-                    "website": "",
-                    "address": addr or f"{location}, US",
-                    "city": loc_city,
-                    "state": region,
-                    "postalCode": postal,
-                    "country": "US",
-                    "category": "",
-                    "matchedSubcategory": category,
-                    "source": "bbb_directory",
-                })
-                page_hits += 1
+            fields = extract_schema_lead_fields(obj, default_city=city_only)
+            name = fields.get("name") or ""
+            if not name:
+                continue
+            phone = fields.get("phone") or dom_phones.get(name.lower()) or ""
+            if not phone:
+                if xpath_phones is None:
+                    xpath_phones = _extract_label_phones_xpath(html)
+                phone = xpath_phones.get(name.lower(), "")
+            push_unique({
+                "name": name,
+                "phone": phone,
+                "email": fields.get("email") or "",
+                "website": "",
+                "address": fields.get("address") or f"{location}, US",
+                "city": fields.get("city") or city_only,
+                "state": fields.get("state") or "",
+                "postalCode": fields.get("postalCode") or "",
+                "rating": fields.get("rating"),
+                "reviewsCount": fields.get("reviewsCount"),
+                "openingHours": fields.get("openingHours") or "",
+                "description": fields.get("description") or "",
+                "country": "US",
+                "category": fields.get("category") or "",
+                "matchedSubcategory": category,
+                "source": "bbb_directory",
+            })
+            page_hits += 1
         if page_hits < 5:
             break
 
@@ -130,34 +145,28 @@ def scrape_bbb_us(category, location, max_pages=2):
             _CHAMBER_COOLDOWN_UNTIL = time.time() + 180
         else:
             ch_tree = HTMLParser(ch_html)
-            for sc in ch_tree.css('script[type="application/ld+json"]'):
-                try:
-                    data = json.loads(sc.text(strip=False) or "")
-                except Exception:
+            for obj in iter_jsonld_objects(ch_tree):
+                if not obj.get("name") or not is_business_schema_type(obj.get("@type")):
                     continue
-                items = data if isinstance(data, list) else (data.get("itemListElement") or [data])
-                for entry in items:
-                    obj = entry.get("item", entry) if isinstance(entry, dict) else None
-                    if not isinstance(obj, dict) or not obj.get("name"):
-                        continue
-                    otype = str(obj.get("@type") or "").lower()
-                    if "business" not in otype and "organization" not in otype and "store" not in otype:
-                        continue
-                    addr_obj = obj.get("address") if isinstance(obj.get("address"), dict) else {}
-                    addr = ", ".join([str(addr_obj.get(k) or "").strip() for k in ("streetAddress", "addressLocality", "addressRegion", "postalCode") if addr_obj.get(k)])
-                    push_unique({
-                        "name": str(obj.get("name")).strip(),
-                        "phone": str(obj.get("telephone") or "").strip(),
-                        "website": "",
-                        "address": addr or f"{location}, US",
-                        "city": str(addr_obj.get("addressLocality") or city_only).strip(),
-                        "state": str(addr_obj.get("addressRegion") or "").strip(),
-                        "postalCode": str(addr_obj.get("postalCode") or "").strip(),
-                        "country": "US",
-                        "category": "",
-                        "matchedSubcategory": category,
-                        "source": "chamber_directory",
-                    })
+                fields = extract_schema_lead_fields(obj, default_city=city_only)
+                push_unique({
+                    "name": fields.get("name") or "",
+                    "phone": fields.get("phone") or "",
+                    "email": fields.get("email") or "",
+                    "website": "",
+                    "address": fields.get("address") or f"{location}, US",
+                    "city": fields.get("city") or city_only,
+                    "state": fields.get("state") or "",
+                    "postalCode": fields.get("postalCode") or "",
+                    "rating": fields.get("rating"),
+                    "reviewsCount": fields.get("reviewsCount"),
+                    "openingHours": fields.get("openingHours") or "",
+                    "description": fields.get("description") or "",
+                    "country": "US",
+                    "category": fields.get("category") or "",
+                    "matchedSubcategory": category,
+                    "source": "chamber_directory",
+                })
     return leads
 
 

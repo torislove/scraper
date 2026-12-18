@@ -49,8 +49,14 @@ async function scrapePhotonPois({ category, city, country = 'IN', zone = null, l
       const fLat = Number(coords[1]);
       const name = String(p.name || '').trim();
       const osmKey = String(p.osm_key || '').toLowerCase();
-      // Skip pure streets, suburbs, or administrative boundaries without POI identity
+      const osmValue = String(p.osm_value || '').toLowerCase();
+      // Skip pure streets, suburbs, administrative boundaries, or generic building/office tags without category signal
       if (!name || ['highway', 'boundary', 'place', 'landuse', 'natural'].includes(osmKey)) continue;
+      if (['yes', 'building', 'commercial', 'residential', 'house', 'retail', 'office', 'apartments', 'unclassified'].includes(osmValue)) {
+        const catWords = String(category || '').toLowerCase().split(/\W+/).filter((w) => w.length >= 4);
+        const lowName = name.toLowerCase();
+        if (!catWords.some((w) => lowName.includes(w))) continue;
+      }
       if (p.countrycode && String(p.countrycode).toUpperCase() !== cc) continue;
       const addr = [p.housenumber, p.street, p.district || p.suburb, p.city || city, p.state, p.postcode].filter(Boolean).join(', ');
       const lead = normalizeLead({
@@ -63,7 +69,7 @@ async function scrapePhotonPois({ category, city, country = 'IN', zone = null, l
         lat: Number.isFinite(fLat) ? fLat : undefined,
         lng: Number.isFinite(fLng) ? fLng : undefined,
         zone: zoneName || p.district || city,
-        category: p.osm_value ? String(p.osm_value).replace(/_/g, ' ') : category,
+        category: p.osm_value ? String(p.osm_value).replace(/_/g, ' ') : '',
         matchedSubcategory: category,
         source: 'photon_osm'
       }, 'osm_poi');

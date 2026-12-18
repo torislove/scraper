@@ -137,10 +137,13 @@ function resolveJustdialCities({ city = '', stateName = '', zones = [] } = {}) {
 }
 
 const JD_KEYWORD_MODIFIERS = [
-  [/\bpaint|enamel|distemper|waterproof|wall\s*putty/i, [
+  [/\bpaint(?:s|\s*(?:store|shop|dealer|supplier|showroom|company|gallery)|ing\s*(?:store|shop|dealer))|enamel|distemper|waterproof\w*\s*chemical|wall\s*putty|asian\s*paints?|berger|nerolac|dulux/i, [
     'Paint Dealers', 'Paint Dealers-Asian Paints', 'Paint Dealers-Berger',
     'Paint Dealers-Nerolac', 'Paint Dealers-Shalimar', 'Paint Dealers-Dulux',
     'Paint Dealers-JSW', 'Paint Shops', 'Waterproofing Chemical Dealers'
+  ]],
+  [/\bpainters?|house\s*painting|painting\s*(?:contractor|service)|whitewash/i, [
+    'Painting Contractors', 'House Painters', 'Wall Painting Services', 'Exterior Painters'
   ]],
   [/\bhospital|medical\s*cent/i, [
     'Hospitals', 'Multi Speciality Hospitals', 'Private Hospitals', 'Clinics', 'Nursing Homes', 'Diagnostic Centres'
@@ -148,7 +151,16 @@ const JD_KEYWORD_MODIFIERS = [
   [/\bdentist|dental/i, ['Dentists', 'Dental Clinics', 'Dental Hospitals', 'Orthodontists']],
   [/\bpharmac|chemist/i, ['Chemists', 'Pharmacies', '24 Hours Chemists', 'Medical Stores']],
   [/\bhardware|plywood|timber|tile|sanitary/i, ['Hardware Shops', 'Plywood Dealers', 'Sanitaryware Dealers', 'Tile Dealers']],
-  [/\belectrical|lighting/i, ['Electrical Shops', 'Electrical Goods Dealers', 'LED Light Dealers']],
+  [/\belectrician|electrical\s*(?:contractor|work|service|maintenance|repair|engineer)|wiring|wirem[ae]n/i, [
+    'Electricians', 'Electrical Contractors', 'Electricians For Residence', 'House Wiring Contractors'
+  ]],
+  [/\bplumb(?:er|ers|ing)|pipe\s*leak|drain\s*clean/i, [
+    'Plumbers', 'Plumbing Contractors', 'Emergency Plumbers'
+  ]],
+  [/\bcarpent(?:er|ers|ry)|joiner|woodwork/i, [
+    'Carpenters', 'Carpentry Contractors', 'Modular Kitchen Carpenters'
+  ]],
+  [/\belectrical\s*(?:goods|shop|store|dealer|suppl)|switchgear|wire\s*dealer|\blighting\b/i, ['Electrical Shops', 'Electrical Goods Dealers', 'LED Light Dealers']],
   [/\brestaurant|dining|hotel/i, ['Restaurants', 'Family Restaurants', 'Pure Veg Restaurants', 'Biryani Restaurants']],
   [/\bsalon|beauty|parlou?r/i, ['Beauty Parlours', 'Unisex Salons', 'Hair Salons']],
   [/\bphotograph|photo\s*studio|videograph|candid|wedding\s*shoot/i, [
@@ -243,6 +255,13 @@ function parseJustdialRow(row, city, category, opts = {}) {
   const cleanAddress = address
     ? (cleanCityLabel && !address.toLowerCase().includes(cityLow) && !/\b\d{6}\b/.test(address) ? `${address}, ${cleanCityLabel}` : address)
     : [area, cleanCityLabel].filter(Boolean).join(', ');
+
+  const rawJdCat = String(row[14] || '').trim();
+  // Guard JustDial SSR/legacy rows whose category only echoes a generic/noise label for an unrelated store name
+  if (rawJdCat && /^(?:electricians?|plumbers?|painters?|carpenters?)$/i.test(rawJdCat)
+    && /\b(tent\s*house|cement\s*works|national\s*stores|digital\s*store|wood\s*furniture|lock\s*makers|vulcanage|copier\s*services|institute|textiles?|garments?|jewell?er|bakery|medical\s*store)\b/i.test(name)) {
+    return null;
+  }
 
   return normalizeLead({
     name,

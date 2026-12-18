@@ -14,6 +14,24 @@ const { scrapeOsmCommercialPois, scrapePhotonPois } = require('../osmPoi');
 const { scrapeDeepWebSerp } = require('../serp');
 const { scrapeSulekha } = require('../sulekha');
 const { scrapeIndiaMartDirectory } = require('./indiaMart');
+const { shouldRunTwoGis, shouldRunCompanyRegistry } = require('../engineRouter');
+const { isEngineCircuitOpen, recordEngineResult } = require('../../services/engineHealthRegistry');
+
+async function runTracked(engine, country, fn) {
+  if (isEngineCircuitOpen(engine, country)) return null;
+  const t0 = Date.now();
+  let count = 0;
+  try {
+    const res = await fn((n = 1) => { count += n; });
+    if (Array.isArray(res) && res.length > count) count = res.length;
+    else if (Number.isFinite(Number(res?.count)) && Number(res.count) > count) count = Number(res.count);
+    recordEngineResult({ engine, country, latencyMs: Date.now() - t0, leads: count });
+    return res;
+  } catch (err) {
+    recordEngineResult({ engine, country, latencyMs: Date.now() - t0, leads: count, error: err });
+    return null;
+  }
+}
 
 async function scrapeSovereignSingleZone({
   country = 'IN',
@@ -40,28 +58,38 @@ async function scrapeSovereignSingleZone({
 
   if (cc === 'IN') {
     const jdSubcats = Array.from(new Set([category, ...(subcategories || [])].filter(Boolean)));
-    tasks.push(scrapeJustdialSingleZone({ category, city, district, zoneName, zone, zoneIndex, subcategories: jdSubcats, onLead, signal, ownerUserId, sessionSeenDocIds }).catch(() => null));
-    tasks.push(scrapeSulekha({ category, city: fullLoc, maxPages: 2, onLead, signal }).catch(() => null));
-    tasks.push(scrapeDeepWebSerp({ category, city: fullLoc, country: cc, maxPages: 1, onLead, signal }).catch(() => null));
+    tasks.push(runTracked('justdial', cc, (tick) => scrapeJustdialSingleZone({ category, city, district, zoneName, zone, zoneIndex, subcategories: jdSubcats, onLead: (l) => { tick(); onLead?.(l); }, signal, ownerUserId, sessionSeenDocIds })));
+    tasks.push(runTracked('sulekha', cc, (tick) => scrapeSulekha({ category, city: fullLoc, maxPages: 2, onLead: (l) => { tick(); onLead?.(l); }, signal })));
+    tasks.push(runTracked('serp', cc, (tick) => scrapeDeepWebSerp({ category, city: fullLoc, country: cc, maxPages: 1, onLead: (l) => { tick(); onLead?.(l); }, signal })));
   } else if (cc === 'US' || cc === 'CA') {
     const queries = Array.from(new Set([category, ...(subcategories || [])].filter(Boolean))).slice(0, 4);
-    for (const q of queries) {
-      tasks.push(scrapeYellowpagesTls({ category: q, city: fullLoc, country: cc, maxPages: 2, signal, onLead, log }).catch(() => null));
+    if (!isEngineCircuitOpen('yellowpages', cc)) {
+      for (const q of queries) {
+        tasks.push(runTracked('yellowpages', cc, (tick) => scrapeYellowpagesTls({ category: q, city: fullLoc, country: cc, maxPages: 2, signal, onLead: (l) => { tick(); onLead?.(l); }, log })));
+      }
     }
     if (cc === 'US') {
       const usBbbJobs = queries.slice(0, 2).map((q) => ({ category: q, city: fullLoc, country: cc, engine: 'bbb', maxPages: 2 }));
-      tasks.push(scrapeDirectoryBatchTls({ jobs: usBbbJobs, signal, onLead }).catch(() => null));
+      tasks.push(runTracked('bbb', cc, (tick) => scrapeDirectoryBatchTls({ jobs: usBbbJobs, signal, onLead: (l) => { tick(); onLead?.(l); } })));
     }
-    tasks.push(scrapeDeepWebSerp({ category: queries[0] || category, city: fullLoc, country: cc, maxPages: 1, onLead, signal }).catch(() => null));
+    tasks.push(runTracked('serp', cc, (tick) => scrapeDeepWebSerp({ category: queries[0] || category, city: fullLoc, country: cc, maxPages: 1, onLead: (l) => { tick(); onLead?.(l); }, signal })));
   } else {
     // Sovereign Directories across GB, AU, AE + secondary markets: batch into 1 sidecar IPC per zone
     const intlQueries = Array.from(new Set([category, ...(subcategories || [])].filter(Boolean))).slice(0, 4);
     const dirJobs = [];
+    const registryEngine = shouldRunCompanyRegistry(cc, category, { intentType });
+    const runTwoGis = shouldRunTwoGis(cc);
     for (const q of intlQueries) {
       if (cc === 'GB' || cc === 'AU' || cc === 'AE' || cc === 'DE' || cc === 'FR' || cc === 'IE' || cc === 'NZ' || cc === 'SG') {
         dirJobs.push({ category: q, city: fullLoc, country: cc, maxPages: 2 });
       }
+      if (runTwoGis) {
+        dirJobs.push({ category: q, city: fullLoc, country: cc, engine: 'twogis', maxPages: 2 });
+      }
       dirJobs.push({ category: q, city: fullLoc, country: cc, engine: 'bing_local', maxPages: 1 });
+    }
+    if (registryEngine && intlQueries[0]) {
+      dirJobs.push({ category: intlQueries[0], city: fullLoc, country: cc, engine: registryEngine, maxPages: 1 });
     }
     if (dirJobs.length > 0) {
       tasks.push(scrapeDirectoryBatchTls({ jobs: dirJobs, signal, onLead }).catch(() => null));
@@ -105,10 +133,15 @@ async function scrapeSovereignDirectory({
   );
 
   if (cc === 'IN') {
+    const skipIndiaMartForHomeService = intentType === 'service'
+      && /\b(electrician\w*|wirem[ae]n|plumb\w*|paint(?:er|ers|ing)|carpent\w*|joiner\w*|weld\w*|handym[ae]n|ac\s*repair|hvac|appliance|repair|clean\w*|pest\s*control|salon|barber|mechanic\w*|auto\s*repair|photography|tutor|coaching|doctor|clinic|hospital|dentist)\b/i.test(String(category || ''))
+      && !/\b(stores?|shops?|dealers?|suppliers?|wholesalers?|manufacturers?)\b/i.test(String(category || ''));
     await Promise.allSettled([
       poiPromise,
       ...serpBurst,
-      scrapeIndiaMartDirectory({ category, subcategories: topQueries, city, district, onLead, signal }).catch(() => null),
+      skipIndiaMartForHomeService
+        ? Promise.resolve([])
+        : scrapeIndiaMartDirectory({ category, subcategories: topQueries, city, district, onLead, signal }).catch(() => null),
       ...topQueries.slice(0, 3).map((q) =>
         scrapeSulekha({ category: q, city, maxPages: 5, onLead, signal }).catch(() => null)
       ),
@@ -132,12 +165,20 @@ async function scrapeSovereignDirectory({
   }
 
   if (cc === 'GB' || cc === 'AU' || cc === 'AE' || cc === 'DE' || cc === 'FR' || cc === 'IE' || cc === 'NZ' || cc === 'SG') {
+    const registryEngine = shouldRunCompanyRegistry(cc, category, { intentType });
+    const runTwoGis = shouldRunTwoGis(cc);
     await Promise.allSettled([
       poiPromise,
       ...serpBurst,
       ...topQueries.slice(0, 4).map((q) =>
         scrapeDirectoryTls({ category: q, city, country: cc, maxPages: 2, signal, onLead, log }).catch(() => null)
       ),
+      ...(runTwoGis ? topQueries.slice(0, 3).map((q) =>
+        scrapeDirectoryTls({ category: q, city, country: cc, engine: 'twogis', maxPages: 2, signal, onLead, log }).catch(() => null)
+      ) : []),
+      ...(registryEngine ? [
+        scrapeDirectoryTls({ category: topQueries[0] || category, city, country: cc, engine: registryEngine, maxPages: 2, signal, onLead, log }).catch(() => null)
+      ] : []),
       ...topQueries.slice(0, 2).map((q) =>
         scrapeDirectoryTls({ category: q, city, country: cc, engine: 'bing_local', maxPages: 1, signal, onLead, log }).catch(() => null)
       )

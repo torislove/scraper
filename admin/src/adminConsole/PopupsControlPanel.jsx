@@ -27,10 +27,6 @@ const DESIGNER_PRESETS = [
     data: { title: 'Run Sweeps From Your Own Device RAM', message: 'No install, no add-ons — Client and Master scrape directly through System-RAM engines in your session.', badgeText: 'ZERO-INSTALL', ctaLabel: 'See How It Works', ctaUrl: '/#how-it-works', format: 'slidein', theme: 'emerald', targetPages: '/, /command', delaySec: 3 }
   },
   {
-    name: 'Developer API Beta',
-    data: { title: 'Scraper REST & SSE API v1 Live', message: 'Integrate verified B2B leads straight into your CRM or n8n workflows.', badgeText: 'API v1', ctaLabel: 'Read API Docs', ctaUrl: '/api-docs', format: 'sticky', theme: 'ocean', targetPages: 'all', delaySec: 1 }
-  },
-  {
     name: 'Premium Server Access',
     data: { title: 'Dedicated Server RAM Speed', message: 'Upgrade to Premium Server Access for zero-queue priority compute on any device — no local setup required.', badgeText: 'VIP SERVER', ctaLabel: 'Unlock Priority Server', ctaUrl: '/pricing', format: 'modal', theme: 'emerald', targetPages: '/, /command', delaySec: 2 }
   },

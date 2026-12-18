@@ -8,6 +8,12 @@
  */
 
 const { qleverQuery, overpassQuery, geoUserAgent } = require('./geoFetch');
+const {
+  cleanZoneLocalityName,
+  isExcludedRuralPlace,
+  isSyntheticBanlistedLabel,
+  getCountryPolicy
+} = require('./countryPolicyRegistry');
 
 const STRICT_NOISE_RE = /\b(constituency|assembly|lok\s*sabha|rajya\s*sabha|mandal|district|tehsil|taluka|fire|loco\s*shed|workshop|railway|airport|academy|stadium|ground|tower|statue|temple|church|mosque|masjid|hospital|college|school|university|bridge|lake|pond|canal|dam|bhavan|highway|bus\s*stand|depot|rly|bpc|oldage\s*home|old\s*age|office|gate|junction|jn|police|battle\s+of|siege\s+of|treaty\s+of|massacre\s+of|castle|palace|cathedral|museum|entertainment\s+cent(?:er|re)|power\s+station|goods\s+yard|sewage|graveyard)\b/i;
 
@@ -38,8 +44,10 @@ function stripDiacritics(str) {
     .trim();
 }
 
-function cleanPlaceLabel(name) {
-  return stripCensusSuffixes(stripDiacritics(String(name || '').replace(/\s*,\s*[^,]+$/, '')));
+function cleanPlaceLabel(name, countryCode = 'IN', cityName = '') {
+  const base = stripCensusSuffixes(stripDiacritics(String(name || '').replace(/\s*,\s*[^,]+$/, '')));
+  const cleaned = cleanZoneLocalityName(base, countryCode, cityName);
+  return cleaned || base;
 }
 
 function splitCompositePlaceNames(rawName, cityAliases = []) {
@@ -66,12 +74,14 @@ function splitCompositePlaceNames(rawName, cityAliases = []) {
   return out;
 }
 
-function isCleanPlaceName(name, cityName = '') {
+function isCleanPlaceName(name, cityName = '', countryCode = 'IN', includeOutskirts = false) {
   const clean = stripDiacritics(name);
   if (!clean || clean.length < 3 || clean.length > 42) return false;
   if (/^\d+$/.test(clean) || /^Q\d+$/i.test(clean)) return false;
   if (cityName && clean.toLowerCase() === stripDiacritics(cityName).toLowerCase()) return false;
   if (STRICT_NOISE_RE.test(clean)) return false;
+  if (cityName && isSyntheticBanlistedLabel(clean, countryCode, cityName)) return false;
+  if (isExcludedRuralPlace(clean, countryCode, cityName, includeOutskirts)) return false;
   return true;
 }
 
@@ -88,15 +98,19 @@ function parseWktPoint(wkt) {
   return null;
 }
 
-async function fetchQleverOsmZones(bounds, cityName = '', timeoutMs = 4500) {
+async function fetchQleverOsmZones(bounds, cityName = '', timeoutMs = 4500, countryCode = 'IN', includeOutskirts = false) {
   if (!bounds) return [];
   const { minLat: s, minLng: w, maxLat: n, maxLng: e } = bounds;
+  const policy = getCountryPolicy(countryCode);
+  const placeTags = (policy?.urban_boundary_rules?.zone_place_tags || ['suburb', 'quarter', 'neighbourhood', 'borough', 'ward', 'locality'])
+    .map((t) => `"${String(t).replace(/[^a-z_]/gi, '')}"`)
+    .join(' ');
   const sparql = `PREFIX osmkey: <https://www.openstreetmap.org/wiki/Key:>
 PREFIX geo: <http://www.opengis.net/ont/geosparql#>
 PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
 SELECT DISTINCT ?name ?place ?geom WHERE {
   ?osm osmkey:place ?place .
-  VALUES ?place { "suburb" "quarter" "neighbourhood" "borough" "ward" "locality" }
+  VALUES ?place { ${placeTags} }
   ?osm osmkey:name ?name .
   ?osm geo:hasGeometry/geo:asWKT ?geom .
   BIND(geof:latitude(?geom) AS ?lat)
@@ -108,10 +122,10 @@ SELECT DISTINCT ?name ?place ?geom WHERE {
     const data = await qleverQuery(sparql, { timeoutMs, tag: 'qlever-zones', quiet: true });
     const out = [];
     for (const row of data?.results?.bindings || []) {
-      const name = cleanPlaceLabel(row.name?.value);
+      const name = cleanPlaceLabel(row.name?.value, countryCode, cityName);
       const place = String(row.place?.value || 'neighbourhood').toLowerCase();
       const pt = parseWktPoint(row.geom?.value);
-      if (!pt || !isCleanPlaceName(name, cityName)) continue;
+      if (!pt || !isCleanPlaceName(name, cityName, countryCode, includeOutskirts)) continue;
       out.push({
         name,
         lat: pt.lat,

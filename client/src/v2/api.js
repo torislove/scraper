@@ -311,26 +311,6 @@ export async function resumeDeepJob(jobId) {
   return data?.job || null;
 }
 
-export async function updateCrmStatus(vendorId, crmStatus, notes = '') {
-  const { data } = await client.put(`/vendors/${encodeURIComponent(vendorId)}/crm`, { crmStatus, notes });
-  return data;
-}
-
-export async function updateVendorCrm(vendorId, payload = {}) {
-  const { data } = await client.put(`/vendors/${encodeURIComponent(vendorId)}/crm`, payload);
-  return data;
-}
-
-export async function addCrmNote(vendorId, text) {
-  const { data } = await client.post(`/vendors/${encodeURIComponent(vendorId)}/crm/notes`, { text });
-  return data;
-}
-
-export async function saveCrmTasks(vendorId, tasks = []) {
-  const { data } = await client.post(`/vendors/${encodeURIComponent(vendorId)}/crm/tasks`, { tasks });
-  return data;
-}
-
 export async function getSessionVault(sessionId) {
   const { data } = await client.get(`/sessions/${encodeURIComponent(sessionId)}`);
   return data?.session || null;
@@ -465,20 +445,6 @@ export async function getWorkspaceStatus() {
   const { data } = await client.get('/notifications/status');
   return data?.client || null;
 }
-
-/* ------------------------------------------------------ WhatsApp CRM (own account) */
-// Everything here talks to the customer's own WhatsApp Web session. There is no
-// API key anywhere: the only credential is the QR scan the customer performs.
-
-import { createWaApi } from './apiWa';
-const waApi = createWaApi(client);
-export const {
-  getWaStatus, connectWa, disconnectWa, syncWaChats, getWaLeads,
-  getWaConversations, createWaConversation, getWaConversation, updateWaConversation,
-  sendWaMessage, sendWaBulk, getWaProducts, saveWaProduct, deleteWaProduct,
-  getWaSnippets, saveWaSnippet, deleteWaSnippet, getWaAutomations, saveWaAutomation,
-  getWaAnalytics, updateWaSettings
-} = waApi;
 
 export {
   resolveCityZones, getCountriesOverview, getScrapedFolders,

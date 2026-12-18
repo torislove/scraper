@@ -21,7 +21,7 @@ const RETAIL_SOFT_NOISE_CAT_RE = /\b(general\s*stores?|kirana|convenience\s*stor
 const EXPLICIT_B2B_RE = /\b(wholesal\w*|distribut\w*|stockist\w*|manufactur\w*|factor(?:y|ies)|mills?|exporter\w*|importer\w*|supplier\w*|bulk(?!\s*bill)|b2b|industrial\s*unit|gro[sß]handel|grossiste|usine|tooling|machin\w*|cnc|equipment|equipamento\w*|min(?:ing|eraç\w*)|processing\s*unit|cold\s*(?:chain|storage))\b/i;
 const EXPLICIT_STORE_RE = /\b(stores?|shops?|showrooms?|dealers?|retail\w*|merchants?|malls?|shopping\s*cent(?:er|re)s?|plazas?|supermarkets?|hypermarkets?|mart\b|emporium|outlets?|boutiques?|supply|supplies|warehaus|fachhandel|gesch[aä]ft|kaufhaus|einkaufszentrum|magasin|boutique|centre\s*commercial|off[\s-]*licen[cs]es?|baqala|milk\s*bars?|dispensar(?:y|ies)|souks?)\b/i;
 const EXPLICIT_HEALTHCARE_RE = /\b(hospitals?|clinics?|polyclinics?|nursing\s*homes?|medical\s*cent(?:er|re)s?|multi[\s-]*speciali?ty|super[\s-]*speciali?ty|doctors?|physicians?|dentists?|dental|surgeons?|diagnostics?|pathology|radiolog\w*|patholog\w*|anesthesiolog\w*|scan\s*cent(?:er|re)s?|maternity|ivf|cardiac|cardiolog\w*|oncology|oncolog\w*|orthoped\w*|orthop[ae]d\w*|ophthalm\w*|neuro\w*|dermatol\w*|pediatr\w*|paediatr\w*|gynec\w*|gynaec\w*|obstetric\w*|ob[\s-]*gyn|gastro\w*|urolog\w*|nephrol\w*|pulmon\w*|diabet\w*|endocrin\w*|psychiatr\w*|psycholog\w*|rheumat\w*|allergist\w*|immunolog\w*|dietitian\w*|nutritionist\w*|ayurved\w*|homeopath\w*|urgent\s*care|private\s*gp|bulk\s*billing\s*(?:gp|doctor|clinic)|podiatrist\w*|chiropodist\w*|physiotherap\w*|chiropractor\w*|krankenhaus|klinik|kliniken|h[oô]pital|h[oô]pitaux)\b/i;
-const EXPLICIT_SERVICE_RE = /\b(services?|plumbers?|plumbing|electricians?|contractors?|repairs?|maintenance|mechanics?|installers?|installation|cleaning|cleaners?|fitters?|pest\s*control|termite|computer\s*support|it\s*support|data\s*recovery|doctors?|physicians?|dentists?|surgeons?|orthodontists?|lawyers?|advocates?|attorneys?|solicitors?|conveyanc\w*|accountants?|consultants?|agencies|agency|packers|movers|removal\w*|salons?|parlours?|spas?|med\s*spas?|architects?|therapists?|chiropractors?|physiotherap\w*|physios?|photographers?|catering|tiffin|technicians?|engineers?|studios?|pilates|yoga|grooming|roasters?|artists?|operators?|instructors?|sweeps?|directors?|inspectors?|glaziers?|locksmiths?|drilling|borewell|renovation|fit[\s-]*out|tradies|sparkies|chipp(?:y|ie|ies)|towing|oil\s*change|lube|bail\s*bonds?|skip\s*hire|dumpster\s*rental|junk\s*removal|pressure\s*wash\w*|panel\s*beaters?|smash\s*repairs?|coaching|tuitions?|typing\s*cent\w*|pro\s*services|company\s*(?:setup|formation)|golden\s*visa|charter|xerox|printing|daycare|tattoo|arborist\w*|tree\s*lopp\w*|fencing|concret\w*|maids?|nann\w*|klempner|elektriker|plombier|[eé]lectricien)\b/i;
+const EXPLICIT_SERVICE_RE = /\b(services?|plumbers?|plumbing|electricians?|wirem[ae]n|contractors?|repairs?|maintenance|mechanics?|installers?|installation|cleaning|cleaners?|fitters?|pest\s*control|termite|computer\s*support|it\s*support|data\s*recovery|doctors?|physicians?|dentists?|surgeons?|orthodontists?|lawyers?|advocates?|attorneys?|solicitors?|conveyanc\w*|accountants?|consultants?|agencies|agency|packers|movers|removal\w*|salons?|parlours?|spas?|med\s*spas?|architects?|therapists?|chiropractors?|physiotherap\w*|physios?|photographers?|catering|tiffin|technicians?|engineers?|studios?|pilates|yoga|grooming|roasters?|artists?|operators?|instructors?|sweeps?|directors?|inspectors?|glaziers?|locksmiths?|drilling|borewell|renovation|fit[\s-]*out|tradies|spark(?:y|ies)|chipp(?:y|ie|ies)|towing|oil\s*change|lube|bail\s*bonds?|skip\s*hire|dumpster\s*rental|junk\s*removal|pressure\s*wash\w*|panel\s*beaters?|smash\s*repairs?|coaching|tuitions?|typing\s*cent\w*|pro\s*services|company\s*(?:setup|formation)|golden\s*visa|charter|xerox|printing|daycare|tattoo|arborist\w*|tree\s*lopp\w*|fencing|concret\w*|maids?|nann\w*|painters?|house\s*painting|painting\s*(?:contractors?|services?)|carpenters?|carpentry|joiners?|joinery|cabinet\s*makers?|welders?|welding|metal\s*fabrication|steel\s*fabrication|handym[ae]n|auto\s*electricians?|rewiring|house\s*wiring|short\s*circuit|switchboard\s*(?:repair|fitting)|motor\s*(?:winding|rewinding)|decorators?|klempner|elektriker|plombier|[eé]lectricien)\b/i;
 const SERVICE_SHOP_RE = /\b(?:oil\s*change|lube|auto\s*repair|car\s*repair|body|panel|tyre\s*repair|muffler|brake|transmission|tint|detailing|barber|print(?:ing)?|xerox|photocopy|copy|repair|tailor|tattoo|alteration|shoe\s*repair|watch\s*repair)\s*shops?\b/i;
 const EXPLICIT_VENUE_RE = /\b(schools?|colleges?|universit(?:y|ies)|educational?\s*(?:institutions?|institutes?)|preschools?|playschools?|kindergartens?|montessori|polytechnic|pu\s*colleges?|junior\s*colleges?|inter\s*colleges?|\biti\b|vidyalayas?|hotels?|resorts?|restaurants?|cafes?|gyms?|fitness|banquet|schule|[eé]cole)\b/i;
 
@@ -263,14 +263,14 @@ const PRODUCT_TO_STORE_REGISTRY = [
   }
 ];
 
-const NON_SERVICE_RETAIL_RE = /\b(plumbing\s*supply\s*store|bathroom\s*supply\s*store|hardware\s*(?:store|shop)|paint\s*store|tile\s*(?:store|showroom)|mirror\s*shop|electric\s*motor\s*store|electrical\s*(?:supply|goods)\s*(?:store|shop)|building\s*materials?\s*(?:store|shop)|home\s*goods\s*store|electronics\s*store|beauty\s*supply\s*(?:store|shop)|salon\s*equipment|cosmetic\s*(?:store|shop|wholesale)|sanitary\s*ware\s*(?:store|shop|showroom|dealer)|pipe\s*(?:dealer|supplier|distributor|wholesaler|store|shop)|water\s*tank\s*(?:dealer|supplier|store|shop)|water\s*pump\s*(?:supplier|dealer)|pump\s*(?:supplier|dealer)|plymart|brand\s*store|shopping\s*mall|supermarket|hypermarket|department\s*store|retail\s*store|showroom)\b/i;
+const NON_SERVICE_RETAIL_RE = /\b(plumbing\s*supply\s*store|bathroom\s*supply\s*store|hardware\s*(?:store|shop)|paint\s*(?:store|shop)|tile\s*(?:store|showroom)|mirror\s*shop|electric\s*motor\s*store|electrical\s*(?:supply|goods)\s*(?:store|shop)|building\s*materials?\s*(?:store|shop)|home\s*goods\s*store|electronics\s*store|furniture\s*(?:store|shop|showroom)|timber\s*(?:store|yard|depot|merchant)|plywood\s*(?:store|shop|dealer)|steel\s*(?:stockist|dealer|trader)|cement\s*(?:dealer|works|shop)|beauty\s*supply\s*(?:store|shop)|salon\s*equipment|cosmetic\s*(?:store|shop|wholesale)|sanitary\s*ware\s*(?:store|shop|showroom|dealer)|pipe\s*(?:dealer|supplier|distributor|wholesaler|store|shop)|water\s*tank\s*(?:dealer|supplier|store|shop)|water\s*pump\s*(?:supplier|dealer)|pump\s*(?:supplier|dealer)|electrical\s*substation|sub[\s-]*station|electric\s*utility\s*company|power\s*(?:utility|distribution)\s*company|ev\s*charging\s*station|electric\s*vehicle\s*charging\s*station|academic\s*department|state\s*government\s*office|tutoring\s*service|dry\s*cleaner|tent\s*house|national\s*stores|digital\s*store|plymart|brand\s*store|shopping\s*mall|supermarket|hypermarket|department\s*store|retail\s*store|showroom)\b/i;
 
 const NON_ENGLISH_STORE_RE = /(దుకాణం|సరఫరా|స్టోర్|షాప్|డీలర్|షోరూమ్|दुकान|स्टोर|हार्डवेयर|सैनिटरी|डीलर|शोरूम|सप्लायर|متجر|محل|بيع|معرض|توريد|مستلزمات\s+السباكة|أدوات\s+صحية)/;
 
 const GENERIC_NON_SERVICE_CAT_TOKEN_RE = /\b(suppliers?|dealers?|distributors?|wholesalers?|stockists?|manufacturers?|traders?|stores?|showrooms?|malls?|supermarkets?|hypermarkets?|emporiums?|outlets?|boutiques?|marts?)\b/i;
 const GENERIC_SHOP_RE = /\bshops?\b/i;
-const ALLOWED_SHOP_SERVICE_CAT_RE = /\b(barber\s*shop|auto\s*(?:repair|body)\s*shop|car\s*(?:repair|body)\s*shop|motorcycle\s*repair\s*shop|machine\s*shop|fabrication\s*shop|welding\s*shop|print\s*shop|repair\s*shop|mechanic\s*shop)\b/i;
-const SERVICE_EXEMPT_KEYS = new Set(['automotive', 'salons', 'solar_energy', 'contractors', 'manufacturing', 'wholesale', 'it_software']);
+const ALLOWED_SHOP_SERVICE_CAT_RE = /\b(barber\s*shop|auto\s*(?:repair|body)\s*shop|car\s*(?:repair|body)\s*shop|motorcycle\s*repair\s*shop|machine\s*shop|fabrication\s*shop|welding\s*shop|print\s*shop|repair\s*shop|mechanic\s*shop|brake\s*shop|transmission\s*shop|smog\s*check\s*shop|oil\s*change\s*shop|tire\s*(?:&|and\s*wheel\s*)?shop|muffler\s*shop|fish\s*(?:&|and)\s*chip\s*shops?|sweet\s*shops?|indian\s*sweets?\s*shops?)\b/i;
+const SERVICE_EXEMPT_KEYS = new Set(['automotive', 'salons', 'solar_energy', 'contractors', 'manufacturing', 'wholesale', 'it_software', 'restaurants', 'tent_house']);
 const PLUMBING_NON_SERVICE_NAME_RE = /\b(sanitary\s*(?:ware|mart|store|shop|showroom)|sanitations?|pvc\s*products|pipe\s*fittings?\s*store|water\s*tank\s*(?:dealer|supply|supplier)|bathroom\s*(?:supply|fittings?|gallery)|tiles?\s*(?:&|and)\s*sanitary|hardware\s*(?:&|and)\s*sanitary|paints?\s*(?:&|and)\s*(?:pipe|sanitary|hardware)|colourideas|plymart|brand\s*store|tools\s*on\s*rent)\b/i;
 
 function getLocalizedStoreSubs(entry, countryCode = 'IN') {
@@ -289,7 +289,7 @@ function detectIntentAndProduct(rawQuery = '', countryCode = 'IN') {
   }
 
   const storeQualified = EXPLICIT_STORE_RE.test(lower) || /\bsuppl(?:y|ies)\b/i.test(lower);
-  const serviceIntentWord = /\b(repairs?|services?|installation|installers?|maintenance|contractors?|mechanics?|technicians?|fitters?|cleaners?|layers?|polishers?|washing|plumbers?|electricians?|operators?|instructors?|sweeps?|artists?)\b/i.test(lower);
+  const serviceIntentWord = /\b(repairs?|services?|installation|installers?|maintenance|contractors?|mechanics?|technicians?|fitters?|cleaners?|layers?|polishers?|washing|plumbers?|electricians?|wirem[ae]n|painters?|painting\s*(?:contractors?|services?)|carpenters?|carpentry|joiners?|welders?|welding|handym[ae]n|decorators?|rewiring|wiring|operators?|instructors?|sweeps?|artists?)\b/i.test(lower);
 
   for (const prod of PRODUCT_TO_STORE_REGISTRY) {
     if (prod.key === 'medical_pharma_products' && EXPLICIT_HEALTHCARE_RE.test(lower) && !storeQualified) continue;
@@ -345,7 +345,7 @@ function isServiceStoreMismatch(lead, specificity) {
   const sub = String(lead.subcategory || '').trim();
   const combined = `${cat} ${name} ${sub}`;
   // Reject explicit retail stores/showrooms/malls when searching purely for a Service
-  if (cat && (NON_SERVICE_RETAIL_RE.test(cat) || NON_ENGLISH_STORE_RE.test(cat))) return true;
+  if (cat && specificity.key !== 'tent_house' && (NON_SERVICE_RETAIL_RE.test(cat) || NON_ENGLISH_STORE_RE.test(cat))) return true;
   if (/\b(plymart|brand\s*store|sanitary\s*showroom|shopping\s*mall|supermarket|hypermarket)\b/i.test(name)) return true;
 
   if (!SERVICE_EXEMPT_KEYS.has(specificity.key)) {
@@ -389,10 +389,15 @@ function isStoreServiceMismatch(lead, specificity) {
 }
 
 function shouldRejectByCrossDomain(lead, nameWithoutLandmark, specificity) {
-  if (!specificity?.rejectRe) return false;
   const rawName = String(lead?.name || '').trim();
   const rawCat = String(lead?.category || '').trim();
   const rejectTarget = `${rawName} ${rawCat}`.toLowerCase();
+
+  if (specificity?.hardRejectRe && specificity.hardRejectRe.test(rejectTarget)) {
+    return true;
+  }
+
+  if (!specificity?.rejectRe) return false;
   if (!specificity.rejectRe.test(rejectTarget)) return false;
 
   // Never relax store/retail/supplier rejection on service queries
@@ -402,13 +407,27 @@ function shouldRejectByCrossDomain(lead, nameWithoutLandmark, specificity) {
     const hardIncompatibleCatRe = /\b(hospital|clinic|dental|dentist|optician|school|college|university|restaurant|hotel|beauty\s*salon|barber|lawyer|attorney|real\s*estate|apartment\s*(?:building|complex)|housing\s*society|public\s*bathroom|public\s*toilet|restroom)\b/i;
     if (rawCat && hardIncompatibleCatRe.test(rawCat)) return true;
 
-    // 1. Authentic category matches target service (e.g. "Plumber" or "Plumbers, Grouting Contractors" with "Apartment" in name)
-    if (rawCat && specificity.strictFilterRe.test(rawCat)) {
+    // If rawCat was merely echoed from the user's query (e.g. JustDial/SERP stamping "Electricians"),
+    // verify the business name itself does not fail rejectRe without explicit target-trade keywords.
+    const rawMatchedSub = String(lead?.matchedSubcategory || '').trim().toLowerCase();
+    const rawQueryStr = String(lead?.query || '').trim().toLowerCase();
+    const isEchoedCat = Boolean(rawCat) && (
+      rawCat.toLowerCase() === rawMatchedSub
+      || rawCat.toLowerCase() === rawQueryStr
+      || /^(?:electricians?|plumbers?|painters?|carpenters?|contractors?)$/i.test(rawCat) && specificity.rejectRe.test(nameWithoutLandmark || rawName)
+    );
+    if (isEchoedCat && specificity.rejectRe.test(nameWithoutLandmark || rawName)) {
+      const targetCoreMatch = specificity.strictFilterRe.test(nameWithoutLandmark || rawName);
+      if (!targetCoreMatch) return true;
+    }
+
+    // 1. Authentic category matches target service (e.g. "Plumber" or "Electrician" on multi-trade contractor)
+    if (rawCat && !isEchoedCat && specificity.strictFilterRe.test(rawCat)) {
       return false;
     }
 
     // 2. Multi-trade residential contractor whose business name explicitly advertises the searched service (e.g. "Arun electrician & plumber works")
-    const tradeCompanionCatRe = /\b(electrician|electrical\s*installation|handyman|custom\s*home\s*builder|contractor|carpenter|painter|tile\s*contractor|masonry|maintenance|plumber|plumbing|waterproofing|roofing|hvac|air\s*conditioning|cleaning)\b/i;
+    const tradeCompanionCatRe = /\b(electrician|electrical\s*installation|electrical\s*contractor|electrical\s*repair|handyman|custom\s*home\s*builder|contractor|carpenter|painter|tile\s*contractor|masonry|maintenance|plumber|plumbing|waterproofing|roofing|hvac|air\s*conditioning|cleaning)\b/i;
     if (specificity.strictFilterRe.test(nameWithoutLandmark || rawName) && (!rawCat || tradeCompanionCatRe.test(rawCat))) {
       return false;
     }

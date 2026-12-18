@@ -26,8 +26,7 @@ async function run() {
   // 1. SSE streams must never emit `Connection: keep-alive` (causes HTTP/2 protocol error on proxies)
   for (const rel of [
     'server/src/sse.js',
-    'server/src/routes/siteConfigRoutes.js',
-    'server/src/routes/developerApiRoutes.js'
+    'server/src/routes/siteConfigRoutes.js'
   ]) {
     const src = read(rel);
     assert.strictEqual(/['"]Connection['"]\s*:\s*['"]keep-alive['"]|setHeader\s*\(\s*['"]Connection['"]\s*,\s*['"]keep-alive['"]\s*\)/i.test(src), false, `${rel} must not set Connection: keep-alive on SSE responses`);

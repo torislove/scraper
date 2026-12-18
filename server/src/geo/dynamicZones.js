@@ -18,6 +18,11 @@ const { buildCityZonePlan } = require('./coveragePlanner');
 const { COUNTRY_CENTROIDS } = require('./worldCountries');
 const { findCuratedPack } = require('./curatedPacks');
 const zoneTopologyStore = require('./zoneTopologyStore');
+const {
+  loadCuratedCityHub,
+  isExcludedRuralPlace,
+  getClientHierarchyLabels
+} = require('./countryPolicyRegistry');
 
 const DB_DIR = process.env.STORAGE_ROOT
   ? require('path').resolve(process.env.STORAGE_ROOT, 'db')
@@ -27,7 +32,7 @@ const CACHE_FILE = process.env.STORAGE_ROOT
   : path.resolve(__dirname, '../../../cache/geo_zones.json');
 const { haversineKm } = require('./osmPolygon');
 const { fetchWikipediaPlaces } = require('./externalHarvesters');
-const GEO_CACHE_VERSION = 12;
+const GEO_CACHE_VERSION = 13;
 const MAX_CACHE_ENTRIES = Number(process.env.MEMORY_LIMIT_MB || 512) <= 768 ? 10 : 32;
 
 const memoryCache = new Map();
@@ -117,17 +122,45 @@ function mergeCuratedIntoEntry(entry, curatedCity) {
   };
 }
 
+function hubPackToCuratedCity(hubPack) {
+  if (!hubPack || !Array.isArray(hubPack.hubs) || hubPack.hubs.length === 0) return null;
+  return {
+    city: hubPack.city,
+    state: hubPack.state || '',
+    district: hubPack.district || '',
+    country: hubPack.country || 'IN',
+    center: hubPack.center,
+    bounds: hubPack.bounds,
+    corridors: hubPack.corridors || [],
+    zones: hubPack.hubs.map((h) => ({
+      name: h.name,
+      lat: Number(h.lat),
+      lng: Number(h.lng),
+      radiusKm: Number(h.radius_km || 1.8),
+      corridor: h.corridor || '',
+      hubTier: Number(h.tier || 1),
+      pincodes: Array.isArray(h.pincodes) ? h.pincodes : [],
+      placeTag: 'suburb',
+      source: 'curated',
+      weight: Number(h.tier || 1) === 1 ? 105 : 98
+    }))
+  };
+}
+
 function formatModeResult(entry, zoneMode = 'smart', cached = false) {
   const mode = zoneMode === 'all' ? 'all' : 'smart';
   const zones = mode === 'all' ? entry.allZones : entry.smartZones;
   return {
     cityName: entry.cityName,
     state: entry.state || '',
+    district: entry.district || '',
     country: entry.country,
     center: entry.center,
     bounds: entry.bounds,
     tier: entry.tier,
     mode,
+    corridors: entry.corridors || [],
+    hierarchyLabels: entry.hierarchyLabels || getClientHierarchyLabels(entry.country),
     totalAllPlaces: entry.allZones.length,
     smartCount: entry.smartZones.length,
     zones,
@@ -144,12 +177,31 @@ const { lookupIndiaPin, getIndiaSettlementsInBbox } = require('./indiaExtrasInde
 async function resolveDynamicCity(
   location,
   countryCode = 'IN',
-  { zoneMode = 'smart', curatedCity = null, fallbackCentroid = null, pinCenter = null, state = '' } = {}
+  { zoneMode = 'smart', curatedCity = null, fallbackCentroid = null, pinCenter = null, state = '', includeOutskirts = false } = {}
 ) {
-  // Auto-resolve the hand-authored pack when the caller did not supply one, so
-  // every entry point (CLI, dispatch planner, master district sweep) walks real
-  // neighbourhoods instead of falling back to a synthetic sector grid.
-  curatedCity = curatedCity || findCuratedPack(location, countryCode);
+  // Auto-resolve curated hub JSON + hand-authored pack so every entry point
+  // prioritizes Tier-1 commercial hubs over rural villages or synthetic sectors.
+  const hubPack = loadCuratedCityHub(location, countryCode);
+  const hubCurated = hubPackToCuratedCity(hubPack);
+  const packCurated = curatedCity || findCuratedPack(location, countryCode);
+  if (hubCurated && packCurated) {
+    const mergedHubZones = [...hubCurated.zones];
+    const seenHubNames = new Set(mergedHubZones.map((z) => z.name.toLowerCase()));
+    for (const pz of packCurated.zones || []) {
+      const low = String(pz.name || '').toLowerCase();
+      if (low && !seenHubNames.has(low)) {
+        seenHubNames.add(low);
+        mergedHubZones.push(pz);
+      }
+    }
+    curatedCity = {
+      ...packCurated,
+      ...hubCurated,
+      zones: mergedHubZones
+    };
+  } else {
+    curatedCity = hubCurated || packCurated;
+  }
   let cleanCity = String(location || curatedCity?.city || '').trim();
   const cc = String(countryCode || curatedCity?.country || 'IN').toUpperCase();
   const rawPinMatch = cc === 'IN' ? cleanCity.match(/\b(\d{6})\b/) : null;
@@ -179,7 +231,7 @@ async function resolveDynamicCity(
     };
   }
 
-  const key = cacheKey(cleanCity, cc);
+  const key = `${cacheKey(cleanCity, cc)}:${includeOutskirts ? 'out' : 'urb'}`;
   const putMemory = (entry) => {
     memoryCache.delete(key);
     memoryCache.set(key, entry);
@@ -224,7 +276,12 @@ async function resolveDynamicCity(
     // keep their 500+ real localities, so only smaller cities get rebuilt.
     const storedPop = Number(p5Stored?.pop || findPlaceCoords5(cleanCity, cc)?.pop || 0);
     const storedSprawl = storedCount > 500 && storedPop > 0 && storedPop < 3000000;
-    if (!isSparseStored && !storedOnlySynthetic && !storedSprawl && (!validPin || storedDistKm <= 50)) {
+    const storedHasPollutedNames = !includeOutskirts && (storedEntry.allZones || []).some((z) => {
+      const zn = String(z?.name || '');
+      return /\b(?:HO|TS|SO|BO|AV|RS)\b/.test(zn) || isExcludedRuralPlace(zn, cc, baseCityName, false);
+    });
+    const storedMissingCuratedHubs = Boolean(hubCurated) && !(storedEntry.allZones || []).some((z) => z && Number(z.hubTier) === 1);
+    if (!isSparseStored && !storedOnlySynthetic && !storedSprawl && !storedHasPollutedNames && !storedMissingCuratedHubs && (!validPin || storedDistKm <= 50)) {
       let entry = mergeCuratedIntoEntry(storedEntry, curatedCity);
       // Top-up sparse bundled atlas entries (e.g. 25-40 suburbs) with core gap sectors WITHOUT dropping real suburbs
       if (storedEntry.source === 'bundled_atlas' && entry.allZones.length < 48 && entry.bounds && entry.center) {
@@ -336,10 +393,13 @@ async function resolveDynamicCity(
       source: 'places5',
       weight: 86
     }));
-    const inBboxCandidates = cc === 'IN' ? await getIndiaSettlementsInBbox(bounds).catch(() => []) : [];
+    const rawInBbox = cc === 'IN' ? await getIndiaSettlementsInBbox(bounds).catch(() => []) : [];
+    const inBboxCandidates = (!includeOutskirts && curatedCity?.zones?.length >= 10)
+      ? rawInBbox.filter((z) => z.fcode === 'PIN' || ['suburb', 'ward'].includes(z.placeTag))
+      : rawInBbox;
 
     const curatedCandidates = Array.isArray(curatedCity?.zones)
-      ? curatedCity.zones.map((z) => ({ ...z, placeTag: 'suburb', source: 'curated', weight: 100 }))
+      ? curatedCity.zones.map((z) => ({ ...z, placeTag: z.placeTag || 'suburb', source: 'curated', weight: z.weight || 100 }))
       : [];
 
     const initialCoreRealCount = [...curatedCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates]
@@ -349,7 +409,8 @@ async function resolveDynamicCity(
       ? await fetchWikipediaPlaces(center.lat, center.lng, 10, baseCityName, 1200).catch(() => [])
       : [];
 
-    const candidates = [...curatedCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates, ...wikiCandidates];
+    const candidates = [...curatedCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates, ...wikiCandidates]
+      .filter((c) => !isExcludedRuralPlace(c?.name, cc, baseCityName, includeOutskirts));
     const resolvedDisplay = boundary?.displayName || curatedCity?.city || cleanCity;
     const latinSectorBase = /[a-zA-Z]{2,}/.test(String(curatedCity?.city || baseCityName || ''))
       ? (curatedCity?.city || baseCityName)
@@ -361,14 +422,19 @@ async function resolveDynamicCity(
       bounds,
       geojson,
       candidates,
-      otherTowns: gn.otherTowns
+      otherTowns: gn.otherTowns,
+      countryCode: cc,
+      includeOutskirts
     });
 
     const entry = {
       cacheVersion: GEO_CACHE_VERSION,
       cityName: curatedCity?.city || (/[a-zA-Z]{2,}/.test(resolvedDisplay) ? resolvedDisplay : cleanCity),
       state: state || curatedCity?.state || '',
+      district: curatedCity?.district || '',
       country: cc,
+      corridors: curatedCity?.corridors || [],
+      hierarchyLabels: getClientHierarchyLabels(cc),
       center,
       bounds: {
         minLat: bounds.minLat,

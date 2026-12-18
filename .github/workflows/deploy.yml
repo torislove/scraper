@@ -1,0 +1,109 @@
+name: Deploy API to VPS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "shared/**"
+      - "deploy/caddy/**"
+      - "Dockerfile.server"
+      - "Dockerfile.sidecar"
+      - "docker-compose.vps.yml"
+      - "tests/**"
+      - ".github/workflows/deploy.yml"
+      - ".github/workflows/verify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  verify:
+    name: Verify Code & Tests Before VPS Deploy
+    uses: ./.github/workflows/verify.yml
+
+  deploy:
+    name: Sync & Deploy /opt/scraper-api on VPS
+    needs: [verify]
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Load VPS SSH credentials from Secrets
+        id: vps_auth
+        env:
+          SECRETS_CTX: ${{ toJSON(secrets) }}
+        run: |
+          VPS_HOST=$(printf '%s' "$SECRETS_CTX" | jq -r '.VPS_HOST // empty')
+          VPS_USER=$(printf '%s' "$SECRETS_CTX" | jq -r '.VPS_USER // "root"')
+          VPS_SSH_KEY=$(printf '%s' "$SECRETS_CTX" | jq -r '.VPS_SSH_KEY // empty')
+          unset SECRETS_CTX
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::notice::VPS_HOST or VPS_SSH_KEY secret is not configured yet; skipping remote VPS rsync deploy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          echo "host=$VPS_HOST" >> "$GITHUB_OUTPUT"
+          echo "user=$VPS_USER" >> "$GITHUB_OUTPUT"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Sync files to /opt/scraper-api (preserving .env and runtime storage)
+        if: steps.vps_auth.outputs.ready == 'true'
+        env:
+          VPS_HOST: ${{ steps.vps_auth.outputs.host }}
+          VPS_USER: ${{ steps.vps_auth.outputs.user }}
+        run: |
+          rsync -az --delete \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude '.env' \
+            --exclude '__pycache__' \
+            --exclude '.venv' \
+            --exclude 'node_modules' \
+            --exclude 'data/' \
+            --exclude 'logs/' \
+            --exclude '*.sqlite*' \
+            --exclude 'server/db/' \
+            ./ "${VPS_USER}@${VPS_HOST}:/opt/scraper-api/"
+
+      - name: Rebuild and restart Docker Compose + Caddy stack
+        if: steps.vps_auth.outputs.ready == 'true'
+        env:
+          VPS_HOST: ${{ steps.vps_auth.outputs.host }}
+          VPS_USER: ${{ steps.vps_auth.outputs.user }}
+        run: |
+          ssh "${VPS_USER}@${VPS_HOST}" '
+            set -e
+            cd /opt/scraper-api
+            docker compose -f docker-compose.vps.yml up -d --build --remove-orphans
+            docker image prune -f
+          '
+
+      - name: Verify live HTTPS health check
+        if: steps.vps_auth.outputs.ready == 'true'
+        run: |
+          for i in $(seq 1 18); do
+            if curl -fsS --max-time 8 https://144-79-192-109.sslip.io/health && curl -fsS --max-time 8 https://144-79-192-109.sslip.io/api/health >/dev/null; then
+              echo "Deploy verified on https://144-79-192-109.sslip.io!"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Health check failed on https://144-79-192-109.sslip.io/health"
+          exit 1

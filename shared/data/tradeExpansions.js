@@ -64,14 +64,42 @@ export const TRADE_EXPANSIONS = [
     key: 'electrical_trades',
     label: 'Electricians & Electrical Contractors',
     intentType: 'service',
-    matchRe: /\b(electr\w*(?!.*goods|.*store|.*shop|.*dealer)|wiring|switchboard|inverter\s*repair|ups\s*repair)\b/i,
+    matchRe: /\b(electricians?|electrical\s*(?:contractors?|services?|works?|maintenance|installations?|engineers?)|wirem[ae]n|spark(?:y|ies)|wiring|house\s*wiring|rewiring|short\s*circuit\s*repair|switchboard\s*(?:repair|fitting)|mcb\s*repair|motor\s*rewinding|ev\s*charger\s*install\w*)\b/i,
     byCountry: {
-      IN: ['Electricians', 'Electrical Contractors', 'Inverter & UPS Battery Repair', 'House Wiring & Switchboard Repair', 'Generator & Transformer Maintenance'],
+      IN: ['Electricians', 'Electrical Contractors', 'Residential House Wiring & Rewiring', 'Commercial & Office Electrical Contractors', 'Electrical Panel, MCB & Switchboard Technicians'],
       US: ['Licensed Electricians', 'Commercial Electrical Contractors', 'Electrical Panel & Rewiring', 'EV Charger Installation', 'Emergency Electricians'],
       GB: ['NICEIC Electricians', 'Domestic Rewiring & Consumer Units', 'Commercial Electrical Contractors', 'EV Charger Installers'],
       AU: ['Licensed Master Electricians', 'Switchboard & Rewiring Specialists', '24/7 Emergency Electricians', 'EV Charger Installers'],
-      AE: ['DEWA Approved Electrical Contractors', 'MEP Electrical Maintenance', 'Switchgear & Cabling Contractors'],
-      default: ['Licensed Electricians', 'Commercial Electrical Contractors', 'Wiring & Panel Repair', 'EV Charger Installers']
+      AE: ['DEWA Approved Electrical Contractors', 'MEP Electrical Maintenance', 'Residential & Commercial Electricians'],
+      default: ['Licensed Electricians', 'Commercial Electrical Contractors', 'Residential & Switchboard Repair', 'EV Charger Installers']
+    }
+  },
+  {
+    key: 'carpentry_trades',
+    label: 'Carpenters, Joiners & Woodwork Contractors',
+    intentType: 'service',
+    matchRe: /\b(carpent\w*|joiners?|joinery|woodwork\w*|cabinet\s*makers?|chipp(?:y|ie|ies)|door\s*(?:fitting|repair)|wardrobe\s*maker)\b/i,
+    byCountry: {
+      IN: ['Carpenters & Woodwork Services', 'Custom Furniture & Wardrobe Carpenters', 'Door, Window & Lock Carpentry Repair', 'Modular Kitchen Carpenters'],
+      US: ['Finish Carpenters & Woodworkers', 'Custom Cabinet Makers', 'Framing & Trim Carpenters'],
+      GB: ['Carpenters & Joiners', 'Bespoke Joinery & Cabinet Makers', 'Kitchen Fitters & Door Hanging'],
+      AU: ['Carpenters & Chippies', 'Custom Cabinetry & Joinery', 'Decking & Framing Carpenters'],
+      AE: ['Carpenters & Joinery Contractors', 'Custom Door & Wardrobe Carpentry', 'Fit-Out Woodwork Services'],
+      default: ['Carpenters & Joiners', 'Custom Cabinet Makers', 'Door & Furniture Carpentry']
+    }
+  },
+  {
+    key: 'welding_trades',
+    label: 'Welders & Metal Fabrication Services',
+    intentType: 'service',
+    matchRe: /\b(weld(?:er|ers|ing)\w*|metal\s*fabrication|steel\s*fabrication|ms\s*grill|gate\s*fabrication|ss\s*railing|truss\s*work)\b/i,
+    byCountry: {
+      IN: ['Welding & Fabrication Works', 'MS Grill, Gate & Rolling Shutter Works', 'SS Railing & Staircase Fabrication', 'Roofing Truss & Shed Fabrication'],
+      US: ['Welding & Metal Fabrication Services', 'Mobile Welding & Structural Steel Repair', 'Custom Gate & Ironworks'],
+      GB: ['Coded Welders & Metal Fabricators', 'Bespoke Gates, Railings & Steelwork', 'Mobile Welding Engineers'],
+      AU: ['Licensed Welders & Metal Fabricators', 'Structural Steel & Gate Fabrication', 'Mobile Welding Services'],
+      AE: ['Steel Fabrication & Welding Workshops', 'Aluminium, Gate & Railing Fabrication'],
+      default: ['Welding & Metal Fabrication', 'Gate, Grill & Railing Works', 'Mobile Welding Services']
     }
   },
   {

@@ -11,6 +11,7 @@ const { extractPhonesFromText, parsePhoneDetails } = require('../phoneUtils');
 const { serpSemaphore } = require('../../services/concurrency');
 const { isUnsafeLeadOrUrl, isValidBusinessEmail, SPAM_ARTICLE_TITLE_RE } = require('../../taxonomy/safetyFilter');
 const { classifyQuery, passesUniversalPurityGate } = require('../../taxonomy/classifier');
+const { isEngineCircuitOpen, recordEngineResult } = require('../../services/engineHealthRegistry');
 
 const SOCIAL_STOP_TOKENS = new Set(['store', 'stores', 'shop', 'shops', 'service', 'services', 'repair', 'repairs', 'center', 'centre', 'centers', 'centres', 'firm', 'firms', 'company', 'companies', 'dealer', 'dealers', 'supplier', 'suppliers', 'club', 'clubs', 'house', 'mart']);
 
@@ -64,7 +65,8 @@ async function fetchSidecarHtml(url, timeoutSec = 8) {
 const IGNORED_SOCIAL_SEGMENTS = new Set([
   'p', 'reel', 'reels', 'stories', 'explore', 'popular', 'tags', 'hashtag', 'directory',
   'about', 'legal', 'accounts', 'developer', 'sharer', 'sharer.php', 'share', 'share.php',
-  'pages', 'groups', 'events', 'watch', 'marketplace', 'help', 'privacy', 'policies', 'login', 'search'
+  'pages', 'groups', 'events', 'watch', 'marketplace', 'help', 'privacy', 'policies', 'login', 'search',
+  'whatsapp', 'bdthemes', 'elementor', 'wordpress', 'shopify', 'woocommerce'
 ]);
 
 // Short cooldown on DDG 429/challenge, with Yahoo-first + TLS Sidecar routing
@@ -100,11 +102,14 @@ async function ddgSearchHtml(url) {
 
 async function searchSocialEngineHtml(query, page = 0, { skipFallback = false } = {}) {
   return serpSemaphore.run(async () => {
-    const b = Math.max(0, Number(page) || 0) * 10 + 1;
-    const yahooUrl = `https://search.yahoo.com/search?p=${encodeURIComponent(query)}&b=${b}`;
-    const yahooHtml = (await fetchSidecarHtml(yahooUrl, 4)) || (await directFetchSocialHtml(yahooUrl, 3800));
-    if (yahooHtml && (yahooHtml.includes('class="dd algo') || yahooHtml.includes('algo-sr'))) {
-      return yahooHtml;
+    if (!isEngineCircuitOpen('yahoo_serp', 'GLOBAL')) {
+      const t0 = Date.now();
+      const b = Math.max(0, Number(page) || 0) * 10 + 1;
+      const yahooUrl = `https://search.yahoo.com/search?p=${encodeURIComponent(query)}&b=${b}`;
+      const yahooHtml = (await fetchSidecarHtml(yahooUrl, 4)) || (await directFetchSocialHtml(yahooUrl, 3800));
+      const yOk = Boolean(yahooHtml && (yahooHtml.includes('class="dd algo') || yahooHtml.includes('algo-sr')));
+      recordEngineResult({ engine: 'yahoo_serp', country: 'GLOBAL', latencyMs: Date.now() - t0, leads: yOk ? 1 : 0 });
+      if (yOk) return yahooHtml;
     }
     if (page === 0 && !skipFallback) {
       const ddgLiteUrl = `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`;
@@ -114,7 +119,7 @@ async function searchSocialEngineHtml(query, page = 0, { skipFallback = false } 
       const ddgHtml = await ddgSearchHtml(ddgUrl);
       if (ddgHtml && ddgHtml.includes('result__a')) return ddgHtml;
     }
-    return yahooHtml || '';
+    return '';
   });
 }
 
@@ -300,6 +305,7 @@ async function scrapeSocialDorks({
           if (!cleanName || cleanName.length < 3 || /^(home|log in|explore|photos|linkedin)$/i.test(cleanName) || SPAM_ARTICLE_TITLE_RE.test(cleanName)) continue;
 
           const combinedText = `${title} ${snippet}`;
+          if (/\b(?:actor|actress|comedian|cartoon|netflix|nickelodeon|biography|net\s*worth|motivational\s*speaker|filmography|official\s*fan)\b/i.test(combinedText)) continue;
           const phoneInfo = extractInternationalPhone(combinedText, countryCode);
           const emailMatch = (combinedText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,15}/g) || []).find(isValidBusinessEmail);
 

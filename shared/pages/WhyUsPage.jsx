@@ -28,7 +28,7 @@ const SOLVED_PAINS = [
     color: '#d97706',
     title: 'Pay Per Scrape — Never Per Lead',
     problem: 'Outscraper & Apollo charge per lead + extra for email enrichment across full city sweeps.',
-    solution: '1 Scrape = 1 full city sweep with phones, emails, WhatsApp, custom-domain CSV sharing, and CRM push included.'
+    solution: '1 Scrape = 1 full city sweep with phones, emails, WhatsApp, custom-domain CSV sharing, Google Sheets, and vCard export included.'
   },
   {
     icon: Server,
@@ -48,7 +48,7 @@ const RAM_BENCHMARKS = [
 ];
 
 const COMPARISON_ROWS = [
-  { brand: 'scraper', highlight: true, price: '1 Free + From ₹299 / $9', per1k: 'Per Scrape (Unlimited leads)', ram: '~80 MB (Zero Chromium)', freshness: 'Live Multi-Engine SSE', enrichment: 'Phone + WhatsApp + Email + CSV + CRM', zeroInstall: 'Yes (User RAM Web Workers)' },
+  { brand: 'scraper', highlight: true, price: '1 Free + From ₹299 / $9', per1k: 'Per Scrape (Unlimited leads)', ram: '~80 MB (Zero Chromium)', freshness: 'Live Multi-Engine SSE', enrichment: 'Phone + WhatsApp + Email + CSV + vCard', zeroInstall: 'Yes (User RAM Web Workers)' },
   { brand: 'outscraper', price: 'Metered + $299+ agency', per1k: '$20–$22 / 1k enriched', ram: '3.4 GB Heavy Chrome Farm', freshness: 'Batch queue wait', enrichment: 'Paid add-on per field', zeroInstall: 'Cloud queue only' },
   { brand: 'apify', price: '$49 – $999/mo', per1k: 'Compute + Proxy fees', ram: '2.6 GB+ Playwright', freshness: 'Actor-dependent', enrichment: 'Separate Actors', zeroInstall: 'Cloud actors only' },
   { brand: 'apollo', price: '$99 – $447+/mo', per1k: 'Credit-gated seats', ram: 'Static DB (Stale)', freshness: 'Months-old DB', enrichment: 'Extra export credits', zeroInstall: 'Web only (no live zones)' },
@@ -80,7 +80,7 @@ export default function WhyUsPage() {
     >
       <SeoHead
         title="Why Scraper (Made in India) vs Apollo, Outscraper, Apify & PhantomBuster"
-        description="Built in India for global B2B extraction scale: compare ~80 MB zero-Chromium speed, 100% free zone resumes, full ward/town/mandal/village coverage, Developer API v1, and per-scrape economics against Apollo.io, Outscraper, Apify & PhantomBuster."
+        description="Built in India for global B2B extraction scale: compare ~80 MB zero-Chromium speed, 100% free zone resumes, full ward/town/mandal/village coverage, and per-scrape economics against Apollo.io, Outscraper, Apify & PhantomBuster."
         path="/why-us"
       />
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, overflow: 'hidden' }}>

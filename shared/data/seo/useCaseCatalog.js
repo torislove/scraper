@@ -10,7 +10,7 @@ export const USE_CASE_PAGES = [
     highlights: [
       'Pull an entire metro (140–500+ zones) in one click instead of manual Chrome tab scrolling.',
       'Export direct click-to-chat WhatsApp links alongside Google review scores to tailor pitch decks.',
-      'Generate white-labeled live client lead portals (contacts.scraper.co.in) or sync to GoHighLevel & HubSpot.'
+      'Generate white-labeled live client lead portals (contacts.scraper.co.in) with CSV & Google Sheets export.'
     ],
     faqs: [
       { q: 'How do agencies find prospects lacking websites or low reviews?', a: 'Every Scraper export includes Website, Rating, Review Count, Primary Mobile, and WhatsApp Link columns so you can filter businesses with < 4.0 rating or missing websites in seconds.' },
@@ -48,7 +48,7 @@ export const USE_CASE_PAGES = [
     highlights: [
       'Master Fleet automatically sweeps every HQ Town, Mandal, County, and Postcode across your territory.',
       'Strict geo-clipping eliminates out-of-state pincodes and keeps territory assignments clean for reps.',
-      'Sync clean leads directly into HubSpot, Zoho CRM, Salesforce, Pipedrive, or downloadable vCards.'
+      'Export clean CSV spreadsheets, Google Sheets TSV, or downloadable vCards for field sales teams.'
     ],
     faqs: [
       { q: 'How does Scraper cover Tier-2 and Tier-3 towns in India?', a: 'Master Mode resolves districts, mandals, and town sub-zones instead of only metro center pins, capturing regional distributors missed by standard map tools.' },
@@ -73,25 +73,6 @@ export const USE_CASE_PAGES = [
       { q: 'Can field reps import exported numbers directly to their phones?', a: 'Yes — export standard vCard (.vcf) files with one click alongside RFC-compliant CSV and Google Sheets TSV.' },
       { q: 'Can we target a specific city first without buying an annual enterprise tier?', a: 'Yes — start with your 1 Free Test Scrape, then purchase individual 1-Scrape Packs anytime.' },
       { q: 'Does every row stay accurate to the selected city/ward?', a: 'Yes — spatial bounds checking validates city, state, and postal codes before saving leads into your folder.' }
-    ]
-  },
-  {
-    slug: 'developers-and-saas-teams',
-    path: '/use-cases/developers-and-saas-teams',
-    audience: 'Developers & SaaS Product Teams',
-    title: '3-Endpoint B2B Lead & Zones API v1 for Developers & SaaS Teams | Scraper',
-    description: 'Replace brittle Puppeteer clusters & Actor pipelines with 3 bundled REST/SSE endpoints, AI prompt packs, HMAC-SHA256 webhooks, and 0-credit resume.',
-    headline: 'Embed Live 5-Country Business Data With Only 3 REST/SSE Endpoints',
-    summary: 'Skip maintaining rotating proxies, Playwright Docker farms, and 3 GB worker pods. Integrate taxonomies, zone planning, and live SSE/CSV extraction in under 10 minutes.',
-    highlights: [
-      'Unified API v1: /api/v1/taxonomies, /api/v1/zones, and POST /api/v1/search (or /master/search).',
-      'Built-in AI System Prompts for Cursor, Claude & ChatGPT inside /api-docs for instant SDK scaffolding.',
-      'Pay-per-call Packs, 24h Day Passes, 7d Week Passes, and Developer subscriptions with HMAC webhooks.'
-    ],
-    faqs: [
-      { q: 'How lightweight is the Scraper API compared to Apify Actors?', a: 'There are no Actors to deploy or proxy pools to rent — pass category, city, and country to a standard HTTP endpoint and stream normalized JSON or CSV.' },
-      { q: 'Are SSE live streams and completion webhooks both supported?', a: 'Yes — stream leads as each zone finishes via Server-Sent Events or subscribe asynchronously with signed HMAC-SHA256 webhooks.' },
-      { q: 'Do API passes work across both Client and Master endpoints?', a: 'Master-scoped keys & passes unlock both single-city Client searches and multi-district Master sweeps seamlessly.' }
     ]
   }
 ];

@@ -27,7 +27,7 @@ const DEFAULT_PLANS = [
     icon: Rocket,
     tone: '#d97706',
     isPaid: true,
-    points: ['Client + Master workspace', 'Monthly per-scrape allowance', 'Full Zone & Developer API']
+    points: ['Client + Master workspace', 'Monthly per-scrape allowance', 'Full Zone & CSV/vCard Exports']
   },
   {
     id: 'enterprise',
@@ -96,7 +96,7 @@ export default function PricingSection() {
           Transparent local pricing for India, the US, the UK, Australia and the UAE.
           {paidComingSoon
             ? ' Paid plans are being enabled shortly.'
-            : ' Start with a 1-Scrape Pack (₹299 / $9) or choose a Pass, Subscription, or Developer API plan. Instant activation via Razorpay or Stripe.'}
+            : ' Start with a 1-Scrape Pack (₹299 / $9) or choose a Pass or Subscription plan. Instant activation via Razorpay or Stripe.'}
         </p>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 16 }} aria-label="Supported markets">
           {MARKET_CODES.map((code) => <FlagSphere key={code} code={code} size={22} />)}

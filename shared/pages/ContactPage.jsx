@@ -9,6 +9,7 @@ import { ArrowLeft, Mail, ShieldCheck, Scale, Clock, MapPin, Send, CreditCard, T
 import SeoHead from '../seo/SeoHead';
 import { OPERATOR_DETAILS, LEGAL_VERSION } from '../data/legal/termsData';
 import { getCountryByCode } from '../data/countries';
+import { SocialLinksBar } from '../ui/SocialBrandIcons';
 
 const SUPPORTED_COUNTRY_CODES = new Set(['IN', 'US', 'GB', 'AU', 'AE']);
 
@@ -16,7 +17,7 @@ const DESK_CARDS = [
   {
     title: 'General & Technical Support',
     email: OPERATOR_DETAILS.supportEmail,
-    desc: 'Workspace help, Client & Master sweeps, RAM tuning, and Developer API questions.',
+    desc: 'Workspace help, Client & Master sweeps, RAM tuning, CSV/vCard, and Google Sheets exports.',
     sla: OPERATOR_DETAILS.slaSupport,
     icon: Mail,
     bg: '#ecfdf5',
@@ -226,6 +227,10 @@ export default function ContactPage() {
                   <a href={`mailto:${OPERATOR_DETAILS.supportEmail}`} style={{ color: '#047857', fontWeight: 700 }}>{OPERATOR_DETAILS.supportEmail}</a>.
                   Verified opt-out &amp; DMCA delisting requests are actioned within 48 hours.
                 </div>
+              </div>
+              <div style={{ padding: 12, borderRadius: 12, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: 12.2, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <strong>Official Channels</strong>
+                <SocialLinksBar compact />
               </div>
               <div style={{ fontSize: 11.5, color: '#64748b' }}>
                 Compliance Policy Version {LEGAL_VERSION} · Active Sovereign Markets: IN, US, GB, AU, AE.

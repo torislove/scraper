@@ -7,6 +7,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck, Mail, Globe2 } from 'lucide-react';
 import { OPERATOR_DETAILS, LEGAL_VERSION } from '../data/legal/termsData';
+import { SocialLinksBar } from '../ui/SocialBrandIcons';
 
 const PRODUCT_LINKS = [
   { to: '/command', label: 'Lead Cockpit' },
@@ -18,7 +19,6 @@ const PRODUCT_LINKS = [
   { to: '/web-scraper', label: 'Web Scraper Engine' },
   { to: '/lead-scraper', label: 'B2B Lead Scraper' },
   { to: '/justdial-scraper', label: 'India / Justdial Scraper' },
-  { to: '/api-docs', label: 'Developer API v1' },
   { to: '/use-cases/digital-marketing-agencies', label: 'For Marketing Agencies' },
   { to: '/use-cases/freelancers-and-web-developers', label: 'For Freelancers & Web Devs' },
   { to: '/use-cases/b2b-sales-and-distributors', label: 'For B2B Sales Teams' },
@@ -70,6 +70,9 @@ export default function LegalFooter({ isMaster = false }) {
             </p>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, color: '#047857' }}>
               <Globe2 size={12} /> India DPDP · IT Act · US CFAA · UK GDPR · AU APPs · UAE PDPL
+            </div>
+            <div style={{ marginTop: 4 }}>
+              <SocialLinksBar compact />
             </div>
           </div>
 

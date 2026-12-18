@@ -1,0 +1,50 @@
+{
+  "country_code": "US",
+  "country_name": "United States",
+  "hierarchy_labels": {
+    "level1": "Country",
+    "level2": "State",
+    "level3": "County / Parish",
+    "level4": "City / Town",
+    "level5": "Neighborhood / District"
+  },
+  "urban_boundary_rules": {
+    "preferred_admin_levels": [8, 6, 4],
+    "exceptions": {
+      "washington dc": { "admin_level": 4, "place": "city" },
+      "new york": { "group_boroughs": true, "borough_admin_levels": [5, 6] },
+      "virginia_independent_cities_level": 6
+    },
+    "exclude_place_tags_when_urban": ["hamlet", "isolated_dwelling"],
+    "exclude_admin_levels_by_default": [6],
+    "default_include_outskirts": false,
+    "h3_default_resolution": 6,
+    "h3_max_resolution": 9
+  },
+  "postal_rules": {
+    "postal_system": "zip",
+    "regex": "\\b[0-9]{5}(?:-[0-9]{4})?\\b",
+    "normalize_upper": false,
+    "invalid_placeholders": ["00000", "99999"]
+  },
+  "phone_rules": {
+    "default_region": "US",
+    "calling_code": "+1",
+    "legal_suffixes": ["inc", "llc", "corp", "corporation", "lp", "llp", "co", "ltd"]
+  },
+  "noise_cleanup_rules": {
+    "suffix_strip_regex": "\\b(?:Twp|Township|Boro|CDP)\\b",
+    "abbreviation_map": {
+      "st ": "Saint ",
+      "ft ": "Fort ",
+      "mt ": "Mount ",
+      "ste ": "Suite "
+    },
+    "synthetic_label_banlist": [
+      "\\bgrid\\s*sector(?:\\s*\\d+)?\\b",
+      "\\b(?:north|south|east|west|central)(?:[-\\s]+(?:east|west))?\\s+sector(?:\\s*\\d+)?\\b",
+      "^\\d{5}(?:-\\d{4})?$"
+    ],
+    "allowed_real_sector_cities": []
+  }
+}

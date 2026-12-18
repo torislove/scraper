@@ -61,12 +61,6 @@
       "short_name": "Share",
       "url": "/share",
       "icons": [{ "src": "/icons/icon-192.png?v=2", "sizes": "192x192" }]
-    },
-    {
-      "name": "CRM Sync",
-      "short_name": "CRM",
-      "url": "/crm",
-      "icons": [{ "src": "/icons/icon-192.png?v=2", "sizes": "192x192" }]
     }
   ],
   "file_handlers": [

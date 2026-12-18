@@ -17,8 +17,6 @@ const NAV_LINKS = [
   { href: '/', label: 'Home' },
   { href: '/folders', label: 'Folders' },
   { href: '/share', label: 'Share CSV' },
-  { href: '/crm', label: 'CRM Sync' },
-  { href: '/api-docs', label: 'API Docs' },
   { href: '/pricing', label: 'Pricing' }
 ];
 

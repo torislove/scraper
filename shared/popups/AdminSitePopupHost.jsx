@@ -6,7 +6,7 @@ import { useSiteConfig } from '../hooks/useSiteConfig';
 const TRIAL_DISMISS_KEY = 'scraper_free_trial_popup_dismissed_v2';
 const ADMIN_DISMISS_KEY = 'scraper_admin_popup_dismissed_v1';
 const DISMISS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const SUPPRESSED_PREFIXES = ['/command', '/folders', '/share', '/crm', '/login', '/signup', '/forgot-password', '/admin', '/s/', '/l/', '/contacts'];
+const SUPPRESSED_PREFIXES = ['/command', '/folders', '/share', '/login', '/signup', '/forgot-password', '/admin', '/s/', '/l/', '/contacts'];
 
 function readStoredSession() {
   try {

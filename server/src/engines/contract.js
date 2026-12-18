@@ -77,10 +77,30 @@ function decodeHtmlEntities(raw = '') {
   return s.replace(/\s+/g, ' ').trim();
 }
 
+function unwrapRedirectUrl(rawUrl = '') {
+  const s = decodeHtmlEntities(String(rawUrl || '').trim());
+  if (!s) return '';
+  try {
+    if (/^https?:\/\/(?:www\.)?google\.[a-z.]+\/url\?/i.test(s)) {
+      const u = new URL(s);
+      const dest = u.searchParams.get('q') || u.searchParams.get('url') || '';
+      if (/^https?:\/\//i.test(dest)) return dest;
+    }
+    if (/^https?:\/\/(?:www\.)?bing\.com\/ck\/a/i.test(s)) {
+      const enc = new URL(s).searchParams.get('u');
+      if (enc && enc.startsWith('a1')) {
+        const decoded = Buffer.from(enc.slice(2).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+        if (/^https?:\/\//i.test(decoded)) return decoded;
+      }
+    }
+  } catch (_) {}
+  return s;
+}
+
 function normalizeLead(raw = {}, source = 'unknown') {
   const cc = String(raw.country || raw.countryCode || 'IN').toUpperCase().trim();
   const cleanName = decodeHtmlEntities(raw.name || raw.title || '');
-  const cleanAddress = decodeHtmlEntities(raw.address || '');
+  const cleanAddress = decodeHtmlEntities(raw.address || '').replace(/^(?:'[-–—,\s]+|[-–—,\s]+)/, '').trim();
   const parsedAddr = parseAddress(cleanAddress, cc, raw.city || '');
   const authenticLocality = sanitizeZoneToken(parsedAddr.area || raw.locality || raw.area || '');
   const cleanLocality = authenticLocality || sanitizeZoneToken(raw.locality || raw.area || '');
@@ -152,7 +172,7 @@ function normalizeLead(raw = {}, source = 'unknown') {
     email: String(raw.email || '').trim().toLowerCase(),
     emailVerified: Boolean(raw.emailVerified),
     emails: Array.isArray(raw.emails) ? [...new Set(raw.emails.filter(Boolean).map(e => e.toLowerCase()))] : [],
-    website: sanitizeSafeUrl(raw.website || ''),
+    website: sanitizeSafeUrl(unwrapRedirectUrl(raw.website || '')),
     instagram: sanitizeSocialUrl(raw.instagram || '', 'instagram'),
     facebook: sanitizeSocialUrl(raw.facebook || '', 'facebook'),
     linkedin: sanitizeSocialUrl(raw.linkedin || '', 'linkedin'),

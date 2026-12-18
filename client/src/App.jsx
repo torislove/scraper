@@ -22,11 +22,9 @@ import LandingHome from './v2/landing/LandingHome';
 const PricingPage = lazyRetry(() => import('@shared/pages/PricingPage'));
 const WhyUsPage = lazyRetry(() => import('@shared/pages/WhyUsPage'));
 const ComparePage = lazyRetry(() => import('@shared/pages/ComparePage'));
-const ApiDocsPage = lazyRetry(() => import('@shared/pages/DeveloperApiPortal'));
 const CommandCenter = lazyRetry(() => import('./v2/CommandCenter'));
 const FoldersVaultPage = lazyRetry(() => import('@shared/pages/FoldersVaultPage'));
 const ShareHubPage = lazyRetry(() => import('@shared/pages/ShareHubPage'));
-const CrmIntegrationsPage = lazyRetry(() => import('@shared/pages/CRMStudio'));
 const PublicShareView = lazyRetry(() => import('@shared/pages/PublicShareView'));
 const ContactsPortalHome = lazyRetry(() => import('@shared/pages/ContactsPortalHome'));
 const CsvQuickViewerPage = lazyRetry(() => import('@shared/pages/CsvQuickViewerPage'));
@@ -281,13 +279,10 @@ export default function App() {
           <Route path="/use-cases/:useCaseSlug" element={<ComparePage />} />
           <Route path="/google-maps-scraper" element={<ComparePage pillarSlug="google-maps-scraper" />} />
           <Route path="/whatsapp-business-finder" element={<ComparePage pillarSlug="whatsapp-business-finder" />} />
-          <Route path="/b2b-lead-api" element={<ComparePage pillarSlug="b2b-lead-api" />} />
           <Route path="/web-scraper" element={<ComparePage pillarSlug="web-scraper" />} />
           <Route path="/lead-scraper" element={<ComparePage pillarSlug="lead-scraper" />} />
           <Route path="/justdial-scraper" element={<ComparePage pillarSlug="justdial-scraper" />} />
           <Route path="/pricing" element={<PricingPage />} />
-          <Route path="/api-docs" element={<ApiDocsPage />} />
-          <Route path="/api-docs/:section" element={<ApiDocsPage />} />
           <Route path="/s/:token" element={<PublicShareView />} />
           <Route path="/l/:slug" element={<PublicShareView />} />
           <Route path="/contacts" element={<ContactsPortalHome />} />
@@ -296,8 +291,6 @@ export default function App() {
           <Route path="/hud" element={<Navigate to="/command" replace />} />
           <Route path="/folders" element={<RequireAuth><FoldersVaultPage /></RequireAuth>} />
           <Route path="/share" element={<RequireAuth><ShareHubPage /></RequireAuth>} />
-          <Route path="/crm" element={<RequireAuth><CrmIntegrationsPage /></RequireAuth>} />
-          <Route path="/crm/:section" element={<RequireAuth><CrmIntegrationsPage /></RequireAuth>} />
           <Route path="/login" element={<LoginV2 initialMode="signin" />} />
           <Route path="/signup" element={<LoginV2 initialMode="signup" />} />
           <Route path="/forgot-password" element={<LoginV2 initialMode="reset" />} />

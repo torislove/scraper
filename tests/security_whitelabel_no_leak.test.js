@@ -7,9 +7,8 @@ const {
   sanitizeCsvCell
 } = require('../server/src/services/leadSanitizer');
 const store = require('../server/src/store');
-const crmService = require('../server/src/services/crmService');
 const { listAllManagedCountries } = require('../server/src/countryRegistry');
-const siteConfigStore = require('../server/src/services/siteConfigStore');
+const { isPrivateHostOrIp, sanitizeSafeUrl } = require('../server/src/middleware/security');
 
 function run() {
   // 1. Zero internal source leakage in sanitized leads & CSV exports
@@ -61,15 +60,11 @@ function run() {
   assert.strictEqual(countriesStr.includes('justdial'), false, 'Country catalog must not expose JustDial');
   assert.strictEqual(countriesStr.includes('qlever'), false, 'Country catalog must not expose QLever');
 
-  // 5. SSRF protection on CRM / webhook endpoints
-  for (const badUrl of ['http://127.0.0.1:5002/api/health', 'http://localhost:5003/health', 'http://169.254.169.254/latest/meta-data/', 'http://192.168.1.1/admin', 'file:///etc/passwd']) {
-    assert.throws(() => crmService.validateOutboundEndpoint(badUrl), `SSRF URL was not blocked: ${badUrl}`);
+  // 5. SSRF protection on outbound webhook / integration URLs
+  for (const badUrl of ['http://127.0.0.1:5002/api/health', 'http://localhost:5003/health', 'http://169.254.169.254/latest/meta-data/', 'http://192.168.1.1/admin']) {
+    assert.strictEqual(isPrivateHostOrIp(new URL(badUrl).hostname), true, `SSRF host was not blocked: ${badUrl}`);
   }
-
-  // 6. Self-serve API keys get exactly 1 free test scrape (then 402)
-  const selfKey = siteConfigStore.createApiKey({ label: 'Self Check', createdBy: 'self', editionScope: 'client' });
-  assert.strictEqual(selfKey.record.scrapeCreditsRemaining, 1, 'Self-serve API keys start with exactly 1 free test credit');
-  siteConfigStore.revokeApiKey(selfKey.record.id);
+  assert.strictEqual(sanitizeSafeUrl('file:///etc/passwd'), '', 'file:// scheme must be blocked');
 
   console.log('PASS: security_whitelabel_no_leak.test.js');
 }

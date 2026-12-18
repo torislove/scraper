@@ -25,7 +25,7 @@ export const TERMS_SECTIONS = [
     id: 'acceptance',
     heading: '1. Binding Agreement, Eligibility & Commercial B2B Scope',
     paragraphs: [
-      'By creating an account, signing in, calling our Developer API, or accessing Scraper ("Platform", "we", "us", "our"), you ("User", "Customer", "you") confirm that you are at least 18 years old, have legal authority to bind yourself or your business entity, and agree to be legally bound by these Terms of Service ("Terms"), our Privacy Policy, Acceptable Use & Anti-Spam Policy, Refund & Cancellation Policy, and Data Processing Addendum ("DPA").',
+      'By creating an account, signing in, or accessing Scraper ("Platform", "we", "us", "our"), you ("User", "Customer", "you") confirm that you are at least 18 years old, have legal authority to bind yourself or your business entity, and agree to be legally bound by these Terms of Service ("Terms"), our Privacy Policy, Acceptable Use & Anti-Spam Policy, Refund & Cancellation Policy, and Data Processing Addendum ("DPA").',
       'Scraper is strictly a Business-to-Business (B2B) commercial software and technical automation utility designed for lawful commercial market research, directory discovery, and business contact indexing. Under the Indian Consumer Protection Act, 2019 (Section 2(7)) and equivalent B2B commercial frameworks in the US, UK, Australia, and UAE, use of Scraper for business/commercial purposes is governed as a commercial B2B contract.'
     ]
   },
@@ -61,7 +61,7 @@ export const TERMS_SECTIONS = [
     heading: '4. Strict Role Separation: Scraper = Data Processor · User = Sole Data Controller / Fiduciary',
     paragraphs: [
       'Under the India DPDP Act 2023, UK/EU GDPR (Article 28), California CCPA/CPRA, Australia Privacy Act 1988, and UAE PDPL, Scraper acts exclusively as a neutral Data Processor / Service Provider executing automated extraction at your instruction.',
-      'You (the Customer) act exclusively as the Data Controller / Data Fiduciary. You bear 100% legal, regulatory, and financial responsibility for: (a) establishing a lawful basis for every search, export, CRM sync, and outreach campaign; (b) scrubbing numbers against India TRAI NCPR/DND, US FTC DNC, UK TPS/CTPS, Australia DNCR, and UAE DNCR before calling or messaging; (c) registering Indian DLT headers/templates before commercial SMS/voice traffic; and (d) honoring every opt-out or erasure request immediately.'
+      'You (the Customer) act exclusively as the Data Controller / Data Fiduciary. You bear 100% legal, regulatory, and financial responsibility for: (a) establishing a lawful basis for every search, export, and outreach campaign; (b) scrubbing numbers against India TRAI NCPR/DND, US FTC DNC, UK TPS/CTPS, Australia DNCR, and UAE DNCR before calling or messaging; (c) registering Indian DLT headers/templates before commercial SMS/voice traffic; and (d) honoring every opt-out or erasure request immediately.'
     ]
   },
   {
@@ -76,8 +76,8 @@ export const TERMS_SECTIONS = [
     id: 'quotas-payments',
     heading: '6. Quotas, Fair Use, Subscriptions & Third-Party Payment Gateways',
     paragraphs: [
-      'All scrape runs require an active paid scrape pack (starting with the 1-Scrape Pack), time pass, subscription, or Developer API pass. Resuming an already-paid incomplete job from its uncompleted zones costs zero extra credits. Creating duplicate accounts or sharing credentials to bypass quotas results in permanent suspension.',
-      'All paid subscriptions, time passes, scrape packs, and API plans are processed strictly through PCI-DSS compliant third-party gateways (Razorpay for India INR/UPI/Cards; Stripe for US/GB/AU/AE/Global). Scraper never stores credit card numbers, CVVs, or UPI PINs. Paid tiers activate solely upon cryptographic server-side signature/webhook verification. See our Refund & Cancellation Policy (/refund-policy) for billing and cancellation terms.'
+      'All scrape runs require an active paid scrape pack (starting with the 1-Scrape Pack), time pass, or subscription. Resuming an already-paid incomplete job from its uncompleted zones costs zero extra credits. Creating duplicate accounts or sharing credentials to bypass quotas results in permanent suspension.',
+      'All paid subscriptions, time passes, and scrape packs are processed strictly through PCI-DSS compliant third-party gateways (Razorpay for India INR/UPI/Cards; Stripe for US/GB/AU/AE/Global). Scraper never stores credit card numbers, CVVs, or UPI PINs. Paid tiers activate solely upon cryptographic server-side signature/webhook verification. See our Refund & Cancellation Policy (/refund-policy) for billing and cancellation terms.'
     ]
   },
   {

@@ -8,7 +8,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import {
-  Folder, FolderOpen, Download, Play, Trash2, Search, X,
+  Folder, FolderOpen, Download, Play, Trash2, Search, X, Layers,
   RefreshCw, Users, Smartphone, MessageCircle, ChevronRight, Contact, Target, History, Share2
 } from 'lucide-react';
 import { FlagSphere } from '../ui/FlagChip';
@@ -50,10 +50,11 @@ export default function ScrapedFoldersModal({
   onDeleteFolder
 }) {
   const [selectedId, setSelectedId] = useState(null);
-  const [subTab, setSubTab] = useState('runs'); // segments | runs
+  const [subTab, setSubTab] = useState('subcategories'); // subcategories | segments | runs
   const [folderQuery, setFolderQuery] = useState('');
   const [subQuery, setSubQuery] = useState('');
   const [pickedSegment, setPickedSegment] = useState('');
+  const [pickedSubcat, setPickedSubcat] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   useEffect(() => {
@@ -81,16 +82,18 @@ export default function ScrapedFoldersModal({
 
   const activeSubList = useMemo(() => {
     if (!activeFolder) return [];
-    const list = subTab === 'segments' ? activeFolder.segments || [] : activeFolder.runs || [];
+    const list = subTab === 'subcategories'
+      ? activeFolder.subcategories || []
+      : (subTab === 'segments' ? activeFolder.segments || [] : activeFolder.runs || []);
     const q = subQuery.trim().toLowerCase();
     return q ? list.filter((x) => x.name.toLowerCase().includes(q)) : list;
   }, [activeFolder, subTab, subQuery]);
 
   if (!isOpen) return null;
 
-  const triggerLoad = async (seg = pickedSegment, runSid = '') => {
+  const triggerLoad = async (seg = pickedSegment, runSid = '', subcat = pickedSubcat) => {
     if (!activeFolder) return;
-    await onLoadScope?.(activeFolder.id, { segment: seg, runSessionId: runSid });
+    await onLoadScope?.(activeFolder.id, { subcategory: subcat, segment: seg, runSessionId: runSid });
     onClose?.();
   };
 
@@ -320,6 +323,7 @@ export default function ScrapedFoldersModal({
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                   <div style={{ display: 'inline-flex', padding: 3, borderRadius: 10, background: '#ffffff', border: '1px solid rgba(15, 23, 42, 0.1)', flexWrap: 'wrap', gap: 2 }}>
                     {[
+                      { id: 'subcategories', label: `Sub-categories (${(activeFolder.subcategories || []).length})`, icon: Layers, bg: '#fffbeb', fg: '#b45309' },
                       { id: 'segments', label: `Segments (${(activeFolder.segments || []).length})`, icon: Target, bg: '#ecfdf5', fg: '#047857' },
                       { id: 'runs', label: `Runs (${activeFolder.runsCount || 1})`, icon: History, bg: '#f8fafc', fg: '#334155' }
                     ].map((t) => {
@@ -350,32 +354,34 @@ export default function ScrapedFoldersModal({
                     </div>
                   ) : (
                     activeSubList.map((sub) => {
+                      const isSubcat = subTab === 'subcategories';
                       const isSeg = subTab === 'segments';
                       const isRun = subTab === 'runs';
-                      const isPicked = isSeg && pickedSegment === sub.key;
+                      const isPicked = (isSeg && pickedSegment === sub.key) || (isSubcat && pickedSubcat === sub.name);
                       const scopePayload = {
+                        subcategory: isSubcat ? sub.name : pickedSubcat,
                         segment: isSeg ? sub.key : pickedSegment,
                         runSessionId: isRun ? sub.sessionId : ''
                       };
                       return (
-                        <div key={sub.key} style={{ padding: 12, borderRadius: 12, background: isPicked ? '#fffbeb' : '#ffffff', border: `1.5px solid ${isPicked ? '#d97706' : 'rgba(15, 23, 42, 0.09)'}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
+                        <div key={sub.key || sub.name} style={{ padding: 12, borderRadius: 12, background: isPicked ? '#fffbeb' : '#ffffff', border: `1.5px solid ${isPicked ? '#d97706' : 'rgba(15, 23, 42, 0.09)'}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 4 }}>
-                              {isSeg ? <Target size={14} color="#059669" /> : <History size={14} color="#475569" />}
-                              <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--lp-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sub.name}</span>
+                              {isSubcat ? <Layers size={14} color="#b45309" /> : (isSeg ? <Target size={14} color="#059669" /> : <History size={14} color="#475569" />)}
+                              <span style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--lp-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={sub.name}>{sub.name}</span>
                             </div>
                             <div className="lp-tabular" style={{ fontSize: 11, color: 'var(--lp-ink-3)' }}>
                               <b>{sub.leadCount}</b> leads{sub.mobileCount != null ? <> · <b>{sub.mobileCount}</b> mobiles · <b>{sub.whatsappCount || 0}</b> WA</> : null}
                             </div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <button type="button" onClick={() => triggerLoad(scopePayload.segment, scopePayload.runSessionId)} style={{ flex: 1, padding: '5px 8px', borderRadius: 8, border: 'none', background: '#f1f5f9', color: '#334155', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                            <button type="button" onClick={() => triggerLoad(scopePayload.segment, scopePayload.runSessionId, scopePayload.subcategory)} style={{ flex: 1, padding: '5px 8px', borderRadius: 8, border: 'none', background: '#f1f5f9', color: '#334155', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
                               View Leads
                             </button>
                             {!isRun && (
                               <button
                                 type="button"
-                                onClick={() => setPickedSegment(isPicked ? '' : sub.key)}
+                                onClick={() => isSubcat ? setPickedSubcat(isPicked ? '' : sub.name) : setPickedSegment(isPicked ? '' : sub.key)}
                                 style={{ padding: '5px 8px', borderRadius: 8, border: '1px solid rgba(2,132,199,0.22)', background: isPicked ? '#0284c7' : '#f0f9ff', color: isPicked ? '#ffffff' : '#0369a1', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                               >
                                 {isPicked ? 'Picked' : '+Combine'}

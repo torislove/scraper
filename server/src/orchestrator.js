@@ -20,8 +20,9 @@ const { prewarmNcatIds } = require('./engines/justdial');
 const { scrapeSocialDorks } = require('./engines/socialDork');
 const { scrapeDeepWebSerp } = require('./engines/serp');
 const { scrapeSovereignRegistries } = require('./engines/registries');
+const { shouldRunSocialDorks } = require('./engines/engineRouter');
 const { queueLeadEnrichment, drainPhoneRescue, drainSessionEnrichment, abortSessionEnrichment, getEnricherStats } = require('./services/leadEnricher');
-const { normalizeLead } = require('./engines/contract');
+const { resolveCanonicalSubcategory } = require('./services/canonicalSubcategory');
 const { parseAddress } = require('./services/addressParser');
 const HardwareSafetyEngine = require('./services/hardwareSafety');
 const { applyResourceProfile, cloudSweepGate } = require('./services/concurrency');
@@ -498,39 +499,8 @@ class PolyglotOrchestrator {
       }
     };
 
-    const resolveCanonicalSubcategory = (targetLead, spec, qClean, mSub) => {
-      if (spec?.expansionMode === 'leaf') return qClean;
-      let current = String(mSub || targetLead.matchedSubcategory || targetLead.subcategory || '').trim();
-      current = current.replace(/\s+(?:Centers?|Companies|Services|Specialists|Agencies)$/i, '').trim();
-      const isBare = !current || current.toLowerCase() === qClean.toLowerCase() || current.toLowerCase() === String(spec?.key || '').toLowerCase()
-        || /photographers?,\s*studios?\s*&\s*videographers?/i.test(current);
-      if (!isBare) return current;
-      if (!spec?.subvectors || spec.subvectors.length === 0) return current || qClean;
-      const combined = `${targetLead.name || ''} ${targetLead.category || ''} ${current}`.toLowerCase();
-      if (spec.key === 'schools') {
-        if (/montessori|preschool|kindergarten|play\s*school|nursery|daycare|kids\b/i.test(combined)) {
-          return spec.subvectors.find((s) => /montessori|preschool/i.test(s)) || spec.subvectors[4] || spec.subvectors[0];
-        }
-        if (/cbse|icse|ib\b|international|cambridge/i.test(combined)) {
-          return spec.subvectors.find((s) => /cbse|international/i.test(s)) || spec.subvectors[0];
-        }
-        if (/primary|elementary/i.test(combined)) {
-          return spec.subvectors.find((s) => /primary|elementary/i.test(s)) || spec.subvectors[3] || spec.subvectors[0];
-        }
-        if (/high\s*school|secondary|higher\s*secondary/i.test(combined)) {
-          return spec.subvectors.find((s) => /high|secondary/i.test(s)) || spec.subvectors[2] || spec.subvectors[0];
-        }
-        if (/convent|residential|public\s*school|grammar/i.test(combined)) {
-          return spec.subvectors.find((s) => /grammar|public|convent/i.test(s)) || spec.subvectors[1] || spec.subvectors[0];
-        }
-        return spec.subvectors[0];
-      }
-      for (const sv of spec.subvectors) {
-        const svTokens = sv.toLowerCase().split(/\s*&\s*|\s+/).filter((t) => t.length > 3);
-        if (svTokens.some((t) => combined.includes(t))) return sv;
-      }
-      return spec.subvectors[0];
-    };
+    const resolveCanonicalSubcategory = (targetLead, spec, qClean, mSub) =>
+      require('./services/canonicalSubcategory').resolveCanonicalSubcategory(targetLead, spec, qClean, mSub);
 
     const processAndStoreLead = async (rawLead, zoneName = '', matchedSubcat = '', zoneMeta = null) => {
       if (!rawLead || !rawLead.name || signal.aborted || (maxLeads > 0 && session.verifiedLeadsHarvested >= maxLeads)) {
@@ -1037,8 +1007,8 @@ class PolyglotOrchestrator {
                     );
                   }
 
-                  // Run Social Dorks for high-value non-village chunks only
-                  if (!isVillageZone && (cIdx === 0 || (cIdx === 1 && zIdx < 20))) {
+                  // Run Social Dorks only for high-signal niches & non-village chunks
+                  if (!isVillageZone && (cIdx === 0 || (cIdx === 1 && zIdx < 20)) && shouldRunSocialDorks(cleanQuery, specificity)) {
                     const socialQuery = chunkQueries[zIdx % chunkQueries.length] || chunkQueries[0] || cleanQuery;
                     burstTasks.push(
                       scrapeSocialDorks({
@@ -1248,26 +1218,6 @@ class PolyglotOrchestrator {
               ? `Sweep paused (${session.completedSteps}/${zones.length} zones): ${session.leadsHarvested} leads saved — click Resume to finish remaining zones.`
               : `Sweep completed: ${session.leadsHarvested} leads across ${session.completedSteps}/${zones.length} zones.`)
         }, sessionId, sseAudience);
-
-        if (session.status === 'complete') {
-          try {
-            const crmService = require('./services/crmService');
-            const finalLeads = store.getVendorsBySession(sessionId);
-            if (finalLeads.length > 0) {
-              const autoConns = crmService.listConnections(cleanOwnerId, false).filter((c) => c.autoSync || (crmConnectionId && c.id === crmConnectionId));
-              for (const c of autoConns) {
-                crmService.pushLeads({ connectionId: c.id, ownerUserId: cleanOwnerId, leads: finalLeads, meta: { query: cleanQuery, city: resolvedCity, country: cc } }).catch(() => {});
-              }
-              if (webhookUrl) {
-                const payload = { event: 'sweep.completed', jobId: sessionId, query: cleanQuery, city: resolvedCity, country: cc, count: finalLeads.length, leads: finalLeads.slice(0, 500) };
-                const { body, signature } = crmService.signWebhookPayload(payload, webhookSecret);
-                const hdrs = { 'Content-Type': 'application/json' };
-                if (signature) hdrs['X-Scraper-Signature'] = signature;
-                fetch(webhookUrl, { method: 'POST', headers: hdrs, body }).catch(() => {});
-              }
-            }
-          } catch (_) {}
-        }
       } catch (fatalErr) {
         session.status = 'error';
         folderStore.updateFolderProgress(sessionId, { status: 'error', totalZones: zones.length });

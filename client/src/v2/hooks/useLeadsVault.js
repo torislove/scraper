@@ -31,8 +31,14 @@ function mergeLeadsInPlace(current, item) {
   if (curName && !GENERIC_NAMES.has(curName.toLowerCase()) && GENERIC_NAMES.has(incName.toLowerCase())) {
     merged.name = curName;
   }
-  for (const k of ['phone', 'mobilePhone', 'landlinePhone', 'whatsappLink', 'email', 'website', 'instagram', 'facebook', 'linkedin', 'youtube', 'mapsLink', 'googleMapsUrl', 'placeId', 'zone', 'address']) {
+  for (const k of ['phone', 'mobilePhone', 'landlinePhone', 'whatsappLink', 'email', 'website', 'instagram', 'facebook', 'linkedin', 'youtube', 'mapsLink', 'googleMapsUrl', 'placeId', 'zone', 'address', 'matchedSubcategory', 'subcategory']) {
     if (!merged[k] && current?.[k]) merged[k] = current[k];
+  }
+  const curSub = safeStr(current?.matchedSubcategory || current?.subcategory);
+  const incSub = safeStr(item?.matchedSubcategory || item?.subcategory);
+  if (curSub && !GENERIC_NAMES.has(curSub.toLowerCase()) && (!incSub || GENERIC_NAMES.has(incSub.toLowerCase()))) {
+    merged.matchedSubcategory = curSub;
+    merged.subcategory = curSub;
   }
   if (current?.emails?.length || item?.emails?.length) {
     merged.emails = Array.from(new Set([...(current?.emails || []), ...(item?.emails || [])]));

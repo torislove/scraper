@@ -24,7 +24,7 @@ export async function probeLocalEngine(url) {
   return false;
 }
 
-export async function fetchJsonWithRetry(url, init, signal, maxRetries = 2) {
+export async function fetchJsonWithRetry(url, init, signal, maxRetries = 3) {
   let attempt = 0;
   const creds = init?.credentials || 'include';
   while (attempt <= maxRetries) {
@@ -33,7 +33,7 @@ export async function fetchJsonWithRetry(url, init, signal, maxRetries = 2) {
       const res = await fetch(url, { ...init, credentials: creds, signal });
       if (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) {
         if (attempt === maxRetries) return res;
-        const baseDelay = res.status === 429 ? 200 : 450;
+        const baseDelay = res.status === 429 ? 200 : 350;
         await sleep(baseDelay * (attempt + 1) + Math.round(Math.random() * 180));
         attempt += 1;
         continue;
@@ -41,7 +41,7 @@ export async function fetchJsonWithRetry(url, init, signal, maxRetries = 2) {
       return res;
     } catch (err) {
       if (attempt === maxRetries || signal?.aborted) throw err;
-      await sleep(450 * (attempt + 1) + Math.round(Math.random() * 150));
+      await sleep(350 * (attempt + 1) + Math.round(Math.random() * 150));
       attempt += 1;
     }
   }
@@ -102,7 +102,7 @@ export async function fetchSingleZoneWithFallback({ localAvailable, localUrl, ap
     method: 'POST',
     headers: { ...headers, Accept: 'application/x-ndjson' },
     body
-  }, signal, 2);
+  }, signal, 3);
   return { res: srvRes, via: 'server_thin_gateway' };
 }
 

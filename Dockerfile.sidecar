@@ -3,7 +3,12 @@
 # Powers Google Maps tbm=map RPC, Website Contact Crawl & Dossier Lookup
 # ==============================================================================
 
-FROM python:3.11-slim
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    MALLOC_ARENA_MAX=2 \
+    TLS_SIDECAR_HOST=0.0.0.0
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
@@ -11,14 +16,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app/python
-RUN pip install --no-cache-dir primp curl_cffi beautifulsoup4 phonenumbers h3 selectolax tldextract dnspython duckdb shapely
+RUN pip install --no-cache-dir --retries 5 --timeout 60 primp curl_cffi "lxml>=5.0.0" "phonenumbers>=9.0.0" "h3>=4.5.0" "selectolax>=1.0.0" "orjson>=3.10.0" tldextract dnspython duckdb "shapely>=2.2.0"
 
 COPY server/python/ ./
+COPY server/config/country_policies/ /app/config/country_policies/
+COPY server/data/city_hubs/ /app/data/city_hubs/
 
-RUN useradd --create-home --uid 1000 sidecar && chown -R sidecar:sidecar /app/python
+RUN useradd --create-home --uid 1000 sidecar && chown -R sidecar:sidecar /app
 USER 1000
 
-ENV TLS_SIDECAR_HOST=0.0.0.0
 EXPOSE 5003
 
 HEALTHCHECK --interval=15s --timeout=4s --start-period=6s --retries=3 \

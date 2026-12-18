@@ -1,0 +1,38 @@
+{
+  "country_code": "DEFAULT",
+  "country_name": "Global",
+  "hierarchy_labels": {
+    "level1": "Country",
+    "level2": "State / Region",
+    "level3": "County / Province",
+    "level4": "City",
+    "level5": "Zone / Locality"
+  },
+  "urban_boundary_rules": {
+    "preferred_admin_levels": [7, 8, 6, 9],
+    "place_fallback": ["city", "town"],
+    "exclude_place_tags_when_urban": ["hamlet", "isolated_dwelling"],
+    "default_include_outskirts": false,
+    "h3_default_resolution": 7,
+    "h3_max_resolution": 9
+  },
+  "postal_rules": {
+    "postal_system": "generic_alphanumeric",
+    "regex": "\\b[A-Z0-9][A-Z0-9\\s-]{2,9}[A-Z0-9]\\b",
+    "normalize_upper": true,
+    "invalid_placeholders": ["00000", "99999", "000000"]
+  },
+  "phone_rules": {
+    "default_region": "US",
+    "calling_code": "",
+    "legal_suffixes": ["inc", "llc", "ltd", "gmbh", "sarl", "pte ltd", "co"]
+  },
+  "noise_cleanup_rules": {
+    "suffix_strip_regex": "\\b(?:District|Province|Prefecture)\\b",
+    "synthetic_label_banlist": [
+      "\\bgrid\\s*sector(?:\\s*\\d+)?\\b",
+      "\\b(?:north|south|east|west|central)(?:[-\\s]+(?:east|west))?\\s+sector(?:\\s*\\d+)?\\b"
+    ],
+    "allowed_real_sector_cities": []
+  }
+}

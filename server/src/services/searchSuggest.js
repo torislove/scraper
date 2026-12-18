@@ -421,34 +421,111 @@ async function suggest(input = {}, countryFallback = 'IN') {
   );
   const entityInfo = disambiguateEntity(categoryPart || cleanedQuery);
   const entityLabel = entityInfo.isIndividual ? 'Individual Practitioner' : 'Business Establishment';
+  const INTENT_BADGES = {
+    service: 'Services & Contractors',
+    store: 'Retail Shops & Dealers',
+    healthcare: 'Healthcare & Clinics',
+    b2b: 'Wholesale & B2B',
+    venue: 'Venues & Institutions'
+  };
+  const resolvedIntentType = classification?.intentType || brainHit?.intentType || 'service';
+  const resolvedIntentBadge = INTENT_BADGES[resolvedIntentType] || 'Services & Businesses';
+
+  const AMBIGUOUS_DUAL_INTENTS = [
+    {
+      re: /^electricals?$/i,
+      pair: [
+        { q: 'Electricians', label: 'Electricians & Electrical Contractors', badge: 'Services & Contractors', intentType: 'service' },
+        { q: 'Electrical Stores', label: 'Electrical Goods, Wires & Lighting Stores', badge: 'Retail Shops & Dealers', intentType: 'store' }
+      ]
+    },
+    {
+      re: /^paints?$/i,
+      pair: [
+        { q: 'Paint Stores', label: 'Paint & Waterproofing Chemical Stores', badge: 'Retail Shops & Dealers', intentType: 'store' },
+        { q: 'Painters', label: 'Painters & Painting Contractors', badge: 'Services & Contractors', intentType: 'service' }
+      ]
+    },
+    {
+      re: /^painting$/i,
+      pair: [
+        { q: 'Painters', label: 'Painters & Painting Contractors', badge: 'Services & Contractors', intentType: 'service' },
+        { q: 'Paint Stores', label: 'Paint & Waterproofing Chemical Stores', badge: 'Retail Shops & Dealers', intentType: 'store' }
+      ]
+    },
+    {
+      re: /^plumbing$/i,
+      pair: [
+        { q: 'Plumbers', label: 'Plumbers & Plumbing Services', badge: 'Services & Contractors', intentType: 'service' },
+        { q: 'Plumbing Stores', label: 'Sanitaryware, Pipe & Plumbing Supply Stores', badge: 'Retail Shops & Dealers', intentType: 'store' }
+      ]
+    },
+    {
+      re: /^(?:ac|air\s*conditioning)$/i,
+      pair: [
+        { q: 'AC Repair', label: 'AC Repair & HVAC Services', badge: 'Services & Contractors', intentType: 'service' },
+        { q: 'AC Dealers', label: 'AC & Home Appliance Showrooms', badge: 'Retail Shops & Dealers', intentType: 'store' }
+      ]
+    }
+  ];
 
   // 1. Direct matched parsed intent with full City + State + Country context (or District/State only in Master)
   if (!purePlaceMatch && !foreignPlaceMatched && suggestions.length < 4 && (!isMasterMode || !locationPart || Boolean(fullDisplayLoc))) {
-    const directText = fullDisplayLoc ? `${primaryLabel} in ${fullDisplayLoc}` : primaryLabel;
-    const directCc = matchedPlace?.country || effectiveCountry;
-    const directCcName = COUNTRY_FLAGS[directCc]?.name || directCc;
-    suggestions.push({
-      type: locationPart ? (masterLocationPromotion?.scope || 'location') : 'intent',
-      scope: masterLocationPromotion?.scope || undefined,
-      text: directText,
-      category: primaryLabel,
-      city: isMasterMode ? fullDisplayLoc : (matchedPlace ? matchedPlace.name : (locationPart || '')),
-      country: directCc,
-      badge: isMasterMode && masterLocationPromotion
-        ? masterLocationPromotion.badge
-        : (matchedPlace
-          ? `${matchedPlace.label} · ${matchedPlace.state}`
-          : (isDirectPassthrough ? 'Direct Engine Search' : directCcName)),
-      subtitle: isMasterMode && masterLocationPromotion
-        ? masterLocationPromotion.subtitle
-        : (matchedPlace ? `${matchedPlace.label}, ${matchedPlace.state} · ${directCcName}` : undefined),
-      mode: classification?.mode || 'niche',
-      autoSwitchCountry: Boolean(mismatch),
-      entityType: entityInfo.entityType,
-      entityBadge: entityLabel,
-      naics,
-      subvectors: isDirectPassthrough ? [] : subvectors.slice(0, 4)
-    });
+    const dualHit = AMBIGUOUS_DUAL_INTENTS.find((d) => d.re.test(String(categoryPart || '').trim()));
+    if (dualHit) {
+      const directCc = matchedPlace?.country || effectiveCountry;
+      const directCcName = COUNTRY_FLAGS[directCc]?.name || directCc;
+      for (const opt of dualHit.pair) {
+        const optText = fullDisplayLoc ? `${opt.label} in ${fullDisplayLoc}` : opt.label;
+        suggestions.push({
+          type: locationPart ? (masterLocationPromotion?.scope || 'location') : 'intent',
+          scope: masterLocationPromotion?.scope || undefined,
+          text: optText,
+          category: opt.q,
+          city: isMasterMode ? fullDisplayLoc : (matchedPlace ? matchedPlace.name : (locationPart || '')),
+          country: directCc,
+          badge: opt.badge,
+          intentType: opt.intentType,
+          intentBadge: opt.badge,
+          subtitle: matchedPlace
+            ? `${matchedPlace.label}, ${matchedPlace.state} · ${directCcName} · ${opt.badge}`
+            : `${opt.badge} · ${directCcName}`,
+          mode: 'laser_domain_purity',
+          autoSwitchCountry: Boolean(mismatch),
+          entityType: entityInfo.entityType,
+          entityBadge: entityLabel,
+          naics
+        });
+      }
+    } else {
+      const directText = fullDisplayLoc ? `${primaryLabel} in ${fullDisplayLoc}` : primaryLabel;
+      const directCc = matchedPlace?.country || effectiveCountry;
+      const directCcName = COUNTRY_FLAGS[directCc]?.name || directCc;
+      suggestions.push({
+        type: locationPart ? (masterLocationPromotion?.scope || 'location') : 'intent',
+        scope: masterLocationPromotion?.scope || undefined,
+        text: directText,
+        category: primaryLabel,
+        city: isMasterMode ? fullDisplayLoc : (matchedPlace ? matchedPlace.name : (locationPart || '')),
+        country: directCc,
+        badge: isMasterMode && masterLocationPromotion
+          ? masterLocationPromotion.badge
+          : (matchedPlace
+            ? `${matchedPlace.label} · ${matchedPlace.state}`
+            : (isDirectPassthrough ? 'Direct Engine Search' : resolvedIntentBadge)),
+        intentType: resolvedIntentType,
+        intentBadge: resolvedIntentBadge,
+        subtitle: isMasterMode && masterLocationPromotion
+          ? masterLocationPromotion.subtitle
+          : (matchedPlace ? `${matchedPlace.label}, ${matchedPlace.state} · ${directCcName}` : undefined),
+        mode: classification?.mode || 'niche',
+        autoSwitchCountry: Boolean(mismatch),
+        entityType: entityInfo.entityType,
+        entityBadge: entityLabel,
+        naics,
+        subvectors: isDirectPassthrough ? [] : subvectors.slice(0, 4)
+      });
+    }
   }
 
   // 2. Location gazetteer matches: strictly Districts & States when isMasterMode, Cities for Client

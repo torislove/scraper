@@ -13,6 +13,7 @@ const siteConfigStore = require('../server/src/services/siteConfigStore');
 const searchUsage = require('../server/src/services/searchUsage');
 const { STARTER_CLIENT_SEARCHES, STARTER_MASTER_SAMPLES, STARTER_TRIAL_DAYS } = require('../server/src/services/planAccess');
 const { registerSiteConfigRoutes } = require('../server/src/routes/siteConfigRoutes');
+const { registerPaymentRoutes } = require('../server/src/routes/paymentRoutes');
 
 async function main() {
   // Enable 5 Client + 1 Master trial quota in this isolated temp test store
@@ -44,6 +45,7 @@ async function main() {
   app.use(express.json());
   app.use((req, _res, next) => { req.user = { id: starterUid, role: 'admin' }; next(); });
   registerSiteConfigRoutes(app);
+  registerPaymentRoutes(app, { requireAuth: (_req, _res, next) => next() });
   const srv = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const baseUrl = `http://127.0.0.1:${srv.address().port}`;
 
@@ -94,6 +96,22 @@ async function main() {
     assert.strictEqual(postPromoClient.remaining, 1);
     const postPromoMaster = searchUsage.reserve(starterUser, { edition: 'master', idempotencyKey: 'm_bonus_1' });
     assert.strictEqual(postPromoMaster.remaining, 0);
+
+    // Checkout promo validation scopes cleanly by country (US allowed, IN rejected)
+    const valUs = await (await fetch(`${baseUrl}/api/payments/validate-promo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ planId: 'pack_5_scrapes', country: 'US', promoCode: 'USA35' })
+    })).json();
+    assert.strictEqual(valUs.valid, true);
+    assert.ok(valUs.discountAmount > 0 && valUs.finalAmount < valUs.originalAmount);
+
+    const valIn = await (await fetch(`${baseUrl}/api/payments/validate-promo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ planId: 'pack_5_scrapes', country: 'IN', promoCode: 'USA35' })
+    })).json();
+    assert.strictEqual(valIn.valid, false);
   } finally {
     srv.close();
     try { fs.rmSync(TMP_ROOT, { recursive: true, force: true }); } catch (_) {}

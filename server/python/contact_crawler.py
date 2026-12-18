@@ -1,10 +1,9 @@
 """
 server/python/contact_crawler.py
-High-Speed TLS Contact, JSON-LD, Cloudflare cfemail & Decision-Maker Crawler.
-Reuses pooled curl_cffi / primp HTTP fetchers for batch domain enrichment.
+HYPERION-ZERO Single-Pass Lexbor Contact, JSON-LD, Socials, Metadata & Decision-Maker Crawler.
+Parses each HTML page ONCE via C Lexbor, with pre-compiled module regexes & thread-pooled HTTP.
 """
 
-import json
 import re
 import time
 import threading
@@ -12,14 +11,29 @@ import urllib.parse
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 
+from html_parser import (
+    extract_clean_text,
+    extract_schema_lead_fields,
+    is_business_schema_type,
+    iter_jsonld_objects,
+    node_text,
+    parse_html,
+)
+
 _AGGREGATOR_SOCIAL_HANDLES = {
     'zomato', 'zomatoin', 'swiggy', 'swiggyindia', 'swiggy.in',
     'mymagicpin', 'mymagicpindelhi', 'magicpin.official', 'magicpin',
     'justdial', 'sulekha', 'eazydiner', 'dineout', 'dineout_india',
     '10072367', 'uc2k3ynsz9imcrtaskugcxew'
 }
+_IG_BAD = {'p', 'reel', 'reels', 'stories', 'explore', 'about', 'legal', 'accounts', 'o1'} | _AGGREGATOR_SOCIAL_HANDLES
+_FB_BAD = {
+    '2008', 'people', 'p', 'sharer', 'sharer.php', 'share', 'share.php', 'wordpresscom',
+    'groups', 'events', 'help', 'pages', 'tr', 'plugins', 'dialog', 'privacy', 'policies',
+    'login', 'recover', 'watch', 'pg'
+} | _AGGREGATOR_SOCIAL_HANDLES
+_TW_BAD = {'intent', 'share', 'home'}
 
-_EMAIL_RE = re.compile(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,15}\b')
 _BAD_EMAIL_FRAGMENTS = (
     'example.com', 'wixpress', 'sentry', 'domain.com', 'john@email.com',
     'robert@broofa.com', '@broofa.com', '@email.com', '@crazygames.com',
@@ -29,6 +43,25 @@ _BAD_EMAIL_FRAGMENTS = (
     '@zomato.', '@zoma.to', '@swiggy.', '@magicpin.', '@eazydiner.',
     '@dineout.', '@justdial.', '@sulekha.', '@linktr.ee', '@google.com', '@mysite.com'
 )
+
+# Pre-compiled module regexes (Superpower 3: compiled once at startup, zero per-page compile cost)
+_EMAIL_RE = re.compile(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,15}\b')
+_CF_EMAIL_HREF_RE = re.compile(r'/cdn-cgi/l/email-protection#([0-9a-fA-F]{6,})', re.I)
+_AT_OBF_RE = re.compile(r'\s*[\(\[\{]\s*at\s*[\)\]\}]\s*', re.I)
+_DOT_OBF_RE = re.compile(r'\s*[\(\[\{]\s*dot\s*[\)\]\}]\s*', re.I)
+_WA_RE = re.compile(r'https?://(?:api\.whatsapp\.com/send\?phone=|wa\.me/)([0-9+]+)', re.I)
+_IG_RE = re.compile(r'https?://(?:www\.)?instagram\.com/([a-zA-Z0-9_.-]+)', re.I)
+_FB_RE = re.compile(r'https?://(?:www\.|m\.)?(?:facebook|fb)\.com/([a-zA-Z0-9_.-]+)', re.I)
+_LI_RE = re.compile(r'https?://(?:www\.)?linkedin\.com/((?:company|in)/[a-zA-Z0-9_.-]{3,})', re.I)
+_YT_RE = re.compile(r'https?://(?:www\.)?youtube\.com/(?:@|channel/|c/)([a-zA-Z0-9_.-]{3,})', re.I)
+_YT_UC_RE = re.compile(r'^UC[a-zA-Z0-9_-]{20,}$')
+_TW_RE = re.compile(r'https?://(?:www\.)?(?:twitter|x)\.com/([a-zA-Z0-9_]{3,})', re.I)
+_PHONE_TEXT_RE = re.compile(
+    r'(?:(?:\+|0{0,2})(?:91|971|44|61|1)|0)?[\s.-]*(?:\(\d{2,4}\)[\s.-]?\d{3,4}[\s.-]?\d{3,4}|[6-9]\d{4}[\s.-]?\d{5}|[6-9]\d{2}[\s.-]?\d{3}[\s.-]?\d{4}|\d{3}[-.\s]\d{3}[-.\s]\d{4})\b'
+)
+_NON_DIGIT_RE = re.compile(r'\D')
+_CONTACT_SUBPATH_RE = re.compile(r'(?:contact|reach|about|enquir|book|location|branch)', re.I)
+_SKIP_EXT_RE = re.compile(r'\.(pdf|jpg|jpeg|png|css|js|svg|webp)$', re.I)
 
 _CACHE_LOCK = threading.Lock()
 _CRAWL_CACHE = OrderedDict()
@@ -80,187 +113,240 @@ def _is_good_email(em):
     return True
 
 
-def _extract_jsonld_blocks(html):
-    emails = []
-    phones = []
-    links = []
+def _extract_social_from_url(url_str, socials):
+    if not url_str:
+        return
+    if 'instagram' not in socials:
+        m = _IG_RE.search(url_str)
+        if m:
+            h = m.group(1).strip()
+            if len(h) >= 3 and h.lower() not in _IG_BAD:
+                socials['instagram'] = f"https://instagram.com/{h}"
+    if 'facebook' not in socials:
+        m = _FB_RE.search(url_str)
+        if m:
+            h = m.group(1).strip()
+            if len(h) >= 3 and h.lower() not in _FB_BAD:
+                socials['facebook'] = f"https://facebook.com/{h}"
+    if 'linkedin' not in socials:
+        m = _LI_RE.search(url_str)
+        if m and m.group(1).split('/', 1)[-1].lower() not in _AGGREGATOR_SOCIAL_HANDLES:
+            socials['linkedin'] = f"https://linkedin.com/{m.group(1)}"
+    if 'youtube' not in socials:
+        m = _YT_RE.search(url_str)
+        if m:
+            yh = m.group(1).strip()
+            if yh.lower() not in _AGGREGATOR_SOCIAL_HANDLES:
+                socials['youtube'] = f"https://youtube.com/channel/{yh}" if _YT_UC_RE.match(yh) else f"https://youtube.com/@{yh}"
+    if 'twitter' not in socials:
+        m = _TW_RE.search(url_str)
+        if m and m.group(1).lower() not in _TW_BAD:
+            socials['twitter'] = f"https://x.com/{m.group(1)}"
+
+
+def _extract_single_page_bundle(html, base_url="", collect_suburls=False):
+    """Parse ONE HTML page via C Lexbor and extract all business/service/shop details cleanly."""
+    empty = {
+        "emails": [], "phones": [], "whatsapp": "", "socials": {},
+        "decisionMaker": None, "description": "", "openingHours": "",
+        "rating": None, "reviewsCount": None, "address": "",
+        "postalCode": "", "registrationId": "", "subUrls": [],
+    }
+    tree = parse_html(html)
+    if tree is None:
+        return empty
+
+    ld_emails, ld_phones, ld_links = [], [], []
     decision_maker = None
-    for m in re.finditer(r'<script[^>]*type=["\']application/ld\+json["\'][^>]*>([\s\S]*?)</script>', html, re.I):
-        try:
-            data = json.loads(m.group(1) or '')
-        except Exception:
+    description = ""
+    opening_hours = ""
+    rating = None
+    reviews_count = None
+    address = ""
+    postal_code = ""
+    registration_id = ""
+
+    # 1. Single DOM scan of all JSON-LD blocks
+    for obj in iter_jsonld_objects(tree):
+        otype = obj.get("@type")
+        em = obj.get("email")
+        if isinstance(em, str) and em:
+            ld_emails.append(em.replace("mailto:", "").strip())
+        tel = obj.get("telephone")
+        if isinstance(tel, str) and tel.strip():
+            ld_phones.append(tel.strip())
+        elif isinstance(tel, list):
+            ld_phones.extend(str(t).strip() for t in tel if str(t).strip())
+        same_as = obj.get("sameAs")
+        if isinstance(same_as, str) and same_as.startswith("http"):
+            ld_links.append(same_as)
+        elif isinstance(same_as, list):
+            ld_links.extend(str(x) for x in same_as if isinstance(x, str) and x.startswith("http"))
+        if is_business_schema_type(otype):
+            fields = extract_schema_lead_fields(obj)
+            if not description and fields.get("description"):
+                description = fields["description"]
+            if not opening_hours and fields.get("openingHours"):
+                opening_hours = fields["openingHours"]
+            if rating is None and fields.get("rating") is not None:
+                rating = fields["rating"]
+            if reviews_count is None and fields.get("reviewsCount") is not None:
+                reviews_count = fields["reviewsCount"]
+            if not address and fields.get("address"):
+                address = fields["address"]
+            if not postal_code and fields.get("postalCode"):
+                postal_code = fields["postalCode"]
+            if not registration_id and fields.get("registrationId"):
+                registration_id = fields["registrationId"]
+            if not decision_maker and fields.get("decisionMaker"):
+                decision_maker = fields["decisionMaker"]
+        elif not decision_maker and str(otype or "").lower() == "person" and obj.get("name"):
+            decision_maker = {
+                "name": str(obj.get("name")).strip()[:60],
+                "title": str(obj.get("jobTitle") or "Founder / Director").strip()[:50],
+                "source": "json-ld",
+            }
+
+    if not description:
+        meta_desc = tree.css_first('meta[name="description"], meta[property="og:description"]')
+        if meta_desc is not None:
+            description = str(meta_desc.attributes.get("content") or "").strip()[:300]
+
+    # 2. Single DOM scan of anchors (mailto:, tel:, WhatsApp, socials, and /contact subpages) + cfemail
+    mailto_emails, tel_phones, cf_emails, sub_urls = [], [], [], []
+    whatsapp_link = ""
+    socials = {}
+    base_root = ""
+    base_host = ""
+    if base_url:
+        parsed = urllib.parse.urlparse(base_url if base_url.startswith("http") else "https://" + base_url)
+        base_root = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+        base_host = (parsed.hostname or "").lower().lstrip("www.")
+
+    for node in tree.css("[data-cfemail]"):
+        hx = node.attributes.get("data-cfemail", "")
+        if hx:
+            cf_emails.append(decode_cf_email(hx))
+
+    for a in tree.css("a[href]"):
+        href = str(a.attributes.get("href") or "").strip()
+        if not href:
             continue
-        stack = data if isinstance(data, list) else [data]
-        visited = 0
-        while stack and visited < 60:
-            visited += 1
-            obj = stack.pop(0)
-            if not isinstance(obj, dict):
-                continue
-            for nested_key in ('@graph', 'itemListElement', 'mainEntity', 'subOrganization'):
-                nested = obj.get(nested_key)
-                if isinstance(nested, list):
-                    stack.extend(nested[:25])
-                elif isinstance(nested, dict):
-                    stack.append(nested)
-            if isinstance(obj.get('item'), dict):
-                stack.append(obj['item'])
-            em = obj.get('email')
-            if isinstance(em, str) and em:
-                emails.append(em.replace('mailto:', '').strip())
-            tel = obj.get('telephone')
-            if isinstance(tel, str) and tel.strip():
-                phones.append(tel.strip())
-            elif isinstance(tel, list):
-                phones.extend([str(t).strip() for t in tel if str(t).strip()])
-            same_as = obj.get('sameAs')
-            if isinstance(same_as, str) and same_as.startswith('http'):
-                links.append(same_as)
-            elif isinstance(same_as, list):
-                links.extend([str(x) for x in same_as if isinstance(x, str) and x.startswith('http')])
-            cp = obj.get('contactPoint')
-            if isinstance(cp, dict):
-                stack.append(cp)
-            elif isinstance(cp, list):
-                stack.extend([x for x in cp if isinstance(x, dict)])
-            if not decision_maker:
-                otype = str(obj.get('@type') or '').lower()
-                person = obj.get('founder') or obj.get('director') or (obj if otype == 'person' else None)
-                if isinstance(person, list) and person:
-                    person = person[0]
-                if isinstance(person, dict) and person.get('name'):
-                    decision_maker = {
-                        'name': str(person.get('name')).strip()[:60],
-                        'title': str(person.get('jobTitle') or 'Founder / Director').strip()[:50],
-                        'source': 'json-ld'
-                    }
-                elif isinstance(person, str) and len(person.strip()) >= 3:
-                    decision_maker = {'name': person.strip()[:60], 'title': 'Founder / Director', 'source': 'json-ld'}
-    return emails, phones, links, decision_maker
+        low = href.lower()
+        if low.startswith("mailto:"):
+            mailto_emails.append(urllib.parse.unquote(href[7:].split("?", 1)[0]).strip())
+        elif low.startswith("tel:"):
+            tel_phones.append(urllib.parse.unquote(href[4:].split("?", 1)[0]).strip())
+        elif "email-protection#" in low:
+            m = _CF_EMAIL_HREF_RE.search(href)
+            if m:
+                cf_emails.append(decode_cf_email(m.group(1)))
+        elif "wa.me/" in low or "api.whatsapp.com/send" in low:
+            if not whatsapp_link:
+                m = _WA_RE.search(href)
+                if m:
+                    whatsapp_link = f"https://wa.me/{m.group(1).replace('+', '')}"
+        elif href.startswith("http"):
+            _extract_social_from_url(href, socials)
 
+        if collect_suburls and base_root and len(sub_urls) < 2 and _CONTACT_SUBPATH_RE.search(href):
+            abs_u = urllib.parse.urljoin(base_root + "/", href).split("#")[0]
+            if abs_u.startswith(base_root) and abs_u.rstrip("/") != base_root and not _SKIP_EXT_RE.search(abs_u):
+                if abs_u not in sub_urls:
+                    sub_urls.append(abs_u)
 
-def extract_contacts_from_html_rich(html, base_url=""):
-    """Extracts emails (mailto + JSON-LD + cfemail + obfuscated + text), phones, WhatsApp, socials, and decisionMaker."""
-    if not html:
-        return {"emails": [], "phones": [], "whatsapp": "", "socials": {}, "decisionMaker": None}
+    for ln in ld_links:
+        if not whatsapp_link and ("wa.me/" in ln.lower() or "whatsapp.com/" in ln.lower()):
+            m = _WA_RE.search(ln)
+            if m:
+                whatsapp_link = f"https://wa.me/{m.group(1).replace('+', '')}"
+        _extract_social_from_url(ln, socials)
 
-    ld_emails, ld_phones, ld_links, decision_maker = _extract_jsonld_blocks(html)
-
-    # Cloudflare cfemail XOR links
-    cf_emails = [decode_cf_email(hx) for hx in re.findall(r'data-cfemail=["\']([0-9a-fA-F]{6,})["\']', html, re.I)]
-    cf_emails.extend(decode_cf_email(hx) for hx in re.findall(r'/cdn-cgi/l/email-protection#([0-9a-fA-F]{6,})', html, re.I))
-
-    # Explicit mailto: URIs first
-    mailto_emails = []
-    for mh in re.findall(r'href=["\']mailto:([^"\'?]+)', html, re.I):
-        mailto_emails.append(urllib.parse.unquote(mh).strip())
-
-    # Visible/de-obfuscated emails
-    deob = (
-        html.replace('&#64;', '@').replace('&commat;', '@').replace('%40', '@')
-    )
-    deob = re.sub(r'\s*[\(\[\{]\s*at\s*[\)\]\}]\s*', '@', deob, flags=re.I)
-    deob = re.sub(r'\s*[\(\[\{]\s*dot\s*[\)\]\}]\s*', '.', deob, flags=re.I)
+    # 3. Single C-level strip_tags pass on the SAME Lexbor tree for visible text phones & emails
+    visible_text = extract_clean_text(None, strip_tags=("script", "style", "noscript", "svg"), pre_parsed_tree=tree)
+    deob = visible_text.replace("&#64;", "@").replace("&commat;", "@").replace("%40", "@")
+    deob = _AT_OBF_RE.sub("@", deob)
+    deob = _DOT_OBF_RE.sub(".", deob)
     text_emails = _EMAIL_RE.findall(deob)
 
-    ordered_emails = []
-    seen_em = set()
-    base_host = (urllib.parse.urlparse(base_url).hostname or '').lower().lstrip('www.') if base_url else ''
-    for candidate in [*mailto_emails, *ld_emails, *cf_emails, *text_emails]:
-        clean = str(candidate or '').strip().lower()
+    ordered_emails, seen_em = [], set()
+    for cand in [*mailto_emails, *ld_emails, *cf_emails, *text_emails]:
+        clean = str(cand or "").strip().lower()
         if clean in seen_em or not _is_good_email(clean):
             continue
         seen_em.add(clean)
         ordered_emails.append(clean)
     if base_host:
-        ordered_emails.sort(key=lambda e: (0 if e.endswith('.' + base_host) or e.endswith('@' + base_host) else 1))
+        ordered_emails.sort(key=lambda e: 0 if (e.endswith("." + base_host) or e.endswith("@" + base_host)) else 1)
 
-    wa_match = re.search(r'https?://(?:api\.whatsapp\.com/send\?phone=|wa\.me/)([0-9+]+)', f"{html}\n" + "\n".join(ld_links), re.I)
-    whatsapp_link = f"https://wa.me/{wa_match.group(1).replace('+', '')}" if wa_match else ""
-
-    social_hay = f"{html}\n" + "\n".join(ld_links)
-    socials = {}
-    ig_bad = {'p', 'reel', 'reels', 'stories', 'explore', 'about', 'legal', 'accounts', 'o1'} | _AGGREGATOR_SOCIAL_HANDLES
-    for ig_m in re.finditer(r'https?://(?:www\.)?instagram\.com/([a-zA-Z0-9_.-]+)', social_hay, re.I):
-        h = ig_m.group(1).strip()
-        if len(h) >= 3 and h.lower() not in ig_bad:
-            socials['instagram'] = f"https://instagram.com/{h}"
-            break
-
-    fb_bad = {'2008', 'people', 'p', 'sharer', 'sharer.php', 'share', 'share.php', 'wordpresscom', 'groups', 'events', 'help', 'pages', 'tr', 'plugins', 'dialog', 'privacy', 'policies', 'login', 'recover', 'watch', 'pg'} | _AGGREGATOR_SOCIAL_HANDLES
-    for fb_m in re.finditer(r'https?://(?:www\.|m\.)?(?:facebook|fb)\.com/([a-zA-Z0-9_.-]+)', social_hay, re.I):
-        h = fb_m.group(1).strip()
-        if len(h) >= 3 and h.lower() not in fb_bad:
-            socials['facebook'] = f"https://facebook.com/{h}"
-            break
-
-    li_m = re.search(r'https?://(?:www\.)?linkedin\.com/((?:company|in)/[a-zA-Z0-9_.-]{3,})', social_hay, re.I)
-    if li_m and li_m.group(1).split('/', 1)[-1].lower() not in _AGGREGATOR_SOCIAL_HANDLES:
-        socials['linkedin'] = f"https://linkedin.com/{li_m.group(1)}"
-
-    yt_m = re.search(r'https?://(?:www\.)?youtube\.com/(?:@|channel/|c/)([a-zA-Z0-9_.-]{3,})', social_hay, re.I)
-    if yt_m:
-        yh = yt_m.group(1).strip()
-        if yh.lower() not in _AGGREGATOR_SOCIAL_HANDLES:
-            socials['youtube'] = f"https://youtube.com/channel/{yh}" if re.match(r'^UC[a-zA-Z0-9_-]{20,}$', yh) else f"https://youtube.com/@{yh}"
-
-    tw_m = re.search(r'https?://(?:www\.)?(?:twitter|x)\.com/([a-zA-Z0-9_]{3,})', social_hay, re.I)
-    if tw_m and tw_m.group(1).lower() not in ('intent', 'share', 'home'):
-        socials['twitter'] = f"https://x.com/{tw_m.group(1)}"
-
-    tel_phones = [urllib.parse.unquote(t).strip() for t in re.findall(r'href=["\']tel:([^"\']+)["\']', html, re.I)]
-    clean_html = re.sub(r'<(script|style|noscript|svg)\b[^>]*>[\s\S]*?</\1>', ' ', html, flags=re.I)
-    text_phones = re.findall(
-        r'(?:(?:\+|0{0,2})(?:91|971|44|61|1)|0)?[\s.-]*(?:\(\d{2,4}\)[\s.-]?\d{3,4}[\s.-]?\d{3,4}|[6-9]\d{4}[\s.-]?\d{5}|[6-9]\d{2}[\s.-]?\d{3}[\s.-]?\d{4}|\d{3}[-.\s]\d{3}[-.\s]\d{4})\b',
-        clean_html
-    )
-
+    text_phones = _PHONE_TEXT_RE.findall(visible_text)
     raw_phones = []
     for cand in [*tel_phones, *ld_phones, *text_phones]:
-        s = str(cand or '').strip()
-        d = re.sub(r'\D', '', s)
-        if not d or len(d) < 7 or d.endswith('7384397') or '00000' in d:
+        s = str(cand or "").strip()
+        d = _NON_DIGIT_RE.sub("", s)
+        if not d or len(d) < 7 or d.endswith("7384397") or "00000" in d:
             continue
         if s not in raw_phones:
             raw_phones.append(s)
         if len(raw_phones) >= 6:
             break
 
+    if base_root and collect_suburls:
+        for fallback in (f"{base_root}/contact", f"{base_root}/contact-us", f"{base_root}/about"):
+            if len(sub_urls) >= 2:
+                break
+            if fallback not in sub_urls:
+                sub_urls.append(fallback)
+
     return {
         "emails": ordered_emails[:6],
         "phones": raw_phones[:6],
         "whatsapp": whatsapp_link,
         "socials": socials,
-        "decisionMaker": decision_maker
+        "decisionMaker": decision_maker,
+        "description": description,
+        "openingHours": opening_hours,
+        "rating": rating,
+        "reviewsCount": reviews_count,
+        "address": address,
+        "postalCode": postal_code,
+        "registrationId": registration_id,
+        "subUrls": sub_urls[:2],
     }
 
 
-def _pick_contact_suburls(home_html, base_url):
-    sub_urls = []
-    if home_html:
-        for m in re.findall(r'href=["\']([^"\']*(?:contact|reach|about|enquir|book)[^"\']*)["\']', home_html, re.I):
-            abs_u = urllib.parse.urljoin(base_url + '/', m).split('#')[0]
-            if abs_u.startswith(base_url) and abs_u.rstrip('/') != base_url and not re.search(r'\.(pdf|jpg|jpeg|png|css|js|svg|webp)$', abs_u, re.I):
-                if abs_u not in sub_urls:
-                    sub_urls.append(abs_u)
-            if len(sub_urls) >= 2:
-                break
-    for fallback in (f"{base_url}/contact", f"{base_url}/contact-us", f"{base_url}/about"):
-        if len(sub_urls) >= 2:
-            break
-        if fallback not in sub_urls:
-            sub_urls.append(fallback)
-    return sub_urls[:2]
+def extract_contacts_from_html_rich(html, base_url=""):
+    """Extract all emails, phones, WhatsApp, socials, and structured details in one C pass."""
+    bundle = _extract_single_page_bundle(html, base_url=base_url, collect_suburls=False)
+    bundle.pop("subUrls", None)
+    return bundle
+
+
+def _merge_contact_bundles(base_res, extra_res):
+    for em in extra_res.get("emails") or []:
+        if em not in base_res["emails"] and len(base_res["emails"]) < 6:
+            base_res["emails"].append(em)
+    for ph in extra_res.get("phones") or []:
+        if ph not in base_res["phones"] and len(base_res["phones"]) < 6:
+            base_res["phones"].append(ph)
+    if not base_res["whatsapp"] and extra_res.get("whatsapp"):
+        base_res["whatsapp"] = extra_res["whatsapp"]
+    for sk, sv in (extra_res.get("socials") or {}).items():
+        if not base_res["socials"].get(sk):
+            base_res["socials"][sk] = sv
+    for key in ("decisionMaker", "description", "openingHours", "rating", "reviewsCount", "address", "postalCode", "registrationId"):
+        if not base_res.get(key) and extra_res.get(key) is not None:
+            base_res[key] = extra_res[key]
 
 
 def crawl_single_website_contacts(raw_url, fetch_fn, is_public_fn, is_aggregator_fn, timeout=5):
     u = str(raw_url or '').strip()
     if not u:
-        return {"emails": [], "phones": [], "whatsapp": "", "socials": {}, "decisionMaker": None}
+        return extract_contacts_from_html_rich("")
     if not u.startswith('http'):
         u = 'https://' + u
     if is_aggregator_fn(u) or not is_public_fn(u):
-        return {"emails": [], "phones": [], "whatsapp": "", "socials": {}, "decisionMaker": None}
+        return extract_contacts_from_html_rich("")
 
     parsed = urllib.parse.urlparse(u)
     cache_key = (parsed.hostname or '').lower().lstrip('www.')
@@ -268,20 +354,17 @@ def crawl_single_website_contacts(raw_url, fetch_fn, is_public_fn, is_aggregator
     if cached is not None:
         return cached
 
-    base_url = f"{parsed.scheme}://{parsed.netloc}".rstrip('/')
     home_html = fetch_fn(u, timeout=timeout)
-    sub_urls = _pick_contact_suburls(home_html, base_url)
+    contacts = _extract_single_page_bundle(home_html or "", base_url=u, collect_suburls=True)
+    sub_urls = contacts.pop("subUrls", [])
 
-    combined_html = home_html or ""
-    quick = extract_contacts_from_html_rich(combined_html, u)
-    # Only crawl contact/about subpages when email, WhatsApp, or socials are still missing
-    if sub_urls and (not quick["emails"] or not quick["socials"]):
+    # Crawl subpages only when needed and merge incrementally — home_html is NEVER re-parsed!
+    if sub_urls and (not contacts["emails"] or not contacts["socials"] or not contacts["phones"]):
         with ThreadPoolExecutor(max_workers=2) as sub_pool:
             for sub_html in sub_pool.map(lambda su: fetch_fn(su, timeout=max(3, min(4.5, timeout))) if is_public_fn(su) else "", sub_urls):
                 if sub_html:
-                    combined_html += "\n" + sub_html
+                    _merge_contact_bundles(contacts, _extract_single_page_bundle(sub_html, base_url=u, collect_suburls=False))
 
-    contacts = extract_contacts_from_html_rich(combined_html, u)
     if cache_key:
         _cache_put(cache_key, contacts)
     return contacts
@@ -304,7 +387,7 @@ def crawl_websites_batch(urls, fetch_fn, is_public_fn, is_aggregator_fn, timeout
         try:
             return target, crawl_single_website_contacts(target, fetch_fn, is_public_fn, is_aggregator_fn, timeout=timeout)
         except Exception:
-            return target, {"emails": [], "phones": [], "whatsapp": "", "socials": {}, "decisionMaker": None}
+            return target, extract_contacts_from_html_rich("")
 
     workers = max(1, min(int(max_workers or 8), len(unique_urls)))
     with ThreadPoolExecutor(max_workers=workers) as pool:

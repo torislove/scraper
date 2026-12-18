@@ -1,0 +1,41 @@
+{
+  "country_code": "GB",
+  "country_name": "United Kingdom",
+  "hierarchy_labels": {
+    "level1": "Country",
+    "level2": "Nation / Region",
+    "level3": "County / Combined Authority",
+    "level4": "Borough / City / Unitary",
+    "level5": "Area / Ward"
+  },
+  "urban_boundary_rules": {
+    "preferred_admin_levels": [8, 6],
+    "include_ons_classes": ["E09", "E08", "E07", "E06"],
+    "exclude_ons_classes": ["E04"],
+    "exclude_admin_levels_by_default": [10],
+    "exclude_place_tags_when_urban": ["hamlet", "civil_parish", "isolated_dwelling"],
+    "default_include_outskirts": false,
+    "h3_default_resolution": 7,
+    "h3_max_resolution": 9
+  },
+  "postal_rules": {
+    "postal_system": "postcode_uk",
+    "regex": "\\b([A-Z]{1,2}[0-9][0-9A-Z]?)\\s*([0-9][A-Z]{2})\\b",
+    "normalize_space_before_last3": true,
+    "normalize_upper": true,
+    "invalid_placeholders": ["00000", "99999"]
+  },
+  "phone_rules": {
+    "default_region": "GB",
+    "calling_code": "+44",
+    "legal_suffixes": ["ltd", "limited", "plc", "llp", "co", "uk"]
+  },
+  "noise_cleanup_rules": {
+    "suffix_strip_regex": "\\b(?:Civil Parish|Unitary Authority)\\b",
+    "synthetic_label_banlist": [
+      "\\bgrid\\s*sector(?:\\s*\\d+)?\\b",
+      "\\b(?:north|south|east|west|central)(?:[-\\s]+(?:east|west))?\\s+sector(?:\\s*\\d+)?\\b"
+    ],
+    "allowed_real_sector_cities": []
+  }
+}

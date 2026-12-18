@@ -1,0 +1,108 @@
+# ==============================================================================
+# Scraper.co.in — Production VPS Stack (/opt/scraper-api on Ubuntu 26.04)
+# Architecture: Caddy (Auto-HTTPS :80/:443) -> scraper-server (:5002) + tls-sidecar (:5003)
+# Strict Isolation: Neither Node backend nor Python sidecar binds public host ports.
+# ==============================================================================
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    networks:
+      - scraper_internal
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      scraper-server:
+        condition: service_healthy
+    mem_limit: 256m
+    cpus: 1.0
+
+  tls-sidecar:
+    build:
+      context: .
+      dockerfile: Dockerfile.sidecar
+    restart: unless-stopped
+    stop_grace_period: 15s
+    networks:
+      - scraper_internal
+    expose:
+      - "5003"
+    environment:
+      - TLS_SIDECAR_HOST=0.0.0.0
+      - TLS_SIDECAR_PORT=5003
+      - TLS_POST_SLOTS=${TLS_POST_SLOTS:-64}
+      - TLS_BATCH_WORKERS=${TLS_BATCH_WORKERS:-10}
+    mem_limit: ${SIDECAR_MEM_LIMIT:-1536m}
+    cpus: ${SIDECAR_CPUS:-2.0}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5003/health"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+
+  scraper-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    restart: unless-stopped
+    stop_grace_period: 25s
+    networks:
+      - scraper_internal
+    expose:
+      - "5002"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PORT=5002
+      - SCRAPER_HOST=0.0.0.0
+      - NODE_ENV=production
+      - COMPUTE_MODE=hybrid
+      - TLS_SIDECAR_URL=http://tls-sidecar:5003
+      - NO_AUTOSPAWN_SIDECAR=1
+      - TLS_PRIMP_FALLBACK=0
+      - STORAGE_ROOT=/storage
+      - SANDBOX_USER_ID=default
+      - MEMORY_LIMIT_MB=${MEMORY_LIMIT_MB:-4096}
+      - NODE_OPTIONS=--max-old-space-size=${NODE_HEAP_MB:-2048}
+      - MAX_CONCURRENT_CLOUD_SWEEPS=${MAX_CONCURRENT_CLOUD_SWEEPS:-8}
+      - AUTH_REQUIRED=${AUTH_REQUIRED:-1}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-manojkadiyala8@gmail.com}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://scraper.co.in,https://www.scraper.co.in,https://master.scraper.co.in,https://admin.scraper.co.in}
+      - GEO_COUNTRIES=${GEO_COUNTRIES:-IN,US,GB,AU,AE}
+      - GEO_CONTACT_EMAIL=${GEO_CONTACT_EMAIL:-ops@scraper.co.in}
+    depends_on:
+      tls-sidecar:
+        condition: service_healthy
+    mem_limit: ${SERVER_MEM_LIMIT:-4096m}
+    cpus: ${SERVER_CPUS:-4.0}
+    volumes:
+      - scraper_storage:/storage
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5002/health || exit 1"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 15s
+
+networks:
+  scraper_internal:
+    driver: bridge
+    driver_opts:
+      com.docker.network.driver.mtu: "1450"
+
+volumes:
+  scraper_storage:
+    name: scraper_vps_storage
+  caddy_data:
+    name: scraper_caddy_data
+  caddy_config:
+    name: scraper_caddy_config

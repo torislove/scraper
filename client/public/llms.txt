@@ -12,15 +12,14 @@ Scraper is a Made-in-India, Zero-Chromium User-RAM B2B business extraction & ter
   - United Kingdom (`/leads/gb`): Region -> County -> Borough / Postal Town -> Postcode (GBP via Stripe)
   - Australia (`/leads/au`): State -> LGA / Metro -> Suburb -> Postcode (AUD via Stripe)
   - UAE (`/leads/ae`): Emirate -> Municipality / District -> Zone (AED via Stripe)
-- **3-Endpoint Developer API v1:** `/api/v1/taxonomies`, `/api/v1/zones`, and `POST /api/v1/search` (or `/api/v1/master/search`) with real-time SSE streaming, CSV/vCard exports, 0-credit resume, and HMAC-SHA256 webhooks.
 
 ## Core Pages & Documentation
 - Homepage: https://scraper.co.in/
 - Why Scraper & Benchmarks: https://scraper.co.in/why-us
 - Pricing & 1 Free Test Scrape: https://scraper.co.in/pricing
-- Developer API v1 Portal: https://scraper.co.in/api-docs
 - 5-Country Directory: https://scraper.co.in/directory
-- Flagship Pillars: https://scraper.co.in/google-maps-scraper , https://scraper.co.in/whatsapp-business-finder , https://scraper.co.in/b2b-lead-api , https://scraper.co.in/web-scraper , https://scraper.co.in/lead-scraper , https://scraper.co.in/justdial-scraper
-- Buyer Use Cases: https://scraper.co.in/use-cases/digital-marketing-agencies , https://scraper.co.in/use-cases/freelancers-and-web-developers , https://scraper.co.in/use-cases/b2b-sales-and-distributors , https://scraper.co.in/use-cases/real-estate-and-loan-agents , https://scraper.co.in/use-cases/developers-and-saas-teams
+- Flagship Pillars: https://scraper.co.in/google-maps-scraper , https://scraper.co.in/whatsapp-business-finder , https://scraper.co.in/web-scraper , https://scraper.co.in/lead-scraper , https://scraper.co.in/justdial-scraper
+- Buyer Use Cases: https://scraper.co.in/use-cases/digital-marketing-agencies , https://scraper.co.in/use-cases/freelancers-and-web-developers , https://scraper.co.in/use-cases/b2b-sales-and-distributors , https://scraper.co.in/use-cases/real-estate-and-loan-agents
 - Contact & 48h Delisting / Opt-Out Desk: https://scraper.co.in/contact (support@scraper.co.in)
+- Official YouTube Channel: https://www.youtube.com/@user-tx1pp8gs3c
 - Full Technical Overview: https://scraper.co.in/llms-full.txt

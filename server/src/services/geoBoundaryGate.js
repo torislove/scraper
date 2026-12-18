@@ -134,7 +134,13 @@ const IN_MAJOR_METROS = [
   { city: 'ahmedabad', state: 'gujarat', re: /\b(ahmedabad|gandhinagar|sg highway|satellite|navrangpura)\b/i },
   { city: 'jaipur', state: 'rajasthan', re: /\b(jaipur|vaishali nagar|malviya nagar|mansarovar)\b/i },
   { city: 'guwahati', state: 'assam', re: /\b(guwahati|dispur|assam|silchar|dibrugarh)\b/i },
-  { city: 'nellore', state: 'andhra pradesh', re: /\b(nellore|vijayawada|visakhapatnam|tirupati|guntur)\b/i },
+  { city: 'vijayawada', state: 'andhra pradesh', re: /\b(vijayawada|kanuru|poranki|gudlavalleru|patamata|benz\s*circle|gannavaram)\b/i },
+  { city: 'guntur', state: 'andhra pradesh', re: /\b(guntur|brodipet|arundelpet|gorantla|koritepadu|tenali|mangalagiri|namburu)\b/i },
+  { city: 'visakhapatnam', state: 'andhra pradesh', re: /\b(visakhapatnam|vizag|anakapalli|gajuwaka|madhurawada)\b/i },
+  { city: 'tirupati', state: 'andhra pradesh', re: /\b(tirupati|chittoor|madanapalle|srikalahasti)\b/i },
+  { city: 'nellore', state: 'andhra pradesh', re: /\b(nellore|ongole|chirala|kavali)\b/i },
+  { city: 'kurnool', state: 'andhra pradesh', re: /\b(kurnool|nandyal|adoni)\b/i },
+  { city: 'rajahmundry', state: 'andhra pradesh', re: /\b(rajahmundry|rajamahendravaram|kakinada|bhimavaram|amalapuram|eluru|tanuku)\b/i },
   { city: 'nagpur', state: 'maharashtra', re: /\b(nagpur|amravati|nashik|aurangabad)\b/i },
   { city: 'siliguri', state: 'west bengal', re: /\b(siliguri|darjeeling|dārjiling|kalimpong|jalpaiguri|kurseong|bagdogra|west bengal|matigara|chalsa|salbari|dagapur|sevoke)\b/i },
   { city: 'belgaum', state: 'karnataka', re: /\b(belgaum|belagavi)\b/i },
@@ -152,6 +158,34 @@ const IN_MAJOR_METROS = [
   { city: 'raipur', state: 'chhattisgarh', re: /\b(raipur|bilaspur|bhilai)\b/i },
   { city: 'chandigarh', state: 'chandigarh', re: /\b(chandigarh|mohali|panchkula|ludhiana|amritsar|jalandhar)\b/i }
 ];
+
+// 3-digit Indian PIN prefixes for major city/district clusters (prevents cross-district leaks within the same state)
+const IN_CITY_PIN3 = {
+  guntur: ['522'], tenali: ['522'], mangalagiri: ['522'],
+  vijayawada: ['520', '521'], machilipatnam: ['521'],
+  visakhapatnam: ['530', '531'], vizag: ['530', '531'],
+  kakinada: ['533'], rajahmundry: ['533'], rajamahendravaram: ['533'],
+  eluru: ['534'], bhimavaram: ['534'],
+  ongole: ['523'], chirala: ['523'],
+  nellore: ['524'],
+  tirupati: ['517'], chittoor: ['517'], madanapalle: ['517'],
+  kurnool: ['518'], nandyal: ['518'],
+  anantapur: ['515'], kadapa: ['516'],
+  hyderabad: ['500', '501', '502'], secunderabad: ['500'],
+  warangal: ['506'], karimnagar: ['505'], nizamabad: ['503'],
+  bengaluru: ['560', '562'], bangalore: ['560', '562'],
+  mysuru: ['570'], mysore: ['570'],
+  ballari: ['583'], bellary: ['583'],
+  hubballi: ['580'], hubli: ['580'], dharwad: ['580'],
+  belagavi: ['590'], belgaum: ['590'],
+  mangaluru: ['575'], mangalore: ['575'],
+  chennai: ['600', '601', '602', '603'], coimbatore: ['641'], madurai: ['625'],
+  mumbai: ['400', '401'], pune: ['411', '412'], nagpur: ['440'], nashik: ['422'],
+  delhi: ['110'], 'new delhi': ['110'], noida: ['201'], gurugram: ['122'], gurgaon: ['122'],
+  kolkata: ['700'], ahmedabad: ['380', '382'], surat: ['395'], vadodara: ['390'],
+  jaipur: ['302'], lucknow: ['226'], kanpur: ['208'], indore: ['452'], bhopal: ['462'],
+  kochi: ['682'], thiruvananthapuram: ['695'], patna: ['800'], bhubaneswar: ['751']
+};
 
 const US_FULL_TO_ABBR = {
   alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO',
@@ -282,7 +316,7 @@ function passesGeoBoundaryGate(lead = {}, target = {}) {
     }
     const tb = unpackCompactBounds(target.bounds);
     if (tb) {
-      const pad = scope === 'state' ? 0.03 : (scope === 'district' ? 0.05 : 0.07);
+      const pad = scope === 'state' ? 0.03 : (scope === 'district' ? 0.05 : 0.035);
       if (lat < tb.minLat - pad || lat > tb.maxLat + pad || lng < tb.minLng - pad || lng > tb.maxLng + pad) {
         return { ok: false, reason: 'outside_target_bounds' };
       }
@@ -318,10 +352,27 @@ function passesGeoBoundaryGate(lead = {}, target = {}) {
     return { ok: false, reason: 'foreign_phone_leak:PK_BD' };
   }
 
-  // 3. Postal code / PIN / ZIP prefix validation against targetState
+  // 3. Postal code / PIN / ZIP prefix validation against targetState (and IN 3-digit city/district cluster)
   const postalCode = extractPostalCode(lead, fullText, cc);
   if (postalCode && targetStateCanon && !checkPostalCodeMatch(postalCode, targetStateCanon, cc)) {
     return { ok: false, reason: `postal_mismatch:${postalCode}:${targetStateCanon}` };
+  }
+  if (cc === 'IN' && postalCode && targetCityLower && (scope === 'city' || scope === 'district')) {
+    const pinDigits = String(postalCode).replace(/\D/g, '');
+    if (pinDigits.length === 6) {
+      const targetCityAliasesPin = [targetCityLower, ...resolveCityAliases(targetCityLower)];
+      let expectedPin3 = Array.isArray(target.expectedPinPrefixes) && target.expectedPinPrefixes.length
+        ? target.expectedPinPrefixes
+        : null;
+      if (!expectedPin3) {
+        for (const a of targetCityAliasesPin) {
+          if (IN_CITY_PIN3[a]) { expectedPin3 = IN_CITY_PIN3[a]; break; }
+        }
+      }
+      if (expectedPin3 && expectedPin3.length && !expectedPin3.some((p) => pinDigits.startsWith(p))) {
+        return { ok: false, reason: `pin3_district_mismatch:${pinDigits}:${targetCityLower}` };
+      }
+    }
   }
 
   // 4. Parsed state conflict check

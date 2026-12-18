@@ -119,17 +119,26 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
   );
   if (!isMedicalSearch) {
     const contactText = `${lead.website || ''} ${lead.email || ''}`;
-    const isHealthcareNamed = NON_MEDICAL_HEALTHCARE_NAME_RE.test(nameWithoutLandmark);
+    const isAestheticSalonClinic = specificity?.key === 'salons' && /\b(skin|laser|aesthetic|esthetic|beauty|med\s*spa)\b/i.test(nameWithoutLandmark);
+    const isAutoDiagnostics = specificity?.key === 'automotive' && /\bdiagnostics?\b/i.test(nameWithoutLandmark) && !/\b(medical|pathology|blood|radiology|lab)\b/i.test(nameWithoutLandmark);
+    const isTeachingCollegeHospital = (specificity?.key === 'colleges' || specificity?.key === 'educational_institutions') && /\b(colleges?|schools?|facult(?:y|ies)|universit(?:y|ies)|academ(?:y|ies))\b/i.test(nameWithoutLandmark);
+    const isHealthcareNamed = !isAestheticSalonClinic && !isAutoDiagnostics && !isTeachingCollegeHospital && NON_MEDICAL_HEALTHCARE_NAME_RE.test(nameWithoutLandmark);
     const isDoctorPrefixWithoutTarget = /^dr\.?\s+/i.test(nameWithoutLandmark) && (!specificity?.strictFilterRe || !specificity.strictFilterRe.test(nameWithoutLandmark));
-    const isHealthcareDomain = HEALTHCARE_CONTACT_DOMAIN_RE.test(contactText) && (!specificity?.strictFilterRe || !specificity.strictFilterRe.test(nameWithoutLandmark));
+    const isHealthcareDomain = !isAestheticSalonClinic && HEALTHCARE_CONTACT_DOMAIN_RE.test(contactText) && (!specificity?.strictFilterRe || !specificity.strictFilterRe.test(nameWithoutLandmark));
     const isHealthcareModel = /healthcare\s*&\s*medical/i.test(String(lead.businessModel || '')) && (!specificity?.strictFilterRe || !specificity.strictFilterRe.test(nameWithoutLandmark));
     if (isHealthcareNamed || isDoctorPrefixWithoutTarget || isHealthcareDomain || isHealthcareModel) {
       return false;
     }
   }
 
-  // Strict domain reject rule: if specificity defines rejectRe, block immediately on match
-  if (specificity?.rejectRe && specificity.rejectRe.test(purityText)) {
+  // Strict domain reject rule: hardRejectRe is unconditional across all leads;
+  // regular rejectRe for service/healthcare verticals is resolved by shouldRejectByCrossDomain()
+  // so valid multi-trade contractors (e.g. "Kiran Electrician & Plumber [Electrician]") are preserved.
+  if (specificity?.hardRejectRe && specificity.hardRejectRe.test(purityText)) {
+    return false;
+  }
+  const deferRejectToCrossDomain = specificity?.intentType === 'service' || specificity?.intentType === 'healthcare';
+  if (!deferRejectToCrossDomain && specificity?.rejectRe && specificity.rejectRe.test(purityText)) {
     return false;
   }
 
@@ -151,11 +160,22 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
 
   // Category-First Veto: explicit cross-sector Google Maps category mismatch for education/schools/colleges
   const isTrainingSpecific = specificity?.key === 'iti_vocational' || specificity?.key === 'teacher_training_colleges' || specificity?.key === 'educational_institutions';
-  const isEducationMismatch = /\b(book\s*store|stationery|computer\s*(?:store|shop)|electronics\s*store|sporting\s*goods|saw\s*mill|seed\s*store|clothing|apparel|shoe\s*store|grocery|supermarket|beauty\s*parlou?r|salon|spa|makeup|hairdresser|playground|sports\s*ground|stadium|cricket\s*ground|driving\s*school|music\s*school|dance\s*school|martial\s*arts|kung\s*fu|karate|rice\s*wholesaler|wholesal|distributor|mandi|mill)\b/i.test(rawCat)
+  const isCoachingCat = /\b(?:coaching|tuition|tutoring|exam\s*prep|ssc|rrb|upsc|ias|neet|jee)\b/i.test(rawCat);
+  const isEducationMismatch = (!isCoachingCat && /\b(?:bank|atm\b|post\s*office|auditorium|library|guest\s*house)\b/i.test(rawCat))
+    || /\b(book\s*store|stationery|computer\s*(?:store|shop)|electronics\s*store|sporting\s*goods|saw\s*mill|seed\s*store|clothing|apparel|shoe\s*store|grocery|supermarket|beauty\s*parlou?r|salon|spa|makeup|hairdresser|playground|sports\s*ground|stadium|cricket\s*ground|driving\s*school|music\s*school|dance\s*school|martial\s*arts|kung\s*fu|karate|rice\s*wholesaler|wholesal|distributor|mandi|mill|two[\s-]*wheeler|motorcycle\s*dealer|bus\s*(?:stop|depot|stand)|department\s*of\s*motor\s*vehicles|\brto\b|\brta\b|student\s*dormitory|hostel|housing\s*development|residency|apartment|entertainment\s*agency|overseas\s*education\s*consultant|study\s*abroad|immigration|public\s*garden|park\b)\b/i.test(rawCat)
     || (!isTrainingSpecific && /\b(?:training\s*cent(?:er|re)|computer\s*training)\b/i.test(rawCat));
   const isEduTarget = specificity?.key === 'schools' || specificity?.key === 'colleges' || specificity?.key === 'educational_institutions' || specificity?.key === 'preschools' || specificity?.key === 'iti_vocational' || specificity?.categoryFamily === 'schools' || specificity?.categoryFamily === 'education';
   if (isEducationMismatch && isEduTarget) {
     return false;
+  }
+
+  // Education sub-entity & non-institution name veto (blocks banks named after college roads, gates, blocks, hostels, gardens, theatres, RTOs)
+  if (isEduTarget) {
+    const isNonCollegeEntityName = /\b(?:sbi\s+branch|canara\s+bank|hdfc\s+bank|icici\s+bank|axis\s+bank|bank\s+branch|atm\b|rto\s+|rta\s+|bus\s+stop|sub\s+post\s+office|entertainment\s+stalls?|motorcycle\s*(?:dealer|showroom)?|suzuki\s+motorcycle|boys'?\s*hostel|girls'?\s*hostel|men'?s\s*hostel|ladies'?\s*hostel|student\s*dormitory|guest\s*house|open\s*air\s*theatre|herbal\s*garden|main\s*library|auditorium\s+cum\s+seminar|overseas\s+education\s+consultant|study\s+abroad|university\s+online)\b/i.test(nameWithoutLandmark);
+    const isCampusSubUnitName = /(?:\b(?:u|s\s*&\s*h|hi[\s-]*tech|admin|academic|science|civil|mech|cse|ece|eee|it|[a-z])\s*[-\u2013]?\s*block\b|\b(?:south|north|east|west|main|lh|bh)\s*(?:\([^)]+\)\s*)?gate\b|\bdepartment\s+of\s+|\b(?:ece|cse|eee|it|mech|civil)\s+department\b)/i.test(nameWithoutLandmark);
+    if (isNonCollegeEntityName || isCampusSubUnitName) {
+      return false;
+    }
   }
 
   // Explicit higher-education separation: if searching colleges/universities, reject K-12 schools, elementary, preschools, and daycares
@@ -213,13 +233,31 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
     return false;
   }
 
+  // Strict Hospital-vs-Store/Doctor-Only Guard: block retail stores & standalone single-specialty clinics/doctors
+  if (specificity?.key === 'hospitals') {
+    if (/\b(?:ayurved\w*|herbal|medical|medicine)\s*(?:store|shop)\b|\bopticals?\b/i.test(nameWithoutLandmark)) {
+      return false;
+    }
+    const INPATIENT_HOSP_RE = /\b(?:hospitals?|nursing\s*homes?|medicit(?:y|ies)|medical\s*cent(?:er|re)s?|surgery\s*cent(?:er|re)s?|health\s*cent(?:er|re)s?|health\s*systems?|infirmar(?:y|ies)|sanatoriums?|medical\s*colleges?|day\s*surger(?:y|ies)|netralayam?s?|(?:heart|cardiac|cancer|oncology|eye|ophthalmic|orthop[ae]dic|neuro\w*|maternity|ivf|fertility|pediatric|children'?s?|ent|gastro\w*|urology|kidney|dialysis|pulmonology|dermatology|psychiatr\w*|bariatric|vascular|endocrine|rheumatology|geriatric|hospice|rehab\w*|ayurveda|homeopathy)\s*(?:hospitals?|institutes?|cent(?:er|re)s?|care)|emergency\s*care|cliniques?|klinik(?:en|um)?|krankenh(?:aus|äuser)|h[oô]pit(?:al|aux))\b/i;
+    const isDoctorOrNarrowClinic = /^(?:dr\.?\s+)|\b(?:dental|ortho\w*|skin|derma\w*|cosmetic|hair|sexolog\w*|physio\w*)\s*clinics?\b/i.test(nameWithoutLandmark);
+    const isStructuredContainerMedical = isStructuredSourceLead(lead) && CONTAINER_CATEGORY_RE.test(rawCat) && !isDoctorOrNarrowClinic;
+    const hasInpatientIdentity = INPATIENT_HOSP_RE.test(nameWithoutLandmark) || INPATIENT_HOSP_RE.test(rawCat) || isStructuredContainerMedical;
+    if (!hasInpatientIdentity) {
+      return false;
+    }
+  }
+
   if (rawCat && specificity?.key && specificity.strictFilterRe && !specificity.strictFilterRe.test(rawCat)) {
     for (const u of UMBRELLA_REGISTRY) {
       if (u.key === specificity.key) continue;
       const medicalPair = new Set(['hospitals', 'clinics', 'dental']);
       if (medicalPair.has(specificity.key) && medicalPair.has(u.key)) {
-        // Preserve Hospital/Clinic/Dental overlap ONLY on medical/healthcare searches when container categories match
-        if (isStructuredSourceLead(lead) && CONTAINER_CATEGORY_RE.test(rawCat)) continue;
+        if (specificity.key === 'hospitals') {
+          const isDoctorOrNarrow = /^(?:dr\.?\s+)|\b(?:dental|ortho\w*|skin|derma\w*|cosmetic|hair|sexolog\w*|physio\w*)\s*clinics?\b/i.test(nameWithoutLandmark);
+          const isStructuredContainer = isStructuredSourceLead(lead) && CONTAINER_CATEGORY_RE.test(rawCat) && !isDoctorOrNarrow;
+          const inpatientName = /\b(?:hospitals?|nursing\s*homes?|medicit(?:y|ies)|medical\s*cent(?:er|re)s?|infirmar(?:y|ies)|sanatoriums?|netralayam?s?|heart\s*institutes?|cancer\s*institutes?)\b/i.test(nameWithoutLandmark);
+          if (!inpatientName && !isStructuredContainer) return false;
+        }
         continue;
       }
       const isRetailOrB2bCategory = u.key === 'retail' || u.key === 'wholesale' || u.key === 'manufacturing';
@@ -345,6 +383,62 @@ const PARTICULAR_NICHE_REGISTRY = [
     rejectRe: /(dental|dentist|optician|maternity|veterinary)/i,
     synonyms: { default: ['ENT, Head & Neck Hospitals', 'Ear, Nose & Throat Clinics'] }
   },
+  {
+    key: 'neuro_hospital',
+    patterns: [/\b(neuro\w*\s*(?:hospital|cent(?:er|re)|institute)|brain\s*(?:&|and)?\s*spine\s*hospital|stroke\s*hospital)\b/i],
+    categoryFamily: 'neuro',
+    label: 'Neurology & Neurosurgery Hospitals',
+    strictFilterRe: /(neuro|brain|spine|stroke|epilepsy)/i,
+    rejectRe: /(dental|dentist|optician|eye\s*hospital|veterinary|store)/i,
+    synonyms: { default: ['Neurology & Brain Hospitals', 'Neurosurgery & Spine Hospitals', 'Stroke Care Centers'] }
+  },
+  {
+    key: 'gastro_hospital',
+    patterns: [/\b(gastro\w*\s*(?:hospital|cent(?:er|re)|institute)|liver\s*(?:hospital|institute)|digestive\s*hospital)\b/i],
+    categoryFamily: 'gastro',
+    label: 'Gastroenterology & Liver Hospitals',
+    strictFilterRe: /(gastro|liver|hepatolog|digestive|endoscop)/i,
+    rejectRe: /(dental|dentist|optician|eye\s*hospital|veterinary|store)/i,
+    synonyms: { default: ['Gastroenterology & Liver Hospitals', 'Hepatology & GI Surgery Hospitals'] }
+  },
+  {
+    key: 'urology_kidney_hospital',
+    patterns: [/\b(urolog\w*\s*(?:hospital|cent(?:er|re)|institute)|kidney\s*(?:hospital|institute)|nephrolog\w*\s*hospital|dialysis\s*(?:hospital|cent(?:er|re)))\b/i],
+    categoryFamily: 'urology',
+    label: 'Urology, Kidney & Dialysis Hospitals',
+    strictFilterRe: /(urolog|kidney|nephrol|renal|dialysis|stone\s*hospital)/i,
+    rejectRe: /(dental|dentist|optician|eye\s*hospital|veterinary|store)/i,
+    synonyms: { default: ['Urology & Kidney Hospitals', 'Nephrology & Dialysis Hospitals'] }
+  },
+  {
+    key: 'pulmonology_hospital',
+    patterns: [/\b(pulmonol\w*\s*hospital|chest\s*hospital|respirat\w*\s*hospital|tb\s*hospital)\b/i],
+    categoryFamily: 'pulmonary',
+    label: 'Pulmonology, Chest & Respiratory Hospitals',
+    strictFilterRe: /(pulmon|chest|respirat|lung|tb\b|tuberculosis|thoracic)/i,
+    rejectRe: /(dental|dentist|optician|eye\s*hospital|veterinary|store)/i,
+    synonyms: { default: ['Pulmonology & Chest Hospitals', 'Respiratory & Critical Care Hospitals'] }
+  },
+  {
+    key: 'ayurveda_hospital',
+    patterns: [/\b(ayurved\w*\s*hospital\w*|homeopath\w*\s*hospital\w*|naturopath\w*\s*hospital\w*|siddha\s*hospital\w*|unani\s*hospital\w*)\b/i],
+    categoryFamily: 'ayush_hospital',
+    label: 'Ayurveda, Homeopathy & AYUSH Hospitals',
+    strictFilterRe: /(ayurved|homeopath|naturopath|panchakarma|siddha|unani|ayush)/i,
+    hardRejectRe: /\b(store|shop|medical\s*store|chemist|pharmacy|traders)\b/i,
+    rejectRe: /(dental|optician|veterinary|stores?|shops?)/i,
+    synonyms: { default: ['Ayurveda Hospitals', 'Homeopathy & Naturopathy Hospitals', 'Panchakarma Centers & Hospitals'] }
+  },
+  {
+    key: 'govt_teaching_hospital',
+    patterns: [/\b(govt\s*hospital\w*|government\s*hospital\w*|district\s*hospital\w*|civil\s*hospital\w*|medical\s*college\s*hospital\w*|esi\s*hospital\w*|cghs\s*hospital\w*|railway\s*hospital\w*|charitable\s*hospital\w*|mission\s*hospital\w*)\b/i],
+    categoryFamily: 'hospital_specific',
+    label: 'Government, Teaching & Charitable Hospitals',
+    strictFilterRe: /(hospital|medical\s*college|infirmary|civil|district|govt|government|charitable|mission|trust|esi\b|cghs|railway|military|aiims|nhs)/i,
+    hardRejectRe: /\b(store|shop|chemist|pharmacy|dental\s*clinic(?!.*hospital))\b/i,
+    rejectRe: /(optician|lenskart|veterinary)/i,
+    synonyms: { default: ['Government & District Hospitals', 'Medical College & Teaching Hospitals', 'Charitable & Trust Hospitals'] }
+  },
   // ── 7. Specific Multi-Speciality / Super-Speciality / General Hospital Queries ──
   {
     key: 'multispeciality_hospital',
@@ -468,18 +562,71 @@ const PARTICULAR_NICHE_REGISTRY = [
   // ── 9. Electrical & Solar ──
   {
     key: 'electrical_trades',
-    patterns: [/\b(electr\w*(?!.*goods|.*store|.*shop|.*dealer|.*vehicle)|spark(?:y|ies)|wiring|switchboard|inverter\s*repair|ups\s*repair|solar\s*installer|elektrik\w*|électricien\w*)\b/i],
+    patterns: [/\b(electricians?|electrical\s*(?:contractors?|services?|works?|maintenance|installations?|engineers?|repairs?)|wirem[ae]n|spark(?:y|ies)|wiring|house\s*wiring|rewiring|short\s*circuit\s*repair|switchboard\s*(?:repair|fitting)|mcb\s*repair|db\s*box\s*repair|earthing\s*work|ceiling\s*fan\s*installation|motor\s*rewinding|ev\s*charger\s*install\w*|elektrik\w*|électricien\w*)\b/i],
     categoryFamily: 'electrical',
+    intentType: 'service',
     label: 'Electricians & Electrical Contractors',
-    strictFilterRe: /(electr|wiring|circuit|switchboard|inverter|generator|transformer|elektro|électricien)/i,
-    rejectRe: /(plumb|pipe|drain|roof|paint|carpet|beauty\s*salon)/i,
+    strictFilterRe: /\b(electrician\w*|electrical\s*(?:contractor\w*|installation\s*service|engineer\w*|service\w*|work\w*|maintenance|repair\s*shop)|electric\s*motor\s*repair|house\s*wiring|rewiring|wiring|switchboard|panel\s*board|armature\s*winding|motor\s*winding|ev\s*charger\w*(?:\s*install\w*)?|elektriker|électricien)\b/i,
+    hardRejectRe: /\b(electrical\s*substation|sub[\s-]*station|33\/11\s*kv|11\s*kv|33\s*kv|electric\s*utility\s*company|power\s*(?:utility|distribution|grid|plant)|charging\s*station|ev\s*charging\s*station|academic\s*department|state\s*government|electrical\s*inspectorate|tutoring|tuition|dry\s*cleaner|laundry|auto\s*electrical|car\s*electric(?:al|ian)|auto\s*repair|two\s*wheeler\s*repair|bike\s*(?:electrical|mechanic|repair)|rv\s*repair|car\s*repair|vulcanage|television\s*repair|tv\s*(?:service|repair)|electronics?\s*repair(?:\s*shop)?|mobile\s*phone\s*repair|laptop\s*repair|computer\s*repair|closed\s*circuit\s*television|cctv|microwave\s*oven\s*repair|refrigerator\s*repair|fridge\s*repair|washer\s*&\s*dryer|washing\s*machine\s*repair|copier\s*service|xerox|tent\s*house|cement\s*works|national\s*stores|digital\s*store)\b/i,
+    rejectRe: /\b(plumb|pipe|drain|roof|paint|carpet|beauty\s*salon|welding|furniture|lock\s*maker|bakery|medical\s*store|traders?|stores?|shops?(?!.*electric\s*motor\s*repair|.*electrical\s*repair\s*shop)|deal(?:er|ers)|wholesaler\w*)\b/i,
     synonyms: {
-      IN: ['Electricians', 'Electrical Contractors', 'Inverter & UPS Battery Repair', 'House Wiring & Switchboard Repair', 'Generator & Transformer Maintenance'],
-      US: ['Licensed Electricians', 'Commercial Electrical Contractors', 'Electrical Panel & Rewiring', 'EV Charger Installation', 'Emergency Electricians'],
-      GB: ['NICEIC Electricians', 'Domestic Rewiring & Consumer Units', 'Commercial Electrical Contractors', 'EV Charger Installers'],
-      AU: ['Licensed Master Electricians', 'Switchboard & Rewiring Specialists', '24/7 Emergency Electricians', 'EV Charger Installers'],
-      AE: ['DEWA Approved Electrical Contractors', 'MEP Electrical Maintenance', 'Switchgear & Cabling Contractors'],
-      default: ['Licensed Electrical Contractors', 'Residential & Commercial Electricians', 'Wiring & EV Charger Installers']
+      IN: ['Electricians', 'Electrical Contractors', 'Residential House Wiring & Rewiring', 'Commercial & Office Electrical Contractors', 'Electrical Panel, MCB & Switchboard Technicians', 'Industrial Electrical & Motor Rewinding Contractors'],
+      US: ['Licensed Electricians', 'Electrical Contractors', 'Residential Wiring & Panel Upgrade', 'Commercial Electrical Contractors', 'EV Charger & Circuit Installers'],
+      GB: ['NICEIC Approved Electricians', 'Domestic & House Rewiring Electricians', 'Commercial Electrical Contractors', 'Consumer Unit & Fuse Box Electricians'],
+      AU: ['Master Electricians & Sparkies', 'Electrical Contractors', 'Residential Wiring & Switchboard Upgrades', 'Commercial & Strata Electricians'],
+      AE: ['DEWA Approved Electricians', 'Electrical Contractors & MEP Wiring', 'Residential Villa & Apartment Electricians', 'Commercial Panel & Fit-Out Electricians'],
+      default: ['Licensed Electrical Contractors', 'Residential & Commercial Electricians', 'Wiring & Switchboard Technicians']
+    }
+  },
+  // ── 9b. Painters, Carpenters, Welders & Handymen (Pure Service Trades) ──
+  {
+    key: 'painting_trades',
+    patterns: [/\b(painters?(?!\s*(?:store|shop|dealer))|house\s*painting|wall\s*painting|painting\s*(?:contractors?|services?)|whitewash|texture\s*painting|painter\s*&\s*decorator|painters?\s*and\s*decorators?)\b/i],
+    categoryFamily: 'painting',
+    intentType: 'service',
+    label: 'Painters & Painting Contractors',
+    strictFilterRe: /\b(painter\w*|painting|decorator\w*|decorating|whitewash|wall\s*putty\s*work|texture\s*coat\w*|waterproof\w*\s*coat\w*)\b/i,
+    hardRejectRe: /\b(paint\s*(?:store|shop|dealer|gallery|showroom)|auto\s*(?:body|paint)|denting\s*painting|car\s*painting|hardware\s*store|building\s*materials?\s*store|saw\s*mill|timber)\b/i,
+    rejectRe: /\b(stores?|shops?|dealers?|wholesalers?|suppliers?|dental|hospital|clinic|electrician|plumber)\b/i,
+    synonyms: {
+      IN: ['Painting Contractors', 'House & Apartment Painters', 'Interior & Exterior Wall Painting', 'Texture, Putty & Waterproof Painting'],
+      US: ['Painting Contractors', 'Residential House Painters', 'Commercial Painting Contractors', 'Interior & Exterior Painters'],
+      GB: ['Painters & Decorators', 'Residential Decorating Contractors', 'Commercial Painting & Decorating', 'Exterior Masonry Painters'],
+      AU: ['House Painters & Decorators', 'Residential & Commercial Painters', 'Exterior & Roof Painters'],
+      AE: ['Villa & Apartment Painting Contractors', 'Commercial Fit-Out Painters', 'Interior Texture & Coating Painters'],
+      default: ['House Painters', 'Painting Contractors', 'Interior & Exterior Painting Services']
+    }
+  },
+  {
+    key: 'welding_fabrication_trades',
+    patterns: [/\b(weld(?:er|ers|ing)|metal\s*fabrication|steel\s*fabrication|ms\s*grill|gate\s*fabrication|ss\s*railing|truss\s*work)\b/i],
+    categoryFamily: 'welding',
+    intentType: 'service',
+    label: 'Welders & Metal Fabrication Works',
+    strictFilterRe: /\b(weld\w*|fabricat\w*|grill\s*work|gate\s*work|railing|truss|iron\s*work|metal\s*work)\b/i,
+    hardRejectRe: /\b(cement\s*works|steel\s*(?:stockist|merchant|trader)|hospital|clinic|dental|bakery)\b/i,
+    rejectRe: /\b(electrician|plumber|painter|stores?|showrooms?)\b/i,
+    synonyms: {
+      IN: ['Welding & Fabrication Works', 'MS Grill, Gate & Rolling Shutter Works', 'SS Railing & Staircase Fabrication', 'Roofing Truss & Shed Fabrication'],
+      US: ['Welding & Metal Fabrication Services', 'Mobile Welding & Structural Steel Repair', 'Custom Gate & Ironworks'],
+      GB: ['Coded Welders & Metal Fabricators', 'Bespoke Gates, Railings & Steelwork', 'Mobile Welding Engineers'],
+      AU: ['Licensed Welders & Metal Fabricators', 'Structural Steel & Gate Fabrication', 'Mobile Welding Services'],
+      AE: ['Steel Fabrication & Welding Workshops', 'Aluminium, Gate & Railing Fabrication'],
+      default: ['Welding & Metal Fabrication', 'Gate, Grill & Railing Works', 'Mobile Welding Services']
+    }
+  },
+  {
+    key: 'auto_electrical_service',
+    patterns: [/\b(auto\s*electric\w*|car\s*electric(?:al|ian)\w*|bike\s*electric\w*|starter\s*alternator\s*repair|vehicle\s*wiring)\b/i],
+    categoryFamily: 'automotive',
+    intentType: 'service',
+    label: 'Auto Electrical, Battery & ECM Repair Services',
+    strictFilterRe: /\b(auto\s*electr\w*|car\s*electr\w*|alternator|starter|ecm|battery\s*repair|two\s*wheeler|auto\s*repair)\b/i,
+    hardRejectRe: /\b(substation|utility\s*company|house\s*wiring|dental|hospital)\b/i,
+    rejectRe: /\b(house\s*wiring|plumb|paint|carpenter)\b/i,
+    synonyms: {
+      IN: ['Car & Bike Auto Electricians', 'Starter, Alternator & Wiring Repair', 'Car Battery & ECM Scanning Specialists'],
+      default: ['Auto Electricians', 'Car Electrical & Alternator Repair']
     }
   },
   // ── 10. HVAC, Roofing, Pest Control, Cleaning, Painting, Solar ──
@@ -603,7 +750,7 @@ const PARTICULAR_NICHE_REGISTRY = [
   },
   {
     key: 'degree_colleges',
-    patterns: [/\b(degree\s*college\w*|arts\s*(?:&|and)\s*science\s*college\w*|commerce\s*college\w*|bba\s*college\w*|bca\s*college\w*|degree\s*(?:&|and)\s*pg\s*college\w*|mahavidyalaya\w*|womens?\s*college\w*)\b/i],
+    patterns: [/\b(degree\s*college\w*|arts\s*(?:&|and)\s*science\s*college\w*|commerce\s*college\w*|bba\s*college\w*|bca\s*college\w*|degree\s*(?:&|and)\s*pg\s*college\w*|(?<!sanskrit\s+)mahavidyalaya\w*|womens?\s*college\w*)\b/i],
     categoryFamily: 'education',
     label: 'Degree Colleges (Arts, Science, Commerce, BBA & BCA)',
     strictFilterRe: /(degree\s*college|arts\s*(&|and)\s*science|degree\s*(&|and)\s*pg|mahavidyalaya|b\.?sc|b\.?com|b\.?a\b|\bbba\b|\bbca\b|women'?s\s*college)/i,
@@ -647,27 +794,80 @@ const PARTICULAR_NICHE_REGISTRY = [
     }
   },
   {
-    key: 'medical_colleges',
-    patterns: [/\b(medical\s*college\w*|nursing\s*(?:college|school)\w*|pharmacy\s*college\w*|dental\s*college\w*|ayush\s*college\w*|ayurvedic\s*college\w*|bams\s*college\w*|bhms\s*college\w*|homeopathic\s*college\w*|unani\s*college\w*|physiotherapy\s*college\w*|paramedical\s*(?:college|institute)\w*|mbbs\s*college\w*|b\.?pharm\s*college\w*)\b/i],
+    key: 'pharmacy_colleges',
+    patterns: [/\b(pharmacy\s*(?:college|institute|school)\w*|b\.?pharm\w*\s*(?:college|institute)?|d\.?pharm\w*\s*(?:college|institute)?|pharm\.?d\s*college\w*)\b/i],
     categoryFamily: 'education',
-    label: 'Medical, Dental, Nursing, Pharmacy & AYUSH Colleges',
-    strictFilterRe: /(medical\s*(?:college|school|institute)|nursing\s*(?:college|school)|pharmacy\s*(?:college|school)|dental\s*(?:college|school)|allied\s*health\s*(?:college|school)|ayush|bams|bhms|bums|ayurved\w*\s*college|homeopath\w*\s*college|paramedical|physiotherapy\s*college|mbbs|aiims)/i,
+    label: 'Pharmacy Colleges (B.Pharm / D.Pharm / Pharm.D)',
+    strictFilterRe: /(pharmacy\s*(?:college|institute|school)|pharmaceutic\w*\s*(?:college|institute|science)|b\.?pharm|d\.?pharm|pharm\.?d|\bpci\b)/i,
+    hardRejectRe: /\b(medical\s*store|chemist|apollo\s*pharmacy|medplus|drug\s*store|primary\s*school|preschool)\b/i,
+    rejectRe: /(elementary|preschool|kindergarten|retail\s*pharmacy|medical\s*store)/i,
+    synonyms: {
+      IN: ['Pharmacy Colleges (B.Pharm / D.Pharm / Pharm.D / PCI)', 'Pharmaceutical Sciences Institutes'],
+      default: ['Pharmacy Colleges & Schools', 'Pharmaceutical Sciences Faculties']
+    }
+  },
+  {
+    key: 'nursing_colleges',
+    patterns: [/\b(nursing\s*(?:college|school|institute)\w*|b\.?sc\s*nursing|gnm\s*(?:college|school|nursing)|anm\s*(?:college|school|nursing)|paramedical\s*(?:college|institute)\w*|physiotherapy\s*college\w*)\b/i],
+    categoryFamily: 'education',
+    label: 'Nursing, Paramedical & Physiotherapy Colleges',
+    strictFilterRe: /(nursing\s*(?:college|school|institute)|b\.?sc\s*nursing|\bgnm\b|\banm\b|paramedical|physiotherapy\s*(?:college|institute)|\bbpt\b|allied\s*health\s*(?:college|school))/i,
+    hardRejectRe: /\b(nursing\s*home|old\s*age\s*home|senior\s*living|preschool|primary\s*school)\b/i,
+    rejectRe: /(elementary|preschool|kindergarten|engineering\s*college|law\s*college)/i,
+    synonyms: {
+      IN: ['Nursing Colleges & Schools (B.Sc Nursing / GNM / ANM)', 'Physiotherapy (BPT) & Paramedical Colleges'],
+      default: ['Nursing & Midwifery Schools', 'Allied Health & Physiotherapy Colleges']
+    }
+  },
+  {
+    key: 'dental_colleges',
+    patterns: [/\b(dental\s*(?:college|school|institute)\w*|\bbds\b\s*college\w*|\bmds\b\s*college\w*)\b/i],
+    categoryFamily: 'education',
+    label: 'Dental Colleges & Hospitals (BDS / MDS)',
+    strictFilterRe: /(dental\s*(?:college|school|institute|university)|\bbds\b|\bmds\b|\bdci\b)/i,
+    hardRejectRe: /\b(dental\s*clinic(?!.*college)|primary\s*school|preschool)\b/i,
+    rejectRe: /(elementary|preschool|engineering\s*college|law\s*college)/i,
+    synonyms: {
+      IN: ['Dental Colleges & Hospitals (BDS / MDS / DCI)', 'Postgraduate Dental Institutes'],
+      default: ['Schools of Dentistry', 'Dental Colleges & Universities']
+    }
+  },
+  {
+    key: 'ayush_colleges',
+    patterns: [/\b(ayush\s*college\w*|ayurved\w*\s*(?:college|university)\w*|homeopath\w*\s*(?:college|university)\w*|unani\s*college\w*|siddha\s*college\w*|bams\s*college\w*|bhms\s*college\w*|bums\s*college\w*)\b/i],
+    categoryFamily: 'education',
+    label: 'AYUSH Colleges (Ayurveda BAMS, Homeopathy BHMS, Unani)',
+    strictFilterRe: /(ayush|ayurved\w*\s*(?:college|medical|university)|homeopath\w*\s*(?:college|medical|university)|unani\s*college|siddha\s*college|\bbams\b|\bbhms\b|\bbums\b|\bbnys\b)/i,
+    hardRejectRe: /\b(ayurved\w*\s*store|medical\s*store|primary\s*school|preschool)\b/i,
+    rejectRe: /(elementary|preschool|engineering\s*college|law\s*college)/i,
+    synonyms: {
+      IN: ['Ayurvedic Medical Colleges (BAMS)', 'Homeopathic Medical Colleges (BHMS)', 'Unani & Naturopathy Colleges'],
+      default: ['Traditional & Integrative Medicine Colleges']
+    }
+  },
+  {
+    key: 'hotel_management_colleges',
+    patterns: [/\b(hotel\s*management\s*(?:college|institute|school)\w*|\bihm\b|culinary\s*(?:college|institute|school)\w*|aviation\s*(?:college|academy|institute)\w*|maritime\s*(?:college|institute|academy)\w*)\b/i],
+    categoryFamily: 'education',
+    label: 'Hotel Management (IHM), Culinary, Aviation & Maritime Colleges',
+    strictFilterRe: /(hotel\s*management|\bihm\b|hospitality\s*(?:college|institute)|culinary|aviation|pilot\s*training|cabin\s*crew|maritime|merchant\s*navy)/i,
+    hardRejectRe: /\b(resort|restaurant|preschool|primary\s*school)\b/i,
+    rejectRe: /(primary\s*school|preschool|dental|hospital)/i,
+    synonyms: {
+      IN: ['Hotel Management & Catering Institutes (IHM)', 'Culinary Arts & Hospitality Colleges', 'Aviation, Cabin Crew & Maritime Academies'],
+      default: ['Hospitality & Culinary Colleges', 'Aviation & Maritime Academies']
+    }
+  },
+  {
+    key: 'medical_colleges',
+    patterns: [/\b(medical\s*college\w*|medical\s*school\w*|mbbs\s*college\w*|\baiims\b)\b/i],
+    categoryFamily: 'education',
+    label: 'Medical Colleges & Teaching Hospitals (MBBS / MD)',
+    strictFilterRe: /(medical\s*(?:college|school|university)|mbbs|aiims|\bnmc\b|teaching\s*hospital)/i,
     rejectRe: /(primary\s*school|elementary|preschool|intermediate\s*college|junior\s*college|pu\s*college)/i,
     synonyms: {
-      IN: [
-        'Medical Colleges & Teaching Hospitals (MBBS / NMC / AIIMS)',
-        'Govt Medical Colleges',
-        'Dental Colleges & Hospitals (BDS / MDS / DCI)',
-        'Nursing Colleges & Schools (B.Sc Nursing / GNM / ANM)',
-        'Pharmacy Colleges (B.Pharm / D.Pharm / Pharm.D / PCI)',
-        'AYUSH Colleges (BAMS / BHMS / BUMS / Siddha / BNYS)',
-        'Physiotherapy (BPT) & Paramedical Institutes'
-      ],
-      default: [
-        'Medical Schools & Teaching Hospitals',
-        'Dental & Pharmacy Schools',
-        'Nursing & Allied Health Colleges'
-      ]
+      IN: ['Medical Colleges & Teaching Hospitals (MBBS / NMC / AIIMS)', 'Govt Medical Colleges', 'Postgraduate Medical Institutes'],
+      default: ['Medical Schools & Teaching Hospitals']
     }
   },
   {
@@ -909,7 +1109,9 @@ function buildCustomDomainFilters(lower = '') {
   const customFilter = new RegExp(stems.map((s) => `(?:${s})`).join('|'), 'i');
 
   let sectorRejectRe = null;
-  const isChemicalPaintQuery = /\b(?:paints?|waterproof\w*|chemic\w*|coatings?\b|hardware\b|tiles?\b|marble\b|granite\b|cement\b|steel\b)/i.test(lower);
+  const isPaintingServiceOnly = /\b(?:painters?|house\s*painting|painting\s*(?:contractors?|services?)|whitewash)\b/i.test(lower)
+    && !/\b(?:stores?|shops?|dealers?|suppliers?|chemicals?|putty|enamel|emulsion|distemper)\b/i.test(lower);
+  const isChemicalPaintQuery = !isPaintingServiceOnly && /\b(?:paints?|waterproof\w*|chemic\w*|coatings?\b|hardware\b|tiles?\b|marble\b|granite\b|cement\b|steel\b)/i.test(lower);
   if (isChemicalPaintQuery) {
     sectorRejectRe = /\b(book\s*(?:store|shop)|stationery|computer|laptop|mobile\s*phone|electronics\s*store|saw\s*mill|timber|seed\s*store|fertilizer|pesticide|pharmacy|chemist|dental|hospital|clinic|doctor|jewell?er|clothing|apparel|shoe\s*store|bakery|restaurant|hotel)\b/i;
   } else if (hasModifiedContainer && containerTokens.some((t) => /^schools?$/i.test(t)) && !/\b(high|primary|elementary|pre|play|montessori|cbse|icse|public|international)\b/i.test(lower)) {
@@ -928,11 +1130,20 @@ function classifyQuery(query, countryCode = 'IN') {
   // 1. Check Exhaustive Generic Umbrella Registry FIRST
   const umbrella = resolveUmbrella(clean, code);
   if (umbrella) {
-    return {
+    // When specifically searching auto repair / mechanic / garage (not tire showrooms or car dealers),
+    // keep automotive umbrella purity while blocking standalone Tire shop / Car dealer leads.
+    const isAutoRepairSpecific = umbrella.key === 'automotive'
+      && /\b(auto\s*repairs?|car\s*repairs?|car\s*services?|mechanics?|garages?|mot\s*garages?)\b/i.test(lower)
+      && !/\b(tyre|tire|wheel|dealer|showroom|store|shop|spares?|parts?)\b/i.test(lower);
+    const out = {
       ...umbrella,
       intentType: resolveIntentForUmbrellaKey(umbrella.key),
       businessModelLabel: intent.businessModelLabel
     };
+    if (isAutoRepairSpecific) {
+      out.hardRejectRe = /\b(?:(?:tire|tyre)\s*(?:shop|store|showroom|dealer)|car\s*dealer(?:ship)?|auto\s*parts?\s*store)\b(?!.*\b(?:repair|service|mechanic|garage|workshop|body\s*shop|mot)\b)/i;
+    }
+    return out;
   }
 
   // 2. Check Product -> Related Stores / Showrooms / Malls BEFORE generic service trades
@@ -976,6 +1187,7 @@ function classifyQuery(query, countryCode = 'IN') {
         categoryFamily: niche.categoryFamily,
         countryCode: code,
         strictFilterRe: niche.strictFilterRe || null,
+        hardRejectRe: niche.hardRejectRe || null,
         rejectRe: niche.rejectRe || null,
         subvectors: syns
       };
@@ -1011,7 +1223,7 @@ function classifyQuery(query, countryCode = 'IN') {
     const wordCount = lower.split(/\s+/).filter(Boolean).length;
     const isBrandLike = /^[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*$/.test(clean) && wordCount >= 2;
     const hasSpecificQualifier = wordCount >= 2 && isUmbrella && !/^(?:best|top|all|local|near|nearby)\b/i.test(lower);
-    if (!hasSpecificQualifier && !isBrandLike) {
+    if (!hasSpecificQualifier && (!isBrandLike || !isUmbrella)) {
       const derived = buildCustomDomainFilters(lower);
       return {
         ...brainHit,

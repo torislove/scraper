@@ -53,7 +53,7 @@ async function main() {
     assert.ok(whyUsSrc.includes('Made in India') && whyUsSrc.includes('Outscraper') && whyUsSrc.includes('Apollo'), 'WhyUsPage must showcase Made in India + competitors');
 
     const seoGenSrc = fs.readFileSync(path.resolve(__dirname, '../client/scripts/generate-seo-pages.mjs'), 'utf8');
-    assert.ok(seoGenSrc.includes('/why-us') && seoGenSrc.includes('/api-docs') && seoGenSrc.includes('/pricing') && seoGenSrc.includes('sitemap.xml'), 'SEO generator must prerender core comparison/API/pricing pages and sitemap.xml');
+    assert.ok(seoGenSrc.includes('/why-us') && seoGenSrc.includes('/pricing') && seoGenSrc.includes('sitemap.xml'), 'SEO generator must prerender core comparison/pricing pages and sitemap.xml');
 
     const masterSitemap = fs.readFileSync(path.resolve(__dirname, '../master/public/sitemap.xml'), 'utf8');
     assert.ok(masterSitemap.includes('https://master.scraper.co.in/'), 'Master sitemap must include master origin');

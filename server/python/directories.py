@@ -7,19 +7,16 @@ Native TLS + Selectolax Country-Routed Directory Scrapers for GB, AU, AE & Bing 
   - Global (IN/US/GB/AU/AE): Bing Local / Maps card extraction
 """
 
-import json
 import re
 import urllib.parse
 
-try:
-    # selectolax >= 1.0 removed the old Modest backend and raises ImportError
-    # from selectolax.parser; lexbor is the supported engine and the API matches.
-    try:
-        from selectolax.lexbor import LexborHTMLParser as HTMLParser
-    except ImportError:
-        from selectolax.parser import HTMLParser
-except ImportError:
-    HTMLParser = None
+from html_parser import (
+    LexborHTMLParser as HTMLParser,
+    extract_schema_lead_fields,
+    is_business_schema_type,
+    iter_jsonld_objects,
+    node_text as _text,
+)
 
 from gmap_rpc import _http_get
 from intl_directories import (
@@ -29,9 +26,35 @@ from intl_directories import (
     scrape_twogis_ae,
 )
 
-
-def _text(node):
-    return node.text(strip=True) if node is not None else ""
+# Pre-compiled regexes at module startup (zero per-card regex compilation overhead)
+_SLUG_RE = re.compile(r"[^a-z0-9]+")
+_SPLIT_TITLE_RE = re.compile(r"\s+(?:-|–|\||·)\s+")
+_BAD_BING_TITLE_RE = re.compile(
+    r"(?:\btop\s+\d+\b|\bbest\b|\bnear\s+me\b|\blist\s+of\b|\bfind\s+a\b|\bhow\s+to\b|\bwiki(?:pedia)?\b|"
+    r"\byelp\b|\bjustdial\b|\bsulekha\b|\bindiamart\b|\bpracto\b|\blybrate\b|\btripadvisor\b|\byellow\s*pages\b|"
+    r"\btrustpilot\b|\bglassdoor\b|\bambitionbox\b|\breddit\b|\bquora\b|\byoutube\b|\bfacebook\b|\blinkedin\b)",
+    re.I,
+)
+_GENERIC_BING_NAME_RE = re.compile(r"^(?:home|contact|about|directory|search|services?)$", re.I)
+_AGGREGATOR_URL_RE = re.compile(
+    r"(?:justdial\.com|sulekha\.com|indiamart\.com|practo\.com|lybrate\.com|yelp\.com|tripadvisor\.|"
+    r"facebook\.com|linkedin\.com|youtube\.com|wikipedia\.org|reddit\.com|quora\.com)",
+    re.I,
+)
+_BING_PHONE_RE = re.compile(
+    r"(?:\+971[\s.-]?|0)(?:5[024568]|[234679])[\s.-]?\d{3}[\s.-]?\d{4}|"
+    r"(?:\+1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}|"
+    r"(?:\+91[\s.-]?|0)?[6-9]\d{4}[\s.-]?\d{5}|"
+    r"(?:\+44[\s.-]?|0)(?:7\d{3}|20|1\d{2,3})[\s.-]?\d{3,4}[\s.-]?\d{3,4}|"
+    r"(?:\+61[\s.-]?|0)(?:4\d{2}|[2378])[\s.-]?\d{3,4}[\s.-]?\d{3,4}"
+)
+_BING_JSON_CHUNK_RE = re.compile(r'"title"\s*:\s*"([^"]{3,90})"[^}]{0,300}?"latitude"\s*:\s*([-\d.]+)[^}]*?"longitude"\s*:\s*([-\d.]+)')
+_BING_CHUNK_PHONE_RE = re.compile(r'"phone"\s*:\s*"([^"]{6,24})"')
+_BING_CHUNK_SITE_RE = re.compile(r'"website"\s*:\s*"(https?://[^"]+)"')
+_BING_CHUNK_ADDR_RE = re.compile(r'"addressLine"\s*:\s*"([^"]{3,120})"')
+_BING_CHUNK_CAT_RE = re.compile(r'"(?:primaryCategoryName|entityCategory|category)"\s*:\s*"([^"]{2,60})"')
+_UA_LOC_RE = re.compile(r"Location\s*:\s*([^:]{4,140}?)(?:\s*City\s*:|\s*Phone\s*:|$)", re.I)
+_UA_SPLIT_RE = re.compile(r"Established\s*:|Location\s*:|More Info|Products\s*&", re.I)
 
 
 def _safe_external_site(href, dir_host=""):
@@ -50,44 +73,38 @@ def _extract_jsonld_leads(tree, city, country, category, source, dir_host=""):
     leads = []
     if tree is None:
         return leads
-    for node in tree.css('script[type="application/ld+json"]'):
-        try:
-            raw = node.text(strip=False) or ""
-            data = json.loads(raw)
-        except Exception:
+    for obj in iter_jsonld_objects(tree):
+        if not is_business_schema_type(obj.get("@type")):
             continue
-        items = data if isinstance(data, list) else (data.get("itemListElement") or data.get("@graph") or [data])
-        for entry in items:
-            obj = entry.get("item", entry) if isinstance(entry, dict) else None
-            if not isinstance(obj, dict):
-                continue
-            otype = str(obj.get("@type") or "").lower()
-            if not otype or otype not in ("localbusiness", "organization", "store", "medicalclinic", "hospital", "dentist", "restaurant", "hotel", "autorepair", "professionalservice", "homeandconstructionbusiness", "plumber", "plumbing", "electrician", "place"):
-                if not otype or ("business" not in otype and "store" not in otype and "service" not in otype):
-                    continue
-            name = str(obj.get("name") or "").strip()
-            if not name or len(name) < 2:
-                continue
-            phone = str(obj.get("telephone") or "").strip()
-            website = _safe_external_site(obj.get("sameAs") or obj.get("url") or "", dir_host)
-            addr_obj = obj.get("address") if isinstance(obj.get("address"), dict) else {}
-            addr = ", ".join([str(addr_obj.get(k) or "").strip() for k in ("streetAddress", "addressLocality", "addressRegion", "postalCode") if addr_obj.get(k)])
-            geo = obj.get("geo") if isinstance(obj.get("geo"), dict) else {}
-            lat = geo.get("latitude")
-            lng = geo.get("longitude")
-            leads.append({
-                "name": name,
-                "phone": phone,
-                "website": website,
-                "address": addr or city,
-                "city": str(addr_obj.get("addressLocality") or city).split(",")[0].strip(),
-                "country": country,
-                "lat": float(lat) if lat is not None else None,
-                "lng": float(lng) if lng is not None else None,
-                "category": str(obj.get("@type") or ""),
-                "matchedSubcategory": category,
-                "source": source,
-            })
+        fields = extract_schema_lead_fields(obj, default_city=city)
+        name = fields.get("name") or ""
+        if not name or len(name) < 2:
+            continue
+        website = _safe_external_site(fields.get("website_candidate") or "", dir_host)
+        row = {
+            "name": name,
+            "phone": fields.get("phone") or "",
+            "email": fields.get("email") or "",
+            "website": website,
+            "address": fields.get("address") or city,
+            "city": fields.get("city") or str(city).split(",")[0].strip(),
+            "state": fields.get("state") or "",
+            "postalCode": fields.get("postalCode") or "",
+            "country": country,
+            "lat": fields.get("lat"),
+            "lng": fields.get("lng"),
+            "rating": fields.get("rating"),
+            "reviewsCount": fields.get("reviewsCount"),
+            "openingHours": fields.get("openingHours") or "",
+            "description": fields.get("description") or "",
+            "photo": fields.get("photo") or "",
+            "decisionMaker": fields.get("decisionMaker"),
+            "registrationId": fields.get("registrationId") or "",
+            "category": fields.get("category") or "",
+            "matchedSubcategory": category,
+            "source": source,
+        }
+        leads.append(row)
     return leads
 
 
@@ -97,19 +114,29 @@ def _scrape_open_cards(url, category, location, country, source, dir_host, fallb
         return []
     tree = HTMLParser(html)
     out = _extract_jsonld_leads(tree, location.split(",")[0].strip(), country, category, source, dir_host)
+    seen = {f"{str(r.get('name') or '').strip().lower()}::{str(r.get('phone') or '').strip()}" for r in out}
     for card in tree.css("article, .listing, .result, .company-card, .entry, .freeindex-listing"):
         name = _text(card.css_first("h2 a, h3 a, .company-name, .business-name, .listing-title, a[itemprop='name']"))
         if not name or len(name) < 2:
             continue
         tel = card.css_first('a[href^="tel:"]')
         phone = (tel.attributes.get("href", "")[4:] if tel else "") or _text(card.css_first(".phone, .tel, [itemprop='telephone']"))
+        key = f"{name.lower()}::{phone.strip()}"
+        if key in seen:
+            continue
+        seen.add(key)
         addr = _text(card.css_first(".address, [itemprop='address'], .street-address"))
+        postal = _text(card.css_first(".postal-code, [itemprop='postalCode']"))
+        mail_el = card.css_first('a[href^="mailto:"]')
+        email = (mail_el.attributes.get("href", "")[7:].split("?", 1)[0].strip() if mail_el else "")
         site = card.css_first('a[rel*="nofollow"][href^="http"], a[itemprop="url"][href^="http"], a.website[href^="http"]')
         website = _safe_external_site(site.attributes.get("href", "") if site else "", dir_host)
+        raw_cat = _text(card.css_first(".category, .categories, [itemprop='category']"))
         out.append({
-            "name": name, "phone": phone.strip(), "website": website,
-            "address": addr or f"{location}, {fallback_suffix}", "city": location.split(",")[0].strip(),
-            "country": country, "category": "", "matchedSubcategory": category, "source": source,
+            "name": name, "phone": phone.strip(), "email": email, "website": website,
+            "address": addr or f"{location}, {fallback_suffix}", "postalCode": postal,
+            "city": location.split(",")[0].strip(), "country": country,
+            "category": raw_cat, "matchedSubcategory": category, "source": source,
         })
     return out
 
@@ -282,13 +309,19 @@ def scrape_yp_ae(category, location, max_pages=2):
             if not name or len(name) < 2 or len(name) > 100:
                 continue
             full_txt = card.text(separator=" ", strip=True)
-            loc_m = re.search(r"Location\s*:\s*([^:]{4,140}?)(?:\s*City\s*:|\s*Phone\s*:|$)", full_txt, re.I)
+            loc_m = _UA_LOC_RE.search(full_txt)
             addr = loc_m.group(1).strip() if loc_m else f"{location}, UAE"
+            site_url = ""
+            for ext_a in card.css('a[href^="http"]'):
+                cand_url = _safe_external_site(ext_a.attributes.get("href", "") or "", "yellowpages-uae.com")
+                if cand_url and not re.search(r'(?:google\.com|maps\.|wa\.me|whatsapp\.com|facebook\.com|instagram\.com|linkedin\.com)', cand_url, re.I):
+                    site_url = cand_url
+                    break
             k = f"{name.lower()}::{phone}"
             if k not in seen:
                 seen.add(k)
                 leads.append({
-                    "name": name, "phone": phone, "website": "",
+                    "name": name, "phone": phone, "website": site_url,
                     "address": addr, "city": city_only,
                     "country": "AE", "category": "", "matchedSubcategory": category,
                     "source": "uae_directory",
@@ -297,7 +330,7 @@ def scrape_yp_ae(category, location, max_pages=2):
             name = _text(card.css_first("h2 a, .title a, h3 a, .company-name, .card-title, h3"))
             if not name or len(name) < 2:
                 raw = _text(card)
-                name = re.split(r"Established\s*:|Location\s*:|More Info|Products\s*&", raw, maxsplit=1)[0].strip()
+                name = _UA_SPLIT_RE.split(raw, maxsplit=1)[0].strip()
             if not name or len(name) < 2 or len(name) > 95:
                 continue
             tel_el = card.css_first('a[href^="tel:"]')
@@ -339,15 +372,15 @@ def scrape_bing_local(category, location, country="US"):
         html = _http_get(url, timeout=7)
         if not html:
             continue
-        for m in re.finditer(r'"title"\s*:\s*"([^"]{3,90})"[^}]{0,300}?"latitude"\s*:\s*([-\d.]+)[^}]*?"longitude"\s*:\s*([-\d.]+)', html):
+        for m in _BING_JSON_CHUNK_RE.finditer(html):
             name = m.group(1).strip()
             lat = float(m.group(2))
             lng = float(m.group(3))
             chunk = html[max(0, m.start() - 350):m.end() + 600]
-            ph_m = re.search(r'"phone"\s*:\s*"([^"]{6,24})"', chunk)
-            ws_m = re.search(r'"website"\s*:\s*"(https?://[^"]+)"', chunk)
-            ad_m = re.search(r'"addressLine"\s*:\s*"([^"]{3,120})"', chunk)
-            cat_m = re.search(r'"(?:primaryCategoryName|entityCategory|category)"\s*:\s*"([^"]{2,60})"', chunk)
+            ph_m = _BING_CHUNK_PHONE_RE.search(chunk)
+            ws_m = _BING_CHUNK_SITE_RE.search(chunk)
+            ad_m = _BING_CHUNK_ADDR_RE.search(chunk)
+            cat_m = _BING_CHUNK_CAT_RE.search(chunk)
             leads.append({
                 "name": name, "lat": lat, "lng": lng,
                 "phone": ph_m.group(1) if ph_m else "",
@@ -363,20 +396,23 @@ def scrape_bing_local(category, location, country="US"):
                 name = _text(card.css_first("h2 a, h2, .b_entityTitle, .lc_title"))
                 if not name or len(name) < 3:
                     continue
-                if re.search(r'\b(?:top\s+\d+|best\s+|near\s+me|yelp|justdial|tripadvisor|yellow\s*pages)\b', name, re.I):
+                if _BAD_BING_TITLE_RE.search(name):
                     continue
-                clean_name = re.split(r'\s+(?:-|–|\||·)\s+', name, maxsplit=1)[0].strip()
-                if not clean_name or len(clean_name) < 3:
+                clean_name = _SPLIT_TITLE_RE.split(name, maxsplit=1)[0].strip()
+                if not clean_name or len(clean_name) < 3 or _GENERIC_BING_NAME_RE.match(clean_name):
+                    continue
+                link_el = card.css_first("h2 a[href^='http']")
+                raw_href = link_el.attributes.get("href", "") if link_el else ""
+                if _AGGREGATOR_URL_RE.search(raw_href):
                     continue
                 tel = card.css_first('a[href^="tel:"]')
                 phone = (tel.attributes.get("href", "")[4:] if tel else "") or ""
                 if not phone:
                     card_txt = _text(card)
-                    pm = re.search(r'(?:\+971[\s.-]?|0)(?:5[024568]|[234679])[\s.-]?\d{3}[\s.-]?\d{4}|(?:\+1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}|(?:\+91[\s.-]?|0)?[6-9]\d{4}[\s.-]?\d{5}|(?:\+44[\s.-]?|0)(?:7\d{3}|20|1\d{2,3})[\s.-]?\d{3,4}[\s.-]?\d{3,4}|(?:\+61[\s.-]?|0)(?:4\d{2}|[2378])[\s.-]?\d{3,4}[\s.-]?\d{3,4}', card_txt)
+                    pm = _BING_PHONE_RE.search(card_txt)
                     if pm:
                         phone = pm.group(0).strip()
-                link_el = card.css_first("h2 a[href^='http']")
-                website = _safe_external_site(link_el.attributes.get("href", "") if link_el else "")
+                website = _safe_external_site(raw_href)
                 addr = _text(card.css_first(".b_address, .lc_addr")) or location
                 leads.append({
                     "name": clean_name, "phone": phone.strip(), "website": website,
@@ -420,7 +456,7 @@ def dispatch_directory_scrape(country, category, location, max_pages=2, engine="
         return scrape_companies_house_uk(category, location, max_pages)
     if eng == "au_abr":
         return scrape_au_abr(category, location)
-    if eng == "twogis":
+    if eng in ("twogis", "2gis"):
         return scrape_twogis_ae(category, location)
     if cc == "GB":
         return scrape_yell_uk(category, location, max_pages)

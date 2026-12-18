@@ -34,14 +34,6 @@
           "destination": "/index.html"
         },
         {
-          "source": "/crm{,/**}",
-          "destination": "/index.html"
-        },
-        {
-          "source": "/api-docs{,/**}",
-          "destination": "/index.html"
-        },
-        {
           "source": "/open-csv{,/**}",
           "destination": "/index.html"
         },
@@ -111,10 +103,6 @@
         },
         {
           "source": "/extensions",
-          "destination": "/index.html"
-        },
-        {
-          "source": "/api-docs",
           "destination": "/index.html"
         },
         {

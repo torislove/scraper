@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   Folder, Download, Play, Trash2, Search, RefreshCw, Eye, X,
-  Phone, Globe, Mail, MapPin, Share2, Plug, FileSpreadsheet
+  Phone, Globe, Mail, MapPin, Share2, FileSpreadsheet
 } from 'lucide-react';
 import { useScrapedFolders } from '../folders/useScrapedFolders';
 import SingleScreenShell from '../ui/SingleScreenShell';
@@ -231,14 +231,6 @@ export default function FoldersVaultPage() {
                           style={{ height: 28, padding: '0 8px', fontSize: 11, fontWeight: 700, borderRadius: 7, border: '1px solid #fde68a', background: '#fffbeb', color: '#b45309', display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}
                         >
                           <Share2 size={11} /> Share
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/crm/send?folderId=${encodeURIComponent(f.id)}`)}
-                          title="Review this folder and choose a CRM destination"
-                          style={{ height: 28, padding: '0 8px', fontSize: 11, fontWeight: 700, borderRadius: 7, border: '1px solid #cbd5e1', background: '#f8fafc', color: '#0f172a', display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}
-                        >
-                          <Plug size={11} /> Send to CRM
                         </button>
                       </div>
 

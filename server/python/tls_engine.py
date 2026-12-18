@@ -11,6 +11,10 @@ import os
 # Disable native diagnostics inside the sidecar before importing Rust modules.
 os.environ['RUST_LOG'] = 'off'
 import json
+try:
+    import orjson as _orjson
+except ImportError:
+    _orjson = None
 import gc
 import re
 import time
@@ -37,10 +41,7 @@ try:
 except ImportError:
     curl_requests = None
 
-try:
-    from bs4 import BeautifulSoup
-except ImportError:
-    BeautifulSoup = None
+from html_parser import extract_clean_text
 
 from gmap_rpc import (
     scrape_gmap_paginated,
@@ -56,6 +57,9 @@ from contact_crawler import (
     crawl_single_website_contacts,
     crawl_websites_batch
 )
+from geo_h3_engine import build_adaptive_city_tile_plan
+from locality_mapper import get_city_spatial_index
+from geo_dedup import deduplicate_leads
 
 
 class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
@@ -308,22 +312,31 @@ def enrich_lead_dossier(name, locality, city, country="IN", website=""):
         "address": ""
     }
 
-    # 1. Crawl website if present (strictly skip aggregator/directory/social links)
+    # 1. Unified multi-page website contact crawl (homepage + /contact + /about + JSON-LD + tel: + socials)
     if website and not _is_shared_or_aggregator_url(website):
         try:
             target_url = website if website.startswith('http') else f"https://{website}"
-            _, html = _tls_fetch_text(target_url, timeout=4)
-            if html:
-                contacts = extract_contacts_from_html(html, target_url)
-                if contacts.get("emails"):
-                    result["emails"] = contacts["emails"]
-                    result["email"] = contacts["emails"][0]
-                if contacts.get("whatsapp"):
-                    result["whatsappLink"] = contacts["whatsapp"]
-                socs = contacts.get("socials", {})
-                for k in ["instagram", "facebook", "linkedin", "youtube", "twitter"]:
-                    if socs.get(k):
-                        result[k] = socs[k]
+            batch_res = crawl_websites_batch(
+                [target_url], _tls_get_public, _is_public_http_url, _is_shared_or_aggregator_url,
+                timeout=5.0, max_workers=2
+            )
+            contacts = (batch_res or {}).get(target_url) or next(iter((batch_res or {}).values()), {}) or {}
+            if contacts.get("emails"):
+                result["emails"] = contacts["emails"]
+                result["email"] = contacts["emails"][0]
+            if contacts.get("whatsapp"):
+                result["whatsappLink"] = contacts["whatsapp"]
+            for raw_ph in (contacts.get("phones") or []):
+                p_digits = re.sub(r'\D', '', str(raw_ph or ''))
+                if len(p_digits) >= 7 and p_digits[-10:] not in BLACKLISTED_PHONES and '00000' not in p_digits:
+                    if not result["mobilePhone"] and ((country == "IN" and len(p_digits) >= 10 and p_digits[-10] in '6789') or country != "IN"):
+                        result["mobilePhone"] = str(raw_ph).strip()
+                    elif not result["landlinePhone"]:
+                        result["landlinePhone"] = str(raw_ph).strip()
+            socs = contacts.get("socials", {})
+            for k in ["instagram", "facebook", "linkedin", "youtube", "twitter"]:
+                if socs.get(k):
+                    result[k] = socs[k]
         except Exception:
             pass
 
@@ -366,15 +379,8 @@ def enrich_lead_dossier(name, locality, city, country="IN", website=""):
                 if gm:
                     result["mapsLink"] = gm.group(0)
 
-            # Clean text for phone extraction
-            clean_text = html
-            if BeautifulSoup:
-                soup = BeautifulSoup(html, 'html.parser')
-                for s in soup(['script', 'style', 'noscript', 'head', 'header', 'footer']):
-                    s.decompose()
-                clean_text = soup.get_text(separator=' ')
-            else:
-                clean_text = re.sub(r'<[^>]+>', ' ', html)
+            # Clean visible text for phone & email extraction via C-backed Lexbor (~40x faster than html.parser)
+            clean_text = extract_clean_text(html)
 
             # Extract Mobiles & International Phones (strictly validated; never capture arbitrary numeric noise)
             if not result["mobilePhone"] and country == "IN":
@@ -519,7 +525,7 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
 
     def _send_json(self, status_code, data):
         try:
-            body = json.dumps(data).encode('utf-8')
+            body = _orjson.dumps(data) if _orjson is not None else json.dumps(data).encode('utf-8')
             req_conn = str(self.headers.get('Connection') or '').lower()
             keep_alive = ('close' not in req_conn)
             self.close_connection = not keep_alive
@@ -940,6 +946,51 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
                 q_toks = set(subcat.lower().split())
                 scores = [round(len(q_toks & set(t.lower().split())) / max(1, len(q_toks)), 4) for t in texts]
             self._send_json(200, {"ok": True, "scores": scores})
+
+        # 9. Country-Policy Adaptive H3 v4 Tile Plan
+        elif endpoint == '/geo/tile-plan':
+            city = str(payload.get('city', '')).strip()
+            cc = str(payload.get('country', 'IN')).strip().upper()
+            bounds = payload.get('bounds')
+            geojson = payload.get('geojson')
+            try:
+                plan = build_adaptive_city_tile_plan(city, country_code=cc, bounds=bounds, geojson=geojson)
+                self._send_json(200, {"ok": True, **plan})
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": str(e)})
+
+        # 10. Shapely STRtree Spatial Locality Mapper (batch)
+        elif endpoint == '/geo/map-locality':
+            city = str(payload.get('city', '')).strip()
+            cc = str(payload.get('country', 'IN')).strip().upper()
+            leads = payload.get('leads') or []
+            try:
+                idx = get_city_spatial_index(cc, city)
+                mapped = []
+                for row in leads:
+                    if not isinstance(row, dict):
+                        continue
+                    res = idx.map_point(
+                        row.get('lat') or row.get('latitude'),
+                        row.get('lng') or row.get('longitude'),
+                        raw_locality=str(row.get('zone') or row.get('locality') or row.get('area') or ''),
+                        raw_postal=str(row.get('pincode') or row.get('postalCode') or ''),
+                        address=str(row.get('address') or '')
+                    )
+                    mapped.append({**row, "zone": res["zone"], "corridor": res["corridor"]})
+                self._send_json(200, {"ok": True, "count": len(mapped), "leads": mapped})
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": str(e), "leads": []})
+
+        # 11. 3-Tier Merge Dedup & Quality Scorer
+        elif endpoint == '/geo/dedup':
+            cc = str(payload.get('country', 'IN')).strip().upper()
+            leads = payload.get('leads') or []
+            try:
+                cleaned = deduplicate_leads(leads, country_code=cc)
+                self._send_json(200, {"ok": True, "count": len(cleaned), "leads": cleaned})
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": str(e), "leads": []})
 
         else:
             self._send_json(404, {"error": f"Unknown endpoint: {endpoint}"})

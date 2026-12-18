@@ -2,9 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   Search, Layers, PhoneCall, FileSpreadsheet, Laptop, Server, ShieldCheck,
-  Code2, Globe, Lock, ArrowRight, CheckCircle2, Sparkles
+  Globe, Lock, ArrowRight, Sparkles
 } from 'lucide-react';
-import { CrmBrandLogo, ScraperHubLogo, CRM_VISUAL_META } from '../ui/CrmLogos';
 import './whiteStory.css';
 
 const COUNTRY_ADMIN_EXAMPLES = {
@@ -45,12 +44,10 @@ const PIPELINE_STEPS = [
     icon: FileSpreadsheet,
     color: '#0b1220',
     bg: '#f8fafc',
-    title: 'Sheets, Portal, API & CRM',
-    desc: 'Open live in Google Sheets, share via contacts.scraper.co.in, push CRMs or stream JSON.'
+    title: 'Sheets, Portal, CSV & vCard',
+    desc: 'Open live in Google Sheets, share via contacts.scraper.co.in, or export CSV & vCard.'
   }
 ];
-
-const CRM_IDS = Object.keys(CRM_VISUAL_META);
 
 export default function WhiteVisualStories({ country = 'IN', onOpenClient, onOpenMaster }) {
   const cc = String(country || 'IN').toUpperCase();
@@ -147,38 +144,7 @@ export default function WhiteVisualStories({ country = 'IN', onOpenClient, onOpe
         </div>
       </section>
 
-      {/* Story 3: All 9 CRM Connectors Visual Wall */}
-      <section className="wp-story-section" id="crms">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-          <div>
-            <span className="lv-eyebrow"><CheckCircle2 size={12} /> 30-Second CRM Sync</span>
-            <h2 className="lv-title" style={{ marginBottom: 4 }}>Connect Scraper to every major CRM &amp; automation tool.</h2>
-            <p className="lv-sub" style={{ margin: 0 }}>
-              Built-in field mapping, HMAC-SHA256 signing &amp; step-by-step guides — sync saved folders or auto-push on completion.
-            </p>
-          </div>
-          <Link to="/crm" style={{ height: 36, padding: '0 14px', borderRadius: 9, background: '#0b1220', color: '#ffffff', fontSize: 12, fontWeight: 800, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <ScraperHubLogo size={18} /> Setup Any CRM in 30s <ArrowRight size={13} />
-          </Link>
-        </div>
-
-        <div className="wp-crm-wall">
-          {CRM_IDS.map((id) => {
-            const meta = CRM_VISUAL_META[id];
-            return (
-              <Link key={id} to="/crm" className="wp-crm-tile">
-                <CrmBrandLogo id={id} size={34} />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 800, color: '#0b1220', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{meta.name}</div>
-                  <div style={{ fontSize: 10.5, color: '#64748b' }}>{meta.setupTime} · {meta.authBadge}</div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Story 4: Secured Contacts Portal + Developer API Showcase */}
+      {/* Story 3: Secured Contacts Portal + CSV / Google Sheets Showcase */}
       <section className="wp-story-section">
         <div className="wp-share-preview">
           <div style={{ padding: 18, borderRadius: 14, background: '#f8fafc', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -205,21 +171,21 @@ export default function WhiteVisualStories({ country = 'IN', onOpenClient, onOpe
           <div style={{ padding: 18, borderRadius: 14, background: '#ffffff', border: '1.5px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <span style={{ fontSize: 11, fontWeight: 800, color: '#0369a1', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <Code2 size={14} /> Developer API v1 (api.scraper.co.in)
+                <FileSpreadsheet size={14} /> Clean Exports · CSV, vCard &amp; Sheets
               </span>
               <span style={{ fontSize: 10.5, fontWeight: 750, padding: '2px 8px', borderRadius: 999, background: '#fffbeb', border: '1px solid #fde68a', color: '#b45309' }}>
-                1 Client + 1 Master Free
+                0-Duplicate Output
               </span>
             </div>
             <h3 style={{ margin: 0, fontSize: 17, fontWeight: 850, color: '#0b1220' }}>
-              Embed Client City &amp; Master District scraping into your app.
+              Export ready-to-call spreadsheets and phone contacts in one click.
             </h3>
-            <pre style={{ margin: 0, padding: '10px 12px', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: 10.5, color: '#0b1220', overflowX: 'auto' }}>{`POST /api/v1/master/search
-x-api-key: sk_live_...
-{"query":"paint stores","location":"Guntur District","country":"IN"}`}</pre>
+            <p style={{ margin: 0, fontSize: 12.5, color: '#475569', lineHeight: 1.5 }}>
+              Every completed sweep saves safely in your Folders Vault with RFC-safe CSV downloads, bulk Android/iOS <code>.vcf</code> vCard contact files, and instant Google Sheets formatting.
+            </p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 'auto' }}>
-              <Link to="/api-docs" style={{ padding: '7px 12px', borderRadius: 8, background: '#0b1220', color: '#ffffff', fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>Open API Playground</Link>
-              <Link to="/pricing?tab=api" style={{ padding: '7px 12px', borderRadius: 8, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0b1220', fontSize: 12, fontWeight: 750, textDecoration: 'none' }}>API Pricing &amp; Packs</Link>
+              <Link to="/folders" style={{ padding: '7px 12px', borderRadius: 8, background: '#0b1220', color: '#ffffff', fontSize: 12, fontWeight: 800, textDecoration: 'none' }}>Open Folders Vault</Link>
+              <Link to="/pricing" style={{ padding: '7px 12px', borderRadius: 8, background: '#ffffff', border: '1px solid #cbd5e1', color: '#0b1220', fontSize: 12, fontWeight: 750, textDecoration: 'none' }}>View Pricing &amp; Packs</Link>
             </div>
           </div>
         </div>

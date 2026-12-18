@@ -18,6 +18,7 @@ const { scrapeLybrateDoctors, sweepLybrateCity } = require('./lybrateEngine');
 const { scrapeUsNppesDoctors, scrapeUsNppesOrganizations } = require('./nppesEngine');
 const { scrapeSovereignAngelInvestors } = require('./angelEngine');
 const { scrapeIntlPractitioners } = require('./intlPractitionerEngine');
+const { isPureHospitalsQuery } = require('../engineRouter');
 
 const MEDICAL_RE = /(?:doctor|dentist|dental|physician|pediatr|paediatr|gynecol|obstetric|maternity|fertility|ivf|infertility|cardiolog|heart|dermatol|skin|ortho|surgeon|surgery|neurol|ophthalm|eye\s*(?:hospital|clinic|care)|netralaya|urolog|nephrol|kidney|dialysis|gastro|liver|psychiatr|psycholog|mental\s*health|pulmonol|chest|endocrinol|diabetol|oncolog|cancer|rheumatol|physiotherap|physio|rehab|ayurved|homeopath|dietitian|nutrition|sexolog|radiolog|patholog|diagnost|blood\s*bank|trauma|\bent\b|hospital|clinic|polyclinic|nursing\s*home|medical|healthcare|health\s*care)/i;
 const EDUCATION_COLLEGE_ONLY_RE = /(?:educational?\s*(?:institutions?|institutes?)|(?:medical|dental|nursing|pharmacy|ayush|physiotherapy|paramedical|engineering|degree|law|mba)\s*(?:colleges?|schools?|institutes?|universit)|universit(?:y|ies)|pu\s*colleges?|junior\s*colleges?)/i;
@@ -52,6 +53,7 @@ async function scrapeSovereignRegistries({
   }
 
   const isPureEducationSweep = EDUCATION_COLLEGE_ONLY_RE.test(category) && !/\b(?:hospitals?|clinics?|doctors?|dentists?)\b/i.test(category);
+  const isPureHospitalsOnly = isPureHospitalsQuery(category);
   if (MEDICAL_RE.test(lowCat) && !isPureEducationSweep) {
     if (cc === 'IN') {
       // Resolve every matching Practo hospital, clinic & doctor slug strictly for this city.
@@ -59,20 +61,22 @@ async function scrapeSovereignRegistries({
       const doctorSlugs = deep ? resolved.doctorSlugs : resolved.doctorSlugs.slice(0, 12);
       const establishmentSlugs = deep ? resolved.establishmentSlugs : resolved.establishmentSlugs.slice(0, 10);
 
-      // Practo's own JSON directory + specialty passes + "Contact Clinic" VN endpoint.
-      tasks.push(runSafe('practo', (async () => {
-        const jsonLeads = await scrapePractoJsonDoctors({
-          city,
-          category,
-          doctorSlugs,
-          maxPages: deep ? 0 : Math.max(maxPages, 12),
-          deep,
-          onLead,
-          signal
-        });
-        if (jsonLeads.length > 0) return jsonLeads;
-        return scrapePractoDoctors({ city, category, maxPages: maxPages || (deep ? 80 : 12), deep, onLead, signal });
-      })()));
+      // Practo individual doctors: skip when strictly searching Hospitals/Nursing Homes.
+      if (!isPureHospitalsOnly) {
+        tasks.push(runSafe('practo', (async () => {
+          const jsonLeads = await scrapePractoJsonDoctors({
+            city,
+            category,
+            doctorSlugs,
+            maxPages: deep ? 0 : Math.max(maxPages, 12),
+            deep,
+            onLead,
+            signal
+          });
+          if (jsonLeads.length > 0) return jsonLeads;
+          return scrapePractoDoctors({ city, category, maxPages: maxPages || (deep ? 80 : 12), deep, onLead, signal });
+        })()));
+      }
 
       // Hospitals & clinics across EVERY matching category/subcategory + city localities/zones.
       if (ORG_RE.test(lowCat) || deep || establishmentSlugs.length > 0) {
@@ -83,21 +87,24 @@ async function scrapeSovereignRegistries({
           zones,
           includeLocalities: Boolean(deep || (Array.isArray(zones) && zones.length > 0)),
           maxPages: deep ? 0 : Math.max(maxPages, 12),
-          includeDoctors: true,
+          includeDoctors: !isPureHospitalsOnly,
           enrichProfiles: false,
           onLead,
           signal
         })));
       }
 
-      // Lybrate (schema.org JSON-LD city/area walk) runs alongside so India
-      // never depends on a single source.
-      tasks.push(runSafe('lybrate', scrapeLybrateDoctors({ city, category, maxAreas: deep ? 90 : 12, onLead, signal })));
+      // Lybrate targets individual doctors; skip when strictly searching inpatient Hospitals.
+      if (!isPureHospitalsOnly) {
+        tasks.push(runSafe('lybrate', scrapeLybrateDoctors({ city, category, maxAreas: deep ? 90 : 12, onLead, signal })));
+      }
     } else if (cc === 'US') {
-      tasks.push(runSafe('nppes', scrapeUsNppesDoctors({
-        city, category, limit: Math.max(maxResults, 200), deep, onLead, signal
-      })));
-      if (ORG_RE.test(lowCat)) {
+      if (!isPureHospitalsOnly) {
+        tasks.push(runSafe('nppes', scrapeUsNppesDoctors({
+          city, category, limit: Math.max(maxResults, 200), deep, onLead, signal
+        })));
+      }
+      if (ORG_RE.test(lowCat) || isPureHospitalsOnly) {
         tasks.push(runSafe('nppes_org', scrapeUsNppesOrganizations({
           city, category, deep, onLead, signal
         })));

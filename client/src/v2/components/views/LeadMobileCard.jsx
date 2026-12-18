@@ -67,8 +67,15 @@ function LeadMobileCard({
                 {vendor.verified !== false && <CheckCircle2 size={14} color="#059669" className="shrink-0" />}
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                {displayTaxonomy.umbrellaLabel && <span className="truncate max-w-[190px] text-sky-800">Search group: {displayTaxonomy.umbrellaLabel}</span>}
-                {(displayTaxonomy.subcategory || vendor.category) && <span className="truncate max-w-[170px] text-amber-800">{displayTaxonomy.subcategory || vendor.category}</span>}
+                {displayTaxonomy.umbrellaLabel && <span className="truncate max-w-[190px] text-sky-800">{displayTaxonomy.umbrellaLabel}</span>}
+                {displayTaxonomy.subcategory && (
+                  <span className="truncate max-w-[190px] rounded bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-bold text-amber-900 border border-amber-200/70">
+                    {displayTaxonomy.subcategory}
+                  </span>
+                )}
+                {displayTaxonomy.category && displayTaxonomy.category.toLowerCase() !== String(displayTaxonomy.subcategory || '').toLowerCase() && (
+                  <span className="truncate max-w-[140px] text-slate-500">{displayTaxonomy.category}</span>
+                )}
                 {rating > 0 && (
                   <span className="inline-flex items-center gap-0.5 text-amber-600 font-bold">
                     <Star size={10} fill="currentColor" /> {rating.toFixed(1)}

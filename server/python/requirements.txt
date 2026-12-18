@@ -1,10 +1,11 @@
 primp
 curl_cffi
-beautifulsoup4
-phonenumbers
-h3
-selectolax
+lxml>=5.0.0
+phonenumbers>=9.0.0
+h3>=4.5.0
+selectolax>=1.0.0
+orjson>=3.10.0
 tldextract
 dnspython
 duckdb
-shapely
+shapely>=2.2.0

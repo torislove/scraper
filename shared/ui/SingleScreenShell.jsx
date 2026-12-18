@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FolderArchive, Share2, Webhook, Code2, Search } from 'lucide-react';
+import { LayoutDashboard, FolderArchive, Share2, Search } from 'lucide-react';
 import HeroBrandLockup from './HeroBrandLockup';
 import '../design/workspacePolish.css';
 import '../mobile/mobileApp.css';
@@ -8,9 +8,7 @@ import '../mobile/mobileApp.css';
 const QUICK_LINKS = [
   { to: '/command', label: 'Cockpit', icon: LayoutDashboard },
   { to: '/folders', label: 'Folders', icon: FolderArchive },
-  { to: '/share', label: 'Share CSV', icon: Share2 },
-  { to: '/crm', label: 'CRM', icon: Webhook },
-  { to: '/api-docs', label: 'API', icon: Code2 }
+  { to: '/share', label: 'Share CSV', icon: Share2 }
 ];
 
 /**
