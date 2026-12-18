@@ -1,0 +1,22 @@
+{
+  "country": "GB",
+  "city": "London",
+  "aliases": ["greater london", "city of london"],
+  "state": "England",
+  "district": "Greater London",
+  "center": { "lat": 51.5074, "lng": -0.1278 },
+  "bounds": { "minLat": 51.40, "maxLat": 51.62, "minLng": -0.32, "maxLng": 0.08 },
+  "corridors": ["Central & City", "East & Canary Wharf", "West & Kensington", "North & Camden", "South London"],
+  "hubs": [
+    { "name": "City of London", "corridor": "Central & City", "tier": 1, "lat": 51.5155, "lng": -0.0922, "radius_km": 1.6, "pincodes": ["EC2V", "EC4N"] },
+    { "name": "Westminster", "corridor": "Central & City", "tier": 1, "lat": 51.4975, "lng": -0.1357, "radius_km": 1.8, "pincodes": ["SW1A", "W1B"] },
+    { "name": "Canary Wharf", "corridor": "East & Canary Wharf", "tier": 1, "lat": 51.5054, "lng": -0.0235, "radius_km": 1.8, "pincodes": ["E14"] },
+    { "name": "Shoreditch", "corridor": "East & Canary Wharf", "tier": 1, "lat": 51.5245, "lng": -0.0779, "radius_km": 1.5, "pincodes": ["E1"] },
+    { "name": "Kensington", "corridor": "West & Kensington", "tier": 1, "lat": 51.4988, "lng": -0.1749, "radius_km": 1.8, "pincodes": ["SW7", "W8"] },
+    { "name": "Hammersmith", "corridor": "West & Kensington", "tier": 1, "lat": 51.4927, "lng": -0.2236, "radius_km": 1.8, "pincodes": ["W6"] },
+    { "name": "Camden Town", "corridor": "North & Camden", "tier": 1, "lat": 51.5390, "lng": -0.1426, "radius_km": 1.8, "pincodes": ["NW1"] },
+    { "name": "Islington", "corridor": "North & Camden", "tier": 1, "lat": 51.5362, "lng": -0.1033, "radius_km": 1.8, "pincodes": ["N1"] },
+    { "name": "Southwark", "corridor": "South London", "tier": 1, "lat": 51.5035, "lng": -0.0956, "radius_km": 1.8, "pincodes": ["SE1"] },
+    { "name": "Greenwich", "corridor": "South London", "tier": 2, "lat": 51.4826, "lng": -0.0077, "radius_km": 2.1, "pincodes": ["SE10"] }
+  ]
+}

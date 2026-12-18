@@ -1,0 +1,22 @@
+{
+  "country": "AU",
+  "city": "Sydney",
+  "aliases": ["sydney cbd", "city of sydney"],
+  "state": "New South Wales",
+  "district": "Greater Sydney",
+  "center": { "lat": -33.8688, "lng": 151.2093 },
+  "bounds": { "minLat": -33.99, "maxLat": -33.74, "minLng": 150.94, "maxLng": 151.29 },
+  "corridors": ["Sydney CBD & Inner", "North Shore", "West & Parramatta", "South & Bayside"],
+  "hubs": [
+    { "name": "Sydney CBD", "corridor": "Sydney CBD & Inner", "tier": 1, "lat": -33.8688, "lng": 151.2093, "radius_km": 1.8, "pincodes": ["2000"] },
+    { "name": "Surry Hills", "corridor": "Sydney CBD & Inner", "tier": 1, "lat": -33.8856, "lng": 151.2116, "radius_km": 1.4, "pincodes": ["2010"] },
+    { "name": "Pyrmont", "corridor": "Sydney CBD & Inner", "tier": 1, "lat": -33.8699, "lng": 151.1939, "radius_km": 1.3, "pincodes": ["2009"] },
+    { "name": "North Sydney", "corridor": "North Shore", "tier": 1, "lat": -33.8390, "lng": 151.2072, "radius_km": 1.8, "pincodes": ["2060"] },
+    { "name": "Chatswood", "corridor": "North Shore", "tier": 1, "lat": -33.7969, "lng": 151.1835, "radius_km": 1.9, "pincodes": ["2067"] },
+    { "name": "Macquarie Park", "corridor": "North Shore", "tier": 1, "lat": -33.7778, "lng": 151.1194, "radius_km": 2.1, "pincodes": ["2113"] },
+    { "name": "Parramatta", "corridor": "West & Parramatta", "tier": 1, "lat": -33.8150, "lng": 151.0011, "radius_km": 2.2, "pincodes": ["2150"] },
+    { "name": "Burwood", "corridor": "West & Parramatta", "tier": 1, "lat": -33.8772, "lng": 151.1043, "radius_km": 1.8, "pincodes": ["2134"] },
+    { "name": "Bondi Junction", "corridor": "South & Bayside", "tier": 1, "lat": -33.8916, "lng": 151.2500, "radius_km": 1.7, "pincodes": ["2022"] },
+    { "name": "Alexandria", "corridor": "South & Bayside", "tier": 1, "lat": -33.9094, "lng": 151.1965, "radius_km": 1.8, "pincodes": ["2015"] }
+  ]
+}

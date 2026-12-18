@@ -1,0 +1,22 @@
+{
+  "country": "IN",
+  "city": "Visakhapatnam",
+  "aliases": ["vizag", "gvmc", "waltair"],
+  "state": "Andhra Pradesh",
+  "district": "Visakhapatnam District",
+  "center": { "lat": 17.6868, "lng": 83.2185 },
+  "bounds": { "minLat": 17.60, "maxLat": 17.85, "minLng": 83.14, "maxLng": 83.39 },
+  "corridors": ["Central Vizag", "Beach & IT Belt", "Steel & Industrial", "North Vizag"],
+  "hubs": [
+    { "name": "Dwaraka Nagar", "corridor": "Central Vizag", "tier": 1, "lat": 17.7294, "lng": 83.3095, "radius_km": 1.6, "pincodes": ["530016"] },
+    { "name": "MVP Colony", "corridor": "Beach & IT Belt", "tier": 1, "lat": 17.7440, "lng": 83.3374, "radius_km": 1.8, "pincodes": ["530017"] },
+    { "name": "Siripuram", "corridor": "Central Vizag", "tier": 1, "lat": 17.7209, "lng": 83.3176, "radius_km": 1.4, "pincodes": ["530003"] },
+    { "name": "Seethammadhara", "corridor": "Central Vizag", "tier": 1, "lat": 17.7438, "lng": 83.3125, "radius_km": 1.7, "pincodes": ["530013"] },
+    { "name": "Madhurawada", "corridor": "Beach & IT Belt", "tier": 1, "lat": 17.8104, "lng": 83.3563, "radius_km": 2.4, "pincodes": ["530048"] },
+    { "name": "Rushikonda", "corridor": "Beach & IT Belt", "tier": 1, "lat": 17.7816, "lng": 83.3853, "radius_km": 2.0, "pincodes": ["530045"] },
+    { "name": "Gajuwaka", "corridor": "Steel & Industrial", "tier": 1, "lat": 17.6889, "lng": 83.2089, "radius_km": 2.3, "pincodes": ["530026"] },
+    { "name": "NAD Junction", "corridor": "North Vizag", "tier": 1, "lat": 17.7430, "lng": 83.2358, "radius_km": 2.0, "pincodes": ["530009"] },
+    { "name": "Maddilapalem", "corridor": "Central Vizag", "tier": 1, "lat": 17.7367, "lng": 83.3210, "radius_km": 1.5, "pincodes": ["530013"] },
+    { "name": "Pendurthi", "corridor": "North Vizag", "tier": 2, "lat": 17.8190, "lng": 83.2055, "radius_km": 2.3, "pincodes": ["531173"] }
+  ]
+}

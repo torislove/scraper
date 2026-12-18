@@ -1,0 +1,23 @@
+{
+  "country": "AE",
+  "city": "Dubai",
+  "aliases": ["dubai uae", "dubai emirate"],
+  "state": "Dubai",
+  "district": "Dubai Emirate",
+  "center": { "lat": 25.2048, "lng": 55.2708 },
+  "bounds": { "minLat": 25.04, "maxLat": 25.30, "minLng": 55.10, "maxLng": 55.41 },
+  "corridors": ["Downtown & Sheikh Zayed", "Old Dubai & Deira", "New Dubai & Marina", "Industrial & Logistics"],
+  "hubs": [
+    { "name": "Business Bay", "corridor": "Downtown & Sheikh Zayed", "tier": 1, "lat": 25.1851, "lng": 55.2725, "radius_km": 1.9, "pincodes": [] },
+    { "name": "Downtown Dubai", "corridor": "Downtown & Sheikh Zayed", "tier": 1, "lat": 25.1972, "lng": 55.2744, "radius_km": 1.6, "pincodes": [] },
+    { "name": "DIFC", "corridor": "Downtown & Sheikh Zayed", "tier": 1, "lat": 25.2116, "lng": 55.2816, "radius_km": 1.3, "pincodes": [] },
+    { "name": "Deira", "corridor": "Old Dubai & Deira", "tier": 1, "lat": 25.2712, "lng": 55.3247, "radius_km": 2.3, "pincodes": [] },
+    { "name": "Bur Dubai", "corridor": "Old Dubai & Deira", "tier": 1, "lat": 25.2524, "lng": 55.2974, "radius_km": 2.2, "pincodes": [] },
+    { "name": "Karama", "corridor": "Old Dubai & Deira", "tier": 1, "lat": 25.2422, "lng": 55.3048, "radius_km": 1.5, "pincodes": [] },
+    { "name": "Dubai Marina", "corridor": "New Dubai & Marina", "tier": 1, "lat": 25.0805, "lng": 55.1403, "radius_km": 2.0, "pincodes": [] },
+    { "name": "Jumeirah Lakes Towers (JLT)", "corridor": "New Dubai & Marina", "tier": 1, "lat": 25.0694, "lng": 55.1413, "radius_km": 1.6, "pincodes": [] },
+    { "name": "Al Barsha", "corridor": "New Dubai & Marina", "tier": 1, "lat": 25.1118, "lng": 55.2003, "radius_km": 2.2, "pincodes": [] },
+    { "name": "Al Quoz", "corridor": "Industrial & Logistics", "tier": 1, "lat": 25.1445, "lng": 55.2367, "radius_km": 2.6, "pincodes": [] },
+    { "name": "Al Qusais", "corridor": "Industrial & Logistics", "tier": 2, "lat": 25.2801, "lng": 55.3941, "radius_km": 2.2, "pincodes": [] }
+  ]
+}

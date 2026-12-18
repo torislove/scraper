@@ -1,0 +1,22 @@
+{
+  "country": "US",
+  "city": "Dallas",
+  "aliases": ["dallas tx", "dfw dallas"],
+  "state": "Texas",
+  "district": "Dallas County",
+  "center": { "lat": 32.7767, "lng": -96.7970 },
+  "bounds": { "minLat": 32.65, "maxLat": 32.98, "minLng": -96.95, "maxLng": -96.60 },
+  "corridors": ["Downtown & Uptown", "North Dallas", "East & White Rock", "Design & Medical"],
+  "hubs": [
+    { "name": "Downtown Dallas", "corridor": "Downtown & Uptown", "tier": 1, "lat": 32.7791, "lng": -96.8003, "radius_km": 1.8, "pincodes": ["75201", "75202"] },
+    { "name": "Uptown Dallas", "corridor": "Downtown & Uptown", "tier": 1, "lat": 32.7995, "lng": -96.8018, "radius_km": 1.6, "pincodes": ["75204", "75219"] },
+    { "name": "Deep Ellum", "corridor": "Downtown & Uptown", "tier": 1, "lat": 32.7844, "lng": -96.7812, "radius_km": 1.5, "pincodes": ["75226"] },
+    { "name": "Design District", "corridor": "Design & Medical", "tier": 1, "lat": 32.7938, "lng": -96.8229, "radius_km": 1.8, "pincodes": ["75207"] },
+    { "name": "Medical District", "corridor": "Design & Medical", "tier": 1, "lat": 32.8124, "lng": -96.8358, "radius_km": 1.8, "pincodes": ["75235"] },
+    { "name": "Oak Lawn", "corridor": "Downtown & Uptown", "tier": 1, "lat": 32.8108, "lng": -96.8114, "radius_km": 1.6, "pincodes": ["75219"] },
+    { "name": "Preston Hollow", "corridor": "North Dallas", "tier": 1, "lat": 32.8741, "lng": -96.8027, "radius_km": 2.2, "pincodes": ["75225", "75230"] },
+    { "name": "Far North Dallas", "corridor": "North Dallas", "tier": 1, "lat": 32.9537, "lng": -96.8190, "radius_km": 2.5, "pincodes": ["75248", "75254"] },
+    { "name": "Lake Highlands", "corridor": "East & White Rock", "tier": 2, "lat": 32.8768, "lng": -96.7203, "radius_km": 2.2, "pincodes": ["75238"] },
+    { "name": "Bishop Arts District", "corridor": "Downtown & Uptown", "tier": 1, "lat": 32.7478, "lng": -96.8286, "radius_km": 1.6, "pincodes": ["75208"] }
+  ]
+}

@@ -27,6 +27,8 @@ server/db/
 !server/db/india_villages.json
 !server/data/atlas/
 !server/data/atlas/**
+!server/data/city_hubs/
+!server/data/city_hubs/**
 server/data/settings.json
 # Shared data directory containing sovereign places, countries, and taxonomies
 !shared/data/
