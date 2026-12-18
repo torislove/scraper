@@ -1,7 +1,13 @@
 # ==============================================================================
 # Scraper.co.in — Production VPS Stack (/opt/scraper-api on Ubuntu 26.04)
-# Architecture: Caddy (Auto-HTTPS :80/:443) -> scraper-server (:5002) + tls-sidecar (:5003)
-# Strict Isolation: Neither Node backend nor Python sidecar binds public host ports.
+# Hardware Target: 8 vCPU / 32 GiB RAM / 150 GiB NVMe (SkyRainCloud)
+#
+# Architecture (Zero Split-Brain, Dedicated Roles):
+#   Caddy (:80/:443, 512m) -> scraper-api (:5002, 4g / 2 vCPU)
+#   scraper-api <-> redis:7-alpine (6g / 1 vCPU, maxmemory 5gb LRU + RDB queue)
+#   scraper-api -> scraper-worker (:5004 internal, 12g / 4 vCPU)
+#   scraper-worker -> tls-sidecar (:5003 internal, 2g / 1 vCPU)
+#   SQLite WAL shared NVMe volume (scraper_vps_storage) -> 4 GiB OS page cache
 # ==============================================================================
 
 services:
@@ -19,10 +25,41 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      scraper-server:
+      scraper-api:
         condition: service_healthy
-    mem_limit: 256m
+    mem_limit: 512m
     cpus: 1.0
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks:
+      - scraper_internal
+    expose:
+      - "6379"
+    command:
+      - redis-server
+      - --maxmemory
+      - 5gb
+      - --maxmemory-policy
+      - allkeys-lru
+      - --save
+      - "60"
+      - "100"
+      - --appendonly
+      - "no"
+      - --tcp-keepalive
+      - "60"
+    volumes:
+      - redis_data:/data
+    mem_limit: 6144m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
 
   tls-sidecar:
     build:
@@ -37,10 +74,12 @@ services:
     environment:
       - TLS_SIDECAR_HOST=0.0.0.0
       - TLS_SIDECAR_PORT=5003
-      - TLS_POST_SLOTS=${TLS_POST_SLOTS:-64}
-      - TLS_BATCH_WORKERS=${TLS_BATCH_WORKERS:-10}
-    mem_limit: ${SIDECAR_MEM_LIMIT:-1536m}
-    cpus: ${SIDECAR_CPUS:-2.0}
+      - MALLOC_ARENA_MAX=2
+      - PYTHONDONTWRITEBYTECODE=1
+      - TLS_POST_SLOTS=${TLS_POST_SLOTS:-96}
+      - TLS_BATCH_WORKERS=${TLS_BATCH_WORKERS:-16}
+    mem_limit: ${SIDECAR_MEM_LIMIT:-2048m}
+    cpus: ${SIDECAR_CPUS:-1.5}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5003/health"]
       interval: 15s
@@ -48,12 +87,70 @@ services:
       retries: 5
       start_period: 10s
 
-  scraper-server:
+  scraper-worker:
     build:
       context: .
       dockerfile: Dockerfile.server
     restart: unless-stopped
-    stop_grace_period: 25s
+    stop_grace_period: 30s
+    networks:
+      - scraper_internal
+    expose:
+      - "5004"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - ROLE=worker
+      - PORT=5004
+      - WORKER_INTERNAL_PORT=5004
+      - SCRAPER_HOST=0.0.0.0
+      - NODE_ENV=production
+      - COMPUTE_MODE=hybrid
+      - REDIS_URL=redis://redis:6379
+      - REDIS_CACHE_DB=0
+      - REDIS_QUEUE_DB=1
+      - TLS_SIDECAR_URL=http://tls-sidecar:5003
+      - NO_AUTOSPAWN_SIDECAR=1
+      - TLS_PRIMP_FALLBACK=0
+      - STORAGE_ROOT=/storage
+      - SANDBOX_USER_ID=default
+      - MEMORY_LIMIT_MB=12288
+      - NODE_OPTIONS=--max-old-space-size=6144
+      - STORE_MAX_HOT_LEADS=15000
+      - MAX_CONCURRENT_CLOUD_SWEEPS=28
+      - GLOBAL_ZONE_SLOTS=28
+      - GLOBAL_ENRICH_SLOTS=48
+      - PER_USER_ZONE_BASE=8
+      - PER_USER_ZONE_BURST=16
+      - ZONE_CACHE_TTL_SEC=172800
+      - MALLOC_ARENA_MAX=2
+      - AUTH_REQUIRED=${AUTH_REQUIRED:-1}
+      - ADMIN_EMAIL=${ADMIN_EMAIL:-manojkadiyala8@gmail.com}
+      - GEO_COUNTRIES=${GEO_COUNTRIES:-IN,US,GB,AU,AE}
+      - GEO_CONTACT_EMAIL=${GEO_CONTACT_EMAIL:-ops@scraper.co.in}
+    depends_on:
+      redis:
+        condition: service_healthy
+      tls-sidecar:
+        condition: service_healthy
+    mem_limit: ${WORKER_MEM_LIMIT:-12288m}
+    cpus: ${WORKER_CPUS:-4.0}
+    volumes:
+      - scraper_storage:/storage
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5004/health || exit 1"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 15s
+
+  scraper-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    restart: unless-stopped
+    stop_grace_period: 20s
     networks:
       - scraper_internal
     expose:
@@ -62,28 +159,37 @@ services:
       - path: .env
         required: false
     environment:
+      - ROLE=api
       - PORT=5002
       - SCRAPER_HOST=0.0.0.0
       - NODE_ENV=production
       - COMPUTE_MODE=hybrid
+      - REDIS_URL=redis://redis:6379
+      - REDIS_CACHE_DB=0
+      - REDIS_QUEUE_DB=1
+      - WORKER_INTERNAL_URL=http://scraper-worker:5004
       - TLS_SIDECAR_URL=http://tls-sidecar:5003
       - NO_AUTOSPAWN_SIDECAR=1
       - TLS_PRIMP_FALLBACK=0
       - STORAGE_ROOT=/storage
       - SANDBOX_USER_ID=default
-      - MEMORY_LIMIT_MB=${MEMORY_LIMIT_MB:-4096}
-      - NODE_OPTIONS=--max-old-space-size=${NODE_HEAP_MB:-2048}
-      - MAX_CONCURRENT_CLOUD_SWEEPS=${MAX_CONCURRENT_CLOUD_SWEEPS:-8}
+      - MEMORY_LIMIT_MB=4096
+      - NODE_OPTIONS=--max-old-space-size=2048
+      - STORE_MAX_HOT_LEADS=250
+      - MALLOC_ARENA_MAX=2
+      - DISABLE_BACKGROUND_ENRICHER=1
       - AUTH_REQUIRED=${AUTH_REQUIRED:-1}
       - ADMIN_EMAIL=${ADMIN_EMAIL:-manojkadiyala8@gmail.com}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://scraper.co.in,https://www.scraper.co.in,https://master.scraper.co.in,https://admin.scraper.co.in}
       - GEO_COUNTRIES=${GEO_COUNTRIES:-IN,US,GB,AU,AE}
       - GEO_CONTACT_EMAIL=${GEO_CONTACT_EMAIL:-ops@scraper.co.in}
     depends_on:
-      tls-sidecar:
+      redis:
         condition: service_healthy
-    mem_limit: ${SERVER_MEM_LIMIT:-4096m}
-    cpus: ${SERVER_CPUS:-4.0}
+      scraper-worker:
+        condition: service_healthy
+    mem_limit: ${API_MEM_LIMIT:-4096m}
+    cpus: ${API_CPUS:-2.0}
     volumes:
       - scraper_storage:/storage
     healthcheck:
@@ -102,6 +208,8 @@ networks:
 volumes:
   scraper_storage:
     name: scraper_vps_storage
+  redis_data:
+    name: scraper_redis_data
   caddy_data:
     name: scraper_caddy_data
   caddy_config:

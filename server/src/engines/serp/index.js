@@ -28,11 +28,18 @@ function unwrapSerpUrl(rawUrl) {
       if (enc && enc.startsWith('a1')) return Buffer.from(enc.slice(2).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
     } catch (_) {}
   }
-  if (/r\.search\.yahoo\.com/i.test(s)) {
-    const m = s.match(/\/RU=([^/]+)\//i);
+  if (/r[a-z0-9]*\.search\.yahoo\.com/i.test(s) || /\/RU=https?%3a/i.test(s)) {
+    const m = s.match(/\/RU=([^/]+)\//i) || s.match(/\/RU=([^/&"']+)/i);
     if (m) {
       try { return decodeURIComponent(m[1]); } catch (_) {}
     }
+  }
+  if (/duckduckgo\.com\/l\//i.test(s) || s.includes('uddg=')) {
+    try {
+      const normalized = s.startsWith('//') ? `https:${s}` : (s.startsWith('/') ? `https://duckduckgo.com${s}` : s);
+      const uddg = new URL(normalized).searchParams.get('uddg');
+      if (uddg) return decodeURIComponent(uddg);
+    } catch (_) {}
   }
   return s;
 }

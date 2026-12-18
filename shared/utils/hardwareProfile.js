@@ -101,8 +101,27 @@ export function resolveUserHardwareProfile({
   }
 
   const lanes = localEngineAvailable ? rawLanes : Math.min(planCap, rawLanes);
-  const seenMax = tier === 'mobile_low' ? 30000 : tier === 'mobile_pro' ? 100000 : tier === 'desktop_std' ? 300000 : 600000;
-  const userRamBudgetMb = tier === 'mobile_low' ? 192 : tier === 'mobile_pro' ? 512 : tier === 'desktop_std' ? 1024 : 2048;
+
+  // Allocate AT LEAST 25% of detected device RAM across active JS window + Worker pool + IndexedDB vault.
+  // Note: Chromium caps navigator.deviceMemory at 8 GB, so high-core desktops (>=12 threads) scale up cleanly.
+  const effectiveRamGb = (!isMobile && ramGb >= 8 && cpuCores >= 12) ? Math.max(ramGb, 16) : ramGb;
+  const min25PercentMb = Math.round(effectiveRamGb * 1024 * 0.25);
+  const ramBudgetPercent = 25;
+  const userRamBudgetMb = Math.max(256, min25PercentMb);
+  const jsHeapWindowMb = isMobile
+    ? (tier === 'mobile_low' ? Math.min(128, Math.round(userRamBudgetMb * 0.25)) : Math.min(256, Math.round(userRamBudgetMb * 0.25)))
+    : Math.min(1024, Math.round(userRamBudgetMb * 0.25));
+  const idbCacheBudgetMb = Math.max(192, userRamBudgetMb - jsHeapWindowMb);
+
+  const workerPoolSize = tier === 'mobile_low'
+    ? 1
+    : (tier === 'mobile_pro' ? 2 : (tier === 'desktop_std' ? clamp(cpuCores - 1, 2, 3) : clamp(cpuCores - 1, 2, 6)));
+  const idbBatchSize = tier === 'mobile_low' ? 250 : (tier === 'desktop_ultra' ? 1000 : 500);
+  const activeMemoryWindow = tier === 'mobile_low'
+    ? 1500
+    : (tier === 'mobile_pro' ? 4000 : (tier === 'desktop_std' ? 8000 : 16000));
+
+  const seenMax = tier === 'mobile_low' ? 60000 : tier === 'mobile_pro' ? 200000 : tier === 'desktop_std' ? 500000 : 1200000;
   const ingestBatchSize = (tier === 'mobile_low' || saveData || downlinkMbps < 2) ? 50 : 100;
   const uiFlushMs = (tier === 'mobile_low' || gpu.tier === 'low_software') ? 220 : tier === 'mobile_pro' ? 130 : tier === 'desktop_std' ? 90 : 50;
 
@@ -110,8 +129,14 @@ export function resolveUserHardwareProfile({
     tier,
     isMobile,
     cpuCores,
-    ramGb,
+    ramGb: effectiveRamGb,
+    ramBudgetPercent,
     userRamBudgetMb,
+    jsHeapWindowMb,
+    idbCacheBudgetMb,
+    workerPoolSize,
+    idbBatchSize,
+    activeMemoryWindow,
     saveData,
     downlinkMbps,
     gpu,

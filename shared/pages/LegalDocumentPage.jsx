@@ -16,7 +16,7 @@ const LEGAL_NAV = [
   { to: '/privacy', label: 'Privacy Policy' },
   { to: '/acceptable-use', label: 'Acceptable Use' },
   { to: '/dpa', label: 'DPA' },
-  { to: '/refund-policy', label: 'Refund Policy' },
+  { to: '/refund-policy', label: 'No-Refund Policy' },
   { to: '/opt-out', label: 'Opt-Out & DMCA' },
   { to: '/contact', label: 'Contact & Grievance' }
 ];
@@ -66,7 +66,7 @@ export default function LegalDocumentPage({
         </div>
 
         <article className="legal-article">
-          <header style={{ borderBottom: '1px solid #e2e8f0', paddingBottom: 20, marginBottom: 26 }}>
+          <header style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: 20, marginBottom: 26 }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, flexWrap: 'wrap' }}>
               <div style={{ width: 46, height: 46, borderRadius: 14, background: accentBg, color: accentColor, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
                 <Icon size={22} />
@@ -75,11 +75,11 @@ export default function LegalDocumentPage({
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 800, color: accentColor, background: accentBg, padding: '3px 10px', borderRadius: 999, marginBottom: 8 }}>
                   <Globe2 size={12} /> {badge}
                 </div>
-                <h1 style={{ margin: '0 0 6px', fontSize: 'clamp(22px, 3vw, 32px)', fontWeight: 900, letterSpacing: '-0.025em', color: '#0b1220' }}>
+                <h1 style={{ margin: '0 0 6px', fontSize: 'clamp(22px, 3vw, 32px)', fontWeight: 900, letterSpacing: '-0.025em', color: '#f8fafc' }}>
                   {title}
                 </h1>
-                <p style={{ margin: 0, fontSize: 13.5, color: '#475569', lineHeight: 1.55 }}>{subtitle}</p>
-                <div style={{ marginTop: 10, fontSize: 11.5, color: '#64748b', fontWeight: 600 }}>
+                <p style={{ margin: 0, fontSize: 13.5, color: '#cbd5e1', lineHeight: 1.55 }}>{subtitle}</p>
+                <div style={{ marginTop: 10, fontSize: 11.5, color: '#94a3b8', fontWeight: 600 }}>
                   Effective Date: {LEGAL_EFFECTIVE_DATE} · Policy Version: {LEGAL_VERSION} · Operator: {OPERATOR_DETAILS.operatorName} ({OPERATOR_DETAILS.jurisdictionCity})
                 </div>
               </div>
@@ -89,18 +89,18 @@ export default function LegalDocumentPage({
           <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
             {sections.map((sec) => (
               <section key={sec.id} id={sec.id} style={{ scrollMarginTop: 24 }}>
-                <h2 style={{ margin: '0 0 10px', fontSize: 16.5, fontWeight: 800, color: '#0f172a', letterSpacing: '-0.01em' }}>
+                <h2 style={{ margin: '0 0 10px', fontSize: 16.5, fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.01em' }}>
                   {sec.heading}
                 </h2>
                 {(sec.paragraphs || []).map((p, idx) => (
-                  <p key={idx} style={{ margin: '0 0 10px', fontSize: 13.5, color: '#334155', lineHeight: 1.7 }}>
+                  <p key={idx} style={{ margin: '0 0 10px', fontSize: 13.5, color: '#cbd5e1', lineHeight: 1.7 }}>
                     {p}
                   </p>
                 ))}
                 {Array.isArray(sec.bullets) && sec.bullets.length > 0 && (
                   <ul style={{ margin: '8px 0 4px', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {sec.bullets.map((b, idx) => (
-                      <li key={idx} style={{ fontSize: 13.2, color: '#334155', lineHeight: 1.65 }}>
+                      <li key={idx} style={{ fontSize: 13.2, color: '#cbd5e1', lineHeight: 1.65 }}>
                         {b}
                       </li>
                     ))}
@@ -110,13 +110,13 @@ export default function LegalDocumentPage({
             ))}
           </div>
 
-          <footer style={{ marginTop: 32, paddingTop: 20, borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: 12.5, color: '#475569' }}>
+          <footer style={{ marginTop: 32, paddingTop: 20, borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: 12.5, color: '#cbd5e1' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <Mail size={14} color="#047857" />
+              <Mail size={14} color="#34d399" />
               <span>Questions, takedowns, or opt-outs? Email </span>
-              <a href={`mailto:${OPERATOR_DETAILS.supportEmail}`} style={{ color: '#0f172a', fontWeight: 700 }}>{OPERATOR_DETAILS.supportEmail}</a>
+              <a href={`mailto:${OPERATOR_DETAILS.supportEmail}`} style={{ color: '#fbbf24', fontWeight: 700 }}>{OPERATOR_DETAILS.supportEmail}</a>
             </div>
-            <Link to="/contact" style={{ padding: '7px 14px', borderRadius: 10, background: '#0f172a', color: '#ffffff', textDecoration: 'none', fontWeight: 700, fontSize: 12 }}>
+            <Link to="/contact" style={{ padding: '7px 14px', borderRadius: 10, background: 'linear-gradient(135deg, #f59e0b, #d97706)', color: '#04070d', textDecoration: 'none', fontWeight: 800, fontSize: 12 }}>
               Contact &amp; Grievance Desk
             </Link>
           </footer>

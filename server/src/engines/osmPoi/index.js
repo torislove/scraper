@@ -13,6 +13,7 @@ const { osmSemaphore } = require('../../services/concurrency');
 
 const { geoConfig, geoUserAgent } = require('../../geo/geoFetch');
 const { scrapePhotonPois } = require('./photonGeo');
+const { isEngineCircuitOpen, recordEngineResult } = require('../../services/engineHealthRegistry');
 
 const OSM_CACHE = new Map();
 const IN_FLIGHT_OSM = new Map();
@@ -260,7 +261,7 @@ async function fetchOverpassRows(clauses, box, signal) {
     const mirrorUrl = mirrors[(_overpassMirrorIdx + i) % mirrors.length];
     if (localOnly && !require('../../geo/geoFetch').isSelfHostedUrl(mirrorUrl)) continue;
     try {
-      const timeoutSig = AbortSignal.timeout(7500);
+      const timeoutSig = AbortSignal.timeout(3500);
       const res = await fetch(mirrorUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'User-Agent': geoUserAgent() },
@@ -306,6 +307,11 @@ async function queryOsmWithMirrors(clauses, box, city, signal) {
       try {
         const rows = await fetchQleverRows(clauses, box, signal);
         _qleverFailures = 0;
+        if (!rows || rows.length === 0) {
+          recordEngineResult({ engine: 'osm_poi', country: 'GLOBAL', latencyMs: 3500, leads: 0 });
+        } else {
+          recordEngineResult({ engine: 'osm_poi', country: 'GLOBAL', latencyMs: 1200, leads: rows.length });
+        }
         return rows;
       } catch (err) {
         if (signal?.aborted) return [];
@@ -335,6 +341,7 @@ async function scrapeOsmCommercialPois({
   signal
 }) {
   if (signal?.aborted) return [];
+  if (isEngineCircuitOpen('osm_poi', 'GLOBAL')) return [];
   const clauses = resolveOsmTagFilter(category, intentType);
   const deltaDeg = Math.max(0.045, Math.min(0.09, (Number(zone?.radiusKm) || 4) / 111));
   const box = bounds || (zone ? {

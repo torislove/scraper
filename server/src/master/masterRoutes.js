@@ -259,7 +259,8 @@ function registerMasterRoutes(app, orchestrator) {
         } : (reservation.resume ? sourceLimits : {});
         searchUsage.setLimits(uid, key, limits);
       }
-      const result = await startMasterSweep({
+      const { startMasterSweepRouted } = require('../services/workerBridge');
+      const result = await startMasterSweepRouted(startMasterSweep, {
         query: rawQuery,
         location: precheck.canonicalName || rawLocation,
         country: precheck.country || resolvedCountry,
@@ -300,8 +301,9 @@ function registerMasterRoutes(app, orchestrator) {
     const lookupKey = sid || fidHint;
     const { markSessionStopped } = require('../services/stoppedSessionGate');
     const abortedInFlight = sid ? markSessionStopped(sid) : 0;
+    const { stopSweepRouted } = require('../services/workerBridge');
     const out = sid
-      ? orchestrator.stopSweep(sid, {
+      ? stopSweepRouted(orchestrator, sid, {
           ownerUserId: req.user?.id || req.user?.uid,
           isAdmin: req.user?.role === 'admin' || req.user?.role === 'superadmin',
           isMaster: true

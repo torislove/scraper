@@ -38,8 +38,8 @@ export default function FolderCard({
       style={{
         padding: 14,
         borderRadius: 14,
-        background: dragOver || active ? '#fffbeb' : '#ffffff',
-        border: `1.5px solid ${dragOver || active ? '#d97706' : 'rgba(15, 23, 42, 0.1)'}`,
+        background: dragOver || active ? 'rgba(245, 158, 11, 0.14)' : '#0b1220',
+        border: `1.5px solid ${dragOver || active ? '#fbbf24' : 'rgba(255, 255, 255, 0.09)'}`,
         boxShadow: dragOver ? '0 0 0 3px rgba(245, 158, 11, 0.24)' : 'var(--lp-shadow-1)',
         display: 'flex',
         flexDirection: 'column',
@@ -79,7 +79,7 @@ export default function FolderCard({
         <span style={{ width: 10, height: 10, borderRadius: '50%', background: colorHex, flexShrink: 0 }} />
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 8, borderTop: '1px solid rgba(15, 23, 42, 0.07)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 8, borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
         {selectedCount > 0 && onSaveSelected ? (
           <button
             type="button"
@@ -108,8 +108,8 @@ export default function FolderCard({
               borderRadius: 10,
               fontSize: 12,
               fontWeight: 700,
-              background: active ? '#d97706' : '#f1f5f9',
-              color: active ? '#ffffff' : '#334155',
+              background: active ? 'linear-gradient(135deg, #f59e0b, #d97706)' : 'rgba(255, 255, 255, 0.07)',
+              color: active ? '#04070d' : '#e2e8f0',
               border: 'none',
               cursor: 'pointer'
             }}
@@ -128,9 +128,9 @@ export default function FolderCard({
             borderRadius: 10,
             fontSize: 11.5,
             fontWeight: 700,
-            background: '#f8fafc',
-            color: '#334155',
-            border: '1px solid rgba(15, 23, 42, 0.1)',
+            background: '#060b14',
+            color: '#cbd5e1',
+            border: '1px solid rgba(255, 255, 255, 0.12)',
             cursor: count === 0 ? 'not-allowed' : 'pointer',
             opacity: count === 0 ? 0.45 : 1,
             display: 'inline-flex',
@@ -150,9 +150,9 @@ export default function FolderCard({
             borderRadius: 10,
             fontSize: 11.5,
             fontWeight: 700,
-            background: '#fff1f2',
-            color: '#be123c',
-            border: '1px solid rgba(225, 29, 72, 0.2)',
+            background: 'rgba(244, 63, 94, 0.16)',
+            color: '#fda4af',
+            border: '1px solid rgba(251, 113, 133, 0.34)',
             cursor: 'pointer',
             display: 'inline-flex',
             alignItems: 'center',

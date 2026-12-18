@@ -27,6 +27,8 @@ function createColdStore(dbDir) {
   let stmtIterateAll = null;
   let stmtIterateIndex = null;
   let stmtRecentHot = null;
+  let stmtInsertSession = null;
+  let stmtDeleteSessionByLead = null;
 
   function hasDbFile() {
     return Boolean(db) || fs.existsSync(sqliteFile);
@@ -40,7 +42,9 @@ function createColdStore(dbDir) {
       db = new BetterSqlite3(sqliteFile);
       db.pragma('journal_mode = WAL');
       db.pragma('synchronous = NORMAL');
-      db.pragma('busy_timeout = 3000');
+      db.pragma('busy_timeout = 5000');
+      db.pragma('cache_size = -65536');
+      db.pragma('mmap_size = 536870912');
       db.exec(`
         CREATE TABLE IF NOT EXISTS cold_leads (
           id TEXT PRIMARY KEY,
@@ -50,10 +54,22 @@ function createColdStore(dbDir) {
           lng REAL,
           keys_json TEXT,
           sids_json TEXT,
+          folder_id TEXT,
+          quality_score INTEGER DEFAULT 0,
+          zone TEXT,
+          has_phone INTEGER DEFAULT 0,
+          has_email INTEGER DEFAULT 0,
           data_json TEXT NOT NULL,
           updated_at INTEGER NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_cold_city ON cold_leads(city);
+        CREATE TABLE IF NOT EXISTS lead_sessions (
+          session_id TEXT NOT NULL,
+          lead_id TEXT NOT NULL,
+          updated_at INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY (session_id, lead_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_lead_sessions_sid ON lead_sessions(session_id, updated_at DESC);
       `);
       try {
         db.exec(`
@@ -68,12 +84,31 @@ function createColdStore(dbDir) {
           CREATE UNIQUE INDEX IF NOT EXISTS idx_cold_place_id_unique ON cold_leads(place_id) WHERE place_id IS NOT NULL AND place_id != '';
         `);
       } catch (_) {}
-      for (const colDef of ['lat REAL', 'lng REAL', 'keys_json TEXT', 'sids_json TEXT']) {
+      for (const colDef of [
+        'lat REAL',
+        'lng REAL',
+        'keys_json TEXT',
+        'sids_json TEXT',
+        'folder_id TEXT',
+        'quality_score INTEGER DEFAULT 0',
+        'zone TEXT',
+        'has_phone INTEGER DEFAULT 0',
+        'has_email INTEGER DEFAULT 0'
+      ]) {
         try { db.exec(`ALTER TABLE cold_leads ADD COLUMN ${colDef}`); } catch (_) { }
       }
+      try {
+        db.exec(`
+          CREATE INDEX IF NOT EXISTS idx_cold_folder_updated ON cold_leads(folder_id, updated_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_cold_folder_score ON cold_leads(folder_id, quality_score DESC, updated_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_cold_folder_zone ON cold_leads(folder_id, zone);
+          CREATE INDEX IF NOT EXISTS idx_cold_folder_phone ON cold_leads(folder_id, has_phone);
+          CREATE INDEX IF NOT EXISTS idx_cold_folder_email ON cold_leads(folder_id, has_email);
+        `);
+      } catch (_) {}
       stmtUpsert = db.prepare(`
-        INSERT INTO cold_leads (id, place_id, city, lat, lng, keys_json, sids_json, data_json, updated_at)
-        VALUES (@id, @placeId, @city, @lat, @lng, @keysJson, @sidsJson, @dataJson, @updatedAt)
+        INSERT INTO cold_leads (id, place_id, city, lat, lng, keys_json, sids_json, folder_id, quality_score, zone, has_phone, has_email, data_json, updated_at)
+        VALUES (@id, @placeId, @city, @lat, @lng, @keysJson, @sidsJson, @folderId, @qualityScore, @zone, @hasPhone, @hasEmail, @dataJson, @updatedAt)
         ON CONFLICT(id) DO UPDATE SET
           place_id = excluded.place_id,
           city = excluded.city,
@@ -81,6 +116,11 @@ function createColdStore(dbDir) {
           lng = excluded.lng,
           keys_json = excluded.keys_json,
           sids_json = excluded.sids_json,
+          folder_id = excluded.folder_id,
+          quality_score = excluded.quality_score,
+          zone = excluded.zone,
+          has_phone = excluded.has_phone,
+          has_email = excluded.has_email,
           data_json = excluded.data_json,
           updated_at = excluded.updated_at
       `);
@@ -90,6 +130,12 @@ function createColdStore(dbDir) {
       stmtIterateAll = db.prepare('SELECT id, data_json FROM cold_leads ORDER BY updated_at ASC');
       stmtIterateIndex = db.prepare('SELECT id, city, lat, lng, keys_json, sids_json FROM cold_leads ORDER BY updated_at ASC');
       stmtRecentHot = db.prepare('SELECT data_json FROM cold_leads ORDER BY updated_at DESC LIMIT ?');
+      stmtInsertSession = db.prepare(`
+        INSERT INTO lead_sessions (session_id, lead_id, updated_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(session_id, lead_id) DO UPDATE SET updated_at = excluded.updated_at
+      `);
+      stmtDeleteSessionByLead = db.prepare('DELETE FROM lead_sessions WHERE lead_id = ?');
       return db;
     } catch (_) {
       db = null;
@@ -112,6 +158,11 @@ function createColdStore(dbDir) {
       lng: Number.isFinite(lngNum) ? lngNum : null,
       keysJson: JSON.stringify(keys),
       sidsJson: JSON.stringify(sids.filter(Boolean)),
+      folderId: String(lead.folderId || lead.sessionId || '').trim(),
+      qualityScore: Number(lead.quality_score || lead.qualityScore || 0),
+      zone: String(lead.zone || lead.zoneName || lead.locality || lead.area || '').trim().toLowerCase(),
+      hasPhone: (lead.mobilePhone || lead.phone || lead.landlinePhone) ? 1 : 0,
+      hasEmail: (lead.email || (Array.isArray(lead.emails) && lead.emails.length > 0)) ? 1 : 0,
       dataJson: JSON.stringify(lead),
       updatedAt: Number(lead.updatedAt || lead.archivedAt || Date.now())
     };
@@ -129,6 +180,14 @@ function createColdStore(dbDir) {
         const row = serializeRow(lead, getKeysFn);
         if (row.placeId) stmtDeleteOtherByPlaceId.run(row.placeId, row.id);
         stmtUpsert.run(row);
+        if (stmtInsertSession) {
+          const sids = Array.isArray(lead.sessionIds) && lead.sessionIds.length
+            ? lead.sessionIds
+            : (lead.sessionId ? [lead.sessionId] : []);
+          for (const sid of sids) {
+            if (sid) stmtInsertSession.run(String(sid), row.id, row.updatedAt);
+          }
+        }
         saved++;
       }
       return saved;
@@ -229,6 +288,7 @@ function createColdStore(dbDir) {
         let count = 0;
         for (const id of items) {
           count += stmtDeleteById.run(id).changes;
+          if (stmtDeleteSessionByLead) stmtDeleteSessionByLead.run(id);
         }
         return count;
       });
@@ -236,6 +296,46 @@ function createColdStore(dbDir) {
     } catch (_) {
       return 0;
     }
+  }
+
+  function getBySessionIds(sessionIds = []) {
+    const list = Array.isArray(sessionIds) ? sessionIds.filter(Boolean).map(String) : [];
+    if (list.length === 0 || !hasDbFile()) return [];
+    const handle = ensureOpen();
+    if (!handle) return [];
+    const seen = new Set();
+    const out = [];
+    try {
+      const placeholders = list.map(() => '?').join(',');
+      const rows = handle.prepare(`
+        SELECT c.id, c.data_json
+        FROM lead_sessions ls
+        JOIN cold_leads c ON c.id = ls.lead_id
+        WHERE ls.session_id IN (${placeholders})
+        ORDER BY ls.updated_at DESC
+      `).all(...list);
+      for (const r of rows) {
+        if (!r?.id || seen.has(r.id)) continue;
+        seen.add(r.id);
+        try {
+          if (r.data_json) out.push(JSON.parse(r.data_json));
+        } catch (_) {}
+      }
+      // Fallback for legacy pre-lead_sessions rows
+      if (out.length === 0) {
+        const likes = list.map(() => 'sids_json LIKE ?').join(' OR ');
+        const patterns = list.map((sid) => `%"${sid.replace(/[%_"]/g, '')}"%`);
+        const legacyRows = handle.prepare(`SELECT id, data_json FROM cold_leads WHERE ${likes} ORDER BY updated_at DESC`).all(...patterns);
+        for (const r of legacyRows) {
+          if (!r?.id || seen.has(r.id)) continue;
+          seen.add(r.id);
+          try {
+            if (r.data_json) out.push(JSON.parse(r.data_json));
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    return out;
   }
 
   function clear() {
@@ -246,7 +346,7 @@ function createColdStore(dbDir) {
       return;
     }
     try {
-      db.exec('DELETE FROM cold_leads');
+      db.exec('DELETE FROM cold_leads; DELETE FROM lead_sessions;');
     } catch (_) { }
   }
 
@@ -283,6 +383,7 @@ function createColdStore(dbDir) {
     upsertMany,
     getById,
     getByIds,
+    getBySessionIds,
     iterateIndexRows,
     getRecentHot,
     iterateAll,

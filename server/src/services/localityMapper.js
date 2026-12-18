@@ -87,18 +87,22 @@ function sanitizeLeadPostal(rawPostal = '', countryCode = 'IN') {
 }
 
 function computeQualityScore(lead = {}) {
-  if (Number.isFinite(Number(lead.quality_score)) && Number(lead.quality_score) > 0) {
-    return Math.min(100, Math.round(Number(lead.quality_score)));
-  }
   let score = 0;
-  if (lead.name) score += 15;
-  if (lead.phone || lead.mobilePhone || lead.landlinePhone) score += 25;
-  if (lead.mobileVerified) score += 10;
-  if (lead.website) score += 15;
-  if (lead.email) score += 15;
-  if (lead.address) score += 10;
-  if (Number(lead.rating) > 0) score += 5;
-  if (Number(lead.reviews) > 0) score += 5;
+  const hasVerifiedMob = Boolean(lead.mobilePhone && (lead.mobileVerified === 'Yes' || lead.mobileVerified === true || lead.isMobile));
+  const hasAnyPhone = Boolean(lead.phone || lead.mobilePhone || lead.landlinePhone);
+  if (hasVerifiedMob) score += 30;
+  else if (hasAnyPhone) score += 8;
+  if (lead.email || (Array.isArray(lead.emails) && lead.emails.length > 0)) score += 20;
+  if (lead.website) score += 12;
+  const socialsCount = ['instagram', 'facebook', 'linkedin', 'youtube'].filter((k) => Boolean(lead[k])).length;
+  score += Math.min(12, socialsCount * 3);
+  const rating = Number(lead.rating);
+  if (rating >= 4) score += 6;
+  else if (rating > 0) score += 3;
+  const reviews = Number(lead.reviewsCount ?? lead.reviews);
+  if (reviews >= 10) score += 4;
+  if (lead.address && (lead.pincode || lead.postalCode)) score += 8;
+  else if (lead.address) score += 4;
   return Math.min(100, score);
 }
 

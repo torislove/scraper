@@ -161,6 +161,31 @@ async function scrapeSulekha({ category, city, maxPages = 5, onLead, signal }) {
     }
     if (cityAdded > 0) break;
   }
+  // Bounded Google Maps phone rescue for phone-less Sulekha cards
+  const phoneless = leads.filter((l) => !l.phone && !l.mobilePhone && !l.landlinePhone).slice(0, 8);
+  if (phoneless.length > 0 && !signal?.aborted) {
+    try {
+      const { lookupPlaceInGoogleMaps } = require('../gmapDirect');
+      let idx = 0;
+      const runRescue = async () => {
+        while (idx < phoneless.length && !signal?.aborted) {
+          const lead = phoneless[idx++];
+          const found = await lookupPlaceInGoogleMaps({ name: lead.name, locality: lead.locality, city: rawBaseCity, country: 'IN' }).catch(() => null);
+          if (found && (found.phone || found.mobilePhone || found.landlinePhone)) {
+            lead.phone = found.phone || lead.phone;
+            lead.mobilePhone = found.mobilePhone || lead.mobilePhone;
+            lead.landlinePhone = found.landlinePhone || lead.landlinePhone;
+            lead.isMobile = Boolean(found.isMobile || lead.isMobile);
+            lead.whatsappLink = found.whatsappLink || lead.whatsappLink;
+            lead.website = lead.website || found.website || '';
+            lead.verified = true;
+            if (typeof onLead === 'function') onLead(lead);
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, phoneless.length) }, () => runRescue()));
+    } catch (_) {}
+  }
   return leads;
 }
 

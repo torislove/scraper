@@ -1,26 +1,27 @@
 /* shared/design/ceramicPro.css
- * Unified Crystal Ceramic Pro 3D Design System (Client · Master · Admin · Desktop + Mobile).
+ * Unified Pure Obsidian Black 3D Design System (Client · Master · Admin · Desktop + Mobile).
+ * Zero white surfaces, crisp high-contrast ink, 24K Amber & Emerald accents.
  */
 
 :root {
-  --bg-canvas: #f8fafc;
-  --bg-card: #ffffff;
-  --bg-subtle: #f1f5f9;
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
-  --ink-primary: #0f172a;
-  --ink-secondary: #475569;
-  --ink-muted: #64748b;
-  --accent-client: #059669;
-  --accent-sky: #0284c7;
-  --accent-master: #d97706;
+  --bg-canvas: #04070d;
+  --bg-card: #0b1220;
+  --bg-subtle: #060b14;
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(251, 191, 36, 0.34);
+  --ink-primary: #f8fafc;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --accent-client: #34d399;
+  --accent-sky: #38bdf8;
+  --accent-master: #fbbf24;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 20px;
-  --shadow-ceramic-sm: 0 4px 12px -4px rgba(15, 23, 42, 0.08), inset 0 1px 0 #ffffff;
-  --shadow-ceramic-md: 0 12px 28px -10px rgba(15, 23, 42, 0.12), inset 0 1px 0 #ffffff;
-  --shadow-ceramic-lg: 0 22px 48px -18px rgba(15, 23, 42, 0.16), inset 0 1px 0 #ffffff;
+  --shadow-ceramic-sm: 0 6px 18px -8px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-ceramic-md: 0 14px 32px -14px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-ceramic-lg: 0 24px 52px -18px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.11);
 }
 
 html,
@@ -37,18 +38,32 @@ body {
   box-sizing: border-box;
 }
 
-.ceramic-card-3d {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.94) 100%);
-  border: 1px solid var(--border-subtle);
+.ceramic-card-3d,
+.sc-obsidian-card {
+  background: linear-gradient(155deg, rgba(15, 23, 42, 0.92) 0%, rgba(6, 10, 18, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-ceramic-md);
-  backdrop-filter: blur(14px);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  backdrop-filter: blur(16px);
+  color: #f1f5f9;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 
-.ceramic-card-3d:hover {
-  border-color: var(--border-strong);
+.ceramic-card-3d:hover,
+.sc-obsidian-card:hover {
+  border-color: rgba(251, 191, 36, 0.34);
   box-shadow: var(--shadow-ceramic-lg);
+}
+
+.sc-obsidian-card.is-popular {
+  border: 1.5px solid rgba(251, 191, 36, 0.65);
+  box-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.92), 0 0 28px -14px rgba(245, 158, 11, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.sc-obsidian-card.is-free {
+  border: 1.5px solid rgba(52, 211, 153, 0.58);
+  background: linear-gradient(155deg, rgba(6, 78, 59, 0.24) 0%, rgba(6, 10, 18, 0.98) 70%);
+  box-shadow: 0 20px 44px -18px rgba(0, 0, 0, 0.9), 0 0 26px -14px rgba(16, 185, 129, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 @media (pointer: coarse) {

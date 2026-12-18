@@ -39,26 +39,26 @@ export default function DossierActionStrip({ vendor, country = 'IN', onSaveToFol
   };
 
   return (
-    <div style={{ padding: '10px 14px', background: '#ffffff', borderBottom: '1px solid rgba(15,23,42,0.08)', display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', flexShrink: 0 }}>
+    <div style={{ padding: '10px 14px', background: '#050911', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', flexShrink: 0 }}>
       {primaryCall && (
-        <a href={primaryCall} style={{ ...BTN_BASE, background: 'linear-gradient(135deg, #d97706, #b45309)', color: '#ffffff', border: 'none' }}>
+        <a href={primaryCall} className="lp-btn lp-btn--xs lp-btn--amber">
           <Phone size={13} /> Call
         </a>
       )}
 
       {waUrl && (
-        <a href={waUrl} target="_blank" rel="noreferrer" style={{ ...BTN_BASE, background: 'linear-gradient(135deg, #10b981, #059669)', color: '#ffffff', border: 'none' }}>
+        <a href={waUrl} target="_blank" rel="noreferrer" className="lp-btn lp-btn--xs lp-btn--emerald">
           <Social3DIcon platform="whatsapp" size={16} /> WhatsApp
         </a>
       )}
 
       {websiteUrl && (
-        <a href={websiteUrl} target="_blank" rel="noreferrer" style={{ ...BTN_BASE, background: '#f0f9ff', color: '#0369a1', border: '1px solid rgba(2,132,199,0.28)' }}>
+        <a href={websiteUrl} target="_blank" rel="noreferrer" style={{ ...BTN_BASE, background: 'rgba(6,182,212,0.14)', color: '#67e8f9', border: '1px solid rgba(56,189,248,0.34)', boxShadow: 'none' }}>
           <Globe2 size={13} /> Website
         </a>
       )}
 
-      <a href={mapsUrl} target="_blank" rel="noreferrer" style={{ ...BTN_BASE, background: '#fff1f2', color: '#be123c', border: '1px solid rgba(225,29,72,0.24)' }}>
+      <a href={mapsUrl} target="_blank" rel="noreferrer" style={{ ...BTN_BASE, background: 'rgba(244,63,94,0.14)', color: '#fda4af', border: '1px solid rgba(251,113,133,0.34)', boxShadow: 'none' }}>
         <Navigation size={13} /> Maps
       </a>
 
@@ -73,7 +73,7 @@ export default function DossierActionStrip({ vendor, country = 'IN', onSaveToFol
       </button>
 
       <button type="button" className="lp-btn lp-btn--xs lp-btn--glass" onClick={copySummary}>
-        {copiedSummary ? <Check size={13} color="#059669" /> : <Copy size={13} />} {copiedSummary ? 'Copied' : 'Copy All'}
+        {copiedSummary ? <Check size={13} color="#34d399" /> : <Copy size={13} />} {copiedSummary ? 'Copied' : 'Copy All'}
       </button>
 
       {typeof onSaveToFolder === 'function' && (

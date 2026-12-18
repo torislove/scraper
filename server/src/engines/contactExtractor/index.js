@@ -19,7 +19,7 @@ const { isValidBusinessEmail, checkDomainMx, getRegistrableDomain, sanitizeSocia
 const { resolveSafePublicHost } = require('../../middleware/security');
 
 const IGNORE_IG = new Set(['p', 'reel', 'reels', 'stories', 'explore', 'popular', 'tags', 'hashtag', 'directory', 'search', 'about', 'legal', 'accounts', 'developer', 'o1', 'whatsapp', 'bdthemes', 'elementor', 'wordpress', 'shopify', 'woocommerce']);
-const IGNORE_FB = new Set(['2008', 'people', 'p', 'sharer', 'sharer.php', 'share', 'share.php', 'wordpresscom', 'groups', 'events', 'help', 'pages', 'tr', 'plugins', 'dialog', 'privacy', 'policies', 'login', 'recover', 'watch', 'marketplace', 'pg', 'directory', 'hashtag', 'search', 'whatsapp', 'bdthemes', 'elementor']);
+const IGNORE_FB = new Set(['2008', 'people', 'p', 'sharer', 'sharer.php', 'share', 'share.php', 'wordpresscom', 'groups', 'events', 'help', 'pages', 'tr', 'plugins', 'dialog', 'privacy', 'policies', 'login', 'recover', 'watch', 'marketplace', 'pg', 'directory', 'hashtag', 'search', 'whatsapp', 'bdthemes', 'elementor', 'home.php', 'l.php', 'profile.php', 'business', 'meta']);
 const IGNORE_EMAIL_RE = /\.(png|jpe?g|webp|gif|svg|css|js)$|sentry|example\.com|example@mail\.com|^xxx@|@qq\.com$|latofonts\.com|impallari@gmail\.com|wixpress|domain\.com|noreply@|john@email\.com|robert@broofa\.com|@broofa\.com|@email\.com|@crazygames\.com|@test\.com|@yourdomain|@company\.com/i;
 
 function normalizeUrl(targetUrl) {
@@ -285,11 +285,13 @@ function parseContactDataFromHtml(html, countryCode = 'IN') {
   }
 
   const extraLinksText = ldSignals.links.join('\n');
+  const socialSource = `${extraLinksText}\n${htmlWithoutCommentsAndStyles}`;
   const igHandle = matchSocialHandle(htmlWithoutCommentsAndStyles, extraLinksText, /instagram\.com\/([a-zA-Z0-9_.-]+)/gi, IGNORE_IG);
   const fbHandle = matchSocialHandle(htmlWithoutCommentsAndStyles, extraLinksText, /(?:www\.|m\.|mbasic\.)?(?:facebook|fb)\.com\/([a-zA-Z0-9_.-]+)/gi, IGNORE_FB);
-  const liMatch = `${extraLinksText}\n${htmlWithoutCommentsAndStyles}`.match(/linkedin\.com\/((?:company|in)\/[a-zA-Z0-9_.-]+)/i);
-  const twMatch = `${extraLinksText}\n${htmlWithoutCommentsAndStyles}`.match(/(?:twitter|x)\.com\/([a-zA-Z0-9_]{2,})/i);
-  const ytMatch = `${extraLinksText}\n${htmlWithoutCommentsAndStyles}`.match(/youtube\.com\/(?:@|channel\/|c\/)([a-zA-Z0-9_.-]+)/i);
+  const liMatch = socialSource.match(/(?:[a-z]{2,3}\.)?linkedin\.com\/((?:company|in)\/[a-zA-Z0-9_.-]+)/i);
+  const twMatch = socialSource.match(/(?:twitter|x)\.com\/([a-zA-Z0-9_]{2,})/i);
+  const ytMatch = socialSource.match(/youtube\.com\/((?:@[a-zA-Z0-9_.-]+|(?:channel|c|user)\/[a-zA-Z0-9_.-]+))/i);
+  const ttMatch = socialSource.match(/tiktok\.com\/(@[a-zA-Z0-9_.-]+)/i);
 
   const ogM = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
     || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
@@ -310,7 +312,8 @@ function parseContactDataFromHtml(html, countryCode = 'IN') {
     facebook: fbHandle ? sanitizeSocialUrl(`https://facebook.com/${fbHandle}`, 'facebook') || null : null,
     linkedin: liMatch ? sanitizeSocialUrl(`https://linkedin.com/${liMatch[1]}`, 'linkedin') || null : null,
     twitter: twMatch && !['intent', 'share', 'home'].includes(twMatch[1].toLowerCase()) ? sanitizeSocialUrl(`https://x.com/${twMatch[1]}`, 'twitter') || null : null,
-    youtube: ytMatch ? sanitizeSocialUrl(`https://youtube.com/@${ytMatch[1]}`, 'youtube') || null : null
+    youtube: ytMatch ? sanitizeSocialUrl(`https://youtube.com/${ytMatch[1]}`, 'youtube') || null : null,
+    tiktok: ttMatch ? sanitizeSocialUrl(`https://www.tiktok.com/${ttMatch[1]}`, 'tiktok') || null : null
   };
 }
 
@@ -387,17 +390,11 @@ async function mergeParsedContacts(lead, parsed, countryCode) {
   return changed;
 }
 
-const DOMAIN_EMAIL_CACHE = new Map();
-const DOMAIN_EMAIL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_DOMAIN_EMAIL_CACHE = 800;
+const { getCachedDomainContacts, setCachedDomainContacts, TTL_MS: DOMAIN_EMAIL_TTL_MS } = require('../../services/domainContactCache');
 
 function setDomainEmailCache(domain, entry) {
   if (!domain) return;
-  if (DOMAIN_EMAIL_CACHE.size >= MAX_DOMAIN_EMAIL_CACHE) {
-    const oldestKey = DOMAIN_EMAIL_CACHE.keys().next().value;
-    if (oldestKey) DOMAIN_EMAIL_CACHE.delete(oldestKey);
-  }
-  DOMAIN_EMAIL_CACHE.set(domain, entry);
+  setCachedDomainContacts(domain, entry);
 }
 
 function adaptTlsContacts(tlsRes, countryCode) {
@@ -496,15 +493,13 @@ async function extractDeepBusinessContacts(lead, countryCode = 'IN', opts = {}) 
   const baseUrl = normalizeUrl(lead.website).replace(/\/$/, '');
   if (isSharedDirectoryHost(baseUrl)) return false;
   const domain = getRegistrableDomain(baseUrl);
-  const cached = domain && DOMAIN_EMAIL_CACHE.get(domain);
+  const cached = domain && getCachedDomainContacts(domain);
   let changed = false;
 
-  // Shared-domain reuse: a hospital site with 40 doctors is crawled once.
+  // Shared-domain reuse: a hospital site with 40 doctors is crawled once (persisted 7d in SQLite).
   if (cached && cached.expiresAt > Date.now()) {
-    if (Array.isArray(cached.emails) && cached.emails.length) {
-      if (await mergeParsedContacts(lead, { emails: cached.emails.slice(0, 6) }, countryCode)) changed = true;
-    }
-    if (opts.emailOnly) return changed;
+    if (await mergeParsedContacts(lead, cached, countryCode)) changed = true;
+    if (opts.emailOnly || (cached.emails?.length && (cached.instagram || cached.facebook || !opts.needSocials))) return changed;
   }
 
   // Fast TLS-first 2-3 request crawl (curl_cffi + JSON-LD + cfemail + mailto) before plain HTTP fallback
@@ -578,9 +573,16 @@ async function extractDeepBusinessContacts(lead, countryCode = 'IN', opts = {}) 
     } catch (_) { }
   }
 
-  if (domain && !DOMAIN_EMAIL_CACHE.has(domain)) {
+  if (domain && !getCachedDomainContacts(domain)) {
     setDomainEmailCache(domain, {
       emails: lead.email && isValidBusinessEmail(lead.email) ? [lead.email] : [],
+      mobilePhone: lead.mobilePhone || '',
+      landlinePhone: lead.landlinePhone || '',
+      whatsappLink: lead.whatsappLink || '',
+      instagram: lead.instagram || '',
+      facebook: lead.facebook || '',
+      linkedin: lead.linkedin || '',
+      youtube: lead.youtube || '',
       expiresAt: Date.now() + DOMAIN_EMAIL_TTL_MS
     });
   }

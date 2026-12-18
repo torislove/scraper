@@ -166,10 +166,11 @@ export default function AdminSitePopupHost({ isMaster = false }) {
       }}
     >
       <div
+        className="sc-promo-card"
         style={{
           width: '100%',
           maxWidth: isMobile ? '100%' : 440,
-          background: 'rgba(255, 255, 255, 0.97)',
+          background: 'var(--sc-surface-elevated)',
           backdropFilter: 'blur(22px)',
           WebkitBackdropFilter: 'blur(22px)',
           border: '1px solid rgba(15, 23, 42, 0.1)',
@@ -177,7 +178,7 @@ export default function AdminSitePopupHost({ isMaster = false }) {
           boxShadow: '0 24px 64px -16px rgba(15, 23, 42, 0.28)',
           padding: isMobile ? '18px 18px 20px' : '24px 24px 22px',
           margin: isMobile ? '0 8px' : 0,
-          color: '#0f172a',
+          color: 'var(--sc-ink)',
           position: 'relative',
           fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif'
         }}
@@ -188,8 +189,8 @@ export default function AdminSitePopupHost({ isMaster = false }) {
           aria-label="Close popup"
           style={{
             position: 'absolute', top: 14, right: 14, width: 32, height: 32,
-            borderRadius: 999, border: '1px solid #e2e8f0', background: '#f8fafc',
-            color: '#475569', display: 'grid', placeItems: 'center', cursor: 'pointer'
+            borderRadius: 999, border: '1px solid var(--sc-border)', background: 'var(--sc-surface-2)',
+            color: 'var(--sc-ink-2)', display: 'grid', placeItems: 'center', cursor: 'pointer'
           }}
         >
           <X size={15} />
@@ -201,24 +202,24 @@ export default function AdminSitePopupHost({ isMaster = false }) {
             alt="Scraper logo"
             width={40}
             height={40}
-            style={{ width: 40, height: 40, borderRadius: 11, border: '1px solid #e2e8f0', background: '#ffffff', flexShrink: 0 }}
+            style={{ width: 40, height: 40, borderRadius: 11, border: '1px solid var(--sc-border)', background: 'var(--sc-surface)', flexShrink: 0 }}
           />
           <div>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#047857', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 999, padding: '2px 9px' }}>
               <Sparkles size={11} /> {isCustomCampaign ? 'Live Update' : '1 Free Test Scrape · IN, US, UK, AU, AE'}
             </span>
-            <h2 style={{ margin: '5px 0 0', fontSize: 18, fontWeight: 900, lineHeight: 1.2, letterSpacing: '-0.02em', color: '#0b1220' }}>
+            <h2 style={{ margin: '5px 0 0', fontSize: 18, fontWeight: 900, lineHeight: 1.2, letterSpacing: '-0.02em', color: 'var(--sc-ink)' }}>
               {title}
             </h2>
           </div>
         </div>
 
-        <p style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.55, color: '#475569' }}>
+        <p style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.55, color: 'var(--sc-ink-2)' }}>
           {body}
         </p>
 
         {!isCustomCampaign && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 16, padding: '11px 13px', borderRadius: 14, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: 12.5, fontWeight: 650, color: '#1e293b' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 7, marginBottom: 16, padding: '11px 13px', borderRadius: 14, background: 'var(--sc-surface-2)', border: '1px solid var(--sc-border)', fontSize: 12.5, fontWeight: 650, color: 'var(--sc-ink)' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
               <CheckCircle2 size={14} color="#059669" /> 1 Free Client City + 1 Free Master Sample (1/device)
             </span>
@@ -258,7 +259,7 @@ export default function AdminSitePopupHost({ isMaster = false }) {
               <button
                 type="button"
                 onClick={closeWelcome}
-                style={{ background: 'none', border: 'none', color: '#64748b', fontWeight: 650, cursor: 'pointer', padding: '4px 2px' }}
+                style={{ background: 'none', border: 'none', color: 'var(--sc-ink-muted)', fontWeight: 650, cursor: 'pointer', padding: '4px 2px' }}
               >
                 Maybe later
               </button>

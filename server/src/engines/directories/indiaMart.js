@@ -10,6 +10,7 @@
 const { normalizeLead } = require('../contract');
 const { isTlsSidecarHealthy } = require('../tlsSidecar');
 const { classifyQuery, passesUniversalPurityGate } = require('../../taxonomy/classifier');
+const { isEngineCircuitOpen, recordEngineResult } = require('../../services/engineHealthRegistry');
 
 const IM_CAT_SLUGS = [
   [/\bpaint|enamel|emulsion|distemper|primer|wall\s*putty|waterproof/i, ['paints', 'wall-paint', 'decorative-paints', 'waterproofing-chemicals']],
@@ -138,7 +139,8 @@ async function scrapeIndiaMartDirectory({
   onLead,
   signal
 }) {
-  if (signal?.aborted || !category || !city || !(await isTlsSidecarHealthy())) return [];
+  if (signal?.aborted || !category || !city || isEngineCircuitOpen('indiamart', 'IN') || !(await isTlsSidecarHealthy())) return [];
+  const t0Im = Date.now();
   const citySlugs = buildCitySlugs(city, district);
   const catSlugs = buildCategorySlugs(category, subcategories);
   if (!citySlugs.length || !catSlugs.length) return [];
@@ -174,6 +176,7 @@ async function scrapeIndiaMartDirectory({
       }
     }
   }
+  recordEngineResult({ engine: 'indiamart', country: 'IN', latencyMs: Date.now() - t0Im, leads: collected.length });
   return collected;
 }
 

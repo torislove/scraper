@@ -1,10 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 const TONES = {
-  gold: { bg: '#fffbeb', color: '#b45309', ring: '#f3d9a4' },
-  emerald: { bg: '#ecfdf5', color: '#047857', ring: '#a7f3d0' },
-  sapphire: { bg: '#f0f9ff', color: '#0369a1', ring: '#bae6fd' },
-  rose: { bg: '#fff1f2', color: '#be123c', ring: '#fecdd3' }
+  gold: {
+    bg: 'rgba(245, 158, 11, 0.14)',
+    color: '#fbbf24',
+    ring: 'rgba(251, 191, 36, 0.34)',
+    bar: 'linear-gradient(90deg, #d97706, #fbbf24)',
+    glow: 'rgba(245, 158, 11, 0.16)'
+  },
+  emerald: {
+    bg: 'rgba(16, 185, 129, 0.14)',
+    color: '#34d399',
+    ring: 'rgba(52, 211, 153, 0.34)',
+    bar: 'linear-gradient(90deg, #059669, #34d399)',
+    glow: 'rgba(16, 185, 129, 0.16)'
+  },
+  sapphire: {
+    bg: 'rgba(6, 182, 212, 0.14)',
+    color: '#38bdf8',
+    ring: 'rgba(56, 189, 248, 0.34)',
+    bar: 'linear-gradient(90deg, #0891b2, #22d3ee)',
+    glow: 'rgba(6, 182, 212, 0.16)'
+  },
+  rose: {
+    bg: 'rgba(244, 63, 94, 0.14)',
+    color: '#fb7185',
+    ring: 'rgba(251, 113, 133, 0.34)',
+    bar: 'linear-gradient(90deg, #e11d48, #fb7185)',
+    glow: 'rgba(244, 63, 94, 0.16)'
+  }
 };
 
 function useAnimatedNumber(target) {
@@ -21,7 +45,7 @@ function useAnimatedNumber(target) {
       return undefined;
     }
     const startTime = performance.now();
-    const duration = 260;
+    const duration = 280;
     let rafId;
     const step = (now) => {
       const t = Math.min(1, (now - startTime) / duration);
@@ -45,93 +69,65 @@ export default function StatTile({
   icon: Icon,
   tone = 'gold',
   pulse = false,
+  pct = null,
+  active = false,
+  badge = '',
   onClick
 }) {
   const t = TONES[tone] || TONES.gold;
   const formatted = useAnimatedNumber(value);
   const Comp = onClick ? 'button' : 'div';
+  const clampedPct = typeof pct === 'number' && Number.isFinite(pct)
+    ? Math.max(0, Math.min(100, Math.round(pct)))
+    : null;
 
   return (
     <Comp
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className="lp-stat-tile"
+      aria-pressed={onClick ? active : undefined}
+      className={`lp-stat-tile cc-kpi-card${active ? ' is-active' : ''}`}
       style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        padding: '12px 14px',
-        borderRadius: 12,
-        background: '#ffffff',
-        border: '1px solid #e6eaf0',
-        boxShadow: '0 1px 2px rgba(16, 24, 40, 0.04)',
-        textAlign: 'left',
-        cursor: onClick ? 'pointer' : 'default',
-        transition: 'border-color 120ms ease, box-shadow 120ms ease',
-        minWidth: 0
+        '--kpi-ring': t.ring,
+        '--kpi-glow': t.glow,
+        '--kpi-color': t.color
       }}
     >
-      {Icon && (
-        <span
-          aria-hidden="true"
-          style={{
-            position: 'relative',
-            width: 36,
-            height: 36,
-            borderRadius: 10,
-            background: t.bg,
-            color: t.color,
-            border: `1px solid ${t.ring}`,
-            display: 'grid',
-            placeItems: 'center',
-            flexShrink: 0
-          }}
-        >
-          <Icon size={17} />
-          {pulse && (
-            <span
-              style={{
-                position: 'absolute',
-                top: -2,
-                right: -2,
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                background: '#059669',
-                boxShadow: '0 0 0 3px rgba(5, 150, 105, 0.16)'
-              }}
-            />
-          )}
-        </span>
-      )}
-
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <div
-          className="lp-stat-tile-label"
-          style={{
-            fontSize: 10.5,
-            fontWeight: 650,
-            color: '#64748b',
-            textTransform: 'uppercase',
-            letterSpacing: '0.06em',
-            lineHeight: 1.25,
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden'
-          }}
-        >
-          {label}
-        </div>
-        <div className="lp-tabular lp-stat-tile-val" style={{ fontSize: 22, fontWeight: 700, color: '#0b1220', lineHeight: 1.25, letterSpacing: '-0.02em' }}>
-          {formatted}
-        </div>
-        {sub && (
-          <div className="lp-stat-tile-sub" style={{ fontSize: 11, fontWeight: 450, color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {sub}
-          </div>
+      <div className="cc-kpi-top">
+        {Icon && (
+          <span
+            aria-hidden="true"
+            className="cc-kpi-icon"
+            style={{ background: t.bg, color: t.color, borderColor: t.ring }}
+          >
+            <Icon size={16} />
+            {pulse && <span className="cc-kpi-pulse" />}
+          </span>
+        )}
+        <span className="lp-stat-tile-label cc-kpi-label">{label}</span>
+        {badge && (
+          <span className="cc-kpi-badge" style={{ color: t.color, borderColor: t.ring, background: t.bg }}>
+            {badge}
+          </span>
         )}
       </div>
+
+      <div className="cc-kpi-val-row">
+        <span className="lp-tabular lp-stat-tile-val cc-kpi-val">{formatted}</span>
+        {clampedPct !== null && (
+          <span className="lp-tabular cc-kpi-pct" style={{ color: t.color }}>
+            {clampedPct}%
+          </span>
+        )}
+      </div>
+
+      {clampedPct !== null && (
+        <div className="cc-kpi-track" aria-hidden="true">
+          <div className="cc-kpi-fill" style={{ width: `${clampedPct}%`, background: t.bar }} />
+        </div>
+      )}
+
+      {sub && <div className="lp-stat-tile-sub cc-kpi-sub">{sub}</div>}
     </Comp>
   );
 }

@@ -12,6 +12,7 @@ export const TERMS_REQUIRED_MSG =
 export default function TermsConsentBox({ accepted, onChange, highlighted = false }) {
   return (
     <div
+      className={`sc-terms-consent${highlighted ? ' is-highlighted' : ''}`}
       style={{
         margin: '10px 0 12px',
         padding: '10px 12px',
@@ -65,7 +66,7 @@ export default function TermsConsentBox({ accepted, onChange, highlighted = fals
           </a>
           ,{' '}
           <a href="/refund-policy" target="_blank" rel="noopener noreferrer" style={{ color: '#047857', fontWeight: 700, textDecoration: 'underline' }}>
-            Refund Policy
+            No-Refund Policy
           </a>
           , and{' '}
           <a href="/dpa" target="_blank" rel="noopener noreferrer" style={{ color: '#047857', fontWeight: 700, textDecoration: 'underline' }}>

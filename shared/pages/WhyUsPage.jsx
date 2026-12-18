@@ -32,7 +32,7 @@ const SOLVED_PAINS = [
   },
   {
     icon: Server,
-    color: '#0f172a',
+    color: 'var(--sc-ink)',
     title: 'Made in India · True Zone & Village Depth',
     problem: 'Foreign tools cap Google Maps to top 20 results per city and miss Indian towns, mandals, and panchayats.',
     solution: 'Engineered in India for global scale: auto-splits every city & district into HQ Wards, Towns, Mandals & Villages across IN, US, UK, AU & UAE — with 100% free checkpoint resumes.'
@@ -41,7 +41,7 @@ const SOLVED_PAINS = [
 
 const RAM_BENCHMARKS = [
   { brand: 'scraper', label: 'Scraper (Zero-Chromium Engine)', mb: 82, maxMb: 3400, color: '#10b981', tag: '40x LIGHTER' },
-  { brand: 'instantdata', label: 'Browser Tab Automation (DOM)', mb: 950, maxMb: 3400, color: '#64748b', tag: 'SINGLE TAB' },
+  { brand: 'instantdata', label: 'Browser Tab Automation (DOM)', mb: 950, maxMb: 3400, color: 'var(--sc-ink-muted)', tag: 'SINGLE TAB' },
   { brand: 'phantombuster', label: 'PhantomBuster Cloud Browser', mb: 1850, maxMb: 3400, color: '#f97316', tag: 'CLOUD QUEUE' },
   { brand: 'apify', label: 'Apify Playwright / Puppeteer', mb: 2650, maxMb: 3400, color: '#14b8a6', tag: 'HIGH COMPUTE' },
   { brand: 'outscraper', label: 'Legacy Headless Chrome Farms', mb: 3400, maxMb: 3400, color: '#0ea5e9', tag: '40x HEAVIER' }
@@ -85,7 +85,7 @@ export default function WhyUsPage() {
       />
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, flexShrink: 0 }}>
-          <div style={{ display: 'inline-flex', gap: 4, padding: 4, borderRadius: 11, background: '#ffffff', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'inline-flex', gap: 4, padding: 4, borderRadius: 11, background: 'var(--sc-surface)', border: '1px solid var(--sc-border)' }}>
             {[
               { id: 'pains', label: 'Key Advantages', icon: Search },
               { id: 'ram', label: 'RAM Benchmark', icon: Gauge },
@@ -98,7 +98,7 @@ export default function WhyUsPage() {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  style={{ height: 30, padding: '0 12px', borderRadius: 8, border: 'none', background: active ? '#0b1220' : 'transparent', color: active ? '#ffffff' : '#475569', fontSize: 12, fontWeight: 750, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
+                  style={{ height: 30, padding: '0 12px', borderRadius: 8, border: active ? '1px solid rgba(251,191,36,0.45)' : '1px solid transparent', background: active ? 'rgba(245,158,11,0.18)' : 'transparent', color: active ? '#fde68a' : '#cbd5e1', fontSize: 12, fontWeight: 750, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
                 >
                   <Icon size={13} /> {item.label}
                 </button>
@@ -109,7 +109,7 @@ export default function WhyUsPage() {
             <CompetitorBadge brand="scraper" size={24} compact />
             <span style={{ fontSize: 11, fontWeight: 800, color: '#b45309' }}>VS</span>
             {COMPETITOR_LIST.slice(0, 4).map((slug) => (
-              <span key={slug} style={{ padding: '2px 7px', borderRadius: 8, background: '#ffffff', border: '1px solid #e2e8f0' }}>
+              <span key={slug} style={{ padding: '2px 7px', borderRadius: 8, background: 'var(--sc-surface)', border: '1px solid var(--sc-border)' }}>
                 <CompetitorBadge brand={slug} size={20} compact />
               </span>
             ))}
@@ -122,15 +122,15 @@ export default function WhyUsPage() {
               {SOLVED_PAINS.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <article key={item.title} style={{ background: '#ffffff', borderRadius: 16, padding: 18, border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <article key={item.title} style={{ background: 'var(--sc-surface)', borderRadius: 16, padding: 18, border: '1px solid var(--sc-border)', display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <span style={{ width: 38, height: 38, borderRadius: 11, background: `${item.color}16`, color: item.color, display: 'grid', placeItems: 'center' }}>
                       <Icon size={18} />
                     </span>
-                    <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#0b1220' }}>{item.title}</h2>
-                    <div style={{ fontSize: 12, color: '#991b1b', background: '#fef2f2', padding: '8px 10px', borderRadius: 9, lineHeight: 1.45 }}>
+                    <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: 'var(--sc-ink)' }}>{item.title}</h2>
+                    <div style={{ fontSize: 12, color: '#fecdd3', background: 'rgba(244,63,94,0.14)', border: '1px solid rgba(251,113,133,0.28)', padding: '8px 10px', borderRadius: 9, lineHeight: 1.45 }}>
                       <strong>Old way:</strong> {item.problem}
                     </div>
-                    <div style={{ fontSize: 12.5, color: '#065f46', background: '#ecfdf5', padding: '9px 11px', borderRadius: 9, lineHeight: 1.5, marginTop: 'auto' }}>
+                    <div style={{ fontSize: 12.5, color: '#6ee7b7', background: 'rgba(16,185,129,0.14)', border: '1px solid rgba(52,211,153,0.28)', padding: '9px 11px', borderRadius: 9, lineHeight: 1.5, marginTop: 'auto' }}>
                       <strong>Scraper:</strong> {item.solution}
                     </div>
                   </article>
@@ -140,9 +140,9 @@ export default function WhyUsPage() {
           )}
 
           {tab === 'ram' && (
-            <section style={{ background: '#ffffff', borderRadius: 16, border: '1px solid #e2e8f0', padding: 20 }}>
+            <section style={{ background: 'var(--sc-surface)', borderRadius: 16, border: '1px solid var(--sc-border)', padding: 20 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
-                <h2 style={{ margin: 0, fontSize: 17, fontWeight: 850, color: '#0b1220' }}>RAM Consumption Per Active Extraction Worker</h2>
+                <h2 style={{ margin: 0, fontSize: 17, fontWeight: 850, color: 'var(--sc-ink)' }}>RAM Consumption Per Active Extraction Worker</h2>
                 <span style={{ fontSize: 12, fontWeight: 700, color: '#047857' }}>Lower RAM = Massive Parallel Zone Sweeps</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -152,9 +152,9 @@ export default function WhyUsPage() {
                     <div key={row.label} style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 240px) 1fr auto', gap: 12, alignItems: 'center' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <CompetitorBadge brand={row.brand} size={24} showLabel={false} />
-                        <span style={{ fontSize: 12.5, fontWeight: row.brand === 'scraper' ? 800 : 600, color: '#0b1220' }}>{row.label}</span>
+                        <span style={{ fontSize: 12.5, fontWeight: row.brand === 'scraper' ? 800 : 600, color: 'var(--sc-ink)' }}>{row.label}</span>
                       </div>
-                      <div style={{ height: 13, borderRadius: 999, background: '#f1f5f9', overflow: 'hidden' }}>
+                      <div style={{ height: 13, borderRadius: 999, background: 'var(--sc-surface-2)', overflow: 'hidden' }}>
                         <div style={{ width: `${pct}%`, height: '100%', borderRadius: 999, background: row.color }} />
                       </div>
                       <div style={{ textAlign: 'right', minWidth: 105 }}>
@@ -171,10 +171,10 @@ export default function WhyUsPage() {
           {tab === 'compare' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <OutscraperCostCalculator country="IN" />
-            <section style={{ background: '#ffffff', borderRadius: 16, border: '1px solid #e2e8f0', padding: 16, overflowX: 'auto' }}>
+            <section style={{ background: 'var(--sc-surface)', borderRadius: 16, border: '1px solid var(--sc-border)', padding: 16, overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 780, fontSize: 12.5 }}>
                 <thead>
-                  <tr style={{ borderBottom: '2px solid #e2e8f0', textAlign: 'left', color: '#475569', fontSize: 11, textTransform: 'uppercase' }}>
+                  <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.12)', textAlign: 'left', color: '#94a3b8', fontSize: 11, textTransform: 'uppercase' }}>
                     <th style={{ padding: '10px 8px' }}>Platform</th>
                     <th style={{ padding: '10px 8px' }}>Monthly Price</th>
                     <th style={{ padding: '10px 8px' }}>Model</th>
@@ -186,19 +186,19 @@ export default function WhyUsPage() {
                 </thead>
                 <tbody>
                   {COMPARISON_ROWS.map((row) => (
-                    <tr key={row.brand} style={{ borderBottom: '1px solid #f1f5f9', background: row.highlight ? '#f0fdf4' : 'transparent', fontWeight: row.highlight ? 750 : 500 }}>
+                    <tr key={row.brand} style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: row.highlight ? 'rgba(16,185,129,0.11)' : 'transparent', fontWeight: row.highlight ? 750 : 500 }}>
                       <td style={{ padding: '11px 8px' }}><CompetitorBadge brand={row.brand} size={26} compact /></td>
-                      <td style={{ padding: '11px 8px', color: row.highlight ? '#047857' : '#334155' }}>{row.price}</td>
-                      <td style={{ padding: '11px 8px', color: row.highlight ? '#047857' : '#475569' }}>{row.per1k}</td>
-                      <td style={{ padding: '11px 8px', color: row.highlight ? '#047857' : '#475569' }}>{row.ram}</td>
-                      <td style={{ padding: '11px 8px', color: row.highlight ? '#047857' : '#475569' }}>{row.freshness}</td>
-                      <td style={{ padding: '11px 8px', color: row.highlight ? '#047857' : '#475569' }}>
+                      <td style={{ padding: '11px 8px', color: row.highlight ? '#6ee7b7' : '#e2e8f0' }}>{row.price}</td>
+                      <td style={{ padding: '11px 8px', color: row.highlight ? '#6ee7b7' : '#cbd5e1' }}>{row.per1k}</td>
+                      <td style={{ padding: '11px 8px', color: row.highlight ? '#6ee7b7' : '#cbd5e1' }}>{row.ram}</td>
+                      <td style={{ padding: '11px 8px', color: row.highlight ? '#6ee7b7' : '#cbd5e1' }}>{row.freshness}</td>
+                      <td style={{ padding: '11px 8px', color: row.highlight ? '#6ee7b7' : '#cbd5e1' }}>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                          {row.highlight ? <CheckCircle2 size={13} color="#059669" /> : <XCircle size={13} color="#94a3b8" />}
+                          {row.highlight ? <CheckCircle2 size={13} color="#34d399" /> : <XCircle size={13} color="#64748b" />}
                           {row.enrichment}
                         </span>
                       </td>
-                      <td style={{ padding: '11px 8px', color: row.highlight ? '#b45309' : '#64748b' }}>{row.zeroInstall}</td>
+                      <td style={{ padding: '11px 8px', color: row.highlight ? '#fde68a' : '#94a3b8' }}>{row.zeroInstall}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -208,8 +208,8 @@ export default function WhyUsPage() {
           )}
         </div>
 
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 12, padding: '10px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, flexShrink: 0 }}>
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: '#0b1220' }}>
+        <div style={{ background: 'var(--sc-surface)', border: '1px solid var(--sc-border)', borderRadius: 12, padding: '10px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, flexShrink: 0 }}>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--sc-ink)' }}>
             Made in India · 1 Free Client + 1 Free Master Scrape (1 per device) · 100% Free Checkpointed Resumes · Razorpay &amp; Stripe Live
           </span>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -223,14 +223,14 @@ export default function WhyUsPage() {
             <button
               type="button"
               onClick={() => navigate('/pricing')}
-              style={{ height: 32, padding: '0 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#f8fafc', color: '#0b1220', fontSize: 12, fontWeight: 750, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
+              style={{ height: 32, padding: '0 14px', borderRadius: 8, border: '1px solid var(--sc-border-strong)', background: 'var(--sc-surface-2)', color: 'var(--sc-ink)', fontSize: 12, fontWeight: 750, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
             >
               Compare Pricing
             </button>
             <button
               type="button"
               onClick={() => navigate('/contact')}
-              style={{ height: 32, padding: '0 14px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#ffffff', color: '#0f172a', fontSize: 12, fontWeight: 750, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
+              style={{ height: 32, padding: '0 14px', borderRadius: 8, border: '1px solid var(--sc-border-strong)', background: 'var(--sc-surface)', color: 'var(--sc-ink)', fontSize: 12, fontWeight: 750, display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}
             >
               Contact Sales
             </button>

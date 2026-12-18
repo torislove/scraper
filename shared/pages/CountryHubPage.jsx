@@ -201,7 +201,7 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
             </LiquidButton>
             <Link
               to={`/contact?country=${encodeURIComponent(country.code)}`}
-              style={{ height: 42, padding: '0 16px', borderRadius: 12, background: '#ffffff', border: '1px solid rgba(15,23,42,0.14)', color: '#0f172a', fontSize: 13, fontWeight: 750, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+              style={{ height: 42, padding: '0 16px', borderRadius: 12, background: 'var(--sc-surface)', border: '1px solid rgba(15,23,42,0.14)', color: 'var(--sc-ink)', fontSize: 13, fontWeight: 750, display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
             >
               Contact Sales / Custom City Scrape
             </Link>
@@ -239,7 +239,7 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {preview.leads.map((lead, idx) => (
-                  <div key={lead.id || idx} style={{ padding: '10px 14px', borderRadius: 10, background: '#ffffff', border: '1px solid rgba(15,23,42,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                  <div key={lead.id || idx} style={{ padding: '10px 14px', borderRadius: 10, background: 'var(--sc-surface)', border: '1px solid rgba(15,23,42,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                     <div>
                       <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--lp-ink)', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <span>{lead.name || lead.title}</span>
@@ -269,10 +269,10 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
               {copy ? copy.vocabHeading : `Native Industry Terminology in ${country.name}`}
             </h2>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12, fontWeight: 700, color: 'var(--lp-ink-2)' }}>
-              <span style={{ padding: '4px 10px', borderRadius: 8, background: '#ffffff', border: '1px solid rgba(15,23,42,0.08)' }}>
+              <span style={{ padding: '4px 10px', borderRadius: 8, background: 'var(--sc-surface)', border: '1px solid rgba(15,23,42,0.08)' }}>
                 <Phone size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} /> {country.phoneSample}
               </span>
-              <span style={{ padding: '4px 10px', borderRadius: 8, background: '#ffffff', border: '1px solid rgba(15,23,42,0.08)' }}>
+              <span style={{ padding: '4px 10px', borderRadius: 8, background: 'var(--sc-surface)', border: '1px solid rgba(15,23,42,0.08)' }}>
                 <Clock size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} /> {country.hoursSample}
               </span>
             </div>
@@ -280,7 +280,7 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
             {country.vocabulary.map((v) => (
-              <div key={v.term} style={{ padding: 14, borderRadius: 12, background: '#ffffff', border: '1px solid rgba(15,23,42,0.08)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
+              <div key={v.term} style={{ padding: 14, borderRadius: 12, background: 'var(--sc-surface)', border: '1px solid rgba(15,23,42,0.08)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
                 <div>
                   <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--lp-ink)' }}>{v.term}</div>
                   <div style={{ fontSize: 12, color: 'var(--lp-ink-3)' }}>{v.category} · {v.sampleCity}</div>
@@ -307,7 +307,7 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
           </p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
             {getSeoPagesForCountry(country.code).slice(0, 36).map((page) => (
-              <Link key={page.path} to={page.path} style={{ padding: '10px 12px', borderRadius: 10, background: '#fff', border: '1px solid rgba(15,23,42,0.08)', color: '#0369a1', fontSize: 12.5, fontWeight: 700, textDecoration: 'none' }}>
+              <Link key={page.path} to={page.path} style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--sc-surface)', border: '1px solid rgba(15,23,42,0.08)', color: '#0369a1', fontSize: 12.5, fontWeight: 700, textDecoration: 'none' }}>
                 {page.category} in {page.city}
               </Link>
             ))}
@@ -315,7 +315,7 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
           <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 12, fontWeight: 700 }}>
             <Link to="/directory" style={{ color: '#047857', textDecoration: 'none' }}>View All {country.name} Guides →</Link>
             <Link to="/compare/outscraper-alternative" style={{ color: '#0369a1', textDecoration: 'none' }}>Compare vs Outscraper</Link>
-            <Link to={`/contact?country=${country.code}`} style={{ color: '#0f172a', textDecoration: 'none' }}>Contact {country.name} Sales</Link>
+            <Link to={`/contact?country=${country.code}`} style={{ color: 'var(--sc-ink)', textDecoration: 'none' }}>Contact {country.name} Sales</Link>
           </div>
         </section>
 
@@ -325,9 +325,9 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
             Sample Export Schema — {query} in {city} ({country.code})
           </h2>
           <div style={{ overflowX: 'auto', marginBottom: 18 }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, background: '#ffffff', borderRadius: 10, overflow: 'hidden' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, background: 'var(--sc-surface)', borderRadius: 10, overflow: 'hidden' }}>
               <thead>
-                <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', textAlign: 'left', color: '#475569' }}>
+                <tr style={{ background: 'var(--sc-surface-2)', borderBottom: '1px solid var(--sc-border)', textAlign: 'left', color: 'var(--sc-ink-2)' }}>
                   <th style={{ padding: '8px 10px' }}>Business Name</th>
                   <th style={{ padding: '8px 10px' }}>Verified Mobile</th>
                   <th style={{ padding: '8px 10px' }}>WhatsApp</th>
@@ -338,7 +338,7 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
               </thead>
               <tbody>
                 {[1, 2, 3, 4, 5].map((n) => (
-                  <tr key={n} style={{ borderBottom: '1px solid #f1f5f9', color: '#1e293b' }}>
+                  <tr key={n} style={{ borderBottom: '1px solid #f1f5f9', color: 'var(--sc-ink)' }}>
                     <td style={{ padding: '7px 10px', fontWeight: 700 }}>{city} {query.split(' ')[0]} Center #{n}</td>
                     <td style={{ padding: '7px 10px' }}>{country.phone} ••••• •••{n}</td>
                     <td style={{ padding: '7px 10px', color: '#047857', fontWeight: 700 }}>wa.me link</td>
@@ -355,7 +355,7 @@ export default function CountryHubPage({ apiBase = '/api', suggestFn }) {
           </h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {faqs.map((item) => (
-              <div key={item.q} style={{ padding: 14, borderRadius: 12, background: '#ffffff', border: '1px solid rgba(15,23,42,0.08)' }}>
+              <div key={item.q} style={{ padding: 14, borderRadius: 12, background: 'var(--sc-surface)', border: '1px solid rgba(15,23,42,0.08)' }}>
                 <h3 style={{ margin: '0 0 4px', fontSize: 13.5, fontWeight: 800, color: 'var(--lp-ink)' }}>{item.q}</h3>
                 <p style={{ margin: 0, fontSize: 12.5, color: 'var(--lp-ink-2)', lineHeight: 1.55 }}>{item.a}</p>
               </div>

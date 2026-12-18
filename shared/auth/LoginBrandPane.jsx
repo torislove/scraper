@@ -2,6 +2,10 @@ import React, { useEffect, useRef } from 'react';
 import { ArrowLeft, Check, ShieldCheck } from 'lucide-react';
 import { COUNTRIES } from '../data/countries';
 import { FlagSphere } from '../ui/FlagChip';
+import ThemeTogglePill from '../ui/ThemeTogglePill';
+import { useUiTheme } from '../ui/uiTheme';
+import KineticTagline from '../ui/KineticTagline';
+import LoginVault3DStage from './LoginVault3DStage';
 
 export function GoogleMark({ size = 18 }) {
   return (
@@ -113,13 +117,15 @@ const COPY = {
 };
 
 export function LoginTopbar({ BrandLogoComp, onHome }) {
+  const { isObsidian } = useUiTheme();
   return (
     <header className="login-topbar">
       <button type="button" className="login-brand" onClick={onHome}>
-        <BrandLogoComp size={32} theme="light" />
+        <BrandLogoComp size={32} theme={isObsidian ? 'dark' : 'light'} />
       </button>
 
       <div className="login-topbar-right">
+        <ThemeTogglePill />
         <span className="login-secure-chip">
           <ShieldCheck size={13} /> Encrypted Session
         </span>
@@ -136,18 +142,14 @@ export default function LoginBrandPane({ variant = 'client' }) {
 
   return (
     <section className="login-hero">
+      <LoginVault3DStage variant={variant} />
 
       <span className="login-eyebrow">
         <span className="login-eyebrow-dot" />
         {copy.eyebrow}
       </span>
 
-      <h1 className="login-title">
-        {copy.title}
-        <em>{copy.titleAccent}</em>
-      </h1>
-
-      <p className="login-subtitle">{copy.subtitle}</p>
+      <KineticTagline edition={variant === 'master' ? 'master' : 'client'} variant="login" intervalMs={4600} />
 
       <ul className="login-points">
         {copy.points.map(([head, body]) => (

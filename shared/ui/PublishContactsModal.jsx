@@ -153,12 +153,12 @@ export default function PublishContactsModal() {
           width: 'min(520px, 100%)',
           maxHeight: '92dvh',
           overflowY: 'auto',
-          background: '#ffffff',
-          border: '1px solid #e2e8f0',
+          background: 'var(--sc-surface)',
+          border: '1px solid var(--sc-border)',
           borderRadius: 18,
           padding: 20,
           boxShadow: '0 24px 60px -16px rgba(15, 23, 42, 0.3)',
-          color: '#0b1220'
+          color: 'var(--sc-ink)'
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
@@ -168,7 +168,7 @@ export default function PublishContactsModal() {
             </div>
             <div>
               <h2 style={{ margin: 0, fontSize: 16, fontWeight: 850 }}>Publish Contacts Webpage</h2>
-              <div style={{ fontSize: 11.5, color: '#64748b' }}>Share via <strong>contacts.scraper.co.in</strong> &amp; Local Dev</div>
+              <div style={{ fontSize: 11.5, color: 'var(--sc-ink-muted)' }}>Share via <strong>contacts.scraper.co.in</strong> &amp; Local Dev</div>
             </div>
           </div>
           <button type="button" className="lp-btn lp-btn--xs lp-btn--glass lp-btn--icon" onClick={close} aria-label="Close publish dialog">
@@ -179,43 +179,43 @@ export default function PublishContactsModal() {
         {!published ? (
           <form onSubmit={handlePublish} style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
             <div>
-              <label htmlFor="pub-title" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: '#475569', marginBottom: 4 }}>Webpage Title</label>
+              <label htmlFor="pub-title" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--sc-ink-2)', marginBottom: 4 }}>Webpage Title</label>
               <input
                 id="pub-title"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                style={{ width: '100%', height: 38, padding: '0 11px', borderRadius: 9, border: '1px solid #cbd5e1', fontSize: 13, boxSizing: 'border-box' }}
+                style={{ width: '100%', height: 38, padding: '0 11px', borderRadius: 9, border: '1px solid var(--sc-border-strong)', fontSize: 13, boxSizing: 'border-box' }}
               />
             </div>
 
             <div>
-              <label htmlFor="pub-slug" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: '#475569', marginBottom: 4 }}>Custom Webpage URL Slug</label>
-              <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #cbd5e1', borderRadius: 9, overflow: 'hidden', background: '#f8fafc' }}>
-                <span style={{ padding: '0 10px', fontSize: 11.5, fontWeight: 700, color: '#475569', whiteSpace: 'nowrap' }}>contacts.scraper.co.in/l/</span>
+              <label htmlFor="pub-slug" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--sc-ink-2)', marginBottom: 4 }}>Custom Webpage URL Slug</label>
+              <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--sc-border-strong)', borderRadius: 9, overflow: 'hidden', background: 'var(--sc-surface-2)' }}>
+                <span style={{ padding: '0 10px', fontSize: 11.5, fontWeight: 700, color: 'var(--sc-ink-2)', whiteSpace: 'nowrap' }}>contacts.scraper.co.in/l/</span>
                 <input
                   id="pub-slug"
                   value={slug}
                   onChange={(e) => setSlug(cleanSlugInput(e.target.value))}
                   placeholder="imitation-jewellery-guntur"
-                  style={{ flex: 1, height: 36, padding: '0 10px', border: 'none', outline: 'none', background: '#ffffff', fontSize: 12.5, minWidth: 0 }}
+                  style={{ flex: 1, height: 36, padding: '0 10px', border: 'none', outline: 'none', background: 'var(--sc-surface)', fontSize: 12.5, minWidth: 0 }}
                 />
               </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div>
-                <label htmlFor="pub-name" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: '#475569', marginBottom: 4 }}>Your Brand / Name (Optional)</label>
+                <label htmlFor="pub-name" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--sc-ink-2)', marginBottom: 4 }}>Your Brand / Name (Optional)</label>
                 <input
                   id="pub-name"
                   value={publisherName}
                   onChange={(e) => setPublisherName(e.target.value)}
                   placeholder="e.g. Acme Sales Team"
-                  style={{ width: '100%', height: 36, padding: '0 10px', borderRadius: 9, border: '1px solid #cbd5e1', fontSize: 12.5, boxSizing: 'border-box' }}
+                  style={{ width: '100%', height: 36, padding: '0 10px', borderRadius: 9, border: '1px solid var(--sc-border-strong)', fontSize: 12.5, boxSizing: 'border-box' }}
                 />
               </div>
               <div>
-                <label htmlFor="pub-pin" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: '#475569', marginBottom: 4 }}>PIN Lock (Optional)</label>
+                <label htmlFor="pub-pin" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--sc-ink-2)', marginBottom: 4 }}>PIN Lock (Optional)</label>
                 <div style={{ position: 'relative' }}>
                   <input
                     id="pub-pin"
@@ -223,9 +223,9 @@ export default function PublishContactsModal() {
                     value={passcode}
                     onChange={(e) => setPasscode(e.target.value)}
                   placeholder="Optional extra PIN"
-                    style={{ width: '100%', height: 36, padding: '0 32px 0 10px', borderRadius: 9, border: '1px solid #cbd5e1', fontSize: 12.5, boxSizing: 'border-box' }}
+                    style={{ width: '100%', height: 36, padding: '0 32px 0 10px', borderRadius: 9, border: '1px solid var(--sc-border-strong)', fontSize: 12.5, boxSizing: 'border-box' }}
                   />
-                  <button type="button" onClick={() => setShowPin((v) => !v)} aria-label="Toggle PIN" style={{ position: 'absolute', right: 8, top: 9, border: 'none', background: 'transparent', color: '#64748b', cursor: 'pointer' }}>
+                  <button type="button" onClick={() => setShowPin((v) => !v)} aria-label="Toggle PIN" style={{ position: 'absolute', right: 8, top: 9, border: 'none', background: 'transparent', color: 'var(--sc-ink-muted)', cursor: 'pointer' }}>
                     {showPin ? <EyeOff size={14} /> : <Eye size={14} />}
                   </button>
                 </div>
@@ -233,24 +233,24 @@ export default function PublishContactsModal() {
             </div>
 
             <div>
-              <label htmlFor="pub-note" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: '#475569', marginBottom: 4 }}>Short Page Description (Optional)</label>
+              <label htmlFor="pub-note" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--sc-ink-2)', marginBottom: 4 }}>Short Page Description (Optional)</label>
               <input
                 id="pub-note"
                 value={publisherNote}
                 onChange={(e) => setPublisherNote(e.target.value)}
                 placeholder="Verified local suppliers & showrooms — click Call or WhatsApp directly"
-                style={{ width: '100%', height: 36, padding: '0 10px', borderRadius: 9, border: '1px solid #cbd5e1', fontSize: 12.5, boxSizing: 'border-box' }}
+                style={{ width: '100%', height: 36, padding: '0 10px', borderRadius: 9, border: '1px solid var(--sc-border-strong)', fontSize: 12.5, boxSizing: 'border-box' }}
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, padding: '8px 10px', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, padding: '8px 10px', borderRadius: 10, background: 'var(--sc-surface-2)', border: '1px solid var(--sc-border)' }}>
               <div>
-                <label htmlFor="pub-expiry" style={{ display: 'block', fontSize: 11, fontWeight: 750, color: '#475569', marginBottom: 4 }}>Link Expiry (Security)</label>
+                <label htmlFor="pub-expiry" style={{ display: 'block', fontSize: 11, fontWeight: 750, color: 'var(--sc-ink-2)', marginBottom: 4 }}>Link Expiry (Security)</label>
                 <select
                   id="pub-expiry"
                   value={expiresInHours}
                   onChange={(e) => setExpiresInHours(Number(e.target.value))}
-                  style={{ width: '100%', height: 32, padding: '0 8px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#ffffff', fontSize: 12, fontWeight: 650 }}
+                  style={{ width: '100%', height: 32, padding: '0 8px', borderRadius: 8, border: '1px solid var(--sc-border-strong)', background: 'var(--sc-surface)', fontSize: 12, fontWeight: 650 }}
                 >
                   <option value={0}>No expiry (revoke anytime)</option>
                   <option value={24}>Expire after 24 hours</option>
@@ -259,11 +259,11 @@ export default function PublishContactsModal() {
                 </select>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 5 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 650, color: '#0b1220', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 650, color: 'var(--sc-ink)', cursor: 'pointer' }}>
                   <input type="checkbox" checked={allowCsv} onChange={(e) => setAllowCsv(e.target.checked)} />
                   <span>Allow CSV / Sheets export</span>
                 </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 650, color: '#0b1220', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 650, color: 'var(--sc-ink)', cursor: 'pointer' }}>
                   <input type="checkbox" checked={allowVcf} onChange={(e) => setAllowVcf(e.target.checked)} />
                   <span>Allow vCard mobile save</span>
                 </label>
@@ -271,9 +271,9 @@ export default function PublishContactsModal() {
             </div>
 
             <div>
-              <label htmlFor="pub-invite-emails" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: '#475569', marginBottom: 4 }}>Invited Scraper account emails</label>
-              <textarea id="pub-invite-emails" required value={recipientEmails} onChange={(e) => setRecipientEmails(e.target.value)} placeholder="person@example.com, teammate@company.com" rows={2} style={{ width: '100%', padding: '9px 10px', borderRadius: 9, border: '1px solid #cbd5e1', fontSize: 12.5, boxSizing: 'border-box', resize: 'vertical' }} />
-              <div style={{ marginTop: 4, fontSize: 11, lineHeight: 1.4, color: '#64748b' }}>Only the owner and these signed-in email addresses can view or export this page. Send the link after publishing; recipients must sign in with an invited address.</div>
+              <label htmlFor="pub-invite-emails" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--sc-ink-2)', marginBottom: 4 }}>Invited Scraper account emails</label>
+              <textarea id="pub-invite-emails" required value={recipientEmails} onChange={(e) => setRecipientEmails(e.target.value)} placeholder="person@example.com, teammate@company.com" rows={2} style={{ width: '100%', padding: '9px 10px', borderRadius: 9, border: '1px solid var(--sc-border-strong)', fontSize: 12.5, boxSizing: 'border-box', resize: 'vertical' }} />
+              <div style={{ marginTop: 4, fontSize: 11, lineHeight: 1.4, color: 'var(--sc-ink-muted)' }}>Only the owner and these signed-in email addresses can view or export this page. Send the link after publishing; recipients must sign in with an invited address.</div>
             </div>
 
             <button
@@ -283,8 +283,8 @@ export default function PublishContactsModal() {
                 height: 40,
                 borderRadius: 10,
                 border: 'none',
-                background: '#0b1220',
-                color: '#ffffff',
+                background: 'linear-gradient(135deg, #f59e0b, #d97706)',
+                color: '#04070d',
                 fontSize: 13,
                 fontWeight: 800,
                 cursor: saving ? 'wait' : 'pointer',
@@ -299,18 +299,18 @@ export default function PublishContactsModal() {
           </form>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ padding: 12, borderRadius: 12, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#065f46', fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <CheckCircle2 size={16} color="#047857" />
+            <div style={{ padding: 12, borderRadius: 12, background: 'rgba(16,185,129,0.15)', border: '1px solid rgba(52,211,153,0.36)', color: '#6ee7b7', fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CheckCircle2 size={16} color="#34d399" />
               <span>Published <strong>{published.leadCount}</strong> contacts for invited accounts.</span>
             </div>
-            <div style={{ padding: '8px 10px', borderRadius: 9, background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e3a8a', fontSize: 11.5, lineHeight: 1.45 }}>
+            <div style={{ padding: '8px 10px', borderRadius: 9, background: 'rgba(6,182,212,0.14)', border: '1px solid rgba(56,189,248,0.32)', color: '#bae6fd', fontSize: 11.5, lineHeight: 1.45 }}>
               <strong>Invited:</strong> {(published.recipientEmails || []).join(', ') || 'No invited addresses returned'} · recipients must sign in with one of these emails.
             </div>
 
-            <div style={{ padding: 12, borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#475569', textTransform: 'uppercase' }}>Private page · invited signed-in accounts only</div>
+            <div style={{ padding: 12, borderRadius: 12, background: 'var(--sc-surface-2)', border: '1px solid var(--sc-border)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--sc-ink-2)', textTransform: 'uppercase' }}>Private page · invited signed-in accounts only</div>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <input readOnly value={liveTestUrl} style={{ flex: 1, height: 34, padding: '0 9px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#ffffff', fontSize: 11.5, fontFamily: 'monospace' }} />
+                <input readOnly value={liveTestUrl} style={{ flex: 1, height: 34, padding: '0 9px', borderRadius: 8, border: '1px solid var(--sc-border-strong)', background: 'var(--sc-surface)', fontSize: 11.5, fontFamily: 'monospace' }} />
                 <button type="button" className="lp-btn lp-btn--sm lp-btn--glass" onClick={() => { navigator.clipboard?.writeText(liveTestUrl); toast.success('URL copied'); }}>
                   <Copy size={12} /> Copy
                 </button>
@@ -321,33 +321,33 @@ export default function PublishContactsModal() {
 
               <div style={{ fontSize: 11, fontWeight: 800, color: '#b45309', textTransform: 'uppercase', marginTop: 4 }}>Production Portal URL (`contacts.scraper.co.in`)</div>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <input readOnly value={contactsUrl} style={{ flex: 1, height: 34, padding: '0 9px', borderRadius: 8, border: '1px solid #fde68a', background: '#fffbeb', fontSize: 11.5, fontFamily: 'monospace', color: '#92400e' }} />
+                <input readOnly value={contactsUrl} style={{ flex: 1, height: 34, padding: '0 9px', borderRadius: 8, border: '1px solid rgba(251,191,36,0.36)', background: '#060b14', fontSize: 11.5, fontFamily: 'monospace', color: '#fde68a' }} />
                 <button type="button" className="lp-btn lp-btn--sm lp-btn--glass-gold" onClick={() => { navigator.clipboard?.writeText(contactsUrl); toast.success('contacts.scraper.co.in link copied'); }}>
                   <Copy size={12} /> Copy
                 </button>
               </div>
               {currentOrigin.includes('localhost') && (
-                <div style={{ fontSize: 11, color: '#64748b', lineHeight: 1.45 }}>
+                <div style={{ fontSize: 11, color: 'var(--sc-ink-muted)', lineHeight: 1.45 }}>
                   Note: Test right now via the Local URL above (`{currentOrigin}/contacts` showcases the public homepage). For external people to open live on internet directly from this PC, deploy to Firebase/Railway or bind a Cloudflare/ngrok domain in <a href="/share" style={{ color: '#0369a1' }}>Share Hub</a>.
                 </div>
               )}
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <a href={whatsAppHref} target="_blank" rel="noreferrer" style={{ flex: 1, height: 36, borderRadius: 9, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#047857', fontSize: 12, fontWeight: 750, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+              <a href={whatsAppHref} target="_blank" rel="noreferrer" style={{ flex: 1, height: 36, borderRadius: 9, background: 'rgba(16,185,129,0.16)', border: '1px solid rgba(52,211,153,0.38)', color: '#6ee7b7', fontSize: 12, fontWeight: 750, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
                 <MessageSquare size={13} /> Send on WhatsApp
               </a>
-              <a href={`/s/${encodeURIComponent(published.token)}?auto=sheets`} target="_blank" rel="noreferrer" style={{ flex: 1, height: 36, borderRadius: 9, background: '#047857', color: '#ffffff', fontSize: 12, fontWeight: 750, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+              <a href={`/s/${encodeURIComponent(published.token)}?auto=sheets`} target="_blank" rel="noreferrer" style={{ flex: 1, height: 36, borderRadius: 9, background: 'linear-gradient(135deg, #10b981, #059669)', color: '#ffffff', fontSize: 12, fontWeight: 750, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}>
                 <FileSpreadsheet size={13} /> Open in Google Sheets
               </a>
-              <a href="/contacts" target="_blank" rel="noreferrer" style={{ height: 36, padding: '0 12px', borderRadius: 9, border: '1px solid #cbd5e1', background: '#ffffff', color: '#0b1220', fontSize: 12, fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <Sparkles size={13} color="#d97706" /> Portal
+              <a href="/contacts" target="_blank" rel="noreferrer" style={{ height: 36, padding: '0 12px', borderRadius: 9, border: '1px solid rgba(255,255,255,0.14)', background: '#0b1220', color: '#f1f5f9', fontSize: 12, fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Sparkles size={13} color="#fbbf24" /> Portal
               </a>
             </div>
           </div>
         )}
 
-        <div style={{ marginTop: 14, paddingTop: 10, borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#64748b' }}>
+        <div style={{ marginTop: 14, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#94a3b8' }}>
           <span>Powered by <strong>{BRAND_NAME}</strong></span>
           <a href={BRAND_URL} target="_blank" rel="noreferrer" style={{ color: '#b45309', fontWeight: 700, textDecoration: 'none' }}>{BRAND_URL}</a>
         </div>

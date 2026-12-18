@@ -18,20 +18,20 @@ import { openPublishContactsModal } from '../ui/PublishContactsModal';
 function StatusBadge({ folder }) {
   if (folder.status === 'running') {
     return (
-      <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 6, background: '#fffbeb', color: '#92400e', border: '1px solid rgba(217,119,6,0.3)' }}>
+      <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 6, background: 'rgba(245,158,11,0.16)', color: '#fde68a', border: '1px solid rgba(251,191,36,0.34)' }}>
         LIVE · {folder.completedZones}/{folder.totalZones}
       </span>
     );
   }
   if (folder.status === 'stopped' && (folder.completedZones || 0) < (folder.totalZones || 1)) {
     return (
-      <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 6, background: '#fff1f2', color: '#be123c', border: '1px solid rgba(225,29,72,0.25)' }}>
+      <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 6, background: 'rgba(244,63,94,0.16)', color: '#fda4af', border: '1px solid rgba(251,113,133,0.34)' }}>
         PAUSED · {folder.completedZones}/{folder.totalZones}
       </span>
     );
   }
   return (
-    <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 6, background: '#ecfdf5', color: '#047857', border: '1px solid rgba(5,150,105,0.24)' }}>
+    <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 6, background: 'rgba(16,185,129,0.16)', color: '#6ee7b7', border: '1px solid rgba(52,211,153,0.34)' }}>
       SAVED · {folder.totalZones} {folder.totalZones === 1 ? 'zone' : 'zones'}
     </span>
   );
@@ -129,7 +129,7 @@ export default function ScrapedFoldersModal({
         {/* Top Bar */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 10, borderBottom: '1px solid rgba(15, 23, 42, 0.08)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ width: 38, height: 38, borderRadius: 12, background: '#fffbeb', border: '1px solid rgba(217, 119, 6, 0.34)', color: '#d97706', display: 'grid', placeItems: 'center' }}>
+            <span style={{ width: 38, height: 38, borderRadius: 12, background: 'rgba(245, 158, 11, 0.16)', border: '1px solid rgba(251, 191, 36, 0.36)', color: '#fbbf24', display: 'grid', placeItems: 'center' }}>
               <FolderOpen size={19} />
             </span>
             <div>
@@ -148,7 +148,7 @@ export default function ScrapedFoldersModal({
               onClick={onRefresh}
               disabled={loading}
               title="Refresh folders"
-              style={{ width: 32, height: 32, borderRadius: 999, border: '1px solid rgba(15,23,42,0.1)', background: '#ffffff', color: '#475569', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+              style={{ width: 32, height: 32, borderRadius: 999, border: '1px solid rgba(15,23,42,0.1)', background: 'var(--sc-surface)', color: 'var(--sc-ink-2)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
             >
               <RefreshCw size={14} />
             </button>
@@ -156,7 +156,7 @@ export default function ScrapedFoldersModal({
               type="button"
               onClick={onClose}
               aria-label="Close Scraped Folders"
-              style={{ width: 32, height: 32, borderRadius: 999, border: 'none', background: '#f8fafc', color: '#64748b', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+              style={{ width: 32, height: 32, borderRadius: 999, border: 'none', background: 'var(--sc-surface-2)', color: 'var(--sc-ink-muted)', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
             >
               <X size={16} />
             </button>
@@ -167,7 +167,7 @@ export default function ScrapedFoldersModal({
         <div style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(250px, 320px) minmax(0, 1fr)', gap: 14 }}>
           {/* Left Pane: Root Scrape Folders */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0, borderRight: '1px solid rgba(15, 23, 42, 0.08)', paddingRight: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 10px', borderRadius: 10, background: '#ffffff', border: '1px solid rgba(15, 23, 42, 0.1)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 10px', borderRadius: 10, background: 'var(--sc-surface)', border: '1px solid rgba(15, 23, 42, 0.1)' }}>
               <Search size={13} color="#64748b" />
               <input
                 type="text"
@@ -201,8 +201,8 @@ export default function ScrapedFoldersModal({
                         textAlign: 'left',
                         padding: 12,
                         borderRadius: 12,
-                        background: selected ? '#fffbeb' : '#ffffff',
-                        border: `1.5px solid ${selected ? '#d97706' : 'rgba(15, 23, 42, 0.09)'}`,
+                        background: selected ? 'rgba(245, 158, 11, 0.16)' : '#0b1220',
+                        border: `1.5px solid ${selected ? '#fbbf24' : 'rgba(255, 255, 255, 0.1)'}`,
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
@@ -240,7 +240,7 @@ export default function ScrapedFoldersModal({
             ) : (
               <>
                 {/* Root Folder Summary Card */}
-                <div style={{ padding: 14, borderRadius: 14, background: '#ffffff', border: '1px solid rgba(15, 23, 42, 0.09)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ padding: 14, borderRadius: 14, background: 'var(--sc-surface)', border: '1px solid rgba(15, 23, 42, 0.09)', display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <Folder size={20} color="#d97706" fill="#fef3c7" />
@@ -266,7 +266,7 @@ export default function ScrapedFoldersModal({
                         type="button"
                         onClick={() => openPublishContactsModal({ title: activeFolder.title, query: activeFolder.query, city: activeFolder.city, country: activeFolder.country || 'IN', folderId: activeFolder.id })}
                         title="Publish as webpage on contacts.scraper.co.in"
-                        style={{ padding: '6px 10px', borderRadius: 10, background: '#fffbeb', color: '#b45309', border: '1px solid #fde68a', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 750 }}
+                        style={{ padding: '6px 10px', borderRadius: 10, background: 'rgba(245,158,11,0.16)', color: '#fde68a', border: '1px solid rgba(251,191,36,0.38)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 750 }}
                       >
                         <Share2 size={13} /> Webpage
                       </button>
@@ -300,8 +300,8 @@ export default function ScrapedFoldersModal({
                         style={{
                           padding: confirmDeleteId === activeFolder.id ? '6px 10px' : '6px 9px',
                           borderRadius: 10,
-                          background: confirmDeleteId === activeFolder.id ? '#dc2626' : '#fff1f2',
-                          color: confirmDeleteId === activeFolder.id ? '#ffffff' : '#be123c',
+                          background: confirmDeleteId === activeFolder.id ? '#dc2626' : 'rgba(244,63,94,0.16)',
+                          color: confirmDeleteId === activeFolder.id ? '#ffffff' : '#fda4af',
                           border: confirmDeleteId === activeFolder.id ? '1px solid #b91c1c' : '1px solid rgba(225,29,72,0.2)',
                           cursor: 'pointer',
                           display: 'inline-flex',
@@ -321,11 +321,11 @@ export default function ScrapedFoldersModal({
 
                 {/* Sub-Folder Tabs + Search */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                  <div style={{ display: 'inline-flex', padding: 3, borderRadius: 10, background: '#ffffff', border: '1px solid rgba(15, 23, 42, 0.1)', flexWrap: 'wrap', gap: 2 }}>
+                  <div style={{ display: 'inline-flex', padding: 3, borderRadius: 10, background: 'var(--sc-surface)', border: '1px solid rgba(15, 23, 42, 0.1)', flexWrap: 'wrap', gap: 2 }}>
                     {[
-                      { id: 'subcategories', label: `Sub-categories (${(activeFolder.subcategories || []).length})`, icon: Layers, bg: '#fffbeb', fg: '#b45309' },
-                      { id: 'segments', label: `Segments (${(activeFolder.segments || []).length})`, icon: Target, bg: '#ecfdf5', fg: '#047857' },
-                      { id: 'runs', label: `Runs (${activeFolder.runsCount || 1})`, icon: History, bg: '#f8fafc', fg: '#334155' }
+                      { id: 'subcategories', label: `Sub-categories (${(activeFolder.subcategories || []).length})`, icon: Layers, bg: 'rgba(245,158,11,0.18)', fg: '#fde68a' },
+                      { id: 'segments', label: `Segments (${(activeFolder.segments || []).length})`, icon: Target, bg: 'rgba(16,185,129,0.18)', fg: '#6ee7b7' },
+                      { id: 'runs', label: `Runs (${activeFolder.runsCount || 1})`, icon: History, bg: 'rgba(15,23,42,0.85)', fg: '#e2e8f0' }
                     ].map((t) => {
                       const TabIcon = t.icon;
                       const active = subTab === t.id;
@@ -340,7 +340,7 @@ export default function ScrapedFoldersModal({
                     })}
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 10, background: '#ffffff', border: '1px solid rgba(15, 23, 42, 0.1)', minWidth: 180 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 10, background: 'var(--sc-surface)', border: '1px solid rgba(15, 23, 42, 0.1)', minWidth: 180 }}>
                     <Search size={13} color="#64748b" />
                     <input type="text" value={subQuery} onChange={(e) => setSubQuery(e.target.value)} placeholder="Filter scopes…" style={{ flex: 1, border: 'none', outline: 'none', fontSize: 12, background: 'transparent' }} />
                   </div>
@@ -364,7 +364,7 @@ export default function ScrapedFoldersModal({
                         runSessionId: isRun ? sub.sessionId : ''
                       };
                       return (
-                        <div key={sub.key || sub.name} style={{ padding: 12, borderRadius: 12, background: isPicked ? '#fffbeb' : '#ffffff', border: `1.5px solid ${isPicked ? '#d97706' : 'rgba(15, 23, 42, 0.09)'}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
+                        <div key={sub.key || sub.name} style={{ padding: 12, borderRadius: 12, background: isPicked ? 'rgba(245,158,11,0.14)' : '#0b1220', border: `1.5px solid ${isPicked ? '#fbbf24' : 'rgba(255, 255, 255, 0.09)'}`, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
                           <div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 4 }}>
                               {isSubcat ? <Layers size={14} color="#b45309" /> : (isSeg ? <Target size={14} color="#059669" /> : <History size={14} color="#475569" />)}
@@ -375,26 +375,26 @@ export default function ScrapedFoldersModal({
                             </div>
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <button type="button" onClick={() => triggerLoad(scopePayload.segment, scopePayload.runSessionId, scopePayload.subcategory)} style={{ flex: 1, padding: '5px 8px', borderRadius: 8, border: 'none', background: '#f1f5f9', color: '#334155', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
+                            <button type="button" onClick={() => triggerLoad(scopePayload.segment, scopePayload.runSessionId, scopePayload.subcategory)} style={{ flex: 1, padding: '5px 8px', borderRadius: 8, border: 'none', background: 'var(--sc-surface-2)', color: 'var(--sc-ink-2)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
                               View Leads
                             </button>
                             {!isRun && (
                               <button
                                 type="button"
                                 onClick={() => isSubcat ? setPickedSubcat(isPicked ? '' : sub.name) : setPickedSegment(isPicked ? '' : sub.key)}
-                                style={{ padding: '5px 8px', borderRadius: 8, border: '1px solid rgba(2,132,199,0.22)', background: isPicked ? '#0284c7' : '#f0f9ff', color: isPicked ? '#ffffff' : '#0369a1', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                                style={{ padding: '5px 8px', borderRadius: 8, border: '1px solid rgba(56,189,248,0.34)', background: isPicked ? '#0891b2' : 'rgba(6,182,212,0.14)', color: isPicked ? '#ffffff' : '#67e8f9', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
                               >
                                 {isPicked ? 'Picked' : '+Combine'}
                               </button>
                             )}
-                            <button type="button" onClick={() => onExportCsv?.(activeFolder.id, scopePayload)} title="Export sub-folder CSV" style={{ padding: '5px 8px', borderRadius: 8, border: '1px solid rgba(15,23,42,0.1)', background: '#f8fafc', color: '#334155', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
+                            <button type="button" onClick={() => onExportCsv?.(activeFolder.id, scopePayload)} title="Export sub-folder CSV" style={{ padding: '5px 8px', borderRadius: 8, border: '1px solid rgba(15,23,42,0.1)', background: 'var(--sc-surface-2)', color: 'var(--sc-ink-2)', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}>
                               <Download size={11} />
                             </button>
                             <button
                               type="button"
                               onClick={() => openPublishContactsModal({ title: `${activeFolder.title} — ${sub.label || sub.key}`, query: activeFolder.query, city: activeFolder.city, country: activeFolder.country || 'IN', folderId: activeFolder.id })}
                               title="Publish webpage link"
-                              style={{ padding: '5px 8px', borderRadius: 8, border: '1px solid #fde68a', background: '#fffbeb', color: '#b45309', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                              style={{ padding: '5px 8px', borderRadius: 8, border: '1px solid rgba(251,191,36,0.36)', background: 'rgba(245,158,11,0.14)', color: '#fde68a', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
                             >
                               <Share2 size={11} />
                             </button>

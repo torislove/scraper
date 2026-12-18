@@ -209,8 +209,8 @@ export default function LeadsTableView({
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, gap: 8 }}>
       {/* One live search bar for everything scraped + live scrape ETA */}
       <div className="lp-leads-toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, minWidth: 0 }}>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, height: 36, padding: '0 12px', borderRadius: 12, background: '#ffffff', border: '1px solid #e6eaf0' }}>
-          <Search size={14} color="#64748b" />
+        <div className="cc-table-search">
+          <Search size={14} color="#94a3b8" />
           <input
             id="leads-live-search"
             name="leadsLiveSearch"
@@ -218,38 +218,30 @@ export default function LeadsTableView({
             onChange={(event) => updateFilter('query', event.target.value)}
             placeholder="Search anything you scraped — name, phone, email, website, area, category…"
             aria-label="Search scraped leads"
-            style={{ flex: 1, minWidth: 0, height: '100%', border: 'none', outline: 'none', background: 'transparent', fontSize: 12.5, fontWeight: 600, color: '#0b1220' }}
+            className="cc-table-search__input"
           />
           {searchValue && (
-            <button type="button" onClick={() => updateFilter('query', '')} aria-label="Clear search" style={{ border: 'none', background: 'transparent', color: '#64748b', cursor: 'pointer', display: 'inline-flex', padding: 0 }}>
+            <button type="button" onClick={() => updateFilter('query', '')} aria-label="Clear search" className="cc-table-search__clear">
               <X size={13} />
             </button>
           )}
         </div>
         {etaLabel && (
-          <span
-            title="Estimated time to finish this scrape"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 10, fontSize: 11, fontWeight: 700, background: '#fffbeb', color: '#92400e', border: '1px solid rgba(217, 119, 6, 0.3)', flexShrink: 0, whiteSpace: 'nowrap' }}
-          >
+          <span title="Estimated time to finish this scrape" className="cc-eta-pill">
             <Clock size={12} /> {etaLabel}
           </span>
         )}
-        <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', flexShrink: 0 }}>
+        <span className="cc-table-count lp-tabular">
           {activeRows.length.toLocaleString()} / {scopedSubcatTotal.toLocaleString()}
         </span>
       </div>
 
       {subcatBuckets.length > 1 && (
-        <div className="no-scrollbar" style={{ display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto', flexShrink: 0, paddingBottom: 2 }}>
+        <div className="no-scrollbar cc-subcat-rail">
           <button
             type="button"
             onClick={() => setActiveSubcat('')}
-            style={{
-              padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 750, whiteSpace: 'nowrap', cursor: 'pointer',
-              border: `1px solid ${!activeSubcat ? '#0f172a' : 'rgba(15,23,42,0.12)'}`,
-              background: !activeSubcat ? '#0f172a' : '#ffffff',
-              color: !activeSubcat ? '#ffffff' : '#334155'
-            }}
+            className={`cc-subcat-pill${!activeSubcat ? ' is-all-active' : ''}`}
           >
             All Categories ({filteredVendors.length.toLocaleString()})
           </button>
@@ -260,12 +252,7 @@ export default function LeadsTableView({
                 key={b.name}
                 type="button"
                 onClick={() => setActiveSubcat(active ? '' : b.name)}
-                style={{
-                  padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', cursor: 'pointer',
-                  border: `1px solid ${active ? '#d97706' : 'rgba(15,23,42,0.12)'}`,
-                  background: active ? '#fffbeb' : '#ffffff',
-                  color: active ? '#92400e' : '#475569'
-                }}
+                className={`cc-subcat-pill${active ? ' is-active' : ''}`}
               >
                 {b.name} ({b.count.toLocaleString()})
               </button>
@@ -278,7 +265,7 @@ export default function LeadsTableView({
                 const scoped = filteredVendors.filter((v) => String(getLeadDisplayTaxonomy(v, query, country).subcategory || '').trim() === activeSubcat);
                 downloadLeadCsv(scoped, `${activeSubcat.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_leads.csv`, { query: activeSubcat, country });
               }}
-              style={{ padding: '4px 10px', borderRadius: 999, fontSize: 11, fontWeight: 750, whiteSpace: 'nowrap', cursor: 'pointer', border: '1px solid rgba(5,150,105,0.3)', background: '#ecfdf5', color: '#047857' }}
+              className="cc-subcat-pill is-export"
             >
               Export Sub-category CSV
             </button>
@@ -290,7 +277,8 @@ export default function LeadsTableView({
       <div
         ref={scrollWrapRef}
         onScroll={onScroll}
-        style={{ flex: 1, minHeight: 0, overflowY: 'auto', borderRadius: 12, border: '1px solid rgba(15, 23, 42, 0.08)', background: 'var(--cockpit-sheet, #ffffff)', contain: 'layout style paint', willChange: gpuTier === 'low_software' ? 'auto' : 'scroll-position', WebkitOverflowScrolling: 'touch' }}
+        className="cc-table-scroll"
+        style={{ backgroundColor: '#070c16', WebkitOverflowScrolling: 'touch' }}
       >
         {activeRows.length === 0 ? (
           <EmptyState
@@ -300,13 +288,12 @@ export default function LeadsTableView({
           />
         ) : (
           <>
-            <table className="data-table hidden lg:table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <table className="data-table cc-data-table hidden lg:table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                 <tr>
-                  <th style={{ width: 42, padding: '8px 10px' }}>
+                  <th style={{ width: 46, padding: '10px 10px' }}>
                     <input
                       id="leads-select-all-visible"
-                      id="selectAllLeadsCheckbox"
                       name="selectAllLeads"
                       aria-label="Select all visible leads"
                       type="checkbox"
@@ -314,14 +301,14 @@ export default function LeadsTableView({
                       onChange={toggleSelectAll}
                     />
                   </th>
-                  <th style={{ textAlign: 'left', padding: '8px 12px', fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    Business & Locality
+                  <th style={{ textAlign: 'left', padding: '10px 12px', fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                    Business &amp; Locality
                   </th>
-                  <th style={{ textAlign: 'left', padding: '8px 12px', fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    Contacts & Socials
+                  <th style={{ textAlign: 'left', padding: '10px 12px', fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+                    Contacts &amp; Socials
                   </th>
-                  <th style={{ width: 112, textAlign: 'right', padding: '8px 12px', fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    Reviews &amp; Dossier
+                  <th style={{ width: 148, minWidth: 140, textAlign: 'right', padding: '10px 14px', fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', whiteSpace: 'nowrap' }}>
+                    Rating &amp; Dossier
                   </th>
                 </tr>
               </thead>
@@ -362,7 +349,7 @@ export default function LeadsTableView({
             </table>
 
             {/* Mobile & Tablet Touch Card Feed (< 1024px) */}
-            <div className="lp-lead-feed flex flex-col gap-2.5 p-2.5 lg:hidden bg-slate-50/70">
+            <div className="lp-lead-feed cc-mobile-feed flex flex-col gap-2.5 p-2.5 lg:hidden">
               {activeRows.slice(0, 120).map((v) => {
                 const id = safeLeadId(v);
                 return (

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Search, FolderArchive, Wifi, WifiOff, Menu, X, Share2 } from 'lucide-react';
 import { StatusPill } from '../ui';
 import HeroBrandLockup from '@shared/ui/HeroBrandLockup';
+import DesktopTurboPill from '@shared/cockpit/DesktopTurboPill';
 import { formatNumber } from '../uiFormatters';
 import AccountMenu from './AccountMenu';
 import LiquidButton from '@shared/ui/LiquidButton';
@@ -43,17 +44,19 @@ export default function CommandCenterHeader({
 
   const isFoldersActive = activeTab === 'runs' || activeTab === 'sessions';
   const countBadge = formatNumber(foldersCount || effectiveRuns?.length || 0);
+  const goHome = () => navigate?.('/');
   return (
     <>
       {isMobile ? (
         <header className="v2-cmd-top lp-cockpit-header-classic">
           <div style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <div className="v2-cmd-home" aria-label="Scraper cockpit">
-              <HeroBrandLockup compact />
+              <HeroBrandLockup compact theme="dark" onClick={goHome} />
             </div>
 
             <div className="v2-cmd-top-status">
-              <StatusPill tone={isEngineReady ? 'lime' : sseStatus === 'connecting' ? 'amber' : 'red'} pulse={isEngineReady}>
+              <DesktopTurboPill />
+            <StatusPill tone={isEngineReady ? 'lime' : sseStatus === 'connecting' ? 'amber' : 'red'} pulse={isEngineReady}>
                 {isEngineReady ? <Wifi size={11} /> : <WifiOff size={11} />}
               </StatusPill>
               <AccountMenu variant={isMaster ? 'master' : 'client'} />
@@ -61,13 +64,11 @@ export default function CommandCenterHeader({
                 type="button"
                 onClick={() => setMobileMenuOpen((v) => !v)}
                 aria-label="Toggle workspace menu"
+                className="cc-icon-btn"
                 style={{
                   width: 36,
                   height: 36,
-                  borderRadius: 8,
-                  border: '1px solid #cbd5e1',
-                  background: '#ffffff',
-                  color: '#0f172a',
+                  borderRadius: 10,
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -90,7 +91,7 @@ export default function CommandCenterHeader({
               gap: 6,
               overflowX: 'auto',
               paddingTop: 6,
-              borderTop: '1px solid #e2e8f0'
+              borderTop: '1px solid rgba(255, 255, 255, 0.09)'
             }}
           >
             <button
@@ -100,43 +101,29 @@ export default function CommandCenterHeader({
                 if (typeof onOpenFolders === 'function') onOpenFolders();
                 else setActiveTab?.('sessions');
               }}
-              style={{
-                minHeight: 36,
-                flexShrink: 0,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                borderRadius: 10,
-                border: `1px solid ${isFoldersActive ? '#f59e0b' : 'transparent'}`,
-                background: isFoldersActive ? '#fffbeb' : 'transparent',
-                padding: '0 10px',
-                fontSize: 12,
-                fontWeight: 600,
-                color: '#0f172a',
-                cursor: 'pointer'
-              }}
+              className={`cc-mob-tab${isFoldersActive ? ' is-active' : ''}`}
             >
               <FolderArchive size={12} /> Folders ({countBadge})
             </button>
-            <button type="button" data-guide-target="share" onClick={() => navigate?.('/share')} style={{ minHeight: 36, flexShrink: 0, border: 'none', borderRadius: 9, background: 'transparent', padding: '0 10px', color: '#0f172a', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Share</button>
+            <button type="button" data-guide-target="share" onClick={() => navigate?.('/share')} className="cc-mob-tab">
+              <Share2 size={12} /> Share
+            </button>
           </div>
 
           {mobileMenuOpen && (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', paddingTop: 6, borderTop: '1px solid #e2e8f0' }}>
-              <EditionSwitchPill theme="light" isMaster={isMaster} onRequestSwitch={handleRequestSwitch} />
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', paddingTop: 8, borderTop: '1px solid rgba(255, 255, 255, 0.09)' }}>
+              <EditionSwitchPill theme="dark" isMaster={isMaster} onRequestSwitch={handleRequestSwitch} />
               <button
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
                   window.dispatchEvent(new CustomEvent('open-command-palette'));
                 }}
+                className="cc-icon-btn"
                 style={{
                   minHeight: 34,
                   padding: '0 10px',
-                  borderRadius: 8,
-                  border: '1px solid #cbd5e1',
-                  background: '#ffffff',
-                  color: '#0f172a',
+                  borderRadius: 9,
                   fontSize: 11.5,
                   fontWeight: 600,
                   display: 'inline-flex',
@@ -165,27 +152,14 @@ export default function CommandCenterHeader({
           >
           <div className="v2-cmd-brand" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'nowrap', justifySelf: 'start', minWidth: 0 }}>
             <div className="v2-cmd-home" aria-label="Scraper cockpit">
-              <HeroBrandLockup compact />
+              <HeroBrandLockup compact theme="dark" onClick={goHome} />
             </div>
           </div>
 
           <nav
             aria-label="Workspace Navigation"
-            className="no-scrollbar"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 2,
-              height: 44,
-              padding: 3,
-              borderRadius: 12,
-              border: '1px solid #e2e8f0',
-              background: '#f8fafc',
-              overflowX: 'auto',
-              minWidth: 0,
-              justifySelf: 'center'
-            }}
+            className="no-scrollbar cc-nav-bar"
+            style={{ overflowX: 'auto' }}
           >
             <LiquidButton
               size="sm"
@@ -198,7 +172,7 @@ export default function CommandCenterHeader({
                 else navigate?.('/folders');
               }}
               className={`is-nav-link${isFoldersActive ? ' is-active' : ''}`}
-              style={{ height: 36, padding: '0 12px', fontSize: 12, borderRadius: 9, flexShrink: 0 }}
+              style={{ height: 34, padding: '0 12px', fontSize: 12, borderRadius: 9, flexShrink: 0 }}
             >
               Folders
             </LiquidButton>
@@ -209,25 +183,22 @@ export default function CommandCenterHeader({
               onClick={() => navigate?.('/share')}
               guideTarget="share"
               className="is-nav-link"
-              style={{ height: 36, padding: '0 11px', fontSize: 12, borderRadius: 9, flexShrink: 0 }}
+              style={{ height: 34, padding: '0 11px', fontSize: 12, borderRadius: 9, flexShrink: 0 }}
             >
               Share
             </LiquidButton>
           </nav>
 
-          <div className="v2-cmd-top-status" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'nowrap', gap: 6, justifySelf: 'end', minWidth: 0, whiteSpace: 'nowrap' }}>
+          <div className="v2-cmd-top-status" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'nowrap', gap: 8, justifySelf: 'end', minWidth: 0, whiteSpace: 'nowrap' }}>
             <button
               type="button"
-              className="lp-cmd-kbd"
+              className="lp-cmd-kbd cc-icon-btn"
               onClick={() => window.dispatchEvent(new Event('open-command-palette'))}
               title="Open Quick Navigation & Keyboard Shortcuts (Ctrl+K)"
               style={{
                 height: 30,
                 padding: '0 8px',
                 borderRadius: 8,
-                border: '1px solid #e2e8f0',
-                background: '#ffffff',
-                color: '#334155',
                 fontSize: 11,
                 fontWeight: 700,
                 alignItems: 'center',
@@ -237,11 +208,12 @@ export default function CommandCenterHeader({
             >
               <kbd style={{ fontSize: 10, fontFamily: 'monospace' }}>⌘K</kbd>
             </button>
+            <DesktopTurboPill />
             <StatusPill tone={isEngineReady ? 'lime' : sseStatus === 'connecting' ? 'amber' : 'red'} pulse={isEngineReady}>
               {isEngineReady ? <Wifi size={11} /> : <WifiOff size={11} />}
               {isEngineReady ? 'LIVE' : sseStatus === 'connecting' ? 'CONNECTING' : 'RECONNECTING'}
             </StatusPill>
-            <EditionSwitchPill theme="light" isMaster={isMaster} onRequestSwitch={handleRequestSwitch} />
+            <EditionSwitchPill theme="dark" isMaster={isMaster} onRequestSwitch={handleRequestSwitch} />
             <AccountMenu variant={isMaster ? 'master' : 'client'} />
           </div>
           {searchBarSlot && <div style={{ gridColumn: '1 / -1', width: '100%', minWidth: 0 }}>{searchBarSlot}</div>}

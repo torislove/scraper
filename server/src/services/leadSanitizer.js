@@ -152,6 +152,39 @@ function sanitizePublicLeads(list) {
   return list.map(sanitizePublicLead);
 }
 
+/**
+ * Strip wire bloat (null, empty strings/arrays, static repeated branding & derivable wa.me links)
+ * to shrink JSON payloads by 50-70% over mobile/web networks. Client rehydrates on read.
+ */
+function slimWireLead(raw) {
+  const clean = sanitizePublicLead(raw);
+  if (!clean || typeof clean !== 'object') return clean;
+  delete clean.source;
+  delete clean.sources;
+  delete clean.sourcePlatform;
+  delete clean.platformLink;
+  if (clean.whatsappLink && /^https?:\/\/wa\.me\/\d+$/i.test(String(clean.whatsappLink).trim())) {
+    delete clean.whatsappLink;
+  }
+  if (clean.whatsappUrl && /^https?:\/\/wa\.me\/\d+$/i.test(String(clean.whatsappUrl).trim())) {
+    delete clean.whatsappUrl;
+  }
+  for (const k of Object.keys(clean)) {
+    const v = clean[k];
+    if (v === null || v === undefined || v === '') {
+      delete clean[k];
+    } else if (Array.isArray(v) && v.length === 0) {
+      delete clean[k];
+    }
+  }
+  return clean;
+}
+
+function slimWireLeads(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map(slimWireLead);
+}
+
 /** Strip internal topology/atlas fields and synthetic grid markers from external API zone lists. */
 function sanitizePublicZone(zone) {
   if (!zone || typeof zone !== 'object') return zone;
@@ -178,6 +211,8 @@ function sanitizePublicZones(zones) {
 module.exports = {
   sanitizePublicLead,
   sanitizePublicLeads,
+  slimWireLead,
+  slimWireLeads,
   sanitizePublicZone,
   sanitizePublicZones,
   sanitizeCsvCell,

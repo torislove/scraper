@@ -96,7 +96,7 @@ export default function PricingSection() {
           Transparent local pricing for India, the US, the UK, Australia and the UAE.
           {paidComingSoon
             ? ' Paid plans are being enabled shortly.'
-            : ' Start with a 1-Scrape Pack (₹299 / $9) or choose a Pass or Subscription plan. Instant activation via Razorpay or Stripe.'}
+            : ' Start with a 1-Scrape Pack (₹299 / $9) or choose a Pass or Subscription plan. All sales are final and strictly non-refundable — cancel renewal anytime.'}
         </p>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 16 }} aria-label="Supported markets">
           {MARKET_CODES.map((code) => <FlagSphere key={code} code={code} size={22} />)}

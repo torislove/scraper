@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from '../ui/toast';
-import { Tag, Copy, Check, Sparkles, ArrowRight } from 'lucide-react';
+import { Tag, Copy, Check, Sparkles, ArrowRight, X } from 'lucide-react';
 import { API_URL } from '../utils/apiConfig';
 
 const MARKET_NAMES = { IN: 'India', US: 'US', GB: 'UK', AU: 'Australia', AE: 'UAE' };
@@ -14,6 +14,9 @@ export default function PromoTopBar({ country = 'IN' }) {
   const [codeInput, setCodeInput] = useState('');
   const [copiedCode, setCopiedCode] = useState('');
   const [redeeming, setRedeeming] = useState(false);
+  const [dismissed, setDismissed] = useState(() => {
+    try { return sessionStorage.getItem('sc_promo_dismissed') === '1'; } catch (_) { return false; }
+  });
 
   useEffect(() => {
     let alive = true;
@@ -75,58 +78,51 @@ export default function PromoTopBar({ country = 'IN' }) {
     }
   };
 
+  if (dismissed) return null;
+
+  const handleDismiss = () => {
+    setDismissed(true);
+    try { sessionStorage.setItem('sc_promo_dismissed', '1'); } catch (_) {}
+  };
+
   return (
-    <div style={{
-      padding: '6px 12px',
-      borderRadius: 11,
-      background: 'linear-gradient(90deg, #fffbeb 0%, #f0fdf4 100%)',
-      border: '1px solid #fde68a',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      flexWrap: 'wrap',
-      gap: 8,
-      fontSize: 11.5
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', minWidth: 0 }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 850, color: '#92400e' }}>
-          <Sparkles size={13} color="#d97706" /> Free Allowance: {freeQuota.clientScrapes ?? 5} Client Cities + {freeQuota.masterScrapes ?? 1} Master
+    <div className="sc-promo-bar">
+      <div className="sc-promo-bar__left">
+        <span className="sc-promo-bar__quota">
+          <Sparkles size={12} color="#fbbf24" /> {freeQuota.clientScrapes ?? 5} Free Client Cities + {freeQuota.masterScrapes ?? 1} Master
         </span>
         {featured && (
           <>
-            <span style={{ color: '#cbd5e1' }}>·</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: '#065f46', fontWeight: 750 }}>
-              <Tag size={12} color="#059669" /> {MARKET_NAMES[cc] || cc}: {featured.headline}
+            <span className="sc-promo-bar__sep">·</span>
+            <span className="sc-promo-bar__deal">
+              <Tag size={11} color="#34d399" /> {MARKET_NAMES[cc] || cc}: {featured.headline}
             </span>
-            <button
-              type="button"
-              onClick={() => handleCopy(featured.code)}
-              style={{
-                padding: '2px 7px', borderRadius: 6, border: '1px dashed #d97706',
-                background: '#ffffff', color: '#b45309', fontFamily: 'monospace',
-                fontWeight: 900, fontSize: 11, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4
-              }}
-            >
-              {featured.code} {copiedCode === featured.code ? <Check size={10} color="#059669" /> : <Copy size={10} />}
+            <button type="button" onClick={() => handleCopy(featured.code)} className="sc-promo-bar__code">
+              {featured.code} {copiedCode === featured.code ? <Check size={10} color="#34d399" /> : <Copy size={10} />}
             </button>
           </>
         )}
       </div>
 
-      <form onSubmit={handleRedeem} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <form onSubmit={handleRedeem} className="sc-promo-bar__form">
         <input
+          id="promo-top-bar-code"
+          name="promoTopBarCode"
           value={codeInput}
           onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
-          placeholder={featured ? featured.code : 'Promo code'}
+          placeholder={featured ? featured.code : 'Promo'}
           aria-label="Promo code"
-          style={{ width: 102, height: 26, padding: '0 8px', borderRadius: 7, border: '1px solid #cbd5e1', background: '#ffffff', fontSize: 11, fontFamily: 'monospace', fontWeight: 700 }}
+          className="sc-promo-bar__input"
         />
-        <button type="submit" disabled={redeeming} style={{ height: 26, padding: '0 9px', borderRadius: 7, border: 'none', background: '#0b1220', color: '#ffffff', fontSize: 11, fontWeight: 750, cursor: 'pointer' }}>
+        <button type="submit" disabled={redeeming} className="sc-promo-bar__apply">
           {redeeming ? '…' : 'Apply'}
         </button>
-        <Link to={`/pricing?country=${encodeURIComponent(cc)}`} style={{ fontSize: 11, fontWeight: 800, color: '#b45309', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+        <Link to={`/pricing?country=${encodeURIComponent(cc)}`} className="sc-promo-bar__plans">
           Plans <ArrowRight size={11} />
         </Link>
+        <button type="button" onClick={handleDismiss} aria-label="Dismiss promo bar" className="sc-promo-bar__close">
+          <X size={12} />
+        </button>
       </form>
     </div>
   );

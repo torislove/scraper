@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 
 /**
  * shared/ui/uiTheme.js
- * Classic White Precision UI — single unified theme across Client, Master, Landing, Auth, and Admin.
+ * Pure Obsidian Black 3D UI — white theme removed permanently across Client, Master, Landing & Auth.
  */
 
-export const UI_THEMES = ['classic'];
-export const DEFAULT_UI_THEME = 'classic';
-const STORAGE_KEY = 'lp_ui_theme';
+export const UI_THEMES = ['obsidian'];
+export const DEFAULT_UI_THEME = 'obsidian';
+const STORAGE_KEY = 'lp_ui_theme_v3';
 const EVENT = 'lp:ui-theme';
 
 export function getUiTheme() {
@@ -16,25 +16,23 @@ export function getUiTheme() {
 
 export function applyUiTheme() {
   if (typeof document === 'undefined') return DEFAULT_UI_THEME;
-  document.documentElement.setAttribute('data-ui-theme', 'classic');
-  document.documentElement.style.colorScheme = 'light';
+  document.documentElement.setAttribute('data-ui-theme', DEFAULT_UI_THEME);
+  document.documentElement.style.colorScheme = 'dark';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', '#04070d');
   try {
-    window.localStorage.setItem(STORAGE_KEY, 'classic');
+    window.localStorage.setItem(STORAGE_KEY, DEFAULT_UI_THEME);
   } catch (_) { /* ignore */ }
-  window.dispatchEvent(new CustomEvent(EVENT, { detail: 'classic' }));
+  window.dispatchEvent(new CustomEvent(EVENT, { detail: DEFAULT_UI_THEME }));
   return DEFAULT_UI_THEME;
 }
 
 export function useUiTheme() {
-  const [theme] = useState('classic');
+  const [theme] = useState(DEFAULT_UI_THEME);
   useEffect(() => {
-    applyUiTheme('classic');
+    applyUiTheme(DEFAULT_UI_THEME);
   }, []);
-  const setTheme = useCallback(() => {
-    applyUiTheme('classic');
-  }, []);
-  const toggle = useCallback(() => {
-    applyUiTheme('classic');
-  }, []);
-  return { theme, setTheme, toggle, isAurora: false };
+  const setTheme = useCallback(() => applyUiTheme(DEFAULT_UI_THEME), []);
+  const toggle = useCallback(() => applyUiTheme(DEFAULT_UI_THEME), []);
+  return { theme, setTheme, toggle, isObsidian: true, isAurora: true };
 }

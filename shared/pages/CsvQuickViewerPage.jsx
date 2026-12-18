@@ -91,7 +91,7 @@ export default function CsvQuickViewerPage() {
           <button
             type="button"
             onClick={() => downloadPortableHtmlSheet(rawCsv, title, { title })}
-            style={{ height: 36, padding: '0 12px', borderRadius: 9, border: '1px solid #cbd5e1', background: '#ffffff', color: '#0b1220', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            style={{ height: 36, padding: '0 12px', borderRadius: 9, border: '1px solid var(--sc-border-strong)', background: 'var(--sc-surface)', color: 'var(--sc-ink)', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}
           >
             <ExternalLink size={13} /> Sheet HTML
           </button>
@@ -107,7 +107,7 @@ export default function CsvQuickViewerPage() {
               minHeight: 260,
               borderRadius: 16,
               border: '2px dashed #cbd5e1',
-              background: '#ffffff',
+              background: 'var(--sc-surface)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -121,16 +121,16 @@ export default function CsvQuickViewerPage() {
             <div style={{ width: 48, height: 48, borderRadius: 14, background: '#ecfdf5', color: '#047857', display: 'grid', placeItems: 'center' }}>
               <Upload size={22} />
             </div>
-            <div style={{ fontSize: 16, fontWeight: 800, color: '#0b1220' }}>Drop any `.csv` file here or tap to select</div>
-            <div style={{ fontSize: 12.5, color: '#64748b', maxWidth: 460 }}>
+            <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--sc-ink)' }}>Drop any `.csv` file here or tap to select</div>
+            <div style={{ fontSize: 12.5, color: 'var(--sc-ink-muted)', maxWidth: 460 }}>
               Automatically adds clean <strong>{BRAND_NAME}</strong> headers and opens all leads in Google Sheets on Android, iPhone, Windows, or Mac.
             </div>
             <input id="csv-quick-upload" type="file" accept=".csv,text/csv" onChange={handleFilePick} style={{ display: 'none' }} />
           </label>
         ) : (
-          <div style={{ flex: 1, minHeight: 0, background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 14, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <div style={{ padding: '10px 14px', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 240px', maxWidth: 420, border: '1px solid #cbd5e1', borderRadius: 8, padding: '0 10px', height: 34 }}>
+          <div style={{ flex: 1, minHeight: 0, background: 'var(--sc-surface)', border: '1px solid var(--sc-border)', borderRadius: 14, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--sc-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 240px', maxWidth: 420, border: '1px solid var(--sc-border-strong)', borderRadius: 8, padding: '0 10px', height: 34 }}>
                 <Search size={13} color="#64748b" />
                 <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter rows…" style={{ border: 'none', outline: 'none', fontSize: 12.5, flex: 1 }} />
               </div>
@@ -141,7 +141,7 @@ export default function CsvQuickViewerPage() {
             </div>
             <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
               <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-                <thead style={{ position: 'sticky', top: 0, background: '#f8fafc', zIndex: 5 }}>
+                <thead style={{ position: 'sticky', top: 0, background: 'var(--sc-surface-2)', zIndex: 5 }}>
                   <tr>{headers.map((h, i) => <th key={i} style={{ textAlign: 'left', padding: '9px 12px', fontSize: 11, whiteSpace: 'nowrap' }}>{h}</th>)}</tr>
                 </thead>
                 <tbody>
@@ -153,8 +153,8 @@ export default function CsvQuickViewerPage() {
                 </tbody>
               </table>
             </div>
-            <div style={{ padding: '8px 14px', borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: '#64748b' }}>
-              <span>{rows.length} rows · <strong style={{ color: '#0b1220' }}>{BRAND_NAME}</strong></span>
+            <div style={{ padding: '8px 14px', borderTop: '1px solid var(--sc-border)', background: 'var(--sc-surface-2)', display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'var(--sc-ink-muted)' }}>
+              <span>{rows.length} rows · <strong style={{ color: 'var(--sc-ink)' }}>{BRAND_NAME}</strong></span>
               <a href={BRAND_URL} target="_blank" rel="noreferrer" style={{ color: '#b45309', fontWeight: 750, textDecoration: 'none' }}>{BRAND_URL}</a>
             </div>
           </div>

@@ -15,7 +15,7 @@ export function Logo({ compact = false, theme = 'light' }) {
       variant={compact ? 'compact' : 'full'}
       theme={theme}
       showTagline={!compact}
-      tagline="Vendor Intelligence"
+      tagline="Hyperlocal Lead Intelligence"
     />
   );
 }

@@ -1,19 +1,97 @@
 import React from 'react';
-import { Users, MessageCircle, Phone, Mail } from 'lucide-react';
+import { Users, MessageCircle, Phone, Mail, ChevronUp, ChevronDown } from 'lucide-react';
 import StatTile from '../ui/StatTile';
 
-export default function CockpitLeadMetrics({ metrics, scanning, progress, expanded, onToggle }) {
+export default function CockpitLeadMetrics({
+  metrics = {},
+  scanning = false,
+  progress = null,
+  expanded = true,
+  onToggle,
+  filters = {},
+  onFilterChange,
+  onResetFilters
+}) {
+  const totalLeads = Math.max(Number(metrics.total || 0), scanning ? Number(progress?.vendorsFound || 0) : 0);
+  const phonesTotal = Math.max(Number(metrics.withPhone || 0), scanning ? Number(progress?.phonesFound || 0) : 0);
+  const mobilesTotal = Math.max(Number(metrics.mobiles || 0), scanning ? Number(progress?.mobilesFound || 0) : 0);
+  const emailsTotal = Math.max(Number(metrics.emails || 0), scanning ? Number(progress?.emailsFound || 0) : 0);
+  const websitesTotal = Number(metrics.websites || 0);
+  const landlinesTotal = Number(metrics.landlines || 0);
+  const whatsappsTotal = Number(metrics.whatsapps || 0);
+  const filteredCount = Number(metrics.filtered || 0);
+
+  const phonePct = totalLeads > 0 ? Math.min(100, Math.round((phonesTotal / totalLeads) * 100)) : Number(metrics.phoneRate || 0);
+  const waPct = phonesTotal > 0 ? Math.min(100, Math.round((whatsappsTotal / phonesTotal) * 100)) : (totalLeads > 0 ? Math.round((mobilesTotal / totalLeads) * 100) : 0);
+  const emailPct = websitesTotal > 0 ? Math.min(100, Math.round((emailsTotal / websitesTotal) * 100)) : (totalLeads > 0 ? Math.round((emailsTotal / totalLeads) * 100) : 0);
+  const doneZones = Number(progress?.overallCompletedMandals ?? progress?.current ?? 0);
+  const totalZones = Number(progress?.totalMandalsAcrossAll ?? progress?.total ?? 0);
+  const sweepPct = totalZones > 0 ? Math.min(100, Math.round((doneZones / totalZones) * 100)) : (totalLeads > 0 ? 100 : 0);
+
+  const hasQuickFilter = Boolean(filters?.phoneOnly || filters?.whatsAppOnly || filters?.emailOnly);
+
   return (
-    <>
-      <button type="button" data-guide-target="lead-metrics" onClick={onToggle} aria-expanded={expanded} style={{ alignSelf: 'flex-start', margin: '0 0 8px', padding: '5px 9px', border: '1px solid #e2e8f0', borderRadius: 8, background: '#fff', color: '#475569', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>
-        {expanded ? 'Hide lead metrics' : 'Show lead metrics'}
-      </button>
-      {expanded && <div className="lp-cockpit-stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(148px, 1fr))', gap: 10 }}>
-        <StatTile label="Extracted Leads" value={Math.max(metrics.total, scanning ? Number(progress?.vendorsFound || 0) : 0)} sub={`${metrics.filtered.toLocaleString()} matching filters`} icon={Users} tone="gold" pulse={scanning} />
-        <StatTile label="Phone Contacts" value={Math.max(metrics.withPhone, scanning ? Number(progress?.phonesFound || 0) : 0)} sub={`${metrics.phoneRate}% reach · ${metrics.mobiles.toLocaleString()} Mob · ${metrics.landlines.toLocaleString()} STD`} icon={Phone} tone="emerald" />
-        <StatTile label="WhatsApp & Mobiles" value={Math.max(metrics.mobiles, scanning ? Number(progress?.mobilesFound || 0) : 0)} sub={`${metrics.whatsapps.toLocaleString()} direct chat links`} icon={MessageCircle} tone="sapphire" />
-        <StatTile label="Emails & Websites" value={Math.max(metrics.emails, scanning ? Number(progress?.emailsFound || 0) : 0)} sub={`${metrics.websites.toLocaleString()} business websites indexed`} icon={Mail} tone="gold" />
-      </div>}
-    </>
+    <div className="cc-metrics-wrap" data-guide-target="lead-metrics">
+      {expanded && (
+        <div className="lp-cockpit-stats-grid cc-kpi-grid">
+          <StatTile
+            label="Extracted Leads"
+            value={totalLeads}
+            sub={totalZones > 0 ? `${filteredCount.toLocaleString()} shown · ${doneZones}/${totalZones} zones` : `${filteredCount.toLocaleString()} matching filters`}
+            icon={Users}
+            tone="gold"
+            pulse={scanning}
+            pct={sweepPct}
+            badge={scanning ? 'LIVE' : (hasQuickFilter ? 'CLEAR' : '')}
+            active={!hasQuickFilter && totalLeads > 0}
+            onClick={hasQuickFilter && onResetFilters ? onResetFilters : undefined}
+          />
+          <StatTile
+            label="Phone Contacts"
+            value={phonesTotal}
+            sub={`${mobilesTotal.toLocaleString()} Mob · ${landlinesTotal.toLocaleString()} STD`}
+            icon={Phone}
+            tone="emerald"
+            pct={phonePct}
+            active={Boolean(filters?.phoneOnly)}
+            badge={filters?.phoneOnly ? 'FILTERED' : ''}
+            onClick={onFilterChange ? () => onFilterChange('phoneOnly', !filters?.phoneOnly) : undefined}
+          />
+          <StatTile
+            label="WhatsApp Direct"
+            value={mobilesTotal}
+            sub={`${whatsappsTotal.toLocaleString()} direct chat links`}
+            icon={MessageCircle}
+            tone="sapphire"
+            pct={waPct}
+            active={Boolean(filters?.whatsAppOnly)}
+            badge={filters?.whatsAppOnly ? 'FILTERED' : ''}
+            onClick={onFilterChange ? () => onFilterChange('whatsAppOnly', !filters?.whatsAppOnly) : undefined}
+          />
+          <StatTile
+            label="Emails & Websites"
+            value={emailsTotal}
+            sub={`${websitesTotal.toLocaleString()} business websites`}
+            icon={Mail}
+            tone="gold"
+            pct={emailPct}
+            active={Boolean(filters?.emailOnly)}
+            badge={filters?.emailOnly ? 'FILTERED' : ''}
+            onClick={onFilterChange ? () => onFilterChange('emailOnly', !filters?.emailOnly) : undefined}
+          />
+        </div>
+      )}
+      {typeof onToggle === 'function' && (
+        <div className="cc-metrics-foot">
+          <button type="button" onClick={onToggle} aria-expanded={expanded} className="cc-metrics-toggle">
+            {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            <span>{expanded ? 'Collapse KPIs' : 'Show Lead Metrics'}</span>
+          </button>
+          {expanded && onFilterChange && (
+            <span className="cc-metrics-hint">Click any metric card to filter table</span>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

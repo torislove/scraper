@@ -202,8 +202,9 @@ def _tls_fetch_text(url, impersonate="chrome", impersonate_os="windows", timeout
     if not _is_public_http_url(url):
         return 0, ""
     is_justdial = "justdial.com" in url.lower()
+    # Keep valid primp/curl_cffi impersonate profile names ("chrome" avoids invalid "chrome124" BuilderError)
     for attempt in range(2):
-        imp = "chrome124" if attempt > 0 else impersonate
+        imp = "chrome" if attempt == 0 else impersonate
         try:
             if curl_requests is not None:
                 sess = _get_curl_session(imp)
@@ -211,7 +212,7 @@ def _tls_fetch_text(url, impersonate="chrome", impersonate_os="windows", timeout
                 if r.status_code == 200 and not (is_justdial and len(r.text or "") < 500):
                     return r.status_code, r.text
             if primp is not None:
-                c = _get_primp_client(imp, impersonate_os)
+                c = _get_primp_client("chrome", impersonate_os)
                 r = c.get(url, timeout=timeout)
                 if r.status_code == 200 and not (is_justdial and len(r.text or "") < 500):
                     return r.status_code, r.text
@@ -252,7 +253,18 @@ def unwrap_bing_urls(html):
                 pass
             return m.group(0)
 
-        out = re.sub(r'https?://r\.search\.yahoo\.com/[^"\'\s<>]*?/RU=([^/"\'\s<>]+)/[^"\'\s<>]*', _yrepl, out, flags=re.I)
+        out = re.sub(r'https?://r[a-z0-9]*\.search\.yahoo\.com/[^"\'\s<>]*?/RU=([^/"\'\s<>]+)/[^"\'\s<>]*', _yrepl, out, flags=re.I)
+    if "uddg=" in out:
+        def _drepl(m):
+            try:
+                decoded = urllib.parse.unquote(m.group(1))
+                if decoded.startswith("http"):
+                    return decoded
+            except Exception:
+                pass
+            return m.group(0)
+
+        out = re.sub(r'(?:https?:)?//(?:html\.|lite\.)?duckduckgo\.com/l/\?[^"\'\s<>]*?uddg=([^&"\'\s<>]+)[^"\'\s<>]*', _drepl, out, flags=re.I)
     return out
 
 
@@ -343,17 +355,17 @@ def enrich_lead_dossier(name, locality, city, country="IN", website=""):
     # 2. Search Online Dossier in parallel (Yahoo SERP first with /RU= unwrapping, Bing TLS only if clean)
     queries = [
         f'"{name}" "{city}" phone OR mobile OR contact OR email',
-        f'"{name}" "{city}" (site:instagram.com OR site:facebook.com OR site:linkedin.com)'
+        f'"{name}" "{city}" (site:instagram.com OR site:facebook.com OR site:linkedin.com OR site:youtube.com)'
     ]
 
     def _run_search(q):
         y_url = f"https://search.yahoo.com/search?p={urllib.parse.quote(q)}"
-        _, y_raw = _tls_fetch_text(y_url, timeout=4.5)
+        _, y_raw = _tls_fetch_text(y_url, timeout=3.5)
         y_unwrapped = unwrap_bing_urls(y_raw)
-        if y_unwrapped and ("compTitle" in y_unwrapped or 'class="dd algo' in y_unwrapped or "instagram.com/" in y_unwrapped or "facebook.com/" in y_unwrapped):
+        if y_unwrapped and ("compTitle" in y_unwrapped or 'class="dd algo' in y_unwrapped or "instagram.com/" in y_unwrapped or "facebook.com/" in y_unwrapped or "linkedin.com/" in y_unwrapped):
             return y_unwrapped
         b_url = f"https://www.bing.com/search?adlt=strict&q={urllib.parse.quote(q)}"
-        _, b_raw = _tls_fetch_text(b_url, timeout=4.5)
+        _, b_raw = _tls_fetch_text(b_url, timeout=3.5)
         b_unwrapped = unwrap_bing_urls(b_raw)
         if b_unwrapped and "lowyat.net" not in b_unwrapped and "answers.microsoft.com" not in b_unwrapped:
             return b_unwrapped
@@ -460,14 +472,14 @@ def enrich_lead_dossier(name, locality, city, country="IN", website=""):
             for res_list in pool.map(_run_ddg, ddg_queries):
                 ddg_hits.extend(res_list)
 
-        fb_bad = {'2008', 'people', 'p', 'sharer', 'sharer.php', 'share', 'share.php', 'groups', 'events', 'help', 'pages', 'tr', 'plugins', 'dialog', 'privacy', 'policies', 'login', 'recover', 'watch'}
+        fb_bad = {'2008', 'people', 'p', 'sharer', 'sharer.php', 'share', 'share.php', 'groups', 'events', 'help', 'pages', 'tr', 'plugins', 'dialog', 'privacy', 'policies', 'login', 'recover', 'watch', 'home.php', 'l.php', 'profile.php', 'business', 'meta'}
         ig_bad = {'p', 'reel', 'reels', 'stories', 'explore', 'about', 'legal', 'accounts', 'o1'}
 
         import time
-        crawl_deadline = time.monotonic() + 4.2
+        crawl_deadline = time.monotonic() + 3.2
         crawled_sites = 0
         for u in ddg_hits:
-            if not result["facebook"] and "facebook.com/" in u.lower():
+            if not result["facebook"] and "facebook.com/" in u.lower() and "business.facebook.com" not in u.lower() and "l.facebook.com" not in u.lower():
                 fb_m = re.search(r'https?://(?:www\.)?facebook\.com/([a-zA-Z0-9_.-]+)', u, re.I)
                 if fb_m:
                     h = fb_m.group(1).strip()

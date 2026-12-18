@@ -17,6 +17,7 @@ import useOmniSearch from './useOmniSearch';
 import { popularFor } from './popularSearches';
 import { API_URL } from '../utils/apiConfig';
 import './search.css';
+import { useUiTheme } from '../ui/uiTheme';
 import './searchDark.css';
 
 function defaultSuggest({ q, country: cc, signal, isMaster = false }) {
@@ -48,7 +49,8 @@ export default function OmniSearchBar({
   suggestFn, validateLocation, ctaLabel = 'Sweep leads', variant = 'inline', className = ''
 }) {
   const isMobile = useIsMobileViewport(767);
-  const isAurora = variant === 'aurora';
+  const { isObsidian } = useUiTheme();
+  const isAurora = isObsidian || variant === 'aurora';
   const isPearl = variant === 'pearl';
   const isMasterEdition = edition === 'master';
   const [backendTax, setBackendTax] = useState(null);

@@ -22,7 +22,7 @@ const PLAN_STYLE = {
   starter: { icon: Zap, color: '#0284c7' },
   hourly: { icon: Globe2, color: '#059669' },
   pro: { icon: Rocket, color: '#d97706' },
-  enterprise: { icon: Building2, color: '#0f172a' },
+  enterprise: { icon: Building2, color: 'var(--sc-ink)' },
   premium_server: { icon: Server, color: '#059669' }
 };
 
@@ -212,7 +212,7 @@ export default function PricingPage() {
         aria-label="Select pricing market"
         value={country}
         onChange={(e) => setCountry(e.target.value)}
-        style={{ height: 32, padding: '0 8px', borderRadius: 8, border: '1px solid #cbd5e1', background: '#ffffff', color: '#0b1220', fontSize: 12, fontWeight: 700 }}
+        style={{ height: 32, padding: '0 8px', borderRadius: 8, border: '1px solid var(--sc-border-strong)', background: 'var(--sc-surface)', color: 'var(--sc-ink)', fontSize: 12, fontWeight: 700 }}
       >
         {markets.map((code) => (
           <option key={code} value={code}>{code} · {MARKET_NAMES[code] || code}</option>
@@ -239,28 +239,28 @@ export default function PricingPage() {
         const perScrapeLabel = perScrape >= 10 ? Math.round(perScrape) : Number(perScrape.toFixed(2));
         const Icon = kind === 'passes' ? Clock : Coins;
         return (
-          <article key={item.id} style={{ background: '#ffffff', border: item.popular ? '2px solid #d97706' : '1px solid #e2e8f0', borderRadius: 16, padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <article key={item.id} className={`sc-obsidian-card${item.popular ? ' is-popular' : ''}`} style={{ borderRadius: 16, padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ width: 34, height: 34, borderRadius: 10, background: kind === 'passes' ? '#f0f9ff' : '#ecfdf5', color: kind === 'passes' ? '#0284c7' : '#059669', display: 'grid', placeItems: 'center' }}>
+                <span style={{ width: 34, height: 34, borderRadius: 10, background: kind === 'passes' ? 'rgba(6,182,212,0.16)' : 'rgba(16,185,129,0.16)', color: kind === 'passes' ? '#38bdf8' : '#34d399', border: `1px solid ${kind === 'passes' ? 'rgba(56,189,248,0.34)' : 'rgba(52,211,153,0.34)'}`, display: 'grid', placeItems: 'center' }}>
                   <Icon size={17} />
                 </span>
                 <div>
-                  <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#0b1220' }}>{item.name}</h2>
-                  <div style={{ fontSize: 11.5, color: '#64748b' }}>{item.badge || item.cadence}</div>
+                  <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 800, color: '#f8fafc' }}>{item.name}</h2>
+                  <div style={{ fontSize: 11.5, color: '#94a3b8' }}>{item.badge || item.cadence}</div>
                 </div>
               </div>
               {paidComingSoon && (
-                <span style={{ padding: '2px 8px', borderRadius: 999, background: '#fffbeb', border: '1px solid #fde68a', color: '#b45309', fontSize: 10, fontWeight: 800 }}>COMING SOON</span>
+                <span style={{ padding: '2px 8px', borderRadius: 999, background: 'rgba(245,158,11,0.16)', border: '1px solid rgba(251,191,36,0.4)', color: '#fde68a', fontSize: 10, fontWeight: 800, whiteSpace: 'nowrap', flexShrink: 0 }}>COMING SOON</span>
               )}
             </div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-              <span style={{ fontSize: 28, fontWeight: 900, color: '#0b1220' }}>{formatPlanPrice(finalAmount, country)}</span>
-              <span style={{ fontSize: 11.5, fontWeight: 700, color: '#047857' }}>~{formatPlanPrice(perScrapeLabel, country)} / scrape</span>
+              <span style={{ fontSize: 28, fontWeight: 900, color: '#f8fafc' }}>{formatPlanPrice(finalAmount, country)}</span>
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: '#34d399' }}>~{formatPlanPrice(perScrapeLabel, country)} / scrape</span>
             </div>
             <ul style={{ listStyle: 'none', padding: 0, margin: '4px 0 auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
               {(item.points || []).map((pt) => (
-                <li key={pt} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 12.5, color: '#334155' }}>
+                <li key={pt} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 12.5, color: 'var(--sc-ink-2)' }}>
                   <Check size={14} color="#059669" style={{ flexShrink: 0, marginTop: 2 }} />
                   <span>{pt}</span>
                 </li>
@@ -296,9 +296,9 @@ export default function PricingPage() {
       />
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden' }}>
         {(isOnboarding || isUpgrade || (offer.enabled && offer.headline) || activePromoForCc) && (
-          <div style={{ padding: '8px 14px', borderRadius: 10, background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', fontSize: 12.5, fontWeight: 750, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ padding: '9px 14px', borderRadius: 11, background: 'linear-gradient(90deg, rgba(245,158,11,0.14), rgba(16,185,129,0.11))', border: '1px solid rgba(251,191,36,0.34)', color: '#fde68a', fontSize: 12.5, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Tag size={14} />
+              <Tag size={14} color="#fbbf24" />
               {isUpgrade
                 ? 'Your free scrapes (1 Client + 1 Master per device) are used — upgrade or apply a promo code below.'
                 : isOnboarding
@@ -306,19 +306,19 @@ export default function PricingPage() {
                   : (activePromoForCc ? `Promo ${activePromoForCc.code} active (${discountPct}% off): ${activePromoForCc.headline}` : offer.headline)}
             </span>
             <form onSubmit={applyPromoCode} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <input value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())} placeholder={offer.couponCode || 'PROMO CODE'} style={{ width: 110, height: 28, padding: '0 8px', borderRadius: 7, border: '1px solid #d97706', background: '#ffffff', fontSize: 11, fontFamily: 'monospace', fontWeight: 800 }} />
-              <button type="submit" className="lp-btn lp-btn--xs lp-btn--primary">Apply</button>
+              <input id="pricing-promo-code" name="pricingPromoCode" aria-label="Promo code" value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())} placeholder={offer.couponCode || 'PROMO CODE'} style={{ width: 120, height: 28, padding: '0 9px', borderRadius: 7, border: '1px solid rgba(251,191,36,0.45)', background: '#060b14', color: '#f8fafc', caretColor: '#fbbf24', fontSize: 11, fontFamily: 'monospace', fontWeight: 800 }} />
+              <button type="submit" className="lp-btn lp-btn--xs lp-btn--amber">Apply</button>
             </form>
           </div>
         )}
         {checkoutError && (
-          <div style={{ padding: '8px 14px', borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', fontSize: 12.5, fontWeight: 700 }}>
+          <div style={{ padding: '8px 14px', borderRadius: 10, background: 'rgba(244,63,94,0.14)', border: '1px solid rgba(251,113,133,0.38)', color: '#fda4af', fontSize: 12.5, fontWeight: 700 }}>
             {checkoutError}
           </div>
         )}
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, flexShrink: 0, maxWidth: '100%' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: 4, borderRadius: 11, background: '#ffffff', border: '1px solid #e2e8f0', maxWidth: '100%', boxSizing: 'border-box' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: 4, borderRadius: 11, background: 'var(--sc-surface)', border: '1px solid var(--sc-border)', maxWidth: '100%', boxSizing: 'border-box' }}>
             {[
               { id: 'subscriptions', label: 'Monthly Plans', icon: Server },
               { id: 'passes', label: 'Time Passes (1h / 5h / 1w)', icon: Clock },
@@ -339,7 +339,7 @@ export default function PricingPage() {
               );
             })}
           </div>
-          <span style={{ fontSize: 12, color: '#475569', fontWeight: 600 }}>
+          <span style={{ fontSize: 12, color: 'var(--sc-ink-2)', fontWeight: 600 }}>
             Currency: <strong>{pricing.currency}</strong> · 1 Scrape = full city territory
           </span>
         </div>
@@ -359,34 +359,34 @@ export default function PricingPage() {
                 const lanes = Number(plan.ramLanes || PLAN_RAM_LANES[plan.id] || 4);
                 const isFree = plan.id === 'starter' || finalAmount === 0;
                 return (
-                  <article key={plan.id} style={{ background: isFree ? '#f0fdf4' : '#ffffff', border: isFree ? '2px solid #10b981' : (plan.popular ? '2px solid #d97706' : '1px solid #e2e8f0'), borderRadius: 16, padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <article key={plan.id} className={`sc-obsidian-card${isFree ? ' is-free' : (plan.popular ? ' is-popular' : '')}`} style={{ borderRadius: 16, padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ width: 34, height: 34, borderRadius: 10, background: `${styleMeta.color}16`, color: styleMeta.color, display: 'grid', placeItems: 'center' }}>
+                        <span style={{ width: 34, height: 34, borderRadius: 10, background: `${styleMeta.color}26`, color: styleMeta.color === 'var(--sc-ink)' ? '#e2e8f0' : styleMeta.color, border: '1px solid rgba(255,255,255,0.1)', display: 'grid', placeItems: 'center' }}>
                           <Icon size={17} />
                         </span>
                         <div>
-                          <h2 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#0b1220' }}>{plan.name}</h2>
-                          <div style={{ fontSize: 11, color: '#64748b' }}>{plan.scrapesLabel || plan.blurb}</div>
+                          <h2 style={{ margin: 0, fontSize: 15, fontWeight: 800, color: '#f8fafc' }}>{plan.name}</h2>
+                          <div style={{ fontSize: 11, color: '#94a3b8' }}>{plan.scrapesLabel || plan.blurb}</div>
                         </div>
                       </div>
                       {paidComingSoon && !isFree ? (
-                        <span style={{ padding: '2px 8px', borderRadius: 999, background: '#fffbeb', border: '1px solid #fde68a', color: '#b45309', fontSize: 10, fontWeight: 800 }}>COMING SOON</span>
+                        <span style={{ padding: '2px 8px', borderRadius: 999, background: 'rgba(245,158,11,0.16)', border: '1px solid rgba(251,191,36,0.4)', color: '#fde68a', fontSize: 10, fontWeight: 800, whiteSpace: 'nowrap', flexShrink: 0 }}>COMING SOON</span>
                       ) : plan.popular && !isFree && (
-                        <span style={{ padding: '2px 8px', borderRadius: 999, background: '#d97706', color: '#ffffff', fontSize: 10, fontWeight: 800 }}>POPULAR</span>
+                        <span style={{ padding: '2px 8px', borderRadius: 999, background: 'linear-gradient(135deg, #f59e0b, #d97706)', color: '#04070d', fontSize: 10, fontWeight: 900 }}>POPULAR</span>
                       )}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                      <span style={{ fontSize: 28, fontWeight: 900, color: '#0b1220' }}>{finalAmount === 0 ? 'Free' : formatPlanPrice(finalAmount, country)}</span>
-                      <span style={{ fontSize: 11.5, color: '#64748b' }}>{plan.cadence}</span>
+                      <span style={{ fontSize: 28, fontWeight: 900, color: '#f8fafc' }}>{finalAmount === 0 ? 'Free' : formatPlanPrice(finalAmount, country)}</span>
+                      <span style={{ fontSize: 11.5, color: '#94a3b8' }}>{plan.cadence}</span>
                     </div>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px', borderRadius: 7, background: plan.id === 'premium_server' ? '#fffbeb' : '#ecfdf5', color: plan.id === 'premium_server' ? '#b45309' : '#047857', fontSize: 11, fontWeight: 750, width: 'fit-content' }}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px', borderRadius: 7, background: plan.id === 'premium_server' ? 'rgba(245,158,11,0.16)' : 'rgba(16,185,129,0.14)', border: `1px solid ${plan.id === 'premium_server' ? 'rgba(251,191,36,0.34)' : 'rgba(52,211,153,0.34)'}`, color: plan.id === 'premium_server' ? '#fde68a' : '#6ee7b7', fontSize: 11, fontWeight: 750, width: 'fit-content' }}>
                       {plan.id === 'premium_server' ? <><Server size={12} /> Dedicated Server RAM</> : <><Cpu size={12} /> Up to {lanes} RAM Lanes</>}
                     </div>
                     <ul style={{ listStyle: 'none', padding: 0, margin: '4px 0 auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {(plan.points || []).map((pt) => (
-                        <li key={pt} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 12, color: '#334155', lineHeight: 1.4 }}>
-                          <Check size={14} color="#059669" style={{ flexShrink: 0, marginTop: 2 }} />
+                        <li key={pt} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, fontSize: 12, color: '#cbd5e1', lineHeight: 1.4 }}>
+                          <Check size={14} color="#34d399" style={{ flexShrink: 0, marginTop: 2 }} />
                           <span>{pt}</span>
                         </li>
                       ))}
@@ -414,13 +414,13 @@ export default function PricingPage() {
               <OutscraperCostCalculator country={country} />
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 14 }}>
                 {CITY_SCRAPE_PROOFS.map((proof) => (
-                  <div key={proof.city} style={{ padding: 16, borderRadius: 16, background: '#ffffff', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <div key={proof.city} style={{ padding: 16, borderRadius: 16, background: 'var(--sc-surface)', border: '1px solid var(--sc-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: 14, color: '#0b1220' }}>{proof.query} in {proof.city}</div>
+                      <div style={{ fontWeight: 800, fontSize: 14, color: 'var(--sc-ink)' }}>{proof.query} in {proof.city}</div>
                       <div style={{ fontSize: 11.5, color: '#047857', fontWeight: 700 }}>{proof.estimatedCount} leads</div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: 16, fontWeight: 900, color: '#0b1220' }}>{proof.ourCost[country] || proof.ourCost.US}</div>
+                      <div style={{ fontSize: 16, fontWeight: 900, color: 'var(--sc-ink)' }}>{proof.ourCost[country] || proof.ourCost.US}</div>
                       <div style={{ fontSize: 11, color: '#b91c1c', textDecoration: 'line-through' }}>{proof.competitorCost[country] || proof.competitorCost.US}</div>
                     </div>
                   </div>

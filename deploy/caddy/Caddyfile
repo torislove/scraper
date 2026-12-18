@@ -5,7 +5,7 @@
 :80 {
 	encode zstd gzip
 
-	reverse_proxy scraper-server:5002 {
+	reverse_proxy scraper-api:5002 {
 		flush_interval -1
 		transport http {
 			dial_timeout 5s
@@ -19,7 +19,7 @@
 144-79-192-109.sslip.io {
 	encode zstd gzip
 
-	reverse_proxy scraper-server:5002 {
+	reverse_proxy scraper-api:5002 {
 		flush_interval -1
 		transport http {
 			dial_timeout 5s
@@ -33,7 +33,7 @@
 # Re-enable once Cloudflare DNS A record `api` -> 144.79.192.109 (DNS only):
 # api.scraper.co.in {
 # 	encode zstd gzip
-# 	reverse_proxy scraper-server:5002 {
+# 	reverse_proxy scraper-api:5002 {
 # 		flush_interval -1
 # 		transport http {
 # 			dial_timeout 5s

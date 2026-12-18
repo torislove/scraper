@@ -100,11 +100,11 @@ export default function FoldersVaultPage() {
             height: 32,
             padding: '0 10px 0 30px',
             borderRadius: 9,
-            border: '1px solid #cbd5e1',
+            border: '1px solid var(--sc-border-strong)',
             fontSize: 12,
             outline: 'none',
-            background: '#ffffff',
-            color: '#0b1220'
+            background: 'var(--sc-surface)',
+            color: 'var(--sc-ink)'
           }}
         />
       </div>
@@ -133,15 +133,15 @@ export default function FoldersVaultPage() {
           ) : loading && folders.length === 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 10 }}>
               <div style={{ width: 32, height: 32, borderRadius: '50%', border: '3px solid #cbd5e1', borderTopColor: '#059669', animation: 'v2-spin 0.8s linear infinite' }} />
-              <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>Loading folders...</span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--sc-ink-muted)' }}>Loading folders...</span>
             </div>
           ) : filteredFolders.length === 0 ? (
-            <div style={{ padding: '48px 20px', textAlign: 'center', background: '#ffffff', borderRadius: 14, border: '1px dashed #cbd5e1', maxWidth: 460, margin: '40px auto' }}>
+            <div style={{ padding: '48px 20px', textAlign: 'center', background: 'var(--sc-surface)', borderRadius: 14, border: '1px dashed #cbd5e1', maxWidth: 460, margin: '40px auto' }}>
               <Folder size={40} style={{ color: '#94a3b8', margin: '0 auto 12px' }} />
-              <h3 style={{ fontSize: 15, fontWeight: 750, margin: '0 0 6px', color: '#0b1220' }}>
+              <h3 style={{ fontSize: 15, fontWeight: 750, margin: '0 0 6px', color: 'var(--sc-ink)' }}>
                 {search ? 'No matching folders found' : 'No Scraped Folders Yet'}
               </h3>
-              <p style={{ fontSize: 12.5, color: '#64748b', margin: '0 0 16px' }}>
+              <p style={{ fontSize: 12.5, color: 'var(--sc-ink-muted)', margin: '0 0 16px' }}>
                 {search ? 'Try clearing your search filter.' : 'Start a search to save results here automatically.'}
               </p>
               <LiquidButton variant="gold" onClick={() => search ? setSearch('') : navigate('/')} style={{ height: 36, padding: '0 18px', fontSize: 12.5, borderRadius: 9 }}>
@@ -165,10 +165,10 @@ export default function FoldersVaultPage() {
                   <article
                     key={f.id}
                     style={{
-                      background: '#ffffff',
+                      background: 'linear-gradient(155deg, rgba(13,20,34,0.94), rgba(7,11,20,0.98))',
                       borderRadius: 13,
-                      border: isSelected ? '1.5px solid #d97706' : '1px solid #e2e8f0',
-                      boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+                      border: isSelected ? '1.5px solid #fbbf24' : '1px solid rgba(255,255,255,0.09)',
+                      boxShadow: '0 10px 24px -16px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255,255,255,0.06)',
                       padding: 14,
                       display: 'flex',
                       flexDirection: 'column',
@@ -183,40 +183,40 @@ export default function FoldersVaultPage() {
                           title="Open saved results"
                           style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', minWidth: 0 }}
                         >
-                          <div style={{ width: 30, height: 30, borderRadius: 8, background: '#fffbeb', border: '1px solid #fde68a', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#b45309', flexShrink: 0 }}>
+                          <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(245,158,11,0.16)', border: '1px solid rgba(251,191,36,0.36)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fbbf24', flexShrink: 0 }}>
                             <Folder size={15} />
                           </div>
                           <div style={{ minWidth: 0 }}>
-                            <h3 style={{ fontSize: 13.5, fontWeight: 750, margin: 0, color: '#0b1220', wordBreak: 'break-word' }}>{title}</h3>
-                            {dateStr && <span style={{ fontSize: 11, color: '#64748b' }}>{dateStr}</span>}
+                            <h3 style={{ fontSize: 13.5, fontWeight: 750, margin: 0, color: '#f8fafc', wordBreak: 'break-word' }}>{title}</h3>
+                            {dateStr && <span style={{ fontSize: 11, color: '#94a3b8' }}>{dateStr}</span>}
                           </div>
                         </Link>
-                        <span style={{ padding: '2px 7px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: leadCount > 0 ? '#ecfdf5' : '#f1f5f9', color: leadCount > 0 ? '#047857' : '#475569', flexShrink: 0 }}>
+                        <span style={{ padding: '2px 7px', borderRadius: 6, fontSize: 11, fontWeight: 700, background: leadCount > 0 ? 'rgba(16,185,129,0.16)' : 'rgba(255,255,255,0.06)', border: `1px solid ${leadCount > 0 ? 'rgba(52,211,153,0.34)' : 'rgba(255,255,255,0.1)'}`, color: leadCount > 0 ? '#6ee7b7' : '#94a3b8', flexShrink: 0 }}>
                           {leadCount.toLocaleString()} leads
                         </span>
                       </div>
 
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 8 }}>
-                        <span style={{ fontSize: 11, color: '#334155', fontWeight: 700 }}>{statusLabel}{Number(f.totalZones) > 0 ? ` · ${Number(f.completedZones || 0)}/${f.totalZones} zones` : ''}</span>
+                        <span style={{ fontSize: 11, color: '#cbd5e1', fontWeight: 700 }}>{statusLabel}{Number(f.totalZones) > 0 ? ` · ${Number(f.completedZones || 0)}/${f.totalZones} zones` : ''}</span>
                         {f.country && (
-                          <span style={{ fontSize: 10.5, padding: '2px 6px', background: '#f0f9ff', color: '#0369a1', borderRadius: 5, fontWeight: 700 }}>
+                          <span style={{ fontSize: 10.5, padding: '2px 6px', background: 'rgba(6,182,212,0.14)', border: '1px solid rgba(56,189,248,0.3)', color: '#67e8f9', borderRadius: 5, fontWeight: 700 }}>
                             {f.country.toUpperCase()}
                           </span>
                         )}
                         {phoneCount > 0 && (
-                          <span style={{ fontSize: 10.5, padding: '2px 6px', background: '#ecfdf5', color: '#047857', borderRadius: 5, fontWeight: 700 }}>
+                          <span style={{ fontSize: 10.5, padding: '2px 6px', background: 'rgba(16,185,129,0.14)', border: '1px solid rgba(52,211,153,0.3)', color: '#6ee7b7', borderRadius: 5, fontWeight: 700 }}>
                             {phoneCount.toLocaleString()} phones
                           </span>
                         )}
                         {f.location && (
-                          <span style={{ fontSize: 10.5, padding: '2px 6px', background: '#f8fafc', color: '#475569', borderRadius: 5, border: '1px solid #e2e8f0' }}>
+                          <span style={{ fontSize: 10.5, padding: '2px 6px', background: 'rgba(255,255,255,0.05)', color: '#cbd5e1', borderRadius: 5, border: '1px solid rgba(255,255,255,0.1)' }}>
                             {f.location}
                           </span>
                         )}
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingTop: 9, borderTop: '1px solid #f1f5f9' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, paddingTop: 9, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
                       <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                         <LiquidButton size="sm" variant="glass-gold" icon={Eye} onClick={() => handleOpenPreview(f)} style={{ height: 28, padding: '0 8px', fontSize: 11, borderRadius: 7 }}>
                           Preview
@@ -272,13 +272,13 @@ export default function FoldersVaultPage() {
         </div>
 
         {previewFolder && (
-          <aside style={{ minHeight: 0, display: 'flex', flexDirection: 'column', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 14, overflow: 'hidden' }}>
-            <div style={{ padding: '12px 14px', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f8fafc', gap: 8 }}>
+          <aside style={{ minHeight: 0, display: 'flex', flexDirection: 'column', background: 'var(--sc-surface)', border: '1px solid var(--sc-border)', borderRadius: 14, overflow: 'hidden' }}>
+            <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--sc-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--sc-surface-2)', gap: 8 }}>
               <div style={{ minWidth: 0 }}>
-                <h2 style={{ fontSize: 13.5, fontWeight: 800, margin: 0, color: '#0b1220', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <h2 style={{ fontSize: 13.5, fontWeight: 800, margin: 0, color: 'var(--sc-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {previewFolder.title || previewFolder.name || 'Folder Preview'}
                 </h2>
-                <span style={{ fontSize: 11, color: '#64748b' }}>{previewLeads.length} leads loaded</span>
+                <span style={{ fontSize: 11, color: 'var(--sc-ink-muted)' }}>{previewLeads.length} leads loaded</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
                 <button
@@ -313,7 +313,7 @@ export default function FoldersVaultPage() {
                   type="button"
                   onClick={() => setPreviewFolder(null)}
                   aria-label="Close preview"
-                  style={{ width: 28, height: 28, borderRadius: 7, border: '1px solid #cbd5e1', background: '#ffffff', color: '#64748b', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                  style={{ width: 28, height: 28, borderRadius: 7, border: '1px solid var(--sc-border-strong)', background: 'var(--sc-surface)', color: 'var(--sc-ink-muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                 >
                   <X size={14} />
                 </button>
@@ -324,7 +324,7 @@ export default function FoldersVaultPage() {
               {previewLoading ? (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 8 }}>
                   <div style={{ width: 26, height: 26, borderRadius: '50%', border: '2px solid #cbd5e1', borderTopColor: '#059669', animation: 'v2-spin 0.8s linear infinite' }} />
-                  <span style={{ fontSize: 12, color: '#64748b' }}>Fetching leads...</span>
+                  <span style={{ fontSize: 12, color: 'var(--sc-ink-muted)' }}>Fetching leads...</span>
                 </div>
               ) : previewLeads.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '40px 16px', color: '#94a3b8', fontSize: 12.5 }}>
@@ -333,16 +333,16 @@ export default function FoldersVaultPage() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {previewLeads.map((lead, idx) => (
-                    <div key={lead.id || idx} style={{ padding: '10px 12px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 9, fontSize: 12 }}>
+                    <div key={lead.id || idx} style={{ padding: '10px 12px', background: 'var(--sc-surface-2)', border: '1px solid var(--sc-border)', borderRadius: 9, fontSize: 12 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
-                        <span style={{ fontWeight: 750, color: '#0b1220' }}>{lead.name || lead.title}</span>
+                        <span style={{ fontWeight: 750, color: 'var(--sc-ink)' }}>{lead.name || lead.title}</span>
                         {lead.mobileVerified === 'Yes' && (
                           <span style={{ fontSize: 10, fontWeight: 700, color: '#047857', background: '#ecfdf5', padding: '1px 6px', borderRadius: 4 }}>
                             Verified Mobile
                           </span>
                         )}
                       </div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, color: '#475569', marginTop: 4 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, color: 'var(--sc-ink-2)', marginTop: 4 }}>
                         {(lead.mobilePhone || lead.phone) && (
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                             <Phone size={11} color="#059669" /> {lead.mobilePhone || lead.phone}

@@ -48,7 +48,7 @@ export default function CommandCenter() {
   const [country, setCountry] = useState(initialCountry);
   const [targetLeads, setTargetLeads] = useState(0);
   const [activeTab, setActiveTab] = useState('leads');
-  const [showLeadMetrics, setShowLeadMetrics] = useState(false);
+  const [showLeadMetrics, setShowLeadMetrics] = useState(true);
   const [enrichingVendor, setEnrichingVendor] = useState(false);
   const [hasExecutedSearch, setHasExecutedSearch] = useState(!IS_DESKTOP || Boolean(initialQuery && initialCity));
   const [selectedVendor, setSelectedVendor] = useState(null);
@@ -350,7 +350,7 @@ export default function CommandCenter() {
               onPublishPage={() => openPublishContactsModal({ query, city, country, sessionId: activeSessionIdRef.current, leads: vault.filteredVendors })}
             />
 
-            <CockpitLeadMetrics metrics={vault.metrics} scanning={stream.scanning} progress={stream.sweepProgress} expanded={showLeadMetrics} onToggle={() => setShowLeadMetrics((value) => !value)} />
+            <CockpitLeadMetrics metrics={vault.metrics} scanning={stream.scanning} progress={stream.sweepProgress} expanded={showLeadMetrics} onToggle={() => setShowLeadMetrics((value) => !value)} filters={filterState} onFilterChange={handleFilterChange} onResetFilters={handleResetFilters} />
           </div>
 
             {activeTab === 'leads' ? (

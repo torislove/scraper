@@ -30,15 +30,48 @@ export async function getScrapedFolders() {
   return Array.isArray(data?.folders) ? data.folders : [];
 }
 
-export async function getFolderLeads(folderId, { subcategory = '', sublocation = '', segment = '', runSessionId = '' } = {}) {
-  const { data } = await api.get(`/folders/${encodeURIComponent(folderId)}/leads`, {
+import { rehydrateClientLeads } from './idbEviction.js';
+
+export async function getFolderLeads(
+  folderId,
+  {
+    subcategory = '',
+    sublocation = '',
+    segment = '',
+    runSessionId = '',
+    cursor = '',
+    limit = 0,
+    updatedAfter = '',
+    etag = '',
+    slim = true,
+    includeZones = true
+  } = {}
+) {
+  const headers = {};
+  if (etag) headers['If-None-Match'] = etag;
+  const res = await api.get(`/folders/${encodeURIComponent(folderId)}/leads`, {
+    headers,
+    validateStatus: (s) => (s >= 200 && s < 300) || s === 304,
     params: {
       subcategory: subcategory || undefined,
       sublocation: sublocation || undefined,
       segment: segment || undefined,
-      runSessionId: runSessionId || undefined
+      runSessionId: runSessionId || undefined,
+      cursor: cursor || undefined,
+      limit: limit > 0 ? limit : undefined,
+      updated_after: updatedAfter || undefined,
+      slim: slim ? '1' : undefined,
+      include_zones: includeZones ? undefined : '0'
     }
   });
+  if (res.status === 304) {
+    return { ok: true, notModified: true, etag: etag || '' };
+  }
+  const data = res.data || {};
+  if (data.slim && Array.isArray(data.leads)) {
+    data.leads = rehydrateClientLeads(data.leads);
+  }
+  data.etag = res.headers?.etag || '';
   return data;
 }
 

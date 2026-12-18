@@ -72,14 +72,14 @@ export default function LeadFoldersModal({
         }}
       >
         {/* Header — Clean Enterprise Labels */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12, borderBottom: '1px solid rgba(15, 23, 42, 0.08)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 12, borderBottom: '1px solid rgba(255, 255, 255, 0.09)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ width: 38, height: 38, borderRadius: 12, background: '#fffbeb', border: '1px solid rgba(217, 119, 6, 0.32)', color: '#d97706', display: 'grid', placeItems: 'center' }}>
-              <Folder size={19} fill="#fef3c7" />
+            <span style={{ width: 38, height: 38, borderRadius: 12, background: 'rgba(245, 158, 11, 0.16)', border: '1px solid rgba(251, 191, 36, 0.36)', color: '#fbbf24', display: 'grid', placeItems: 'center' }}>
+              <Folder size={19} fill="rgba(251, 191, 36, 0.2)" />
             </span>
             <div>
-              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--lp-ink)' }}>Lead Folders</h2>
-              <p style={{ margin: 0, fontSize: 12, color: 'var(--lp-ink-3)' }}>Organize and segment your harvested leads</p>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#f8fafc' }}>Lead Folders</h2>
+              <p style={{ margin: 0, fontSize: 12, color: '#94a3b8' }}>Organize and segment your harvested leads</p>
             </div>
           </div>
 
@@ -87,20 +87,20 @@ export default function LeadFoldersModal({
             type="button"
             onClick={onClose}
             aria-label="Close Lead Folders"
-            style={{ width: 32, height: 32, borderRadius: 999, border: 'none', background: '#f8fafc', color: '#64748b', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
+            style={{ width: 32, height: 32, borderRadius: 999, border: '1px solid rgba(255,255,255,0.12)', background: '#0b1220', color: '#cbd5e1', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
           >
             <X size={16} />
           </button>
         </div>
 
         {selectedLeadIds.length > 0 && (
-          <div style={{ padding: '10px 12px', borderRadius: 12, background: '#fffbeb', border: '1px solid rgba(217, 119, 6, 0.34)', fontSize: 12, fontWeight: 700, color: '#92400e' }}>
+          <div style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(251, 191, 36, 0.38)', fontSize: 12, fontWeight: 700, color: '#fde68a' }}>
             {selectedLeadIds.length} leads selected — choose a folder below to save them.
           </div>
         )}
 
         {feedback && (
-          <div style={{ padding: '8px 12px', borderRadius: 10, background: '#ecfdf5', border: '1px solid rgba(5, 150, 105, 0.28)', fontSize: 12, fontWeight: 700, color: '#047857', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ padding: '8px 12px', borderRadius: 10, background: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(52, 211, 153, 0.36)', fontSize: 12, fontWeight: 700, color: '#6ee7b7', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <Check size={14} /> {feedback}
           </div>
         )}
@@ -141,10 +141,10 @@ export default function LeadFoldersModal({
                 flex: 1,
                 padding: '9px 12px',
                 borderRadius: 10,
-                border: '1px solid rgba(15, 23, 42, 0.14)',
-                background: '#ffffff',
+                border: '1px solid rgba(255, 255, 255, 0.14)',
+                background: '#060b14',
                 fontSize: 13,
-                color: 'var(--lp-ink)'
+                color: '#f8fafc'
               }}
             />
             <LiquidButton type="submit" variant="gold" size="sm" icon={FolderPlus} disabled={!name.trim()}>

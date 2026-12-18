@@ -138,9 +138,11 @@ export default function SearchPanel({
 
         {showEmpty && (
           <div className="os-state">
-            <span className="os-state__title">No matches yet</span>
+            <span className="os-state__title">{isRecentMode && !typedQuery ? 'Search any business, service, or city' : 'No matches yet'}</span>
             <span className="os-state__body">
-              Try a category and city, for example “dental clinics in Pune”.
+              {isRecentMode && !typedQuery
+                ? 'Start typing a category and location — e.g. “hospitals in Hyderabad” or “plumbers in Dallas”.'
+                : 'Try a category and city, for example “dental clinics in Pune”.'}
             </span>
           </div>
         )}

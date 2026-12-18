@@ -168,11 +168,11 @@ export default function PublicShareView() {
   };
 
   return (
-    <div style={{ minHeight: '100dvh', background: '#f8fafc', color: '#0b1220', display: 'flex', flexDirection: 'column' }}>
-      <header style={{ background: '#ffffff', borderBottom: '1px solid #e2e8f0', padding: '10px 18px', position: 'sticky', top: 0, zIndex: 35 }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--sc-surface-2)', color: 'var(--sc-ink)', display: 'flex', flexDirection: 'column' }}>
+      <header style={{ background: 'var(--sc-surface)', borderBottom: '1px solid var(--sc-border)', padding: '10px 18px', position: 'sticky', top: 0, zIndex: 35 }}>
         <div style={{ maxWidth: 1280, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-            <Link to="/contacts" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, textDecoration: 'none', color: '#0b1220' }} title="Browse all published lists">
+            <Link to="/contacts" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, textDecoration: 'none', color: 'var(--sc-ink)' }} title="Browse all published lists">
               <HeroBrandLockup iconOnly />
               <span style={{ fontSize: 13.5, fontWeight: 850 }}>contacts.scraper.co.in</span>
             </Link>
@@ -204,13 +204,13 @@ export default function PublicShareView() {
               <button
                 type="button"
                 onClick={() => downloadPortableHtmlSheet(buildLocalCsvText(leads), share?.title || 'contacts', { title: share?.title || 'Contacts', shareUrl: publicUrl })}
-                style={{ height: 36, padding: '0 11px', borderRadius: 9, border: '1px solid #cbd5e1', background: '#ffffff', color: '#0b1220', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                style={{ height: 36, padding: '0 11px', borderRadius: 9, border: '1px solid var(--sc-border-strong)', background: 'var(--sc-surface)', color: 'var(--sc-ink)', fontSize: 12, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}
                 title="Save standalone offline webpage"
               >
                 <ExternalLink size={13} /> HTML Sheet
               </button>
               {share.allowVcf && (
-                <button type="button" onClick={() => downloadProtectedExport('vcf')} style={{ height: 36, padding: '0 11px', borderRadius: 9, border: '1px solid #cbd5e1', background: '#ffffff', color: '#0b1220', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <button type="button" onClick={() => downloadProtectedExport('vcf')} style={{ height: 36, padding: '0 11px', borderRadius: 9, border: '1px solid var(--sc-border-strong)', background: 'var(--sc-surface)', color: 'var(--sc-ink)', fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                   <Contact size={13} /> Save Contacts
                 </button>
               )}
@@ -229,10 +229,10 @@ export default function PublicShareView() {
       <main style={{ flex: 1, maxWidth: 1280, width: '100%', margin: '0 auto', padding: '18px 16px 36px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 14 }}>
         {needsPasscode ? (
           <div style={{ flex: 1, display: 'grid', placeItems: 'center', padding: 24 }}>
-            <form onSubmit={(e) => { e.preventDefault(); loadShare(passcode); }} style={{ width: 'min(380px, 100%)', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 16, padding: 24, textAlign: 'center', boxShadow: '0 12px 30px -14px rgba(15, 23, 42, 0.14)' }}>
+            <form onSubmit={(e) => { e.preventDefault(); loadShare(passcode); }} style={{ width: 'min(380px, 100%)', background: 'var(--sc-surface)', border: '1px solid var(--sc-border)', borderRadius: 16, padding: 24, textAlign: 'center', boxShadow: '0 12px 30px -14px rgba(15, 23, 42, 0.14)' }}>
               <Lock size={28} color="#d97706" style={{ margin: '0 auto 10px' }} />
               <h1 style={{ margin: '0 0 6px', fontSize: 18, fontWeight: 800 }}>Passcode Protected Directory</h1>
-              <p style={{ margin: '0 0 14px', fontSize: 13, color: '#64748b' }}>Enter the access code provided with this contacts link. Protected by 5-attempt lockout.</p>
+              <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--sc-ink-muted)' }}>Enter the access code provided with this contacts link. Protected by 5-attempt lockout.</p>
               {error && <div style={{ marginBottom: 10, padding: '8px 10px', borderRadius: 8, background: '#fff1f2', border: '1px solid #fecdd3', color: '#be123c', fontSize: 12, fontWeight: 700 }}>{error}</div>}
               <input
                 id="public-share-passcode"
@@ -241,13 +241,13 @@ export default function PublicShareView() {
                 value={passcode}
                 onChange={(e) => setPasscode(e.target.value)}
                 placeholder="Enter passcode"
-                style={{ width: '100%', height: 40, padding: '0 12px', borderRadius: 10, border: '1px solid #cbd5e1', marginBottom: 10, boxSizing: 'border-box' }}
+                style={{ width: '100%', height: 40, padding: '0 12px', borderRadius: 10, border: '1px solid var(--sc-border-strong)', marginBottom: 10, boxSizing: 'border-box' }}
               />
               <LiquidButton type="submit" variant="primary" size="md" style={{ width: '100%' }}>Unlock Contacts</LiquidButton>
             </form>
           </div>
         ) : loading ? (
-          <div style={{ padding: 54, textAlign: 'center', color: '#64748b', fontSize: 14 }}>Loading verified business directory…</div>
+          <div style={{ padding: 54, textAlign: 'center', color: 'var(--sc-ink-muted)', fontSize: 14 }}>Loading verified business directory…</div>
         ) : error ? (
           <div style={{ padding: 48, textAlign: 'center', color: '#be123c', fontWeight: 700, fontSize: 15 }}>
             {error}
@@ -255,7 +255,7 @@ export default function PublicShareView() {
           </div>
         ) : (
           <>
-            <section style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 16, padding: '18px 20px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+            <section style={{ background: 'var(--sc-surface)', border: '1px solid var(--sc-border)', borderRadius: 16, padding: '18px 20px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 5 }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 999, background: share?.hasPasscode ? '#fffbeb' : (share?.publishToDirectory ? '#ecfdf5' : '#f8fafc'), border: `1px solid ${share?.hasPasscode ? '#fde68a' : (share?.publishToDirectory ? '#a7f3d0' : '#cbd5e1')}`, color: share?.hasPasscode ? '#b45309' : (share?.publishToDirectory ? '#047857' : '#334155'), fontSize: 10.5, fontWeight: 800 }}>
@@ -263,29 +263,29 @@ export default function PublicShareView() {
                     {share?.hasPasscode ? 'PIN Locked · Signed Export Token' : (share?.publishToDirectory ? 'Verified Public Directory' : 'Unlisted Private Vault · No-Index')}
                   </span>
                   {share?.expiresAt > 0 && (
-                    <span style={{ fontSize: 10.5, fontWeight: 700, color: '#64748b' }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--sc-ink-muted)' }}>
                       Expires {new Date(share.expiresAt).toLocaleDateString()}
                     </span>
                   )}
                 </div>
-                <h1 style={{ margin: '0 0 4px', fontSize: 'clamp(19px, 2.5vw, 26px)', fontWeight: 850, color: '#0b1220' }}>{share?.title}</h1>
-                <div style={{ fontSize: 12.5, color: '#475569' }}>
+                <h1 style={{ margin: '0 0 4px', fontSize: 'clamp(19px, 2.5vw, 26px)', fontWeight: 850, color: 'var(--sc-ink)' }}>{share?.title}</h1>
+                <div style={{ fontSize: 12.5, color: 'var(--sc-ink-2)' }}>
                   {share?.city ? `${share.city} · ` : ''}Published on <strong>{share?.customDomain ? share.customDomain.replace(/^https?:\/\//, '') : 'contacts.scraper.co.in'}</strong>
                   {share?.publisherNote ? ` · ${share.publisherNote}` : ''}
                 </div>
               </div>
 
               <div className="lp-tabular" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <span style={{ padding: '6px 11px', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: 12, fontWeight: 750 }}>{leads.length} Businesses</span>
+                <span style={{ padding: '6px 11px', borderRadius: 10, background: 'var(--sc-surface-2)', border: '1px solid var(--sc-border)', fontSize: 12, fontWeight: 750 }}>{leads.length} Businesses</span>
                 <span style={{ padding: '6px 11px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#047857', fontSize: 12, fontWeight: 750 }}>{metrics.mobiles} Mobiles</span>
                 <span style={{ padding: '6px 11px', borderRadius: 10, background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#047857', fontSize: 12, fontWeight: 750 }}>{metrics.whatsapp} WhatsApp</span>
                 <span style={{ padding: '6px 11px', borderRadius: 10, background: '#f0f9ff', border: '1px solid #bae6fd', color: '#0369a1', fontSize: 12, fontWeight: 750 }}>{metrics.webs} Websites</span>
               </div>
             </section>
 
-            <section style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 14, padding: '12px 14px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <section style={{ background: 'var(--sc-surface)', border: '1px solid var(--sc-border)', borderRadius: 14, padding: '12px 14px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, flex: '1 1 320px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 7, flex: '1 1 220px', maxWidth: 340, border: '1px solid #cbd5e1', borderRadius: 9, padding: '0 10px', height: 36 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, flex: '1 1 220px', maxWidth: 340, border: '1px solid var(--sc-border-strong)', borderRadius: 9, padding: '0 10px', height: 36 }}>
                   <Search size={14} color="#64748b" />
                   <input
                     id="public-share-filter"
@@ -302,7 +302,7 @@ export default function PublicShareView() {
                     aria-label="Filter by zone"
                     value={zoneFilter}
                     onChange={(e) => setZoneFilter(e.target.value)}
-                    style={{ height: 36, padding: '0 10px', borderRadius: 9, border: '1px solid #cbd5e1', background: '#ffffff', fontSize: 12, fontWeight: 650 }}
+                    style={{ height: 36, padding: '0 10px', borderRadius: 9, border: '1px solid var(--sc-border-strong)', background: 'var(--sc-surface)', fontSize: 12, fontWeight: 650 }}
                   >
                     <option value="">All Zones ({zones.length})</option>
                     {zones.map((z) => <option key={z} value={z}>{z}</option>)}
@@ -339,11 +339,11 @@ export default function PublicShareView() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <div style={{ display: 'inline-flex', padding: 2, borderRadius: 9, background: '#f1f5f9', border: '1px solid #e2e8f0' }}>
-                  <button type="button" onClick={() => setViewMode('cards')} style={{ height: 28, padding: '0 9px', borderRadius: 7, border: 'none', background: viewMode === 'cards' ? '#ffffff' : 'transparent', color: '#0b1220', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <div style={{ display: 'inline-flex', padding: 2, borderRadius: 9, background: 'var(--sc-surface-2)', border: '1px solid var(--sc-border)' }}>
+                  <button type="button" onClick={() => setViewMode('cards')} style={{ height: 28, padding: '0 9px', borderRadius: 7, border: 'none', background: viewMode === 'cards' ? '#ffffff' : 'transparent', color: 'var(--sc-ink)', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                     <LayoutGrid size={12} /> Cards
                   </button>
-                  <button type="button" onClick={() => setViewMode('table')} style={{ height: 28, padding: '0 9px', borderRadius: 7, border: 'none', background: viewMode === 'table' ? '#ffffff' : 'transparent', color: '#0b1220', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <button type="button" onClick={() => setViewMode('table')} style={{ height: 28, padding: '0 9px', borderRadius: 7, border: 'none', background: viewMode === 'table' ? '#ffffff' : 'transparent', color: 'var(--sc-ink)', fontSize: 11.5, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                     <Table2 size={12} /> Table
                   </button>
                 </div>
@@ -353,22 +353,22 @@ export default function PublicShareView() {
             {viewMode === 'cards' ? (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 12 }}>
                 {filtered.slice(0, 500).map((l, idx) => (
-                  <article key={l.id || idx} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 14, padding: 14, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
+                  <article key={l.id || idx} style={{ background: 'var(--sc-surface)', border: '1px solid var(--sc-border)', borderRadius: 14, padding: 14, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
-                        <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, color: '#0b1220' }}>{l.name}</h3>
+                        <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, color: 'var(--sc-ink)' }}>{l.name}</h3>
                         {l.rating != null && (
                           <span className="lp-tabular" style={{ fontSize: 11, fontWeight: 800, padding: '1px 6px', borderRadius: 6, background: '#fffbeb', color: '#b45309', flexShrink: 0 }}>★ {l.rating}</span>
                         )}
                       </div>
-                      <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2 }}>{l.category || l.subcategory}{l.zone ? ` · ${l.zone}` : ''}</div>
+                      <div style={{ fontSize: 11.5, color: 'var(--sc-ink-muted)', marginTop: 2 }}>{l.category || l.subcategory}{l.zone ? ` · ${l.zone}` : ''}</div>
                       {l.address && (
-                        <div style={{ fontSize: 12, color: '#334155', marginTop: 7, lineHeight: 1.45, display: 'flex', gap: 5 }}>
+                        <div style={{ fontSize: 12, color: 'var(--sc-ink-2)', marginTop: 7, lineHeight: 1.45, display: 'flex', gap: 5 }}>
                           <MapPin size={12} color="#d97706" style={{ flexShrink: 0, marginTop: 2 }} />
                           <span>{l.address}</span>
                         </div>
                       )}
-                      {l.email && <div style={{ fontSize: 11.5, color: '#475569', marginTop: 4 }}>{l.email}</div>}
+                      {l.email && <div style={{ fontSize: 11.5, color: 'var(--sc-ink-2)', marginTop: 4 }}>{l.email}</div>}
                     </div>
 
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingTop: 9, borderTop: '1px solid #f1f5f9' }}>
@@ -383,7 +383,7 @@ export default function PublicShareView() {
                         </a>
                       )}
                       {l.mapsLink && (
-                        <a href={l.mapsLink} target="_blank" rel="noreferrer" style={{ minHeight: 34, padding: '0 10px', borderRadius: 8, background: '#f8fafc', border: '1px solid #cbd5e1', color: '#334155', fontSize: 11.5, fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <a href={l.mapsLink} target="_blank" rel="noreferrer" style={{ minHeight: 34, padding: '0 10px', borderRadius: 8, background: 'var(--sc-surface-2)', border: '1px solid var(--sc-border-strong)', color: 'var(--sc-ink-2)', fontSize: 11.5, fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                           <MapPin size={12} /> Maps
                         </a>
                       )}
@@ -397,9 +397,9 @@ export default function PublicShareView() {
                 ))}
               </div>
             ) : (
-              <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 14, overflow: 'auto' }}>
+              <div style={{ background: 'var(--sc-surface)', border: '1px solid var(--sc-border)', borderRadius: 14, overflow: 'auto' }}>
                 <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead style={{ background: '#f8fafc' }}>
+                  <thead style={{ background: 'var(--sc-surface-2)' }}>
                     <tr>
                       <th style={{ textAlign: 'left', padding: '10px 12px', fontSize: 11.5 }}>Business</th>
                       <th style={{ textAlign: 'left', padding: '10px 12px', fontSize: 11.5 }}>Phone &amp; WhatsApp</th>
@@ -411,8 +411,8 @@ export default function PublicShareView() {
                     {filtered.slice(0, 500).map((l, idx) => (
                       <tr key={l.id || idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
                         <td style={{ padding: '10px 12px', fontSize: 12.5 }}>
-                          <b style={{ color: '#0b1220' }}>{l.name}</b>
-                          <div style={{ fontSize: 11, color: '#64748b' }}>{l.category || l.subcategory}</div>
+                          <b style={{ color: 'var(--sc-ink)' }}>{l.name}</b>
+                          <div style={{ fontSize: 11, color: 'var(--sc-ink-muted)' }}>{l.category || l.subcategory}</div>
                         </td>
                         <td style={{ padding: '10px 12px', fontSize: 12 }}>
                           {(l.mobilePhone || l.phone) ? (
@@ -428,16 +428,16 @@ export default function PublicShareView() {
                             </div>
                           ) : <span style={{ color: '#94a3b8' }}>—</span>}
                         </td>
-                        <td style={{ padding: '10px 12px', fontSize: 12, color: '#334155' }}>
+                        <td style={{ padding: '10px 12px', fontSize: 12, color: 'var(--sc-ink-2)' }}>
                           <span>{l.address || l.city}</span>
-                          {l.zone && <span style={{ marginLeft: 6, fontSize: 10.5, padding: '1px 6px', borderRadius: 6, background: '#f1f5f9', color: '#334155' }}>{l.zone}</span>}
+                          {l.zone && <span style={{ marginLeft: 6, fontSize: 10.5, padding: '1px 6px', borderRadius: 6, background: 'var(--sc-surface-2)', color: 'var(--sc-ink-2)' }}>{l.zone}</span>}
                         </td>
                         <td style={{ padding: '10px 12px', fontSize: 12 }}>
                           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                             {l.mapsLink && <a href={l.mapsLink} target="_blank" rel="noreferrer" style={{ color: '#b45309', fontWeight: 650 }}>Maps</a>}
                             {l.website && <a href={l.website} target="_blank" rel="noreferrer" style={{ color: '#0369a1', fontWeight: 650 }}>Website</a>}
                           </div>
-                          {l.email && <div style={{ fontSize: 11, color: '#475569' }}>{l.email}</div>}
+                          {l.email && <div style={{ fontSize: 11, color: 'var(--sc-ink-2)' }}>{l.email}</div>}
                         </td>
                       </tr>
                     ))}
@@ -449,9 +449,9 @@ export default function PublicShareView() {
         )}
       </main>
 
-      <footer style={{ background: '#ffffff', borderTop: '1px solid #e2e8f0', padding: '12px 18px', fontSize: 12, color: '#64748b' }}>
+      <footer style={{ background: 'var(--sc-surface)', borderTop: '1px solid var(--sc-border)', padding: '12px 18px', fontSize: 12, color: 'var(--sc-ink-muted)' }}>
         <div style={{ maxWidth: 1280, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-          <span>Hosted on <strong>contacts.scraper.co.in</strong> · <strong style={{ color: '#0b1220' }}>{BRAND_NAME}</strong></span>
+          <span>Hosted on <strong>contacts.scraper.co.in</strong> · <strong style={{ color: 'var(--sc-ink)' }}>{BRAND_NAME}</strong></span>
           <a href={BRAND_URL} target="_blank" rel="noreferrer" style={{ color: '#b45309', fontWeight: 750, textDecoration: 'none' }}>{BRAND_URL}</a>
         </div>
       </footer>

@@ -200,7 +200,7 @@ const SOCIAL_PLATFORMS = [
     id: 'twitter',
     name: 'X (formerly Twitter)',
     tagline: 'Founder Handles, Org Verification & Website Attribution',
-    color: '#0f172a',
+    color: 'var(--sc-ink)',
     bg: 'linear-gradient(135deg, #ffffff 0%, #f8fafc 50%, #fffbeb 100%)',
     borderColor: '#94a3b8',
     iconComponent: Glass3DXTwitterIcon,
@@ -223,7 +223,7 @@ const SOCIAL_PLATFORMS = [
     id: 'tiktok',
     name: 'TikTok for Business',
     tagline: 'International Commercial Profiles, Link-in-Bio & Emails',
-    color: '#0f172a',
+    color: 'var(--sc-ink)',
     bg: 'linear-gradient(135deg, #ffffff 0%, #fdf2f8 45%, #ecfeff 100%)',
     borderColor: '#f43f5e',
     iconComponent: Glass3DTikTokIcon,
@@ -265,7 +265,7 @@ export default function SocialEnrichmentShowcase() {
           fontFamily: '"Space Grotesk", sans-serif',
           fontSize: 'clamp(20px, 2.3vw, 28px)',
           fontWeight: 850,
-          color: '#0f172a',
+          color: 'var(--sc-ink)',
           margin: '0 0 6px',
           letterSpacing: '-0.025em'
         }}
@@ -274,7 +274,7 @@ export default function SocialEnrichmentShowcase() {
         <span className="lx-gradient-text">Unified Live in the Frontend.</span>
       </h2>
 
-      <p style={{ fontSize: 12.5, color: '#475569', maxWidth: '72ch', margin: '0 auto 12px', lineHeight: 1.45 }}>
+      <p style={{ fontSize: 12.5, color: 'var(--sc-ink-2)', maxWidth: '72ch', margin: '0 auto 12px', lineHeight: 1.45 }}>
         Every social profile discovered alongside your business query is parsed for verified contact links, emails, follower metrics, and website URLs—then merged into one deduplicated lead record inside your Command Center.
       </p>
 
@@ -318,14 +318,14 @@ export default function SocialEnrichmentShowcase() {
               </div>
               <div style={{ minWidth: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <h4 style={{ margin: 0, fontSize: 12.5, fontWeight: 800, color: '#0f172a' }}>
+                  <h4 style={{ margin: 0, fontSize: 12.5, fontWeight: 800, color: 'var(--sc-ink)' }}>
                     {platform.name}
                   </h4>
                   {isSelected && (
                     <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#d97706' }} />
                   )}
                 </div>
-                <span style={{ fontSize: 10, color: '#64748b', fontWeight: 600, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <span style={{ fontSize: 10, color: 'var(--sc-ink-muted)', fontWeight: 600, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {platform.extractedFields.length} Extracted Fields
                 </span>
               </div>
@@ -356,14 +356,14 @@ export default function SocialEnrichmentShowcase() {
               <IconComponent size={40} />
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 850, color: '#0f172a' }}>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 850, color: 'var(--sc-ink)' }}>
                     {activePlatform.name}
                   </h3>
                   <span style={{ fontSize: 9.5, fontWeight: 800, padding: '2px 8px', borderRadius: 999, background: '#fffbeb', color: '#92400e', border: '1px solid rgba(217,119,6,0.3)' }}>
                     REAL SCHEMA EXTRACTION
                   </span>
                 </div>
-                <p style={{ margin: '2px 0 0', fontSize: 11, color: '#64748b', fontWeight: 600 }}>
+                <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--sc-ink-muted)', fontWeight: 600 }}>
                   {activePlatform.tagline}
                 </p>
               </div>
@@ -379,7 +379,7 @@ export default function SocialEnrichmentShowcase() {
             {/* Left: Exact Extracted Fields with Icons */}
             <div
               style={{
-                background: 'rgba(255,255,255,0.92)',
+                background: 'var(--sc-surface-elevated)',
                 border: '1px solid rgba(217,119,6,0.22)',
                 borderRadius: 14,
                 padding: '12px 14px',
@@ -402,11 +402,11 @@ export default function SocialEnrichmentShowcase() {
                         gap: 6,
                         padding: '5px 10px',
                         borderRadius: 9,
-                        background: '#ffffff',
-                        border: '1px solid #e2e8f0',
+                        background: 'var(--sc-surface)',
+                        border: '1px solid var(--sc-border)',
                         fontSize: 11,
                         fontWeight: 700,
-                        color: '#1e293b',
+                        color: 'var(--sc-ink)',
                         boxShadow: '0 2px 5px rgba(15,23,42,0.04)'
                       }}
                     >
@@ -421,11 +421,11 @@ export default function SocialEnrichmentShowcase() {
             {/* Right: Frontend Enrichment Pipeline */}
             <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 10 }}>
               <div>
-                <h4 style={{ margin: '0 0 8px', fontSize: 12.5, fontWeight: 850, color: '#0f172a', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <h4 style={{ margin: '0 0 8px', fontSize: 12.5, fontWeight: 850, color: 'var(--sc-ink)', display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Award size={14} color="#d97706" />
                   <span>Frontend Enrichment &amp; Linking</span>
                 </h4>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 11.5, color: '#334155' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 11.5, color: 'var(--sc-ink-2)' }}>
                   {activePlatform.enrichmentActions.map((act, idx) => (
                     <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: 7 }}>
                       <CheckCircle2 size={14} color="#059669" style={{ marginTop: 2, flexShrink: 0 }} />
@@ -442,7 +442,7 @@ export default function SocialEnrichmentShowcase() {
                   background: 'rgba(255,255,255,0.82)',
                   border: '1px dashed rgba(217,119,6,0.35)',
                   fontSize: 10.5,
-                  color: '#475569',
+                  color: 'var(--sc-ink-2)',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 7

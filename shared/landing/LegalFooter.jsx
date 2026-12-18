@@ -1,6 +1,7 @@
 /**
  * shared/landing/LegalFooter.jsx
- * Visible, clean responsive legal & contact footer mounted across Client and Master landing pages.
+ * Balanced 4-column responsive legal & contact footer (Obsidian Dark + Porcelain Light).
+ * Zero orphan columns across 360px -> 1920px viewports.
  */
 
 import React from 'react';
@@ -9,67 +10,50 @@ import { ShieldCheck, Mail, Globe2 } from 'lucide-react';
 import { OPERATOR_DETAILS, LEGAL_VERSION } from '../data/legal/termsData';
 import { SocialLinksBar } from '../ui/SocialBrandIcons';
 
-const PRODUCT_LINKS = [
-  { to: '/command', label: 'Lead Cockpit' },
-  { to: '/pricing', label: 'Pricing & 1 Free Scrape' },
+const PLATFORM_LINKS = [
+  { to: '/command', label: 'Lead Command Center' },
+  { to: '/pricing', label: 'Plans & Pricing' },
   { to: '/why-us', label: 'Why Scraper' },
-  { to: '/compare/outscraper-alternative', label: 'Scraper vs Outscraper' },
   { to: '/google-maps-scraper', label: 'Google Maps Scraper' },
   { to: '/whatsapp-business-finder', label: 'WhatsApp Number Finder' },
-  { to: '/web-scraper', label: 'Web Scraper Engine' },
-  { to: '/lead-scraper', label: 'B2B Lead Scraper' },
-  { to: '/justdial-scraper', label: 'India / Justdial Scraper' },
-  { to: '/use-cases/digital-marketing-agencies', label: 'For Marketing Agencies' },
-  { to: '/use-cases/freelancers-and-web-developers', label: 'For Freelancers & Web Devs' },
-  { to: '/use-cases/b2b-sales-and-distributors', label: 'For B2B Sales Teams' },
   { to: '/directory', label: '5-Country Directory' }
 ];
 
-const MARKET_HUB_LINKS = [
-  { to: '/leads/in', label: 'India Business Leads (en-IN)' },
-  { to: '/leads/us', label: 'United States Leads (en-US)' },
-  { to: '/leads/gb', label: 'United Kingdom Leads (en-GB)' },
-  { to: '/leads/au', label: 'Australia Leads (en-AU)' },
-  { to: '/leads/ae', label: 'Dubai & UAE Leads (en-AE)' }
+const MARKET_LINKS = [
+  { to: '/leads/in', label: 'India Business Leads (IN)' },
+  { to: '/leads/us', label: 'United States Leads (US)' },
+  { to: '/leads/gb', label: 'United Kingdom Leads (GB)' },
+  { to: '/leads/au', label: 'Australia Leads (AU)' },
+  { to: '/leads/ae', label: 'Dubai & UAE Leads (AE)' },
+  { to: '/compare/outscraper-alternative', label: 'Scraper vs Outscraper' }
 ];
 
 const LEGAL_LINKS = [
   { to: '/terms', label: 'Terms of Service' },
   { to: '/privacy', label: 'Privacy Policy' },
   { to: '/acceptable-use', label: 'Acceptable Use & Anti-Spam' },
-  { to: '/dpa', label: 'Data Processing Addendum (DPA)' },
-  { to: '/refund-policy', label: 'Refund & Cancellation Policy' },
-  { to: '/opt-out', label: 'Opt-Out, Delisting & DMCA' }
+  { to: '/dpa', label: 'Data Processing Addendum' },
+  { to: '/refund-policy', label: 'No-Refund Policy' },
+  { to: '/opt-out', label: 'Opt-Out & DMCA (48h SLA)' }
 ];
 
 export default function LegalFooter({ isMaster = false }) {
   const year = new Date().getFullYear();
 
   return (
-    <footer
-      aria-label="Site legal and contact footer"
-      style={{
-        width: '100%',
-        background: '#ffffff',
-        borderTop: '1px solid #e2e8f0',
-        padding: '28px 20px calc(76px + env(safe-area-inset-bottom, 0px))',
-        color: '#475569',
-        fontFamily: 'Inter, system-ui, sans-serif'
-      }}
-    >
-      <div style={{ maxWidth: 1120, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 22 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 20 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 15, fontWeight: 900, color: '#0b1220', letterSpacing: '-0.02em' }}>
-              <ShieldCheck size={16} color="#059669" />
+    <footer className="sc-footer" aria-label="Site legal and contact footer">
+      <div className="sc-footer__inner">
+        <div className="sc-footer__grid">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="sc-footer__brand">
+              <ShieldCheck size={17} color="#10b981" />
               <span>{isMaster ? 'Scraper Master' : 'Scraper'}</span>
             </div>
-            <p style={{ margin: 0, fontSize: 12.2, lineHeight: 1.6, color: '#475569' }}>
-              Made in India · Automated public commercial-data indexing utility for India, US, UK, Australia &amp; UAE.
-              Scraper operates strictly as a neutral Data Processor on logged-out public web records; users act as sole Data Controllers / Fiduciaries.
+            <p className="sc-footer__desc">
+              Every Zone. Every Number. Zero Noise. Made in India — public commercial-data indexing across India, US, UK, Australia &amp; UAE.
             </p>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, color: '#047857' }}>
-              <Globe2 size={12} /> India DPDP · IT Act · US CFAA · UK GDPR · AU APPs · UAE PDPL
+            <div className="sc-footer__compliance">
+              <Globe2 size={12} /> India DPDP · US CFAA · UK GDPR · AU APPs · UAE PDPL
             </div>
             <div style={{ marginTop: 4 }}>
               <SocialLinksBar compact />
@@ -77,12 +61,10 @@ export default function LegalFooter({ isMaster = false }) {
           </div>
 
           <div>
-            <div style={{ fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#0f172a', marginBottom: 10 }}>
-              Platform
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-              {PRODUCT_LINKS.map((item) => (
-                <Link key={item.to} to={item.to} style={{ fontSize: 12.5, fontWeight: 600, color: '#475569', textDecoration: 'none' }}>
+            <div className="sc-footer__heading">Platform</div>
+            <div className="sc-footer__list">
+              {PLATFORM_LINKS.map((item) => (
+                <Link key={item.to} to={item.to} className="sc-footer__link">
                   {item.label}
                 </Link>
               ))}
@@ -90,12 +72,10 @@ export default function LegalFooter({ isMaster = false }) {
           </div>
 
           <div>
-            <div style={{ fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#0f172a', marginBottom: 10 }}>
-              Legal &amp; Compliance
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-              {LEGAL_LINKS.map((item) => (
-                <Link key={item.to} to={item.to} style={{ fontSize: 12.5, fontWeight: 600, color: '#475569', textDecoration: 'none' }}>
+            <div className="sc-footer__heading">Markets &amp; Guides</div>
+            <div className="sc-footer__list">
+              {MARKET_LINKS.map((item) => (
+                <Link key={item.to} to={item.to} className="sc-footer__link">
                   {item.label}
                 </Link>
               ))}
@@ -103,48 +83,35 @@ export default function LegalFooter({ isMaster = false }) {
           </div>
 
           <div>
-            <div style={{ fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#0f172a', marginBottom: 10 }}>
-              5 Sovereign Markets
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-              {MARKET_HUB_LINKS.map((item) => (
-                <Link key={item.to} to={item.to} style={{ fontSize: 12.5, fontWeight: 600, color: '#475569', textDecoration: 'none' }}>
+            <div className="sc-footer__heading">Legal &amp; Contact</div>
+            <div className="sc-footer__list">
+              {LEGAL_LINKS.slice(0, 4).map((item) => (
+                <Link key={item.to} to={item.to} className="sc-footer__link">
                   {item.label}
                 </Link>
               ))}
-            </div>
-          </div>
-
-          <div>
-            <div style={{ fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#0f172a', marginBottom: 10 }}>
-              Contact &amp; Grievance Desk
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 12.3 }}>
-              <Link to="/contact" style={{ fontSize: 12.5, fontWeight: 750, color: '#047857', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <Mail size={13} /> Contact Us &amp; Grievance Officer
+              <Link to="/contact" className="sc-footer__link sc-footer__link--accent">
+                <Mail size={13} /> Contact &amp; Grievance Desk
               </Link>
-              <a href={`mailto:${OPERATOR_DETAILS.supportEmail}`} style={{ color: '#475569', textDecoration: 'none' }}>
-                All Inquiries: <strong>{OPERATOR_DETAILS.supportEmail}</strong>
+              <a href={`mailto:${OPERATOR_DETAILS.supportEmail}`} className="sc-footer__link">
+                {OPERATOR_DETAILS.supportEmail}
               </a>
-              <span style={{ fontSize: 11.5, color: '#64748b', lineHeight: 1.5 }}>
-                Support · Billing &amp; Refunds · Opt-Out · DMCA &amp; India Grievance Officer
-              </span>
-              <span style={{ fontSize: 11, color: '#64748b' }}>
+              <span className="sc-footer__note">
                 {OPERATOR_DETAILS.jurisdictionCity} · 48h Delisting SLA
               </span>
             </div>
           </div>
         </div>
 
-        <div style={{ paddingTop: 14, borderTop: '1px solid #e2e8f0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 11.5, color: '#64748b' }}>
+        <div className="sc-footer__bottom">
           <span>© {year} {OPERATOR_DETAILS.operatorName}. All rights reserved. Public commercial data only.</span>
-          <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 12 }}>
-            <Link to="/terms" style={{ color: '#475569', textDecoration: 'none', fontWeight: 600 }}>Terms</Link>
-            <Link to="/privacy" style={{ color: '#475569', textDecoration: 'none', fontWeight: 600 }}>Privacy</Link>
-            <Link to="/acceptable-use" style={{ color: '#475569', textDecoration: 'none', fontWeight: 600 }}>Anti-Spam</Link>
-            <Link to="/refund-policy" style={{ color: '#475569', textDecoration: 'none', fontWeight: 600 }}>Refunds</Link>
-            <Link to="/opt-out" style={{ color: '#475569', textDecoration: 'none', fontWeight: 600 }}>Opt-Out</Link>
-            <Link to="/contact" style={{ color: '#475569', textDecoration: 'none', fontWeight: 600 }}>Contact</Link>
+          <span className="sc-footer__bottom-links">
+            <Link to="/terms" className="sc-footer__link">Terms</Link>
+            <Link to="/privacy" className="sc-footer__link">Privacy</Link>
+            <Link to="/acceptable-use" className="sc-footer__link">Anti-Spam</Link>
+            <Link to="/refund-policy" className="sc-footer__link">No-Refunds</Link>
+            <Link to="/opt-out" className="sc-footer__link">Opt-Out</Link>
+            <Link to="/contact" className="sc-footer__link">Contact</Link>
             <span>v{LEGAL_VERSION}</span>
           </span>
         </div>

@@ -50,7 +50,7 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [isFoldersModalOpen, setIsFoldersModalOpen] = useState(false);
   const [mobileZonesOpen, setMobileZonesOpen] = useState(false);
-  const [showLeadMetrics, setShowLeadMetrics] = useState(false);
+  const [showLeadMetrics, setShowLeadMetrics] = useState(true);
   const [upgradeState, setUpgradeState] = useState(null);
   const [confirmDraft, setConfirmDraft] = useState(null);
   const autoStartRef = useRef(false);
@@ -373,7 +373,7 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
               onExportCsv={handleExportCsv}
               onPublishPage={() => openPublishContactsModal({ query, city, country, sessionId: activeSessionIdRef.current, leads: vault.filteredVendors })}
             />
-            <CockpitLeadMetrics metrics={vault.metrics} scanning={stream.scanning} progress={stream.sweepProgress} expanded={showLeadMetrics} onToggle={() => setShowLeadMetrics((value) => !value)} />
+            <CockpitLeadMetrics metrics={vault.metrics} scanning={stream.scanning} progress={stream.sweepProgress} expanded={showLeadMetrics} onToggle={() => setShowLeadMetrics((value) => !value)} filters={filterState} onFilterChange={handleFilterChange} onResetFilters={handleResetFilters} />
           </div>
 
             {activeTab === 'leads' ? (

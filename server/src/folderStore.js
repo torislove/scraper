@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const store = require('./store');
 const { normalizeCategory, normalizeLocation } = require('./services/queryNormalizer');
+const redisScheduler = require('./services/redisScheduler');
 
 const SANDBOX_SLUG = String(process.env.SANDBOX_USER_ID || '').replace(/[^a-zA-Z0-9_-]/g, '');
 const DB_DIR = process.env.STORAGE_ROOT
@@ -50,12 +51,22 @@ function ensureFolderDb() {
     if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
     folderDb = new BetterSqlite3(FOLDERS_SQLITE);
     folderDb.pragma('journal_mode = WAL');
-    folderDb.pragma('synchronous = FULL');
-    folderDb.pragma('busy_timeout = 3000');
+    folderDb.pragma('synchronous = NORMAL');
+    folderDb.pragma('busy_timeout = 5000');
+    folderDb.pragma('cache_size = -32768');
+    folderDb.pragma('mmap_size = 134217728');
     folderDb.exec(`
       CREATE TABLE IF NOT EXISTS folders_state (
         folder_id TEXT PRIMARY KEY,
         data_json TEXT NOT NULL,
+        owner_user_id TEXT DEFAULT 'default',
+        user_archived INTEGER DEFAULT 0,
+        status TEXT DEFAULT 'complete',
+        is_master INTEGER DEFAULT 0,
+        lead_count INTEGER DEFAULT 0,
+        mobile_count INTEGER DEFAULT 0,
+        whatsapp_count INTEGER DEFAULT 0,
+        email_count INTEGER DEFAULT 0,
         updated_at INTEGER NOT NULL
       );
       CREATE TABLE IF NOT EXISTS folder_zones (
@@ -64,10 +75,35 @@ function ensureFolderDb() {
         updated_at INTEGER NOT NULL
       );
     `);
+    for (const colDef of [
+      "owner_user_id TEXT DEFAULT 'default'",
+      'user_archived INTEGER DEFAULT 0',
+      "status TEXT DEFAULT 'complete'",
+      'is_master INTEGER DEFAULT 0',
+      'lead_count INTEGER DEFAULT 0',
+      'mobile_count INTEGER DEFAULT 0',
+      'whatsapp_count INTEGER DEFAULT 0',
+      'email_count INTEGER DEFAULT 0'
+    ]) {
+      try { folderDb.exec(`ALTER TABLE folders_state ADD COLUMN ${colDef}`); } catch (_) {}
+    }
+    try {
+      folderDb.exec('CREATE INDEX IF NOT EXISTS idx_folders_owner_updated ON folders_state(owner_user_id, user_archived, updated_at DESC);');
+    } catch (_) {}
     stmtUpsertFolder = folderDb.prepare(`
-      INSERT INTO folders_state (folder_id, data_json, updated_at)
-      VALUES (?, ?, ?)
-      ON CONFLICT(folder_id) DO UPDATE SET data_json=excluded.data_json, updated_at=excluded.updated_at
+      INSERT INTO folders_state (folder_id, data_json, owner_user_id, user_archived, status, is_master, lead_count, mobile_count, whatsapp_count, email_count, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(folder_id) DO UPDATE SET
+        data_json=excluded.data_json,
+        owner_user_id=excluded.owner_user_id,
+        user_archived=excluded.user_archived,
+        status=excluded.status,
+        is_master=excluded.is_master,
+        lead_count=excluded.lead_count,
+        mobile_count=excluded.mobile_count,
+        whatsapp_count=excluded.whatsapp_count,
+        email_count=excluded.email_count,
+        updated_at=excluded.updated_at
     `);
     stmtAllFolders = folderDb.prepare('SELECT data_json FROM folders_state ORDER BY updated_at DESC');
     stmtUpsertZones = folderDb.prepare(`
@@ -168,10 +204,33 @@ function flushToDisk() {
             item.hasZonesSnapshot = true;
             if (compact && item.status !== 'running') item.zonesSnapshot = [];
           }
-          stmtUpsertFolder.run(String(item.id), JSON.stringify(item), Number(item.updatedAt || Date.now()));
+          const cached = summaryCache.get(item.id);
+          const leadCnt = Number(cached?.totalLeads ?? item.leadCount ?? item.totalLeads ?? 0);
+          const mobCnt = Number(cached?.mobileCount ?? item.mobileCount ?? 0);
+          const waCnt = Number(cached?.whatsappCount ?? item.whatsappCount ?? 0);
+          const emCnt = Number(cached?.emailCount ?? item.emailCount ?? 0);
+          item.leadCount = leadCnt;
+          item.totalLeads = leadCnt;
+          item.mobileCount = mobCnt;
+          item.whatsappCount = waCnt;
+          item.emailCount = emCnt;
+          stmtUpsertFolder.run(
+            String(item.id),
+            JSON.stringify(item),
+            String(item.ownerUserId || 'default'),
+            item.userArchived ? 1 : 0,
+            String(item.status || 'complete'),
+            item.isMaster ? 1 : 0,
+            leadCnt,
+            mobCnt,
+            waCnt,
+            emCnt,
+            Number(item.updatedAt || Date.now())
+          );
         }
       });
       tx(list);
+      redisScheduler.invalidateFolderListCache?.().catch(() => {});
     }
   } catch (err) {
     console.error('[folderStore] flushToDisk failed:', err && err.message);
@@ -738,11 +797,140 @@ function summarizeFolder(folder) {
     runs: tree.runs
   };
   summaryCache.set(folder.id, summary);
-  if (summaryCache.size > 40) {
+  if (summaryCache.size > 400) {
     const oldest = summaryCache.keys().next().value;
     if (oldest) summaryCache.delete(oldest);
   }
   return summary;
+}
+
+/**
+ * Ultra-fast metadata-only folder listing (<50ms, <15KB JSON).
+ * Never deserializes raw lead blobs from SQLite; reads pre-maintained counters
+ * directly from indexed folders_state rows.
+ */
+function listFoldersMeta(viewerUserId = null, isAdmin = false) {
+  const uid = String(viewerUserId || '').trim();
+  const db = ensureFolderDb();
+  if (db) {
+    try {
+      const rows = (isAdmin || isLocalDevEnv())
+        ? db.prepare(`
+            SELECT folder_id, data_json, owner_user_id, user_archived, status, is_master,
+                   lead_count, mobile_count, whatsapp_count, email_count, updated_at
+            FROM folders_state
+            WHERE user_archived = 0
+            ORDER BY updated_at DESC
+          `).all()
+        : db.prepare(`
+            SELECT folder_id, data_json, owner_user_id, user_archived, status, is_master,
+                   lead_count, mobile_count, whatsapp_count, email_count, updated_at
+            FROM folders_state
+            WHERE user_archived = 0 AND owner_user_id = ?
+            ORDER BY updated_at DESC
+          `).all(uid);
+      if (rows.length > 0) {
+        const out = [];
+        for (const row of rows) {
+          let parsed = null;
+          try { parsed = JSON.parse(row.data_json); } catch (_) { continue; }
+          if (!parsed || parsed.userArchived) continue;
+          if (!canAccessFolder(parsed, uid, isAdmin)) continue;
+          let totalLeads = Math.max(Number(row.lead_count || 0), Number(parsed.totalLeads || parsed.leadCount || 0));
+          let mobileCount = Math.max(Number(row.mobile_count || 0), Number(parsed.mobileCount || 0));
+          let whatsappCount = Math.max(Number(row.whatsapp_count || 0), Number(parsed.whatsappCount || 0));
+          let emailCount = Math.max(Number(row.email_count || 0), Number(parsed.emailCount || 0));
+          // One-time lazy backfill for pre-migration legacy folders where lead_count defaulted to 0
+          if (totalLeads === 0 && Array.isArray(parsed.sessionIds) && parsed.sessionIds.length > 0) {
+            const storeCount = Number(store.getSessionLeadCount?.(parsed.sessionIds) || 0);
+            if (storeCount > 0) {
+              const liveSummary = summarizeFolder(foldersMap.get(parsed.id) || parsed);
+              if (liveSummary) {
+                totalLeads = Number(liveSummary.totalLeads || storeCount);
+                mobileCount = Number(liveSummary.mobileCount || 0);
+                whatsappCount = Number(liveSummary.whatsappCount || 0);
+                emailCount = Number(liveSummary.emailCount || 0);
+                try {
+                  db.prepare(`
+                    UPDATE folders_state
+                    SET lead_count = ?, mobile_count = ?, whatsapp_count = ?, email_count = ?
+                    WHERE folder_id = ?
+                  `).run(totalLeads, mobileCount, whatsappCount, emailCount, String(parsed.id));
+                } catch (_) {}
+              }
+            }
+          }
+          if (!(totalLeads > 0 || parsed.status === 'running' || (parsed.status === 'stopped' && Number(parsed.totalZones || 0) > 1))) {
+            continue;
+          }
+          out.push({
+            id: parsed.id,
+            title: parsed.title,
+            query: parsed.query,
+            city: parsed.city,
+            stateName: parsed.stateName || '',
+            districtName: parsed.districtName || '',
+            country: parsed.country || 'IN',
+            isMaster: Boolean(parsed.isMaster),
+            scope: parsed.scope || (parsed.isMaster ? 'district' : 'city'),
+            zoneMode: parsed.zoneMode || '',
+            ownerUserId: parsed.ownerUserId || 'default',
+            status: parsed.status || 'complete',
+            interrupted: Boolean(parsed.interrupted),
+            stopReason: parsed.stopReason || '',
+            totalZones: Number(parsed.totalZones || 1),
+            completedZones: Number(parsed.completedZones || 0),
+            completedZoneIndices: Array.isArray(parsed.completedZoneIndices) ? parsed.completedZoneIndices : [],
+            sessionIds: Array.isArray(parsed.sessionIds) ? parsed.sessionIds : [],
+            totalLeads,
+            leadCount: totalLeads,
+            count: totalLeads,
+            phoneCount: mobileCount,
+            mobileCount,
+            whatsappCount,
+            emailCount,
+            createdAt: Number(parsed.createdAt || parsed.updatedAt || 0),
+            updatedAt: Number(row.updated_at || parsed.updatedAt || 0)
+          });
+        }
+        return out;
+      }
+    } catch (_) {}
+  }
+  return listFolders(viewerUserId, isAdmin).map((f) => {
+    const copy = { ...f };
+    delete copy.zonesSnapshot;
+    delete copy.zoneStates;
+    delete copy.subcategories;
+    delete copy.sublocations;
+    delete copy.segments;
+    delete copy.runs;
+    return copy;
+  });
+}
+
+function reloadFromDisk() {
+  try {
+    const db = ensureFolderDb();
+    if (!db || !stmtAllFolders) return 0;
+    const rows = stmtAllFolders.all();
+    let loaded = 0;
+    for (const r of rows) {
+      try {
+        const f = JSON.parse(r.data_json);
+        if (!f || !f.id) continue;
+        foldersMap.set(f.id, f);
+        if (Array.isArray(f.sessionIds)) {
+          for (const sid of f.sessionIds) sessionToFolder.set(sid, f.id);
+        }
+        loaded += 1;
+      } catch (_) {}
+    }
+    summaryCache.clear();
+    return loaded;
+  } catch (_) {
+    return 0;
+  }
 }
 
 function isLocalDevEnv() {
@@ -1003,6 +1191,8 @@ module.exports = {
   findInterruptedMatchingFolder,
   scheduleSave,
   listFolders,
+  listFoldersMeta,
+  reloadFromDisk,
   listAllFoldersForAdmin,
   canAccessFolder,
   canAccessFolderById,

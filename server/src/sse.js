@@ -16,8 +16,13 @@
 
 const store = require('./store');
 const folderStore = require('./folderStore');
+const redisClient = require('./services/redisClient');
 const { isOriginAllowed, isRealLoopback } = require('./middleware/security');
 const { sanitizePublicLead } = require('./services/leadSanitizer');
+
+const SSE_PUBSUB_CHANNEL = 'scraper:sse:fanout:v1';
+const INSTANCE_ID = `${process.env.ROLE || 'all'}:${process.pid}:${Math.random().toString(36).slice(2, 8)}`;
+let pubSubInitialized = false;
 
 const clients = new Set();
 let telemetryTimer = null;
@@ -140,7 +145,11 @@ function addClient(req, res, opts = {}) {
         sessionId = null;
       }
     } else {
-      const detail = folderStore.getFolderDetail(sessionId);
+      let detail = folderStore.getFolderDetail(sessionId);
+      if (!detail?.folder && String(process.env.ROLE || 'all').toLowerCase() === 'api') {
+        folderStore.reloadFromDisk?.();
+        detail = folderStore.getFolderDetail(sessionId);
+      }
       if (detail?.folder) {
         if (!folderStore.canAccessFolder(detail.folder, viewerId, false)) {
           expiredSessionId = sessionId;
@@ -249,7 +258,7 @@ function isAudienceMatch(client, audience) {
   return true;
 }
 
-function broadcast(eventType, data, audience = null) {
+function deliverLocal(eventType, data, audience = null) {
   let payload;
   try {
     payload = `event: ${eventType}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -260,6 +269,42 @@ function broadcast(eventType, data, audience = null) {
   for (const client of clients) {
     if (!isAudienceMatch(client, audience)) continue;
     writeToClient(client, payload, now);
+  }
+}
+
+function initPubSubFanout() {
+  if (pubSubInitialized || !redisClient.isConfigured()) return;
+  pubSubInitialized = true;
+  const sub = redisClient.getSubClient();
+  if (!sub) return;
+  try {
+    sub.subscribe(SSE_PUBSUB_CHANNEL).catch(() => {});
+    sub.on('message', (channel, message) => {
+      if (channel !== SSE_PUBSUB_CHANNEL || !message) return;
+      try {
+        const env = JSON.parse(message);
+        if (!env || env.origin === INSTANCE_ID) return;
+        deliverLocal(env.eventType, env.data, env.audience || null);
+      } catch (_) {}
+    });
+  } catch (_) {}
+}
+
+function broadcast(eventType, data, audience = null) {
+  deliverLocal(eventType, data, audience);
+  if (eventType === 'heartbeat' || eventType === 'telemetry') return;
+  if (redisClient.isConfigured()) {
+    const q = redisClient.getQueueClient();
+    if (q && redisClient.isQueueReady()) {
+      try {
+        q.publish(SSE_PUBSUB_CHANNEL, JSON.stringify({
+          origin: INSTANCE_ID,
+          eventType,
+          data,
+          audience
+        })).catch(() => {});
+      } catch (_) {}
+    }
   }
 }
 
@@ -322,6 +367,7 @@ function getClientStats() {
 
 module.exports = {
   addClient,
+  initPubSubFanout,
   registerTelemetryProvider,
   registerActiveSessionResolver,
   broadcast,

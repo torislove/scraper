@@ -119,7 +119,7 @@ export default function LegalTrustPlaybook() {
           fontFamily: '"Space Grotesk", sans-serif',
           fontSize: 'clamp(20px, 2.5vw, 32px)',
           fontWeight: 850,
-          color: '#0f172a',
+          color: 'var(--sc-ink)',
           margin: '0 0 6px',
           letterSpacing: '-0.025em'
         }}
@@ -136,7 +136,7 @@ export default function LegalTrustPlaybook() {
         </span>
       </h2>
 
-      <p style={{ fontSize: 12.5, color: '#475569', maxWidth: '72ch', margin: '0 auto 18px', lineHeight: 1.5 }}>
+      <p style={{ fontSize: 12.5, color: 'var(--sc-ink-2)', maxWidth: '72ch', margin: '0 auto 18px', lineHeight: 1.5 }}>
         Like industry pioneers Apify, Bright Data, and SerpApi, Scraper operates completely in the open. Public web data belongs to the public, and our technology is strictly engineered to stay within established legal and ethical boundaries.
       </p>
 
@@ -154,7 +154,7 @@ export default function LegalTrustPlaybook() {
           <div
             key={pillar.id}
             style={{
-              background: '#ffffff',
+              background: 'var(--sc-surface)',
               border: `1.5px solid #e2e8f0`,
               borderRadius: 16,
               padding: '14px 16px',
@@ -182,11 +182,11 @@ export default function LegalTrustPlaybook() {
                 <CheckCircle2 size={14} color={pillar.color} />
               </div>
 
-              <h4 style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 800, color: '#0f172a' }}>
+              <h4 style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 800, color: 'var(--sc-ink)' }}>
                 {pillar.title}
               </h4>
 
-              <p style={{ margin: 0, fontSize: 11, color: '#475569', lineHeight: 1.45 }}>
+              <p style={{ margin: 0, fontSize: 11, color: 'var(--sc-ink-2)', lineHeight: 1.45 }}>
                 {pillar.desc}
               </p>
             </div>
@@ -211,10 +211,10 @@ export default function LegalTrustPlaybook() {
               <ShieldCheck size={18} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 850, color: '#0f172a' }}>
+              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 850, color: 'var(--sc-ink)' }}>
                 Landmark Judicial Precedents Protecting Public Scrapers
               </h3>
-              <span style={{ fontSize: 10.5, color: '#64748b', fontWeight: 600 }}>
+              <span style={{ fontSize: 10.5, color: 'var(--sc-ink-muted)', fontWeight: 600 }}>
                 Federal court cases affirming that public web data cannot be monopolized
               </span>
             </div>
@@ -248,7 +248,7 @@ export default function LegalTrustPlaybook() {
         {/* Active Case Detail Box */}
         <div
           style={{
-            background: '#ffffff',
+            background: 'var(--sc-surface)',
             border: `1.5px solid ${activeCase.color}40`,
             borderRadius: 12,
             padding: '14px 16px',
@@ -257,15 +257,15 @@ export default function LegalTrustPlaybook() {
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, flexWrap: 'wrap', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <strong style={{ fontSize: 13.5, color: '#0f172a' }}>{activeCase.caseName}</strong>
-              <span style={{ fontSize: 11, color: '#64748b', fontWeight: 650 }}>({activeCase.year})</span>
+              <strong style={{ fontSize: 13.5, color: 'var(--sc-ink)' }}>{activeCase.caseName}</strong>
+              <span style={{ fontSize: 11, color: 'var(--sc-ink-muted)', fontWeight: 650 }}>({activeCase.year})</span>
             </div>
             <span
               style={{
                 fontSize: 10.5,
                 fontWeight: 800,
                 color: activeCase.color,
-                background: '#f8fafc',
+                background: 'var(--sc-surface-2)',
                 padding: '2px 8px',
                 borderRadius: 6,
                 border: `1px solid ${activeCase.color}30`
@@ -275,21 +275,21 @@ export default function LegalTrustPlaybook() {
             </span>
           </div>
 
-          <p style={{ margin: '4px 0 8px', fontSize: 12, color: '#334155', lineHeight: 1.5 }}>
+          <p style={{ margin: '4px 0 8px', fontSize: 12, color: 'var(--sc-ink-2)', lineHeight: 1.5 }}>
             {activeCase.takeaway}
           </p>
 
-          <div style={{ fontSize: 10.5, color: '#64748b', fontWeight: 600 }}>
+          <div style={{ fontSize: 10.5, color: 'var(--sc-ink-muted)', fontWeight: 600 }}>
             Jurisdiction: <strong>{activeCase.court}</strong>
           </div>
         </div>
 
         {/* 3 Red Lines We Strictly Avoid */}
-        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--sc-border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
           <span style={{ fontSize: 10.5, fontWeight: 800, color: '#be123c', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
             🛡️ Strict Red Lines We Never Cross:
           </span>
-          <div style={{ display: 'flex', gap: 12, fontSize: 10.5, color: '#475569', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 12, fontSize: 10.5, color: 'var(--sc-ink-2)', flexWrap: 'wrap' }}>
             <span>❌ <strong>No Login/Paywall Bypassing</strong></span>
             <span>❌ <strong>No Server Flooding / DDoS</strong></span>
             <span>❌ <strong>No Direct Content Cloning</strong></span>

@@ -13,7 +13,6 @@ import {
 import EditionSwitchHost from '@shared/ui/EditionSwitchHost';
 import { clearDevAuthSkip, devAuthSkipped } from './v2/devAuth';
 import './v2/v2.css';
-import './v2/whiteTheme.css';
 import './v2/designSystem.css';
 import './v2/console3d.css';
 
@@ -59,7 +58,7 @@ function PageLoader() {
         minHeight: '100dvh',
         display: 'grid',
         placeItems: 'center',
-        background: '#ffffff'
+        background: '#04070d'
       }}
       aria-busy="true"
       aria-label="Loading"
@@ -69,9 +68,9 @@ function PageLoader() {
           width: 34,
           height: 34,
           borderRadius: '50%',
-          border: '2.5px solid rgba(52, 211, 153, 0.16)',
-          borderTopColor: '#34d399',
-          borderRightColor: '#fbbf24',
+          border: '2.5px solid rgba(251, 191, 36, 0.16)',
+          borderTopColor: '#fbbf24',
+          borderRightColor: '#34d399',
           animation: 'v2-spin 0.75s linear infinite'
         }}
       />
@@ -111,26 +110,26 @@ class ErrorBoundary extends React.Component {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: '#f5f7fb',
-          color: '#0f172a',
+          backgroundColor: '#04070d',
+          color: '#f1f5f9',
           padding: '24px',
           fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif'
         }}>
           <div style={{
             maxWidth: '520px',
-            background: 'rgba(255, 255, 255, 0.86)',
+            background: '#0b1220',
             backdropFilter: 'blur(20px)',
-            border: '1.5px solid rgba(255,255,255,0.95)',
+            border: '1px solid rgba(255,255,255,0.12)',
             borderRadius: '22px',
             padding: '30px',
-            boxShadow: '0 24px 56px -14px rgba(15, 23, 42, 0.16)',
+            boxShadow: '0 24px 56px -14px rgba(0, 0, 0, 0.75)',
             textAlign: 'center'
           }}>
             <div style={{ fontSize: '32px', marginBottom: '12px' }}>⚠️</div>
-            <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#be123c', marginBottom: '8px' }}>
+            <h2 style={{ fontSize: '18px', fontWeight: 800, color: '#fda4af', marginBottom: '8px' }}>
               Workspace Encountered a Problem
             </h2>
-            <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '20px', lineHeight: 1.55 }}>
+            <p style={{ fontSize: '13.5px', color: '#cbd5e1', marginBottom: '20px', lineHeight: 1.55 }}>
               {this.state.error?.message || 'An unexpected rendering error occurred.'}
             </p>
             <button

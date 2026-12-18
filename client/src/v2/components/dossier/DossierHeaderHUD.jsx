@@ -20,16 +20,16 @@ export default function DossierHeaderHUD({ vendor, country = 'IN', query = '', o
   React.useEffect(() => { setImgFailed(false); }, [vendorImg]);
 
   return (
-    <div style={{ padding: '16px 18px 14px', background: 'linear-gradient(155deg, #ffffff 0%, #fffbeb 100%)', borderBottom: '1px solid rgba(217, 119, 6, 0.22)', flexShrink: 0 }}>
+    <div style={{ padding: '16px 18px 14px', background: 'linear-gradient(155deg, #0d1626 0%, #070c16 100%)', borderBottom: '1px solid rgba(251, 191, 36, 0.24)', flexShrink: 0 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
         {/* Authentic Business Photo / Logo or 3D Monogram Badge */}
         {vendorImg && !imgFailed ? (
           <div
             style={{
               width: 52, height: 52, borderRadius: 14, flexShrink: 0,
-              overflow: 'hidden', border: '1.5px solid rgba(217, 119, 6, 0.35)',
-              boxShadow: '0 4px 12px -2px rgba(180,83,9,0.25)',
-              background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center'
+              overflow: 'hidden', border: '1.5px solid rgba(251, 191, 36, 0.45)',
+              boxShadow: '0 6px 16px -4px rgba(0, 0, 0, 0.65)',
+              background: '#0b1220', display: 'flex', alignItems: 'center', justifyContent: 'center'
             }}
           >
             <img
@@ -44,10 +44,10 @@ export default function DossierHeaderHUD({ vendor, country = 'IN', query = '', o
         ) : (
           <div
             style={{
-              width: 46, height: 46, borderRadius: 14, flexShrink: 0,
-              background: 'linear-gradient(145deg, #fbbf24 0%, #d97706 65%, #92400e 100%)',
-              boxShadow: 'inset 0 2px 2px rgba(255,255,255,0.6), 0 6px 14px -4px rgba(180,83,9,0.45)',
-              color: '#ffffff', fontSize: 16, fontWeight: 900,
+              width: 48, height: 48, borderRadius: 14, flexShrink: 0,
+              background: 'linear-gradient(145deg, #fbbf24 0%, #f59e0b 58%, #b45309 100%)',
+              boxShadow: 'inset 0 1.5px 2px rgba(255,255,255,0.45), 0 8px 18px -6px rgba(245,158,11,0.55)',
+              color: '#04070d', fontSize: 16, fontWeight: 900,
               display: 'grid', placeItems: 'center', letterSpacing: '-0.02em'
             }}
           >
@@ -56,47 +56,47 @@ export default function DossierHeaderHUD({ vendor, country = 'IN', query = '', o
         )}
 
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 5 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 99, fontSize: 10.5, fontWeight: 800, background: isStore ? '#f0f9ff' : '#fffbeb', color: isStore ? '#0369a1' : '#92400e', border: `1px solid ${isStore ? 'rgba(2,132,199,0.28)' : 'rgba(217,119,6,0.32)'}` }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 8px', borderRadius: 99, fontSize: 10.5, fontWeight: 800, background: isStore ? 'rgba(6,182,212,0.16)' : 'rgba(245,158,11,0.16)', color: isStore ? '#67e8f9' : '#fde68a', border: `1px solid ${isStore ? 'rgba(56,189,248,0.34)' : 'rgba(251,191,36,0.36)'}` }}>
               {isStore ? <ShoppingBag size={10} /> : <Briefcase size={10} />}
               {displayTaxonomy.businessIntent || (isStore ? 'Store / Retail' : 'Service')}
             </span>
 
-            <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10.5, fontWeight: 750, background: '#f8fafc', color: '#334155', border: '1px solid rgba(15,23,42,0.1)' }}>
+            <span style={{ padding: '2px 8px', borderRadius: 99, fontSize: 10.5, fontWeight: 750, background: 'rgba(255,255,255,0.06)', color: '#cbd5e1', border: '1px solid rgba(255,255,255,0.11)' }}>
               {vendor.category || vendor.primary_type || 'Business'}
             </span>
 
             {vendor.verified !== false && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 7px', borderRadius: 99, fontSize: 10.5, fontWeight: 800, background: '#ecfdf5', color: '#047857', border: '1px solid rgba(5,150,105,0.24)' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 7px', borderRadius: 99, fontSize: 10.5, fontWeight: 800, background: 'rgba(16,185,129,0.16)', color: '#6ee7b7', border: '1px solid rgba(52,211,153,0.34)' }}>
                 <ShieldCheck size={11} /> Verified
               </span>
             )}
 
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 7px', borderRadius: 99, fontSize: 10.5, fontWeight: 700, background: '#ffffff', color: '#475569', border: '1px solid rgba(15,23,42,0.1)' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '2px 7px', borderRadius: 99, fontSize: 10.5, fontWeight: 700, background: 'rgba(255,255,255,0.05)', color: '#e2e8f0', border: '1px solid rgba(255,255,255,0.11)' }}>
               <FlagSphere code={cc} size={12} /> {cc}
             </span>
           </div>
 
-          <h2 style={{ margin: 0, fontSize: 17.5, fontWeight: 850, color: '#0f172a', lineHeight: 1.25, wordBreak: 'break-word' }}>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 850, color: '#f8fafc', lineHeight: 1.25, wordBreak: 'break-word' }}>
             {cleanTitle}
           </h2>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
             {locality && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 650, color: '#475569' }}>
-                <MapPin size={12} color="#d97706" /> {locality}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 650, color: '#cbd5e1' }}>
+                <MapPin size={12} color="#fbbf24" /> {locality}
               </span>
             )}
             {rating > 0 && (
-              <span className="lp-tabular" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11.5, fontWeight: 800, color: '#92400e', background: '#fef3c7', padding: '1px 7px', borderRadius: 99 }}>
-                <Star size={11} fill="#f59e0b" color="#f59e0b" />
+              <span className="lp-tabular" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11.5, fontWeight: 800, color: '#fde68a', background: 'rgba(245,158,11,0.16)', border: '1px solid rgba(251,191,36,0.34)', padding: '1px 8px', borderRadius: 99 }}>
+                <Star size={11} fill="#fbbf24" color="#fbbf24" />
                 {rating.toFixed(1)}
-                {reviews > 0 && <span style={{ fontWeight: 600, color: '#78350f' }}>({reviews.toLocaleString()})</span>}
+                {reviews > 0 && <span style={{ fontWeight: 600, color: '#cbd5e1' }}>({reviews.toLocaleString()})</span>}
               </span>
             )}
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 750, color: '#047857', marginLeft: 'auto' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 750, color: '#6ee7b7', marginLeft: 'auto' }}>
               <span>{quality}% Complete</span>
-              <span style={{ width: 44, height: 6, borderRadius: 99, background: '#e2e8f0', overflow: 'hidden', display: 'inline-block' }}>
+              <span style={{ width: 52, height: 6, borderRadius: 99, background: 'rgba(255,255,255,0.1)', overflow: 'hidden', display: 'inline-block' }}>
                 <span style={{ display: 'block', width: `${quality}%`, height: '100%', background: quality >= 75 ? '#10b981' : '#f59e0b' }} />
               </span>
             </span>
@@ -107,14 +107,10 @@ export default function DossierHeaderHUD({ vendor, country = 'IN', query = '', o
           type="button"
           onClick={onClose}
           title="Close Lead Dossier (ESC)"
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 5,
-            padding: '6px 12px', borderRadius: 10,
-            border: '1px solid rgba(15,23,42,0.12)', background: '#ffffff',
-            color: '#334155', fontSize: 11.5, fontWeight: 800, cursor: 'pointer', flexShrink: 0
-          }}
+          className="lp-btn lp-btn--xs lp-btn--danger"
+          style={{ flexShrink: 0 }}
         >
-          <X size={14} /> Cancel
+          <X size={13} /> Close
         </button>
       </div>
     </div>

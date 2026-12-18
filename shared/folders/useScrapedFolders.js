@@ -8,7 +8,15 @@ import {
   deleteScrapedFolder
 } from '../utils/foldersGeoApi';
 import { API_URL, getAuthToken } from '../utils/apiConfig';
-import { listJobCheckpoints, mergeJobCheckpoint, readVaultLeads, spillLeadsToVault } from '../utils/idbLeadVault';
+import {
+  listJobCheckpoints,
+  mergeJobCheckpoint,
+  readVaultLeads,
+  spillLeadsToVault,
+  readFolderMeta,
+  saveFolderMeta
+} from '../utils/idbLeadVault';
+import { buildStreamingCsvBlob } from '../utils/leadWorkerClient';
 import { getAutoOpenGoogleSheets, launchCsvInGoogleSheets, parseCsvMatrix } from '../utils/googleSheetsLauncher';
 import { getLeadDisplayTaxonomy } from '../data/leadDisplayTaxonomy.js';
 
@@ -128,10 +136,47 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
   }, [scanning, watchRuns, refreshFolders]);
 
   const loadFolderScope = useCallback(async (folderId, { subcategory = '', sublocation = '', segment = '', runSessionId = '' } = {}) => {
-    const detail = await getFolderLeads(folderId, { subcategory, sublocation, segment, runSessionId });
+    const isUnfiltered = !subcategory && !sublocation && !segment && !runSessionId;
+    const cachedMeta = isUnfiltered ? await readFolderMeta(folderId) : null;
+    const cachedLeads = (isUnfiltered && cachedMeta) ? await readVaultLeads(folderId) : [];
+
+    // Fetch fresh delta (ETag/304 + slim wire payload)
+    const detail = await getFolderLeads(folderId, {
+      subcategory,
+      sublocation,
+      segment,
+      runSessionId,
+      etag: isUnfiltered && cachedLeads.length > 0 ? (cachedMeta?.etag || '') : '',
+      slim: true
+    });
+
+    if (detail?.notModified && cachedLeads.length > 0) {
+      void saveFolderMeta(folderId, { lastAccessedAt: Date.now() });
+      const folderObj = cachedMeta?.summary || folders.find((f) => String(f.id) === String(folderId)) || { id: folderId };
+      setActiveSelection({
+        folderId,
+        folderTitle: folderObj?.title || 'Scraped Folder',
+        subcategory: '',
+        sublocation: '',
+        segment: '',
+        runSessionId: '',
+        leadCount: cachedLeads.length
+      });
+      return { ok: true, fromCache: true, folder: folderObj, leads: cachedLeads };
+    }
+
     if (detail?.ok) {
       if (detail.folder?.id) void mergeJobCheckpoint(detail.folder.id, detail.folder);
-      if (Array.isArray(detail.leads) && detail.leads.length > 0) void spillLeadsToVault(folderId, detail.leads);
+      if (isUnfiltered && Array.isArray(detail.leads) && detail.leads.length > 0) {
+        void spillLeadsToVault(folderId, detail.leads);
+        void saveFolderMeta(folderId, {
+          summary: detail.folder,
+          etag: detail.etag || '',
+          lastSyncedAt: Number(detail.serverTs || Date.now()),
+          leadCount: detail.leads.length,
+          status: detail.folder?.status || 'complete'
+        });
+      }
       setActiveSelection({
         folderId,
         folderTitle: detail.folder?.title || 'Scraped Folder',
@@ -143,7 +188,7 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
       });
     }
     return detail;
-  }, []);
+  }, [folders]);
 
   const clearFolderSelection = useCallback(() => {
     setActiveSelection(null);
@@ -153,14 +198,43 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
     const url = getFolderExportUrl(folderId, { subcategory, sublocation, segment, runSessionId });
     const wantSheets = openSheets === true || (openSheets !== false && getAutoOpenGoogleSheets());
     const win = wantSheets && typeof window !== 'undefined' ? window.open('about:blank', '_blank') : null;
+    const isUnfiltered = !subcategory && !sublocation && !segment && !runSessionId;
+    const folderMeta = folders.find((folder) => String(folder.id) === String(folderId)) || null;
+    const token = getAuthToken() || (typeof localStorage !== 'undefined' && localStorage.getItem('scraper.session.v1') && JSON.parse(localStorage.getItem('scraper.session.v1'))?.token) || '';
+
+    // 1) Fast 0% VPS CPU path: build full 30-col CSV locally in adaptive Web Worker pool from IndexedDB
+    if (isUnfiltered) {
+      try {
+        const localLeads = await readVaultLeads(folderId);
+        if (Array.isArray(localLeads) && localLeads.length > 0 && localLeads.length >= Number(folderMeta?.totalLeads || 0)) {
+          const blob = await buildStreamingCsvBlob(localLeads, folderMeta, 500);
+          if (blob) {
+            const blobUrl = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = blobUrl;
+            link.download = `${folderId}_leads.csv`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+            if (wantSheets) {
+              const csvText = await blob.text();
+              void launchCsvInGoogleSheets({ csvText, title: `${folderId}_leads`, authToken: token, targetWindow: win });
+            }
+            return 'local-worker-export';
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2) Fallback: server CSV export
     try {
       const headers = {};
-      const token = getAuthToken() || (localStorage.getItem('scraper.session.v1') && JSON.parse(localStorage.getItem('scraper.session.v1'))?.token);
       if (token) headers.Authorization = `Bearer ${token}`;
       const res = await fetch(url, { headers, credentials: 'include' });
       if (res.ok) {
         const rawCsvText = await res.text();
-        const folderTitle = folders.find((folder) => String(folder.id) === String(folderId))?.title || '';
+        const folderTitle = folderMeta?.title || '';
         const csvText = mapFolderExportLabels(rawCsvText, folderTitle);
         const parsedRows = parseCsvMatrix(csvText);
         if (parsedRows.length < 2) {

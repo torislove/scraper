@@ -76,6 +76,26 @@ function resolveCanonicalSubcategory(targetLead, spec, qClean, mSub = '') {
   const cleanQ = String(qClean || targetLead.query || '').trim();
   const rawCat = String(targetLead.category || targetLead.primary_type || '').split('·')[0].trim();
 
+  const subvectors = Array.isArray(spec?.subvectors) ? spec.subvectors : [];
+  const nameOnly = String(targetLead.name || '').toLowerCase();
+  const nameCat = `${nameOnly} ${rawCat}`.toLowerCase();
+
+  // If the incoming searched label is contradicted by an explicit specialty in the business name
+  // (e.g., "B.H Hindu Girls jr College" or "Vignan Pharmacy College" returned under a "University" query),
+  // prefer the lead's authentic specialty from SUBCATEGORY_HINT_RULES.
+  if (current && subvectors.length > 0 && !GENERIC_BARE_SUB_RE.test(current)) {
+    const matchedRule = SUBCATEGORY_HINT_RULES.find((rule) => rule.key === spec?.key && rule.re.test(nameOnly))
+      || SUBCATEGORY_HINT_RULES.find((rule) => rule.key === spec?.key && rule.re.test(nameCat));
+    if (matchedRule && !matchedRule.match.test(current)) {
+      const currentRule = SUBCATEGORY_HINT_RULES.find((rule) => rule.key === spec?.key && rule.match.test(current));
+      const currentConfirmedByName = currentRule ? currentRule.re.test(nameOnly) : false;
+      if (!currentConfirmedByName) {
+        const overrideHit = subvectors.find((s) => matchedRule.match.test(s));
+        if (overrideHit) return overrideHit;
+      }
+    }
+  }
+
   // Preserve explicit searched subvector when it is already a distinct searched specialty
   if (
     current
@@ -88,7 +108,6 @@ function resolveCanonicalSubcategory(targetLead, spec, qClean, mSub = '') {
     return current;
   }
 
-  const subvectors = Array.isArray(spec?.subvectors) ? spec.subvectors : [];
   if (subvectors.length === 0) return current || rawCat || cleanQ;
 
   const combined = `${targetLead.name || ''} ${rawCat} ${current}`.toLowerCase();

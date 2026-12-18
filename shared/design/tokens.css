@@ -125,16 +125,16 @@
 
 /* Core surface — white, hairline, calm elevation */
 .lp-glass {
-  background: #ffffff;
-  border: 1px solid var(--lp-border);
-  box-shadow: var(--lp-shadow-2);
+  background: #0b1220;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 14px 34px -18px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   border-radius: var(--lp-r-md);
 }
 
 .lp-glass-subtle {
-  background: #ffffff;
-  border: 1px solid var(--lp-border);
-  box-shadow: var(--lp-shadow-1);
+  background: #0b1220;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   border-radius: var(--lp-r-md);
 }
 
@@ -142,9 +142,9 @@
   position: relative;
   overflow: hidden;
   border-radius: var(--lp-r-lg);
-  background: #ffffff;
-  border: 1px solid var(--lp-border);
-  box-shadow: var(--lp-shadow-2);
+  background: #0b1220;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 14px 34px -18px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   transition: border-color var(--lp-dur-std) var(--lp-ease), box-shadow var(--lp-dur-std) var(--lp-ease);
 }
 
@@ -364,16 +364,17 @@
 .lp-shimmer {
   position: relative;
   overflow: hidden;
-  background: #f2f5f9;
-  border: 1px solid var(--lp-border);
-  border-radius: var(--lp-r-sm);
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.36);
+  border-radius: 999px;
+  color: #fde68a;
 }
 
 .lp-shimmer::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent);
+  background: linear-gradient(90deg, transparent, rgba(251, 191, 36, 0.28), transparent);
   animation: lp-shimmer-slide 1.35s var(--lp-ease) infinite;
 }
 
@@ -836,7 +837,7 @@ select:focus-visible,
 }
 
 .lp-cockpit--aurora .data-table tbody tr:hover td {
-  background: #fffdf7 !important;
+  background: rgba(245, 158, 11, 0.08) !important;
 }
 
 /* Header search reads as the landing searchbar, not another nav button. */
@@ -1089,7 +1090,7 @@ select:focus-visible,
 }
 
 .lp-folder-card .lp-btn--glass-gold{background:rgba(255,255,255,.92)!important;border-color:rgba(15,23,42,.12)!important;color:#334155!important;box-shadow:0 1px 2px rgba(15,23,42,.06)!important}
-.lp-folder-card .lp-btn--glass-gold:hover{background:#fff!important;border-color:rgba(217,119,6,.38)!important;color:#0f172a!important}
+.lp-folder-card .lp-btn--glass-gold:hover{background:rgba(245,158,11,0.25)!important;border-color:rgba(251,191,36,0.55)!important;color:#fef3c7!important}
 .lp-folder-card .lp-btn--sapphire{background:rgba(16,185,129,.10)!important;border-color:rgba(5,150,105,.28)!important;color:#047857!important;box-shadow:none!important}
 .lp-folder-card .lp-btn--sapphire:hover{background:rgba(16,185,129,.16)!important;border-color:rgba(5,150,105,.45)!important;color:#065f46!important}
 .lp-folder-card .lp-btn--gold{background:linear-gradient(180deg,#111c2e 0%,#0b1220 100%)!important;border-color:rgba(251,191,36,.34)!important;color:#f8fafc!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 8px 18px -10px rgba(4,6,11,.7)!important}
@@ -1099,7 +1100,7 @@ select:focus-visible,
 .lp-folders-drawer-head h2{color:#f8fafc!important}
 .lp-folders-drawer-head span{color:#94a3b8!important}
 .lp-folders-drawer-head > div > button[style]{background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.16)!important;color:#e2e8f0!important}
-.lp-folder-preview-card{background:#fffdf8!important;border-color:rgba(15,23,42,.08)!important;box-shadow:0 1px 2px rgba(15,23,42,.03)}
+.lp-folder-preview-card{background:#0b1220!important;border-color:rgba(255,255,255,0.1)!important;box-shadow:0 4px 12px rgba(0,0,0,0.45)}
 
 @media (max-width:1180px){
   .lp-cockpit-header-aurora .v2-cmd-top-status div[role="group"] button span{display:none}
@@ -1963,8 +1964,8 @@ body .ln-nav .lx-account-menu .lx-account-head small {
    ============================================================================ */
 .lp-cockpit-shell.lp-cockpit--classic {
   min-height: 100dvh;
-  background: #f8fafc !important;
-  color: #0b1220 !important;
+  background: #04070d !important;
+  color: #f1f5f9 !important;
 }
 .lp-cockpit-shell.lp-cockpit--classic::before {
   display: none !important;
@@ -1972,11 +1973,13 @@ body .ln-nav .lx-account-menu .lx-account-head small {
 .v2-cmd-top.lp-cockpit-header-classic {
   padding: 8px 14px !important;
   height: auto !important;
-  min-height: 54px !important;
-  background: rgba(255, 255, 255, 0.96) !important;
-  border-bottom: 1px solid #e2e8f0 !important;
-  color: #0b1220 !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+  min-height: 56px !important;
+  background: rgba(6, 10, 18, 0.92) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+  color: #f8fafc !important;
+  backdrop-filter: blur(22px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
+  box-shadow: 0 8px 32px -12px rgba(0, 0, 0, 0.72) !important;
 }
 @media (min-width: 768px) {
   .v2-cmd-top.lp-cockpit-header-classic {
@@ -1988,26 +1991,26 @@ body .ln-nav .lx-account-menu .lx-account-head small {
   }
 }
 .lp-cockpit-header-classic .v2-cmd-brand {
-  color: #0b1220 !important;
+  color: #f8fafc !important;
   flex-wrap: nowrap !important;
   white-space: nowrap !important;
 }
 .lp-cockpit-header-classic .v2-cmd-top-status {
-  color: #0b1220 !important;
+  color: #f8fafc !important;
   display: flex !important;
   flex-wrap: nowrap !important;
   align-items: center !important;
   justify-content: flex-end !important;
-  gap: 6px !important;
+  gap: 8px !important;
   min-width: 0 !important;
   white-space: nowrap !important;
 }
 .lp-cockpit-header-classic .lx-account-pill {
   flex-shrink: 0 !important;
   max-width: 215px !important;
-  background: #ffffff !important;
-  border: 1px solid #cbd5e1 !important;
-  color: #0b1220 !important;
+  background: rgba(15, 23, 42, 0.9) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #f8fafc !important;
 }
 .lp-cockpit-header-classic .lx-account-meta b {
   max-width: 112px;
@@ -2015,21 +2018,21 @@ body .ln-nav .lx-account-menu .lx-account-head small {
   text-overflow: ellipsis;
   white-space: nowrap;
   display: block;
-  color: #0b1220 !important;
+  color: #f8fafc !important;
 }
 .lp-cockpit-header-classic .lx-account-meta small,
 .lp-cockpit-header-classic .lx-acct-tag {
-  color: #047857 !important;
+  color: #6ee7b7 !important;
 }
 .lp-home-btn,
 .lp-home-btn span,
 .lp-home-btn svg {
-  color: #ffffff !important;
+  color: #f8fafc !important;
 }
 .lp-cockpit-header-classic .v2-cmd-brand > button:first-child,
 .lp-cockpit-header-classic .v2-cmd-brand > button:first-child span,
 .lp-cockpit-header-classic .v2-cmd-brand > button:first-child svg {
-  color: #0b1220 !important;
+  color: #f8fafc !important;
 }
 .lp-cmd-kbd {
   display: inline-flex;
@@ -2049,58 +2052,56 @@ body .ln-nav .lx-account-menu .lx-account-head small {
   }
 }
 .lp-cockpit-header-classic .is-nav-link {
-  color: #475569 !important;
+  color: #cbd5e1 !important;
   background: transparent !important;
 }
 .lp-cockpit-header-classic .is-nav-link:hover {
-  color: #0b1220 !important;
-  background: #ffffff !important;
+  color: #f8fafc !important;
+  background: rgba(255, 255, 255, 0.08) !important;
 }
 .lp-cockpit-header-classic .is-nav-link.is-active {
-  color: #0b1220 !important;
-  background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+  color: #fde68a !important;
+  background: rgba(245, 158, 11, 0.18) !important;
+  border: 1px solid rgba(251, 191, 36, 0.4) !important;
+  box-shadow: 0 0 18px -6px rgba(245, 158, 11, 0.45) !important;
 }
 .lp-cockpit-deck-classic {
   position: relative;
   border-radius: 16px;
-  padding: 12px;
-  margin-bottom: 12px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 6px 20px -12px rgba(15, 23, 42, 0.12);
+  padding: 10px 12px 12px;
+  margin-bottom: 10px;
+  background: linear-gradient(155deg, rgba(13, 20, 34, 0.94), rgba(7, 11, 20, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 .lp-cockpit-deck-classic .lp-stat-tile {
-  background: #f8fafc !important;
-  border: 1px solid #e2e8f0 !important;
-  box-shadow: none !important;
+  background: linear-gradient(155deg, rgba(16, 24, 40, 0.94), rgba(7, 11, 20, 0.98)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
 }
-.lp-cockpit-deck-classic .lp-stat-tile-label { color: #64748b !important; }
-.lp-cockpit-deck-classic .lp-stat-tile-val { color: #0b1220 !important; }
-.lp-cockpit-deck-classic .lp-stat-tile-sub { color: #475569 !important; }
+.lp-cockpit-deck-classic .lp-stat-tile-label { color: #94a3b8 !important; }
+.lp-cockpit-deck-classic .lp-stat-tile-val { color: #f8fafc !important; }
+.lp-cockpit-deck-classic .lp-stat-tile-sub { color: #94a3b8 !important; }
 .lp-cockpit--classic .lp-glass-subtle {
-  --cockpit-sheet: #ffffff;
-  background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  box-shadow: 0 6px 24px -14px rgba(15, 23, 42, 0.1) !important;
+  --cockpit-sheet: #090e1a;
+  background: #0b1220 !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+  box-shadow: 0 16px 40px -20px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
 }
 .lp-cockpit--classic .lp-cockpit-right {
-  background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  color: #0b1220 !important;
-  box-shadow: 0 6px 20px -12px rgba(15, 23, 42, 0.1) !important;
+  background: transparent !important;
+  border: none !important;
+  color: #f1f5f9 !important;
+  box-shadow: none !important;
 }
 .lp-cockpit--classic .lp-cockpit-right > div {
-  background: #f8fafc !important;
-  border-color: #e2e8f0 !important;
-  color: #0b1220 !important;
-}
-.lp-cockpit--classic .lp-cockpit-right div,
-.lp-cockpit--classic .lp-cockpit-right span,
-.lp-cockpit--classic .lp-cockpit-right b {
-  color: #0b1220;
+  background: transparent !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  color: #f1f5f9 !important;
 }
 @media (max-width: 767px) {
   .lp-cockpit-deck-classic {

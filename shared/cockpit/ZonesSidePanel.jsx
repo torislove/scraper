@@ -69,7 +69,7 @@ function normalizeZoneList(zones = [], sweepProgress = null, activePoint = null,
     const rawName = String(typeof z === 'string' ? z : (z?.displayName || z?.name || z?.label || `Zone ${idx + 1}`)).trim();
     const name = rawName
       .replace(/\s+\b(?:HO|TS|SO|BO|AV|RS)\b\.?$/i, '')
-      .replace(/^.*·\s*(?:North|South|East|West|Central)(?:-(?:East|West))?\s+Sector.*$/i, 'Commercial Zone')
+      .replace(/^[^·]+·\s*/, '')
       .trim() || `Zone ${idx + 1}`;
     const low = String(typeof z === 'string' ? z : (z?.name || name)).trim().toLowerCase();
     const worker = activeByIdx.get(idx) || activeByName.get(low) || null;
@@ -170,51 +170,47 @@ function ZonesSidePanelInner({
     <div className="zsp-panel">
       {/* 1. Live Sweep Status & Progress Header */}
       <div className="zsp-card">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <MapPin size={14} className={isMaster ? 'text-amber-600 shrink-0' : 'text-emerald-600 shrink-0'} />
-            <span className="text-xs font-extrabold text-slate-900 truncate">
+        <div className="zsp-head">
+          <div className="zsp-head__left">
+            <MapPin size={14} color={isMaster ? '#fbbf24' : '#34d399'} style={{ flexShrink: 0 }} />
+            <span className="zsp-head__title">
               {city ? `${city} Zones` : (isMaster ? 'Territory Zones' : 'City Zones')}
             </span>
-            <span className={`text-[9.5px] font-extrabold uppercase px-2 py-0.5 rounded-full ${
-              isMaster ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-            }`}>
+            <span className={`zsp-edition-pill${isMaster ? ' is-master' : ''}`}>
               {isMaster ? 'Master' : 'Client'}
             </span>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-              scanning ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : (uplinkOnline ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200')
-            }`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${scanning || uplinkOnline ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            <span className={`zsp-status-pill${scanning ? ' is-live' : (uplinkOnline ? ' is-ready' : '')}`}>
+              <span className="zsp-status-dot" />
               {scanning ? `Live (${activeItems.length || 1})` : (uplinkOnline ? 'Ready' : 'Sync')}
             </span>
             {onCloseMobile && (
-              <button type="button" onClick={onCloseMobile} aria-label="Close zones drawer" className="p-1 rounded-lg text-slate-500 hover:bg-slate-100">
-                <X size={16} />
+              <button type="button" onClick={onCloseMobile} aria-label="Close zones drawer" className="zsp-close-btn">
+                <X size={15} />
               </button>
             )}
           </div>
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between text-[11px] font-bold text-slate-700">
-          <span className="font-mono">{done.toLocaleString()} / {total.toLocaleString()} zones</span>
-          <span className={`font-mono ${isMaster ? 'text-amber-700' : 'text-sky-700'}`}>{pct}%</span>
+        <div className="zsp-progress-meta">
+          <span>{done.toLocaleString()} / {total.toLocaleString()} zones</span>
+          <span className={`zsp-progress-pct${isMaster ? ' is-master' : ''}`}>{pct}%</span>
         </div>
-        <div className="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden">
+        <div className="zsp-progress-track">
           <div
-            className="h-full transition-all duration-300"
+            className="zsp-progress-fill"
             style={{
               width: `${pct}%`,
               background: isMaster
-                ? 'linear-gradient(90deg, #0f172a, #d97706)'
-                : 'linear-gradient(90deg, #0284c7, #059669)'
+                ? 'linear-gradient(90deg, #f59e0b, #fbbf24)'
+                : 'linear-gradient(90deg, #06b6d4, #10b981)'
             }}
           />
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-slate-600 truncate" title={activeHeadline}>
+        <div className="zsp-action-row">
+          <span className="zsp-action-hint" title={activeHeadline}>
             {scanning ? activeHeadline : (total > 0 ? 'All scraped leads auto-saved' : 'Start a search to load zones')}
           </span>
           {scanning && onStopSweep ? (
@@ -231,16 +227,10 @@ function ZonesSidePanelInner({
 
       {/* 2. Interactive All-Zones Explorer */}
       <div className="zsp-card zsp-zones-box">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
-            Zones ({filtered.length.toLocaleString()})
-          </span>
+        <div className="zsp-section-head">
+          <span className="zsp-section-title">Zones ({filtered.length.toLocaleString()})</span>
           {selectedZone && onSelectZone && (
-            <button
-              type="button"
-              onClick={() => onSelectZone('')}
-              className="inline-flex items-center gap-1 text-[10.5px] font-bold text-sky-700 hover:underline"
-            >
+            <button type="button" onClick={() => onSelectZone('')} className="zsp-reset-btn">
               <RotateCcw size={11} /> All Zones
             </button>
           )}
@@ -248,11 +238,11 @@ function ZonesSidePanelInner({
 
         {activeItems.length > 0 && (
           <div className="zsp-live-strip" aria-label="Currently scraping zones">
-            <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-800 mb-1 flex items-center gap-1">
-              <Activity size={11} className="text-emerald-600 animate-pulse" />
+            <div className="zsp-live-strip__label">
+              <Activity size={11} color="#34d399" className="animate-pulse" />
               Scraping Now ({activeItems.length})
             </div>
-            <div className="flex flex-wrap gap-1">
+            <div className="zsp-live-chips">
               {activeItems.slice(0, 6).map((w) => (
                 <button
                   key={`live-${w.index}-${w.name}`}
@@ -261,34 +251,32 @@ function ZonesSidePanelInner({
                   className="zsp-live-chip"
                   title={w.activeSubcategory ? `${w.name} — ${w.activeSubcategory}` : w.name}
                 >
-                  <span className="truncate max-w-[115px]">{w.name}</span>
-                  {w.leadsCount > 0 && <span className="font-mono text-emerald-900 font-extrabold">· {w.leadsCount}</span>}
+                  <span style={{ maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{w.name}</span>
+                  {w.leadsCount > 0 && <span className="zsp-live-chip__count">· {w.leadsCount}</span>}
                 </button>
               ))}
             </div>
           </div>
         )}
 
-        <div className="mt-2 flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
-          <Search size={13} className="text-slate-400 shrink-0" />
+        <div className="zsp-search-wrap">
+          <Search size={13} color="#64748b" style={{ flexShrink: 0 }} />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter zones..."
-            className="w-full bg-transparent text-xs text-slate-900 outline-none"
+            className="zsp-search-input"
           />
         </div>
 
-        <div className="mt-2 flex items-center gap-1 flex-wrap">
+        <div className="zsp-filter-row">
           {STATUS_FILTERS.map((f) => (
             <button
               key={f.id}
               type="button"
               onClick={() => setStatusFilter(f.id)}
-              className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold transition-colors ${
-                statusFilter === f.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+              className={`zsp-filter-pill${statusFilter === f.id ? ' is-active' : ''}`}
             >
               {f.label} ({counts[f.id] ?? 0})
             </button>
@@ -297,18 +285,16 @@ function ZonesSidePanelInner({
             <button
               type="button"
               onClick={() => setShowEmptyZones((v) => !v)}
-              className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold transition-colors ${
-                showEmptyZones ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-              }`}
+              className={`zsp-filter-pill${showEmptyZones ? ' is-active' : ''}`}
             >
-              {showEmptyZones ? 'Hide empty' : `Show 0-lead (${emptyDoneCount})`}
+              {showEmptyZones ? 'Hide empty' : `0-lead (${emptyDoneCount})`}
             </button>
           )}
         </div>
 
         <div className="zsp-zones-list">
           {filtered.length === 0 ? (
-            <div className="text-center py-6 text-xs text-slate-500">
+            <div className="zsp-empty">
               {items.length === 0 ? 'Zones appear here as soon as a city or territory is selected.' : 'No zones match this filter.'}
             </div>
           ) : (
@@ -321,29 +307,25 @@ function ZonesSidePanelInner({
                   onClick={() => onSelectZone?.(isSelected ? '' : z.name)}
                   className={`zsp-zone-row ${isSelected ? 'is-selected' : z.status === 'active' ? 'is-active' : ''}`}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 min-w-0">
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
                       {z.status === 'done' ? (
-                        <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                        <CheckCircle2 size={13} color="#34d399" style={{ flexShrink: 0 }} />
                       ) : z.status === 'active' ? (
-                        <Activity size={13} className="text-emerald-600 shrink-0 animate-pulse" />
+                        <Activity size={13} color="#34d399" className="animate-pulse" style={{ flexShrink: 0 }} />
                       ) : (
-                        <Clock size={13} className="text-slate-400 shrink-0" />
+                        <Clock size={13} color="#64748b" style={{ flexShrink: 0 }} />
                       )}
-                      <span className="text-xs font-semibold text-slate-800 truncate">{z.name}</span>
-                      {z.status === 'retrying' && (
-                        <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 shrink-0">Retrying</span>
-                      )}
+                      <span className="zsp-zone-name">{z.name}</span>
+                      {z.status === 'retrying' && <span className="zsp-retry-tag">Retrying</span>}
                     </div>
                     {z.status === 'active' && z.activeSubcategory ? (
-                      <div className="text-[10px] font-medium text-emerald-700 truncate pl-5">{z.activeSubcategory}</div>
+                      <div className="zsp-zone-sub">{z.activeSubcategory}</div>
                     ) : z.corridor ? (
-                      <div className="text-[10px] font-medium text-slate-400 truncate pl-5">{z.corridor}</div>
+                      <div className="zsp-zone-sub">{z.corridor}</div>
                     ) : null}
                   </div>
-                  <span className={`font-mono text-[10.5px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                    z.leadsCount > 0 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-500'
-                  }`}>
+                  <span className={`zsp-zone-count${z.leadsCount > 0 ? ' has-leads' : ''}`}>
                     {z.leadsCount}
                   </span>
                 </button>
@@ -356,29 +338,29 @@ function ZonesSidePanelInner({
       {/* 3. Compact Capture Telemetry (2x2) */}
       <div className="zsp-card">
         <div className="zsp-kpi-grid">
-          <div className="zsp-kpi-cell">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Leads</div>
-            <div className="text-sm font-black font-mono text-slate-900">{Number(metrics?.total || 0).toLocaleString()}</div>
+          <div className="zsp-kpi-cell" style={{ '--zsp-accent': '#fbbf24' }}>
+            <div className="zsp-kpi-cell__label">Leads</div>
+            <div className="zsp-kpi-cell__val is-amber">{Number(metrics?.total || 0).toLocaleString()}</div>
           </div>
-          <div className="zsp-kpi-cell">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Mobiles</div>
-            <div className="text-sm font-black font-mono text-emerald-700">{Number(metrics?.mobiles || 0).toLocaleString()}</div>
+          <div className="zsp-kpi-cell" style={{ '--zsp-accent': '#34d399' }}>
+            <div className="zsp-kpi-cell__label">Mobiles</div>
+            <div className="zsp-kpi-cell__val is-emerald">{Number(metrics?.mobiles || 0).toLocaleString()}</div>
           </div>
-          <div className="zsp-kpi-cell">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">WhatsApp</div>
-            <div className="text-sm font-black font-mono text-sky-700">{Number(metrics?.whatsapps || 0).toLocaleString()}</div>
+          <div className="zsp-kpi-cell" style={{ '--zsp-accent': '#38bdf8' }}>
+            <div className="zsp-kpi-cell__label">WhatsApp</div>
+            <div className="zsp-kpi-cell__val is-cyan">{Number(metrics?.whatsapps || 0).toLocaleString()}</div>
           </div>
-          <div className="zsp-kpi-cell">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Emails</div>
-            <div className="text-sm font-black font-mono text-slate-900">{Number(metrics?.emails || 0).toLocaleString()}</div>
+          <div className="zsp-kpi-cell" style={{ '--zsp-accent': '#fbbf24' }}>
+            <div className="zsp-kpi-cell__label">Emails</div>
+            <div className="zsp-kpi-cell__val">{Number(metrics?.emails || 0).toLocaleString()}</div>
           </div>
         </div>
-        <div className="mt-2.5 pt-2 border-t border-slate-200/80 flex items-center justify-between text-[10.5px] text-slate-600">
-          <span className="inline-flex items-center gap-1 font-semibold" title={`${hw?.cpuCores || 4} CPU cores · ${hw?.ramGb || 8}GB RAM · ${hw?.gpu?.renderer || gpuTag}`}>
-            <Cpu size={12} className="text-sky-600" /> User-RAM · {activeLanes} lanes · {hw?.ramGb || 8}GB · {gpuTag}
+        <div className="zsp-foot">
+          <span className="zsp-foot__hw" title={`${hw?.cpuCores || 4} CPU cores · ${hw?.ramGb || 8}GB RAM · ${hw?.gpu?.renderer || gpuTag}`}>
+            <Cpu size={12} color="#38bdf8" /> {activeLanes} lanes · {hw?.ramGb || 8}GB · {gpuTag}
           </span>
-          <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-            <ShieldCheck size={12} /> Instant Save
+          <span className="zsp-foot__safe">
+            <ShieldCheck size={12} /> Auto-Save
           </span>
         </div>
       </div>

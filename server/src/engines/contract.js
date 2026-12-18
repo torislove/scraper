@@ -366,19 +366,19 @@ function normalizeLead(raw = {}, source = 'unknown') {
 
 function computeQualityScore(lead) {
   let score = 0;
-  if (lead.mobilePhone && lead.mobileVerified === 'Yes') score += 35;
-  else if (lead.mobilePhone) score += 25;
-  else if (lead.phone) score += 12;
-  if (lead.landlinePhone) score += 4;
+  const hasVerifiedMob = Boolean(lead.mobilePhone && (lead.mobileVerified === 'Yes' || lead.mobileVerified === true || lead.isMobile));
+  const hasAnyPhone = Boolean(lead.phone || lead.mobilePhone || lead.landlinePhone);
+  if (hasVerifiedMob) score += 30;
+  else if (hasAnyPhone) score += 8;
+  if (lead.email || (Array.isArray(lead.emails) && lead.emails.length > 0)) score += 20;
   if (lead.website) score += 12;
-  if (lead.email) score += 10;
-  score += Math.min(12, (Number(lead.socialMediaCount) || 0) * 4);
-  if (Number(lead.rating) >= 4) score += 10;
-  else if (Number(lead.rating) > 0) score += 5;
-  if (Number(lead.reviewsCount) >= 20) score += 5;
-  if (lead.address) score += 4;
-  if (lead.placeId) score += 4;
-  if (lead.photo) score += 2;
+  const socialsCount = ['instagram', 'facebook', 'linkedin', 'youtube'].filter((k) => Boolean(lead[k])).length;
+  score += Math.min(12, socialsCount * 3);
+  if (Number(lead.rating) >= 4) score += 6;
+  else if (Number(lead.rating) > 0) score += 3;
+  if (Number(lead.reviewsCount ?? lead.reviews) >= 10) score += 4;
+  if (lead.address && (lead.pincode || lead.postalCode)) score += 8;
+  else if (lead.address) score += 4;
   return Math.min(100, score);
 }
 

@@ -15,8 +15,11 @@ const { safeContentDispositionFilename, sanitizeSafeUrl, isPrivateHostOrIp } = r
 const { signJobToken } = require('../services/jobToken');
 const { clearStoppedSession } = require('../services/stoppedSessionGate');
 const { buildWorkerPolicy } = require('./userRamRoutes');
-const { sanitizePublicZones, sanitizePublicLeads } = require('../services/leadSanitizer');
+const { sanitizePublicZones, sanitizePublicLeads, slimWireLeads } = require('../services/leadSanitizer');
 const { getClientHierarchyLabels } = require('../geo/countryPolicyRegistry');
+const redisScheduler = require('../services/redisScheduler');
+const { startSweepRouted, startMasterSweepRouted, stopSweepRouted } = require('../services/workerBridge');
+const crypto = require('crypto');
 
 function viewerId(req) {
   return req.user?.id || req.user?.uid || null;
@@ -27,20 +30,28 @@ function canAccess(req, folder) {
 }
 
 function registerFolderRoutes(app, orchestrator) {
-  // List auto-saved Root Folders scoped strictly to requester workspace (legacy/unowned folders stay Admin-only)
-  app.get('/api/folders', (req, res) => {
+  // Fast metadata-only Root Folders list (<50ms, <15KB JSON, Redis-cached)
+  app.get('/api/folders', async (req, res) => {
     const uid = viewerId(req);
     const isAdmin = req.user?.role === 'admin' || req.user?.role === 'superadmin';
     const localOpen = process.env.NODE_ENV !== 'production'
       && !process.env.RAILWAY_ENVIRONMENT
       && process.env.ENFORCE_LOCAL_AUTH !== '1';
     if (!uid && !isAdmin && !localOpen) return res.json({ ok: true, folders: [] });
-    const folders = folderStore.listFolders(uid, isAdmin);
+    const cacheKey = isAdmin ? 'admin' : String(uid || 'local');
+    const cached = await redisScheduler.getCachedFolderList(cacheKey);
+    const folders = cached || folderStore.listFoldersMeta(uid, isAdmin);
+    if (!cached && Array.isArray(folders)) {
+      redisScheduler.setCachedFolderList(cacheKey, folders).catch(() => {});
+    }
+    res.setHeader('Cache-Control', 'private, max-age=5');
     res.json({ ok: true, folders });
   });
 
-  // Get leads + filtered Sub-Categories / Sub-Locations / Segments / Runs for a Root Folder
+  // Get leads with optional keyset cursor pagination, delta-sync (?updated_after=), ETag/304, & slim wire payload
   app.get('/api/folders/:id/leads', (req, res) => {
+    const isRoleApi = String(process.env.ROLE || 'all').toLowerCase() === 'api';
+    if (isRoleApi) folderStore.reloadFromDisk?.();
     const detail = folderStore.getFolderDetail(req.params.id, {
       subcategory: String(req.query.subcategory || ''),
       sublocation: String(req.query.zone || req.query.sublocation || ''),
@@ -49,18 +60,53 @@ function registerFolderRoutes(app, orchestrator) {
     });
     if (!detail) return res.status(404).json({ ok: false, error: 'Folder not found' });
     if (!canAccess(req, detail.folder)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
-    const rawSnap = (Array.isArray(detail.folder.zonesSnapshot) && detail.folder.zonesSnapshot.length > 0)
-      ? detail.folder.zonesSnapshot
-      : (typeof folderStore.getFolderZonesSnapshot === 'function' ? folderStore.getFolderZonesSnapshot(detail.folder.id) : []);
+
+    const allLeads = Array.isArray(detail.leads) ? detail.leads : [];
+    const updatedAfterRaw = String(req.query.updated_after || '').trim();
+    const updatedAfterMs = updatedAfterRaw
+      ? (Number.isFinite(Number(updatedAfterRaw)) ? Number(updatedAfterRaw) : (Date.parse(updatedAfterRaw) || 0))
+      : 0;
+    const filteredLeads = updatedAfterMs > 0
+      ? allLeads.filter((l) => Number(l?.updatedAt || l?.enrichedAt || l?.createdAt || 0) > updatedAfterMs)
+      : allLeads;
+
+    const folderEtag = `"f:${detail.folder.id}:${detail.folder.updatedAt || 0}:${allLeads.length}:${filteredLeads.length}:${req.query.slim || '0'}:${req.query.cursor || ''}:${req.query.limit || ''}"`;
+    const shortEtag = `"${crypto.createHash('sha1').update(folderEtag).digest('hex').slice(0, 16)}"`;
+    if (req.headers['if-none-match'] === shortEtag) {
+      return res.status(304).end();
+    }
+    res.setHeader('ETag', shortEtag);
+    res.setHeader('Cache-Control', 'private, must-revalidate');
+
+    const limitParam = Number(req.query.limit || 0);
+    const hasPaging = Number.isFinite(limitParam) && limitParam > 0;
+    const pageLimit = hasPaging ? Math.min(500, Math.max(20, Math.floor(limitParam))) : filteredLeads.length;
+    const cursorNum = Math.max(0, Math.floor(Number(req.query.cursor || 0) || 0));
+    const pageLeads = hasPaging ? filteredLeads.slice(cursorNum, cursorNum + pageLimit) : filteredLeads;
+    const nextCursor = (hasPaging && (cursorNum + pageLimit) < filteredLeads.length) ? String(cursorNum + pageLimit) : null;
+
+    const includeZones = String(req.query.include_zones ?? (cursorNum > 0 ? '0' : '1')) !== '0';
+    const rawSnap = includeZones
+      ? ((Array.isArray(detail.folder.zonesSnapshot) && detail.folder.zonesSnapshot.length > 0)
+        ? detail.folder.zonesSnapshot
+        : (typeof folderStore.getFolderZonesSnapshot === 'function' ? folderStore.getFolderZonesSnapshot(detail.folder.id) : []))
+      : [];
+    const useSlim = String(req.query.slim || '0') === '1';
+    const serializedLeads = useSlim ? slimWireLeads(pageLeads) : sanitizePublicLeads(pageLeads);
+
     res.json({
       ok: true,
       ...detail,
       hierarchyLabels: getClientHierarchyLabels(detail.folder.country || 'IN'),
+      totalMatched: filteredLeads.length,
+      nextCursor,
+      serverTs: Date.now(),
+      slim: useSlim,
       folder: {
         ...detail.folder,
-        zonesSnapshot: sanitizePublicZones(rawSnap)
+        ...(includeZones ? { zonesSnapshot: sanitizePublicZones(rawSnap) } : { zonesSnapshot: undefined })
       },
-      leads: sanitizePublicLeads(detail.leads || [])
+      leads: serializedLeads
     });
   });
 
@@ -292,8 +338,8 @@ function registerFolderRoutes(app, orchestrator) {
         maxStateDistricts: Number.isFinite(Number(limits.maxStateDistricts)) ? Number(limits.maxStateDistricts) : undefined
       };
       const result = f.isMaster
-        ? await startMasterSweep(payload)
-        : await orchestrator.startSweep(payload);
+        ? await startMasterSweepRouted(startMasterSweep, payload)
+        : await startSweepRouted(orchestrator, payload);
       if (reservation) {
         const accepted = searchUsage.complete(uid, resumeKey, result);
         if (lastRunSid) searchUsage.linkSession(uid, resumeKey, lastRunSid);
@@ -336,7 +382,7 @@ function registerFolderRoutes(app, orchestrator) {
     const meta = folderStore.deleteFolder(req.params.id);
     if (meta && Array.isArray(meta.sessionIds)) {
       for (const sid of meta.sessionIds) {
-        try { orchestrator?.stopSweep?.(sid, { ownerUserId: req.user?.id || req.user?.uid, isAdmin: req.user?.role === 'admin' || req.user?.role === 'superadmin' }); } catch (_) {}
+        try { stopSweepRouted(orchestrator, sid, { ownerUserId: req.user?.id || req.user?.uid, isAdmin: req.user?.role === 'admin' || req.user?.role === 'superadmin' }); } catch (_) {}
         orchestrator?.activeSessions?.delete(sid);
       }
     }

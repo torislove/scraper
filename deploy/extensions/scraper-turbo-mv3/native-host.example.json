@@ -1,0 +1,9 @@
+{
+  "name": "in.co.scraper.bridge",
+  "description": "Optional Scraper.co.in Native Multi-Core Desktop Accelerator",
+  "path": "C:\\Program Files\\ScraperTurbo\\scraper-bridge.exe",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://REPLACE_WITH_EXTENSION_ID/"
+  ]
+}

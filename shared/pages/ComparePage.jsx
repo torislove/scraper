@@ -44,13 +44,13 @@ export default function ComparePage({ pillarSlug = '' }) {
 
       <div className="max-w-5xl mx-auto py-4 space-y-6 ceramic-enter">
         <section className="ceramic-card-3d p-6 sm:p-8 space-y-4">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-3 py-1">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 bg-emerald-500/15 border border-emerald-400/35 rounded-full px-3 py-1">
             <Zap size={12} /> {pillar ? 'Flagship Capability' : useCase ? `Use Case · ${useCase.audience}` : `${compare.competitor} Alternative`}
           </span>
-          <h1 className="text-2xl sm:text-4xl font-black text-slate-900 leading-tight">
+          <h1 className="text-2xl sm:text-4xl font-black text-slate-50 leading-tight">
             {activeFeature ? activeFeature.headline : `Why Teams Switch From ${compare.competitor} to Scraper`}
           </h1>
-          <p className="text-sm sm:text-base text-slate-600 max-w-3xl leading-relaxed">
+          <p className="text-sm sm:text-base text-slate-300 max-w-3xl leading-relaxed">
             {activeFeature ? activeFeature.summary : compare.scraperWin}
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -66,11 +66,11 @@ export default function ComparePage({ pillarSlug = '' }) {
         {activeFeature && Array.isArray(activeFeature.highlights) && (
           <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {activeFeature.highlights.map((text, idx) => (
-              <div key={idx} className="ceramic-card-3d p-5 space-y-2 border-emerald-200/70">
-                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700">
+              <div key={idx} className="ceramic-card-3d p-5 space-y-2 border-emerald-400/30">
+                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-300">
                   <CheckCircle2 size={15} /> Core Capability {idx + 1}
                 </div>
-                <p className="text-sm text-slate-700 leading-relaxed">{text}</p>
+                <p className="text-sm text-slate-300 leading-relaxed">{text}</p>
               </div>
             ))}
           </section>
@@ -78,39 +78,39 @@ export default function ComparePage({ pillarSlug = '' }) {
 
         {compare && (
           <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="ceramic-card-3d p-5 space-y-2 border-rose-200/70">
-              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-rose-700">
+            <div className="ceramic-card-3d p-5 space-y-2 border-rose-400/30">
+              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-rose-300">
                 <XCircle size={15} /> Typical {compare.competitor} Friction
               </div>
-              <p className="text-sm text-slate-700 leading-relaxed">{compare.competitorPain}</p>
+              <p className="text-sm text-slate-300 leading-relaxed">{compare.competitorPain}</p>
             </div>
-            <div className="ceramic-card-3d p-5 space-y-2 border-emerald-200/80">
-              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700">
+            <div className="ceramic-card-3d p-5 space-y-2 border-emerald-400/30">
+              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-300">
                 <CheckCircle2 size={15} /> Scraper Advantage
               </div>
-              <p className="text-sm text-slate-700 leading-relaxed">{compare.scraperWin}</p>
+              <p className="text-sm text-slate-300 leading-relaxed">{compare.scraperWin}</p>
             </div>
           </section>
         )}
 
         <section className="ceramic-card-3d p-5 sm:p-6 overflow-x-auto">
-          <h2 className="text-base font-extrabold text-slate-900 mb-3 inline-flex items-center gap-2">
-            <Cpu size={16} className="text-sky-600" /> Side-by-Side Architecture Comparison
+          <h2 className="text-base font-extrabold text-slate-50 mb-3 inline-flex items-center gap-2">
+            <Cpu size={16} className="text-amber-400" /> Side-by-Side Architecture Comparison
           </h2>
           <table className="w-full text-left border-collapse text-xs sm:text-sm">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
+              <tr className="border-b border-white/10 text-slate-400">
                 <th className="py-2.5 pr-4 font-bold">Capability</th>
-                <th className="py-2.5 pr-4 font-extrabold text-emerald-700">Scraper (scraper.co.in)</th>
+                <th className="py-2.5 pr-4 font-extrabold text-emerald-300">Scraper (scraper.co.in)</th>
                 <th className="py-2.5 font-bold">{compare ? compare.competitor : 'Legacy Cloud Scrapers'}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/70">
+            <tbody className="divide-y divide-white/10">
               {matrixRows.map(([cap, ours, theirs]) => (
                 <tr key={cap}>
-                  <td className="py-3 pr-4 font-bold text-slate-900">{cap}</td>
-                  <td className="py-3 pr-4 font-semibold text-slate-800">{ours}</td>
-                  <td className="py-3 text-slate-500">{theirs}</td>
+                  <td className="py-3 pr-4 font-bold text-slate-100">{cap}</td>
+                  <td className="py-3 pr-4 font-semibold text-emerald-200">{ours}</td>
+                  <td className="py-3 text-slate-400">{theirs}</td>
                 </tr>
               ))}
             </tbody>
@@ -121,14 +121,14 @@ export default function ComparePage({ pillarSlug = '' }) {
 
         {Array.isArray(faqs) && faqs.length > 0 && (
           <section className="ceramic-card-3d p-5 sm:p-6 space-y-3">
-            <h2 className="text-base font-extrabold text-slate-900 inline-flex items-center gap-2">
-              <HelpCircle size={16} className="text-emerald-600" /> Frequently Asked Questions
+            <h2 className="text-base font-extrabold text-slate-50 inline-flex items-center gap-2">
+              <HelpCircle size={16} className="text-emerald-400" /> Frequently Asked Questions
             </h2>
             <div className="space-y-3">
               {faqs.map((f) => (
-                <article key={f.q} className="p-3.5 rounded-xl bg-white/80 border border-slate-200/80">
-                  <h3 className="text-sm font-extrabold text-slate-900 mb-1">{f.q}</h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{f.a}</p>
+                <article key={f.q} className="p-3.5 rounded-xl bg-slate-950/70 border border-white/10">
+                  <h3 className="text-sm font-extrabold text-slate-100 mb-1">{f.q}</h3>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">{f.a}</p>
                 </article>
               ))}
             </div>
@@ -136,19 +136,19 @@ export default function ComparePage({ pillarSlug = '' }) {
         )}
 
         <section className="ceramic-card-3d p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-300">
             <span className="inline-flex items-center gap-2">
-              <ShieldCheck size={16} className="text-emerald-600" />
+              <ShieldCheck size={16} className="text-emerald-400" />
               Available in India (IN), United States (US), UK (GB), Australia (AU) &amp; UAE (AE)
             </span>
-            <Link to="/directory" className="text-sky-700 font-bold hover:underline">Browse All 5 Markets →</Link>
+            <Link to="/directory" className="text-amber-400 font-bold hover:underline">Browse All 5 Markets →</Link>
           </div>
           <div className="flex flex-wrap gap-2">
             {COMPARE_PAGES.map((c) => (
               <Link
                 key={c.slug}
                 to={c.path}
-                className="text-xs font-bold px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-sky-400"
+                className="text-xs font-bold px-3 py-1.5 rounded-full bg-slate-900/90 border border-white/10 text-slate-200 hover:border-amber-400/60"
               >
                 vs {c.competitor}
               </Link>
@@ -157,7 +157,7 @@ export default function ComparePage({ pillarSlug = '' }) {
               <Link
                 key={p.slug}
                 to={p.path}
-                className="text-xs font-bold px-3 py-1.5 rounded-full bg-slate-900 text-white hover:bg-slate-800"
+                className="text-xs font-bold px-3 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 hover:bg-amber-500/30"
               >
                 {p.headline.split(' ')[0]} {p.headline.split(' ')[1]}
               </Link>

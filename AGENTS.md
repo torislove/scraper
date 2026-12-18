@@ -14,3 +14,7 @@
 - Keep **deployed cloud code (`server/`, `client/`, `master/`, `admin/`)** and **localhost System-RAM worker code (`local-engine/`, `scripts/start-local-engine.js`)** completely separate — `server/` must NEVER import `local-engine/` or assume >512 MB cloud RAM.
 - Follow `.agents/skills/localhost-vs-deployment-isolation/SKILL.md` whenever editing scraping hardware profiles, `dev.js`, or server lead ingestion (`/api/local-uplink/*`). Only final clean leads transfer from `local-engine` to the server.
 - Localhost restarts (`node dev.js`) must always resume interrupted sweeps (`stopReason: 'server_restarted'`) from exact uncompleted zone indices instead of starting a fresh scrape.
+
+## 4. Proprietary Zero-Key Engines Policy
+- **NO external API keys:** Never require or propose paid/keyed third-party scraping or directory APIs (Google Places, Outscraper, Apify, SerpAPI, keyed 2GIS/Companies House/ABR, etc.). Keep all engines 100% proprietary, zero-key, zero-Chromium (`curl_cffi` + `selectolax` + `lxml` + `h3` + `shapely`).
+- Follow `.agents/skills/proprietary-zero-key-engines/SKILL.md` whenever editing or auditing scraping engines, registries, enrichment, or engine health breakers.

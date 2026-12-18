@@ -32,17 +32,44 @@ const sessionLeadsMap = new Map(); // sessionId -> Set of canonical lead.id
 const activeSessionIds = new Set();// live sweep sessionIds protected from premature LRU eviction
 const changeListeners = new Set();
 
+// Batched SQLite write-through queue so worker leads appear in scraper-api within <= 150ms
+const sqliteWriteBuffer = new Map();
+let sqliteFlushTimer = null;
+function scheduleSqliteUpsert(lead) {
+  if (!lead?.id || !coldStore.isAvailable()) return;
+  sqliteWriteBuffer.set(lead.id, lead);
+  if (sqliteWriteBuffer.size >= 150) {
+    flushSqliteWriteBuffer();
+    return;
+  }
+  if (!sqliteFlushTimer) {
+    sqliteFlushTimer = setTimeout(flushSqliteWriteBuffer, 150);
+    if (typeof sqliteFlushTimer.unref === 'function') sqliteFlushTimer.unref();
+  }
+}
+function flushSqliteWriteBuffer() {
+  if (sqliteFlushTimer) { clearTimeout(sqliteFlushTimer); sqliteFlushTimer = null; }
+  if (sqliteWriteBuffer.size === 0 || !coldStore.isAvailable()) return;
+  const batch = Array.from(sqliteWriteBuffer.values());
+  sqliteWriteBuffer.clear();
+  try { coldStore.upsertMany(batch, getAllDedupeKeys); } catch (_) {}
+}
+
 function getMaxHotLeads() {
   const envCap = Number(process.env.STORE_MAX_HOT_LEADS || 0);
   if (Number.isFinite(envCap) && envCap >= 20) return Math.floor(envCap);
   const memMb = Number(process.env.MEMORY_LIMIT_MB || 0);
   if (memMb > 0 && memMb <= 820) return 150;
   if (memMb > 0 && memMb <= 1600) return 500;
+  if (memMb >= 8192) return 15000;
+  if (memMb >= 3800) return 4000;
   try {
     const hw = require('./services/hardwareSafety').getProfile();
     const gb = Number(hw?.totalGb || 0);
     if ((gb > 0 && gb <= 0.85) || hw?.isThrottled) return 150;
     if (gb > 0 && gb <= 2.2) return 500;
+    if (gb >= 8) return 12000;
+    if (gb >= 3.5) return 4000;
   } catch (_) {}
   if (process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV === 'production') return 500;
   if (process.env.LOCAL_TURBO_RAM === '1' && !process.env.RAILWAY_ENVIRONMENT && process.env.NODE_ENV !== 'production') {
@@ -1197,6 +1224,7 @@ function saveVendor(arg1, arg2, arg3, arg4) {
   }
   notifyChange([lead.sessionId]);
   enqueueJournalWrite(lead);
+  scheduleSqliteUpsert(lead);
   if (!options.skipVaultSync) adminVaultSync.enqueue(lead);
   if (leadsById.size > getMaxHotLeads()) {
     evictOverflowLeads();
@@ -1334,13 +1362,28 @@ function getVendorsBySession(sessionId) {
     forEachLead((l) => out.push(l));
     return out;
   }
+  const isApiRole = String(process.env.ROLE || 'all').toLowerCase() === 'api';
   const ids = sessionLeadsMap.get(sessionId);
-  if (!ids) return [];
-  const coldMap = resolveBatchMap(ids);
   const results = [];
-  for (const id of ids) {
-    const lead = leadsById.get(id) || coldMap.get(id);
-    if (lead) results.push(projectLeadForSession(lead, sessionId));
+  const seen = new Set();
+  if (ids) {
+    const coldMap = resolveBatchMap(ids);
+    for (const id of ids) {
+      const lead = leadsById.get(id) || coldMap.get(id);
+      if (lead && !seen.has(lead.id)) {
+        seen.add(lead.id);
+        results.push(projectLeadForSession(lead, sessionId));
+      }
+    }
+  }
+  if (isApiRole && coldStore.isAvailable()) {
+    const fresh = coldStore.getBySessionIds([sessionId]);
+    for (const lead of fresh) {
+      if (lead && !seen.has(lead.id)) {
+        seen.add(lead.id);
+        results.push(projectLeadForSession(lead, sessionId));
+      }
+    }
   }
   return results;
 }
@@ -1348,6 +1391,7 @@ function getVendorsBySession(sessionId) {
 function getVendorsBySessionIds(sessionIds = []) {
   const list = Array.isArray(sessionIds) ? sessionIds.filter(Boolean) : [];
   if (list.length === 0) return [];
+  const isApiRole = String(process.env.ROLE || 'all').toLowerCase() === 'api';
   const neededColdIds = [];
   for (const sid of list) {
     const ids = sessionLeadsMap.get(sid);
@@ -1367,6 +1411,15 @@ function getVendorsBySessionIds(sessionIds = []) {
       uniqueIds.add(id);
       const lead = leadsById.get(id) || coldMap.get(id);
       if (lead) results.push(projectLeadForSession(lead, sid));
+    }
+  }
+  if (isApiRole && coldStore.isAvailable()) {
+    const fresh = coldStore.getBySessionIds(list);
+    for (const lead of fresh) {
+      if (lead && !uniqueIds.has(lead.id)) {
+        uniqueIds.add(lead.id);
+        results.push(projectLeadForSession(lead, lead.sessionId || list[0]));
+      }
     }
   }
   return results;
@@ -1466,7 +1519,9 @@ function dedupeLeadsForExport(leads = [], opts = {}) {
       if (merged.length) target[field] = merged;
     }
   }
-  return Array.from(unique.values());
+  const { foldCampusSubEntities } = require('./services/subEntityFolder');
+  const folded = foldCampusSubEntities(Array.from(unique.values()));
+  return folded.kept;
 }
 
 function buildCsvForLeads(leads = [], opts = {}) {
@@ -1765,6 +1820,7 @@ function persistVendorUpdate(lead, { skipVaultSync = false } = {}) {
   indexLeadKeys(lead);
   if (leadsById.has(lead.id)) {
     setHotLead(lead);
+    scheduleSqliteUpsert(lead);
   } else if (coldStore.isAvailable()) {
     coldStore.upsertMany([lead], getAllDedupeKeys);
   }
@@ -1782,6 +1838,7 @@ function getStoreStats() {
 }
 
 function closeStore() {
+  flushSqliteWriteBuffer();
   flushSync();
   coldStore.close();
 }

@@ -6,11 +6,11 @@ import { REFUND_SECTIONS } from '@shared/data/legal/aupRefundOptOutData';
 export default function RefundPolicy() {
   return (
     <LegalDocumentPage
-      title="Refund, Cancellation & Billing Policy"
-      seoTitle="Refund & Cancellation Policy (Razorpay & Stripe Billing) | Scraper"
-      seoDescription="Clear refund, subscription cancellation, and billing resolution policy for Scraper Pay-Per-Scrape Packs, Monthly Plans, Time Passes, and Developer API Plans on Razorpay and Stripe."
+      title="No-Refund & Cancellation Policy"
+      seoTitle="No-Refund & Cancellation Policy (All Sales Final) | Scraper"
+      seoDescription="All sales are final and strictly non-refundable for Scraper Pay-Per-Scrape Packs, Time Passes, and Monthly Plans processed via Razorpay and Stripe. Cancel renewals anytime."
       path="/refund-policy"
-      subtitle="Transparent Pay-Per-Scrape evaluation, anytime subscription cancellation, and 7-day dispute/duplicate-charge refund terms for Razorpay (India) and Stripe (US, UK, AU, UAE)."
+      subtitle="All sales are final and strictly non-refundable once credits or workspace access are provisioned. Cancel future subscription renewals anytime."
       icon={CreditCard}
       accentBg="#ecfdf5"
       accentColor="#047857"

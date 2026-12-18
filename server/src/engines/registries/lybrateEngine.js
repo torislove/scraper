@@ -251,6 +251,27 @@ async function scrapeLybrateDoctors({
   });
 
   if (typeof onLead === 'function') onLead.__lybrateTotal = total;
+  // Bounded Google Maps phone rescue for phone-less Lybrate doctor listings
+  const phoneless = collected.filter((l) => !l.phone && !l.mobilePhone && !l.landlinePhone).slice(0, 10);
+  if (phoneless.length > 0 && !signal?.aborted) {
+    try {
+      const { lookupPlaceInGoogleMaps } = require('../gmapDirect');
+      await mapLimited(phoneless, 4, async (lead) => {
+        if (signal?.aborted) return;
+        const found = await lookupPlaceInGoogleMaps({ name: lead.name, locality: lead.locality, city: rawBaseCity, country: 'IN' }).catch(() => null);
+        if (found && (found.phone || found.mobilePhone || found.landlinePhone)) {
+          lead.phone = found.phone || lead.phone;
+          lead.mobilePhone = found.mobilePhone || lead.mobilePhone;
+          lead.landlinePhone = found.landlinePhone || lead.landlinePhone;
+          lead.isMobile = Boolean(found.isMobile || lead.isMobile);
+          lead.whatsappLink = found.whatsappLink || lead.whatsappLink;
+          lead.website = lead.website || found.website || '';
+          lead.verified = true;
+          if (typeof onLead === 'function') onLead(lead);
+        }
+      });
+    } catch (_) {}
+  }
   return collected;
 }
 

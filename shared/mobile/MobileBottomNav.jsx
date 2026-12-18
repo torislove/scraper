@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Home, Search, Folder, LayoutDashboard, MapPin, Tag } from 'lucide-react';
+import { useUiTheme } from '../ui/uiTheme';
 import './mobileApp.css';
 
 /**
@@ -10,7 +11,7 @@ import './mobileApp.css';
  */
 export default function MobileBottomNav({
   mode = 'landing',
-  tone = 'pearl',
+  tone,
   activeTab = 'leads',
   onSelectTab,
   onFocusSearch,
@@ -21,6 +22,8 @@ export default function MobileBottomNav({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { isObsidian } = useUiTheme();
+  const effectiveTone = tone && tone !== 'pearl' ? tone : (isObsidian ? 'dark' : 'pearl');
 
   if (mode === 'cockpit') {
     const items = [
@@ -69,7 +72,7 @@ export default function MobileBottomNav({
     ];
 
     return (
-      <nav className={`mbn-bar ${tone === 'light' || tone === 'pearl' ? 'mbn-bar--pearl' : 'mbn-bar--dark'}`} aria-label="Mobile workspace bar">
+      <nav className={`mbn-bar ${effectiveTone === 'light' || effectiveTone === 'pearl' ? 'mbn-bar--pearl' : 'mbn-bar--dark'}`} aria-label="Mobile workspace bar">
         {items.map((item) => {
           const Icon = item.icon;
           return (
@@ -128,7 +131,7 @@ export default function MobileBottomNav({
   ];
 
   return (
-    <nav className="mbn-bar mbn-bar--pearl" aria-label="Mobile navigation">
+    <nav className={`mbn-bar ${effectiveTone === 'light' || effectiveTone === 'pearl' ? 'mbn-bar--pearl' : 'mbn-bar--dark'}`} aria-label="Mobile navigation">
       {landingItems.map((item) => {
         const Icon = item.icon;
         return (

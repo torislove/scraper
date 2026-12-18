@@ -6,6 +6,7 @@ import {
 import { IntakeChart } from './ConsoleCharts';
 import { MetricCard } from './ConsolePrimitives';
 import LeadsTable from './LeadsTable';
+import EngineHealthCard from './EngineHealthCard';
 import { formatNumber, formatUptime, initials, marketFor, marketRows, percent, timeAgo } from './consoleData';
 
 function DeckHead({ icon: Icon, kicker, title, action }) {
@@ -108,6 +109,8 @@ export default function OverviewPanel({
           )}
           <LeadsTable leads={leads} newIds={newIds} limit={5} emptyCopy="Start a sweep in Client or Master; records land here in seconds." />
         </article>
+
+        <EngineHealthCard />
 
         <div className="ac-deck-rail">
           <article className="ac-card ac-deck-panel ac-deck-mini">

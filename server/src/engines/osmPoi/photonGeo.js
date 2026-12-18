@@ -8,6 +8,7 @@
 
 const { geoUserAgent } = require('../../geo/geoFetch');
 const { normalizeLead } = require('../contract');
+const { isEngineCircuitOpen, recordEngineResult } = require('../../services/engineHealthRegistry');
 
 const PHOTON_CACHE = new Map();
 const MAX_CACHE = 80;
@@ -16,6 +17,8 @@ const TTL_MS = 10 * 60 * 1000;
 async function scrapePhotonPois({ category, city, country = 'IN', zone = null, limit = 15, signal, onLead } = {}) {
   if (signal?.aborted || !category || !city) return [];
   const cc = String(country || 'IN').toUpperCase();
+  if (isEngineCircuitOpen('photon_osm', cc)) return [];
+  const t0 = Date.now();
   const zoneName = String(zone?.name || '').trim();
   const loc = zoneName && zoneName.toLowerCase() !== String(city).toLowerCase() ? `${zoneName} ${city}` : city;
   const q = `${category} ${loc}`.trim();
@@ -78,8 +81,10 @@ async function scrapePhotonPois({ category, city, country = 'IN', zone = null, l
     }
     if (PHOTON_CACHE.size >= MAX_CACHE) PHOTON_CACHE.clear();
     PHOTON_CACHE.set(cacheKey, { expiresAt: Date.now() + TTL_MS, leads });
+    recordEngineResult({ engine: 'photon_osm', country: cc, latencyMs: Date.now() - t0, leads: leads.length });
     return leads;
-  } catch (_) {
+  } catch (err) {
+    recordEngineResult({ engine: 'photon_osm', country: cc, latencyMs: Date.now() - t0, leads: 0, error: err });
     return [];
   }
 }

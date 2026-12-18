@@ -43,37 +43,38 @@ export const AUP_SECTIONS = [
 
 export const REFUND_SECTIONS = [
   {
-    id: 'free-trial-first',
-    heading: '1. Try Free Before You Pay (1 Client + 1 Master Scrape per Device)',
+    id: 'no-refund-final',
+    heading: '1. All Sales Are Final — Strictly No Refunds',
     paragraphs: [
-      'Every new account on an unclaimed computer/device receives 1 Free Client city scrape and 1 Free Master district/state scrape (with free checkpointed resume) so you can evaluate full data coverage, speed, and export formats in IN, US, GB, AU, or AE before purchasing paid packs or subscriptions.'
+      'Scraper provides immediate digital access to real-time B2B data-extraction infrastructure, cloud compute, and bandwidth. Accordingly, ALL purchases — including Pay-Per-Scrape Packs, Time Passes (1h / 5h / 1w), and Monthly Subscriptions — are strictly FINAL AND NON-REFUNDABLE once payment is completed and workspace access or credits are provisioned.',
+      'We do NOT offer refunds, partial refunds, prorated refunds, or monetary reversals for unused credits, partially used periods, dissatisfaction with third-party public listing availability, or change of mind.'
     ]
   },
   {
     id: 'subscriptions-cancel',
-    heading: '2. Monthly Subscriptions & Anytime Cancellation',
+    heading: '2. Monthly Subscriptions & Anytime Renewal Cancellation',
     paragraphs: [
-      'Paid monthly plans (Pro Growth, Enterprise Master, Premium Server Access, and Developer API tiers) grant immediate workspace quota activation upon verified payment via Razorpay (India INR/UPI/Cards) or Stripe (US/GB/AU/AE/Global).',
-      'You may cancel renewal at any time before your next billing cycle by emailing support@scraper.co.in or from your account settings. Cancellation stops future charges while your remaining paid quota stays active through the end of the current paid period.'
+      'Paid monthly plans (Pro Growth, Enterprise Master, and Premium Server Access) grant immediate workspace quota activation upon verified payment via Razorpay (India INR/UPI/Cards) or Stripe (US/GB/AU/AE/Global).',
+      'You may cancel automatic renewal at any time before your next billing cycle by emailing support@scraper.co.in or from your account settings. Cancellation stops future charges only; it does not trigger a refund for the current active billing period, and your remaining quota stays active until the period expires.'
     ]
   },
   {
-    id: 'refund-eligibility',
-    heading: '3. Refund Eligibility & 7-Day Resolution Window',
+    id: 'duplicate-billing-exception',
+    heading: '3. Narrow Duplicate-Charge Protection & Free Resume',
     paragraphs: [
-      'Because scraping infrastructure incurs immediate real-time compute and bandwidth costs, consumed Time Passes (1h / 5h / 1w), consumed Pay-Per-Scrape Packs, and partially used monthly scrape quotas are generally non-refundable once scrapes have been executed.'
+      'If a sweep is interrupted, resuming the already-paid incomplete job from its uncompleted zones costs zero extra credits.'
     ],
     bullets: [
-      'Eligible for Full Refund: Duplicate billing charges, accidental double payments, or verified server-side technical failures where a paid plan failed to activate or delivered zero usable scrapes despite contacting support within 7 calendar days of purchase.',
-      'How to Request a Refund: Email support@scraper.co.in within 7 days of the transaction with your registered account email, Razorpay/Stripe Payment ID or Order ID, and reason for request.',
-      'Processing Timeline: Approved refunds are initiated within 2 business days and credited back exclusively to your original payment method (UPI/Bank/Card via Razorpay or Stripe) within 5–7 business days depending on your bank.'
+      'Duplicate Charges Only: Verified accidental double billing for the exact same order (confirmed via Razorpay/Stripe gateway logs) is corrected via billing reversal or equivalent workspace credit at our sole discretion when reported within 48 hours to support@scraper.co.in with your Payment ID / Order ID.',
+      'Mandatory Law: Where non-waivable statutory consumer protection laws strictly require a remedy that cannot be excluded in a B2B contract, liability is limited solely to re-supplying the affected software access or credit.',
+      'Third-Party Sources: Public websites may change layouts or throttle traffic without notice; such external changes do not qualify for refunds.'
     ]
   },
   {
     id: 'taxes-chargebacks',
-    heading: '4. Taxes, Invoices & Dispute Prevention',
+    heading: '4. Taxes, Invoices & Chargeback Policy',
     paragraphs: [
-      'Applicable Indian GST or regional VAT/sales taxes are displayed during checkout where required. GST/tax invoices are issued upon payment confirmation. Please contact support@scraper.co.in before raising a bank chargeback so we can resolve any billing error within 24–48 hours; fraudulent chargebacks after consuming paid scrape credits result in permanent account suspension.'
+      'Applicable Indian GST or regional VAT/sales taxes are displayed during checkout where required, and tax invoices are issued upon payment confirmation. Filing a bank chargeback or payment dispute after receiving workspace access or executing scrapes violates these Terms; we submit server activation and usage logs as evidence to Razorpay/Stripe and permanently suspend accounts with unauthorized chargebacks.'
     ]
   }
 ];

@@ -241,10 +241,10 @@ const corePlatformPages = [
   },
   {
     urlPath: '/refund-policy', priority: '0.6',
-    title: 'Refund, Cancellation & Billing Policy (Razorpay & Stripe) | Scraper',
-    description: 'Test with 1 Free Client + 1 Free Master scrape before buying. Clear 7-day refund & cancellation terms via Razorpay and Stripe.',
+    title: 'No-Refund Policy — All Sales Are Final | Scraper',
+    description: 'All purchases on Scraper are final and strictly non-refundable. Review our billing, duplicate-charge correction, and cancellation terms.',
     breadcrumbs: [{ name: 'Scraper', path: '/' }, { name: 'Refund Policy', path: '/refund-policy' }],
-    content: `<main id="seo-page" class="seo-static-page"><h1>Refund &amp; Billing Policy</h1><p>Test free first with 1 Client + 1 Master scrape (1 per device). Duplicate charges or verified activation failures refunded within 5–7 business days via Razorpay or Stripe.</p>${footerLinksHtml}</main>${pageCss}`
+    content: `<main id="seo-page" class="seo-static-page"><h1>No-Refund Policy (All Sales Are Final)</h1><p>All purchases of plans, packs, and digital access on Scraper are final and strictly non-refundable, except for verified duplicate billing reported within 48 hours or where required by mandatory applicable law.</p>${footerLinksHtml}</main>${pageCss}`
   },
   {
     urlPath: '/opt-out', priority: '0.6',

@@ -6,6 +6,7 @@ import { calculateHaversineKm, countSocialProfiles } from '../../utils/leadHelpe
 import { getAllDisplayPhones, resolveLeadCountry } from '../../../utils/phoneClassify';
 import { safeStr, safeLeadId } from '../../utils/safeTypes';
 import { getLeadDisplayTaxonomy } from '@shared/data/leadDisplayTaxonomy';
+import { VendorSocialPills } from '../icons/Social3DIcons';
 
 function LeadMobileCard({
   vendor,
@@ -41,8 +42,8 @@ function LeadMobileCard({
     <div
       onClick={onClick}
       className={cx(
-        'lp-lead-card rounded-2xl border bg-white p-3.5 shadow-sm transition-all active:scale-[0.995]',
-        selected ? 'border-amber-500 ring-2 ring-amber-400/25 bg-amber-50/30' : 'border-slate-200/80',
+        'lp-lead-card cc-mob-card',
+        selected && 'is-selected',
         isFresh && 'lp-row-enter'
       )}
     >
@@ -53,7 +54,7 @@ function LeadMobileCard({
             checked={selected}
             onChange={onToggleSelect}
             aria-label={`Select ${cleanTitle}`}
-            className="h-5 w-5 accent-amber-600 rounded"
+            className="h-5 w-5 accent-amber-500 rounded"
           />
         </div>
 
@@ -63,22 +64,21 @@ function LeadMobileCard({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <b className="truncate text-[14px] font-extrabold text-slate-900">{cleanTitle}</b>
-                {vendor.verified !== false && <CheckCircle2 size={14} color="#059669" className="shrink-0" />}
+                <b className="truncate text-[14px] font-extrabold text-slate-100">{cleanTitle}</b>
+                {vendor.verified !== false && <CheckCircle2 size={14} color="#34d399" className="shrink-0" />}
               </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                {displayTaxonomy.umbrellaLabel && <span className="truncate max-w-[190px] text-sky-800">{displayTaxonomy.umbrellaLabel}</span>}
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
                 {displayTaxonomy.subcategory && (
-                  <span className="truncate max-w-[190px] rounded bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-bold text-amber-900 border border-amber-200/70">
+                  <span className="cc-subcat-tag truncate max-w-[190px]">
                     {displayTaxonomy.subcategory}
                   </span>
                 )}
                 {displayTaxonomy.category && displayTaxonomy.category.toLowerCase() !== String(displayTaxonomy.subcategory || '').toLowerCase() && (
-                  <span className="truncate max-w-[140px] text-slate-500">{displayTaxonomy.category}</span>
+                  <span className="cc-cat-txt truncate max-w-[140px]">{displayTaxonomy.category}</span>
                 )}
                 {rating > 0 && (
-                  <span className="inline-flex items-center gap-0.5 text-amber-600 font-bold">
-                    <Star size={10} fill="currentColor" /> {rating.toFixed(1)}
+                  <span className="cc-rating-val">
+                    <Star size={10} fill="#fbbf24" color="#fbbf24" /> {rating.toFixed(1)}
                   </span>
                 )}
               </div>
@@ -86,8 +86,8 @@ function LeadMobileCard({
           </div>
 
           {locality && (
-            <div className="mt-1.5 flex items-center gap-1 text-[11.5px] text-slate-500">
-              <MapPin size={12} className="shrink-0 text-sky-600" />
+            <div className="mt-1.5 flex items-center gap-1 text-[11.5px] text-slate-400">
+              <MapPin size={12} color="#fbbf24" className="shrink-0" />
               <span className="truncate">{locality}{distKm ? ` · ${distKm.toFixed(1)} km` : ''}</span>
             </div>
           )}
@@ -95,69 +95,49 @@ function LeadMobileCard({
           {(mobDisplay || landDisplay || socialCount > 0) && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11.5px] font-bold">
               {mobDisplay && (
-                <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-emerald-800">
+                <span className="cc-mob-pill is-emerald">
                   <Smartphone size={11} /> {mobDisplay}
                 </span>
               )}
               {landDisplay && (
-                <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-200 px-2 py-0.5 text-sky-800">
+                <span className="cc-mob-pill is-cyan">
                   <Phone size={11} /> {landDisplay}
                 </span>
               )}
-              {socialCount > 0 && (
-                <span className="rounded-lg bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10.5px] text-amber-800">
-                  {socialCount} social{socialCount > 1 ? 's' : ''}
-                </span>
-              )}
+              {socialCount > 0 && <VendorSocialPills vendor={vendor} max={6} />}
             </div>
           )}
         </div>
       </div>
 
       {/* 44px Touch Action Bar */}
-      <div className="mt-3 grid grid-cols-4 gap-1.5 border-t border-slate-100 pt-2.5" onClick={(e) => e.stopPropagation()}>
+      <div className="cc-mob-actions" onClick={(e) => e.stopPropagation()}>
         {callHref ? (
-          <a
-            href={callHref}
-            className="min-h-[40px] flex items-center justify-center gap-1 rounded-xl bg-emerald-600 text-white text-[11.5px] font-bold no-underline"
-          >
+          <a href={callHref} className="cc-mob-btn is-call">
             <Phone size={13} /> Call
           </a>
         ) : (
-          <span className="min-h-[40px] flex items-center justify-center rounded-xl bg-slate-100 text-slate-400 text-[11px] font-semibold">
-            No Phone
-          </span>
+          <span className="cc-mob-btn is-disabled">No Phone</span>
         )}
 
         {waUrl ? (
-          <a
-            href={waUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="min-h-[40px] flex items-center justify-center gap-1 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-[11.5px] font-bold no-underline"
-          >
+          <a href={waUrl} target="_blank" rel="noreferrer" className="cc-mob-btn is-wa">
             <MessageSquare size={13} /> WA
           </a>
         ) : (
-          <span className="min-h-[40px] flex items-center justify-center rounded-xl bg-slate-100 text-slate-400 text-[11px] font-semibold">
-            No WA
-          </span>
+          <span className="cc-mob-btn is-disabled">No WA</span>
         )}
 
         <button
           type="button"
           disabled={!primaryPhone}
           onClick={() => primaryPhone && onCopyPhone?.(primaryPhone, cleanTitle)}
-          className="min-h-[40px] flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-[11.5px] font-bold disabled:opacity-45"
+          className="cc-mob-btn"
         >
           <Copy size={13} /> Copy
         </button>
 
-        <button
-          type="button"
-          onClick={onClick}
-          className="min-h-[40px] flex items-center justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-[11.5px] font-bold"
-        >
+        <button type="button" onClick={onClick} className="cc-mob-btn is-dossier">
           <ExternalLink size={13} /> Dossier
         </button>
       </div>

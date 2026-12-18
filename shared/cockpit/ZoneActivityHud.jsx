@@ -98,8 +98,8 @@ export default function ZoneActivityHud({
         padding: '11px 14px',
         marginBottom: 10,
         borderRadius: 14,
-        background: '#ffffff',
-        border: '1px solid #e2e8f0',
+        background: 'var(--sc-surface)',
+        border: '1px solid var(--sc-border)',
         boxShadow: '0 2px 10px -4px rgba(15, 23, 42, 0.06)',
         display: 'flex',
         flexDirection: 'column',
@@ -128,7 +128,7 @@ export default function ZoneActivityHud({
 
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 13, fontWeight: 750, color: '#0b1220' }}>{statusTone.label}</span>
+              <span style={{ fontSize: 13, fontWeight: 750, color: 'var(--sc-ink)' }}>{statusTone.label}</span>
               <span className="lp-tabular" style={{ fontSize: 11, fontWeight: 800, color: statusTone.text, background: statusTone.bg, border: `1px solid ${statusTone.border}`, borderRadius: 6, padding: '1px 7px' }}>
                 {doneUnits} / {totalUnits} zones ({percent}%)
               </span>
@@ -141,7 +141,7 @@ export default function ZoneActivityHud({
                 </span>
               )}
               {detailsOpen && scanning && (
-                <span className="lp-tabular" style={{ fontSize: 11, fontWeight: 700, color: '#334155', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 6, padding: '1px 7px' }}>
+                <span className="lp-tabular" style={{ fontSize: 11, fontWeight: 700, color: 'var(--sc-ink-2)', background: 'var(--sc-surface-2)', border: '1px solid var(--sc-border)', borderRadius: 6, padding: '1px 7px' }}>
                   ETA ~{liveEta > 0 ? formatEta(liveEta) : (doneUnits > 0 ? 'finishing' : 'calibrating')}
                   {etaConfidence !== 'low' ? ' · live' : ''}
                 </span>
@@ -151,19 +151,19 @@ export default function ZoneActivityHud({
                   <Gauge size={10} /> {leadsPerMin}/min
                 </span>
               )}
-              {detailsOpen && <span className="lp-tabular" style={{ fontSize: 10.5, fontWeight: 700, color: '#475569', background: '#f8fafc', padding: '1px 7px', borderRadius: 6, border: '1px solid #e2e8f0', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              {detailsOpen && <span className="lp-tabular" style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--sc-ink-2)', background: 'var(--sc-surface-2)', padding: '1px 7px', borderRadius: 6, border: '1px solid var(--sc-border)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <Cpu size={10} /> {ramLabel}
               </span>}
             </div>
 
-            {detailsOpen && <div style={{ fontSize: 11.5, color: '#475569', marginTop: 3, fontWeight: 550 }}>
+            {detailsOpen && <div style={{ fontSize: 11.5, color: 'var(--sc-ink-2)', marginTop: 3, fontWeight: 550 }}>
               {scanning && currentStage ? currentStage : `${doneUnits}/${totalUnits} zones completed · ${totalLeads.toLocaleString()} leads · ${totalPhones.toLocaleString()} phone numbers`}
             </div>}
           </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" data-guide-target="zone-details" onClick={() => setDetailsOpen((open) => !open)} aria-expanded={detailsOpen} style={{ height: 30, padding: '0 9px', border: '1px solid #e2e8f0', borderRadius: 8, background: '#fff', color: '#475569', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <button type="button" data-guide-target="zone-details" onClick={() => setDetailsOpen((open) => !open)} aria-expanded={detailsOpen} style={{ height: 30, padding: '0 9px', border: '1px solid var(--sc-border)', borderRadius: 8, background: 'var(--sc-surface)', color: 'var(--sc-ink-2)', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             {detailsOpen ? 'Less detail' : 'Details'} <ChevronDown size={12} />
           </button>
           {canResume && (
@@ -228,7 +228,7 @@ export default function ZoneActivityHud({
           ))}
 
           {scanning && remainingZones > 0 && (
-            <span className="lp-tabular" style={{ fontSize: 10.5, fontWeight: 600, color: '#64748b', flexShrink: 0, paddingLeft: 2 }}>
+            <span className="lp-tabular" style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--sc-ink-muted)', flexShrink: 0, paddingLeft: 2 }}>
               +{remainingZones} queued
             </span>
           )}

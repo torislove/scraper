@@ -57,9 +57,7 @@ function LeadTableRow({
   const cleanCategory = rawCategory.split('·')[0].trim() || 'Business';
   const showDistinctCat = Boolean(cleanSubcategory && cleanCategory && cleanSubcategory.toLowerCase() !== cleanCategory.toLowerCase());
   const modelText = displayTaxonomy.businessIntent || (isStore ? 'Store' : isHealth ? 'Healthcare' : 'Service');
-  const badgeBg = isStore ? '#f0f9ff' : isHealth ? '#ecfdf5' : '#fffbeb';
-  const badgeColor = isStore ? '#0369a1' : isHealth ? '#047857' : '#92400e';
-  const badgeBorder = isStore ? 'rgba(2,132,199,0.22)' : isHealth ? 'rgba(5,150,105,0.25)' : 'rgba(217,119,6,0.25)';
+  const intentClass = isStore ? 'is-store' : isHealth ? 'is-health' : 'is-service';
   const extraPhones = dual.all.length;
 
   const handleDragStart = (e) => {
@@ -89,17 +87,17 @@ function LeadTableRow({
         <div className="lx-biz-cell">
           <VendorAvatar vendor={vendor} />
           <div className="lx-biz-info" style={{ minWidth: 0, gap: 4 }}>
-            <div className="lx-biz-name-row" style={{ gap: 6 }}>
-              <b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 280 }}>{cleanTitle}</b>
-              {vendor.verified !== false && <CheckCircle2 size={13} color="#059669" style={{ flexShrink: 0 }} />}
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 800, padding: '1px 7px', borderRadius: 99, background: badgeBg, color: badgeColor, border: `1px solid ${badgeBorder}`, flexShrink: 0 }}>
+            <div className="lx-biz-name-row" style={{ gap: 7 }}>
+              <b className="cc-row-title">{cleanTitle}</b>
+              {vendor.verified !== false && <CheckCircle2 size={13} color="#34d399" style={{ flexShrink: 0 }} />}
+              <span className={`cc-intent-chip ${intentClass}`}>
                 {isStore ? <ShoppingBag size={9} /> : <Briefcase size={9} />}
-                Search group: {modelText}
+                {modelText}
               </span>
             </div>
 
-            <div className="lx-biz-addr" title={leadAddress} style={{ maxWidth: 460 }}>
-              <MapPin size={11} color="#d97706" style={{ flexShrink: 0 }} />
+            <div className="lx-biz-addr cc-row-addr" title={leadAddress} style={{ maxWidth: 460 }}>
+              <MapPin size={11} color="#fbbf24" style={{ flexShrink: 0 }} />
               <span>{leadAddress}</span>
               {vendor.locality && <em>{vendor.locality}</em>}
               {vendor.zone && String(vendor.zone).toLowerCase() !== String(vendor.locality || '').toLowerCase() && (
@@ -109,36 +107,37 @@ function LeadTableRow({
               {distKm != null && distKm <= 500 && <em>{distKm} km</em>}
             </div>
 
-            <div className="lx-biz-meta" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 11, fontWeight: 650, color: '#64748b' }}>
+            <div className="lx-biz-meta cc-row-meta">
               {cleanSubcategory && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', padding: '1px 7px', borderRadius: 6, background: '#f1f5f9', color: '#0f172a', fontWeight: 750, fontSize: 10.5 }} title="Searched Sub-Category">
+                <span className="cc-subcat-tag" title="Searched Sub-Category">
                   {cleanSubcategory}
                 </span>
               )}
-              {(!cleanSubcategory || showDistinctCat) && <span>{cleanCategory}</span>}
-              {vendor.pincode && <span style={{ color: '#475569', fontFamily: 'var(--lp-font-mono)' }}>· {vendor.pincode}</span>}
+              {(!cleanSubcategory || showDistinctCat) && <span className="cc-cat-txt">{cleanCategory}</span>}
+              {vendor.pincode && <span className="cc-pin-txt">· {vendor.pincode}</span>}
               {quality != null && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: quality >= 70 ? '#047857' : '#b45309', fontWeight: 750 }}>
-                  · {quality}% data
+                <span className={`cc-qual-txt ${quality >= 70 ? 'is-high' : quality >= 40 ? 'is-mid' : 'is-low'}`}>
+                  <i className="cc-qual-dot" />
+                  {quality}% data
                 </span>
               )}
             </div>
 
             {vendor.decisionMaker?.name && (
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '2px 8px', borderRadius: 6, background: '#f0fdf4', border: '1px solid rgba(5,150,105,0.25)', color: '#047857', fontSize: 10.5, fontWeight: 750, width: 'fit-content' }}>
-                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#059669', display: 'inline-block' }} />
+              <div className="cc-affil-chip">
+                <span className="cc-affil-dot" />
                 <span>{vendor.decisionMaker.title || 'Owner'}: <b>{vendor.decisionMaker.name}</b></span>
               </div>
             )}
 
             {(vendor.clinicAffiliation || vendor.practitionerTitle || vendor.npi || vendor.practoUrl) && (
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '2px 8px', borderRadius: 6, background: '#f0fdf4', border: '1px solid rgba(5,150,105,0.25)', color: '#047857', fontSize: 10.5, fontWeight: 750, width: 'fit-content' }}>
-                <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#059669', display: 'inline-block' }} />
+              <div className="cc-affil-chip">
+                <span className="cc-affil-dot" />
                 {vendor.practitionerTitle && <span>{vendor.practitionerTitle}</span>}
                 {vendor.clinicAffiliation && <span>· Clinic: <b>{vendor.clinicAffiliation}</b></span>}
                 {vendor.npi && <span>· NPI: <b style={{ fontFamily: 'var(--lp-font-mono)' }}>{vendor.npi}</b></span>}
                 {vendor.practoUrl && (
-                  <a href={vendor.practoUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#047857', textDecoration: 'underline' }}>
+                  <a href={vendor.practoUrl} target="_blank" rel="noopener noreferrer" className="cc-affil-link">
                     Practo Verified
                   </a>
                 )}
@@ -197,13 +196,14 @@ function LeadTableRow({
                 </div>
               )}
               {extraPhones > 2 && (
-                <span className="lx-extra-pill" style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 99, background: '#fffbeb', color: '#92400e', border: '1px solid rgba(217,119,6,0.28)' }}>
+                <span className="lx-extra-pill" style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 99, background: 'var(--sc-accent-bg)', color: 'var(--sc-accent-ink)', border: '1px solid rgba(217,119,6,0.28)' }}>
                   +{extraPhones - 1} more
                 </span>
               )}
             </div>
           ) : isLiveHunting ? (
-            <span className="lp-shimmer" style={{ display: 'inline-flex', alignItems: 'center', padding: '4px 10px', fontSize: 11, fontWeight: 700, color: '#92400e', width: 'fit-content' }}>
+            <span className="lp-shimmer cc-enrich-pill">
+              <i className="cc-enrich-dot" aria-hidden="true" />
               Enriching contact…
             </span>
           ) : (
@@ -223,7 +223,7 @@ function LeadTableRow({
             {vendor.email && (
               <a
                 href={`mailto:${safeStr(vendor.email)}`}
-                className="lx-web-pill" style={{ color: '#0369a1' }} onClick={(e) => e.stopPropagation()} title={safeStr(vendor.email)}
+                className="lx-web-pill" style={{ color: 'var(--sc-cyan-ink)' }} onClick={(e) => e.stopPropagation()} title={safeStr(vendor.email)}
               >
                 <Mail size={10} />
                 {safeStr(vendor.email).length > 24 ? `${safeStr(vendor.email).slice(0, 22)}…` : safeStr(vendor.email)}
@@ -232,15 +232,16 @@ function LeadTableRow({
             {(vendor.mapsLink || vendor.googleMapsUrl) && (
               <a
                 href={vendor.mapsLink || vendor.googleMapsUrl}
-                target="_blank" rel="noreferrer" className="lx-web-pill" style={{ color: '#be123c' }} onClick={(e) => e.stopPropagation()} title="Open Google Maps"
+                target="_blank" rel="noreferrer" className="lx-web-pill cc-maps-pill" onClick={(e) => e.stopPropagation()} title="Open Google Maps"
               >
                 <ExternalLink size={10} /> Maps
               </a>
             )}
             {socialCount > 0 ? (
-              <VendorSocialPills vendor={vendor} max={5} />
-            ) : isLiveHunting && vendor.website ? (
-              <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 99, background: '#fffbeb', color: '#92400e', border: '1px solid rgba(217,119,6,0.22)' }}>
+              <VendorSocialPills vendor={vendor} max={6} />
+            ) : isLiveHunting ? (
+              <span className="cc-enrich-pill" style={{ padding: '2px 8px', fontSize: 10 }}>
+                <i className="cc-enrich-dot" aria-hidden="true" />
                 Checking socials…
               </span>
             ) : null}
@@ -248,36 +249,29 @@ function LeadTableRow({
         </div>
       </td>
 
-      <td style={{ width: 112, textAlign: 'right', padding: '10px 12px', verticalAlign: 'middle' }}>
-        <div className="lp-tabular" style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 }}>
+      <td style={{ width: 148, minWidth: 140, textAlign: 'right', padding: '10px 14px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+        <div className="lp-tabular" style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
           {Number(vendor.rating || vendor.totalScore || 0) > 0 ? (
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span className="lx-rating-value" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12.5, fontWeight: 800, color: '#92400e' }}>
-                <Star size={11} fill="#f59e0b" color="#f59e0b" />
+              <span className="lx-rating-value cc-rating-val">
+                <Star size={11} fill="#fbbf24" color="#fbbf24" />
                 {Number(vendor.rating || vendor.totalScore).toFixed(1)}
               </span>
               {Number(vendor.reviewsCount || vendor.reviews || 0) > 0 && (
-                <span className="lx-reviews" style={{ fontSize: 10.5, color: '#64748b' }}>
+                <span className="lx-reviews cc-rating-cnt">
                   ({Number(vendor.reviewsCount || vendor.reviews).toLocaleString()})
                 </span>
               )}
             </div>
           ) : (
-            <span style={{ fontSize: 11, color: '#94a3b8' }}>No rating</span>
+            <span className="cc-rating-none">No rating</span>
           )}
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onClick?.(); }}
-            className="lx-inspect-btn"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: 3,
-              padding: '3px 9px', borderRadius: 99,
-              border: '1px solid rgba(217,119,6,0.32)',
-              background: '#fffbeb', color: '#92400e',
-              fontSize: 10.5, fontWeight: 800, cursor: 'pointer'
-            }}
+            className="lx-inspect-btn cc-inspect-btn"
           >
-            Inspect <ArrowUpRight size={10} />
+            Inspect <ArrowUpRight size={11} />
           </button>
         </div>
       </td>

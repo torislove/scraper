@@ -1,6 +1,7 @@
 /* shared/ui/button.css
- * Modern Stripe/Linear/Vercel-grade Crystal Ceramic button system.
- * Crisp 1px borders, WCAG AA+ contrast, GPU spring transitions, zero dated glossy sheen.
+ * Pure Obsidian Black 3D button system — vivid Red Stop, vivid Emerald Resume,
+ * 24K Amber Gold, and crisp Obsidian glass everywhere across Client, Master & Shared pages.
+ * Zero white surfaces, WCAG AA+ contrast, GPU spring transitions.
  */
 
 .lp-btn {
@@ -12,7 +13,7 @@
   border: 1px solid transparent;
   border-radius: 10px;
   font-family: var(--lp-font-sans, "Inter", system-ui, sans-serif);
-  font-weight: 650;
+  font-weight: 680;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -26,91 +27,73 @@
     transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.lp-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-}
-
-.lp-btn:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.lp-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-  transform: none !important;
-}
-
-.lp-btn:focus-visible {
-  outline: 2px solid #0284c7;
-  outline-offset: 2px;
-}
+.lp-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.lp-btn:active:not(:disabled) { transform: scale(0.975); }
+.lp-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
+.lp-btn:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
 
 .lp-btn__label { display: inline-block; }
 .lp-btn__icon { flex-shrink: 0; }
 
 /* Strict heights */
 .lp-btn--xs { min-height: 28px; padding: 0 10px; font-size: 11.5px; border-radius: 8px; }
-.lp-btn--sm { min-height: 34px; padding: 0 12px; font-size: 12.5px; border-radius: 9px; }
+.lp-btn--sm { min-height: 34px; padding: 0 12px; font-size: 12px; border-radius: 9px; }
 .lp-btn--md { min-height: 40px; padding: 0 16px; font-size: 13.5px; border-radius: 10px; }
 .lp-btn--lg { min-height: 46px; padding: 0 20px; font-size: 14px; border-radius: 12px; }
 .lp-btn--xl { min-height: 50px; padding: 0 24px; font-size: 15px; border-radius: 12px; }
 
-/* Primary / Ink / Obsidian */
+/* Primary / Ink / Obsidian — crisp amber-rimmed dark power button */
 .lp-btn--primary,
 .lp-btn--ink,
 .lp-btn--obsidian {
-  background: #0f172a;
-  border-color: #0f172a;
-  color: #ffffff;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 4px 12px -4px rgba(15, 23, 42, 0.24);
+  background: linear-gradient(155deg, #172338 0%, #0b1220 100%);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #f8fafc;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 16px -8px rgba(0, 0, 0, 0.85);
 }
 .lp-btn--primary:hover:not(:disabled),
 .lp-btn--ink:hover:not(:disabled),
 .lp-btn--obsidian:hover:not(:disabled) {
-  background: #1e293b;
-  border-color: #1e293b;
-  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.14), 0 8px 18px -6px rgba(15, 23, 42, 0.28);
+  background: linear-gradient(155deg, #1f2f4a 0%, #111b2e 100%);
+  border-color: rgba(251, 191, 36, 0.72);
+  color: #fef3c7;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 8px 20px -8px rgba(245, 158, 11, 0.35);
 }
 
-/* Secondary / Glass / Outline — tactile Liquid Glass 3D ceramic surface */
+/* Secondary / Glass / Outline — pure Obsidian glass */
 .lp-btn--glass,
 .lp-btn--secondary,
 .lp-btn--outline {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(241, 245, 249, 0.88) 100%);
-  backdrop-filter: blur(10px) saturate(145%);
-  border-color: rgba(148, 163, 184, 0.55);
-  color: #0f172a;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -2px 0 rgba(15, 23, 42, 0.06), 0 4px 10px -4px rgba(15, 23, 42, 0.14);
+  background: linear-gradient(155deg, rgba(18, 27, 45, 0.92) 0%, rgba(9, 15, 28, 0.96) 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 16px -10px rgba(0, 0, 0, 0.8);
 }
 .lp-btn--glass:hover:not(:disabled),
 .lp-btn--secondary:hover:not(:disabled),
 .lp-btn--outline:hover:not(:disabled) {
-  background: linear-gradient(155deg, #ffffff 0%, #f1f5f9 100%);
-  border-color: #64748b;
-  color: #0f172a;
-  box-shadow: inset 0 1px 0 #ffffff, inset 0 -2px 0 rgba(15, 23, 42, 0.08), 0 7px 16px -6px rgba(15, 23, 42, 0.2);
-}
-.lp-btn--glass:active:not(:disabled),
-.lp-btn--secondary:active:not(:disabled),
-.lp-btn--outline:active:not(:disabled) {
-  transform: translateY(1px) scale(0.98);
-  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.12);
+  background: linear-gradient(155deg, rgba(28, 41, 66, 0.96) 0%, rgba(14, 22, 38, 0.98) 100%);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fef3c7;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 8px 20px -8px rgba(0, 0, 0, 0.9);
 }
 
 /* Master / Gold / Amber */
 .lp-btn--gold,
 .lp-btn--amber,
 .lp-btn--master {
-  background: linear-gradient(155deg, #f59e0b 0%, #d97706 60%, #b45309 100%);
-  border-color: #b45309;
-  color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(120, 53, 15, 0.28), 0 4px 12px -4px rgba(217, 119, 6, 0.36);
+  background: linear-gradient(155deg, #fbbf24 0%, #f59e0b 55%, #d97706 100%);
+  border-color: rgba(253, 230, 138, 0.65);
+  color: #04070d;
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 8px 20px -8px rgba(245, 158, 11, 0.6);
 }
 .lp-btn--gold:hover:not(:disabled),
 .lp-btn--amber:hover:not(:disabled),
 .lp-btn--master:hover:not(:disabled) {
-  background: #b45309;
-  border-color: #92400e;
+  background: linear-gradient(155deg, #fde68a 0%, #fbbf24 55%, #f59e0b 100%);
+  border-color: #fef3c7;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 10px 26px -8px rgba(245, 158, 11, 0.72);
 }
 
 .lp-btn--icon {
@@ -122,95 +105,97 @@
 }
 
 .lp-btn--glass-gold {
-  background: #ffffff;
-  border-color: #fcd34d;
-  color: #92400e;
-  box-shadow: 0 1px 2px rgba(180, 83, 9, 0.08);
+  background: rgba(245, 158, 11, 0.15);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fde68a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 .lp-btn--glass-gold:hover:not(:disabled) {
-  background: #fffbeb;
-  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.26);
+  border-color: rgba(251, 191, 36, 0.7);
+  color: #fef3c7;
 }
 
 /* Ghost */
 .lp-btn--ghost {
   background: transparent;
   border-color: transparent;
-  color: #334155;
+  color: #cbd5e1;
 }
 .lp-btn--ghost:hover:not(:disabled) {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f8fafc;
 }
 .lp-btn--ghost.is-active {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fde68a;
   font-weight: 700;
 }
 
-/* Signals — Liquid Glass 3D Emerald (Resume) & Rose-Crimson Glass 3D (Stop) */
+/* VIVID EMERALD GREEN — Resume / Start / Go */
 .lp-btn--emerald {
-  background: linear-gradient(155deg, rgba(16, 185, 129, 0.94) 0%, rgba(5, 150, 105, 0.97) 58%, rgba(4, 120, 87, 0.99) 100%);
-  backdrop-filter: blur(12px) saturate(155%);
-  border-color: rgba(4, 120, 87, 0.9);
-  color: #ffffff;
+  background: linear-gradient(155deg, #10b981 0%, #059669 58%, #047857 100%) !important;
+  border: 1px solid rgba(52, 211, 153, 0.78) !important;
+  color: #ffffff !important;
+  font-weight: 800;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -2px 0 rgba(6, 78, 59, 0.36),
-    0 8px 18px -5px rgba(5, 150, 105, 0.48),
-    0 2px 5px rgba(15, 23, 42, 0.14);
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -2px 0 rgba(6, 78, 59, 0.45),
+    0 8px 20px -6px rgba(16, 185, 129, 0.58) !important;
 }
 .lp-btn--emerald:hover:not(:disabled) {
-  background: linear-gradient(155deg, rgba(5, 150, 105, 0.96) 0%, rgba(4, 120, 87, 0.99) 100%);
-  border-color: #065f46;
+  background: linear-gradient(155deg, #34d399 0%, #10b981 55%, #059669 100%) !important;
+  border-color: #6ee7b7 !important;
+  color: #022c22 !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.52),
-    inset 0 -2px 0 rgba(6, 78, 59, 0.42),
-    0 10px 22px -6px rgba(5, 150, 105, 0.56);
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 10px 24px -6px rgba(16, 185, 129, 0.72) !important;
 }
 .lp-btn--emerald:active:not(:disabled) {
-  transform: translateY(1px) scale(0.98);
-  box-shadow: inset 0 2px 4px rgba(6, 78, 59, 0.45);
+  transform: translateY(1px) scale(0.975);
+  box-shadow: inset 0 2px 6px rgba(6, 78, 59, 0.55) !important;
 }
 
+/* Sapphire / Cyan */
 .lp-btn--sapphire {
-  background: linear-gradient(155deg, rgba(14, 165, 233, 0.94) 0%, rgba(2, 132, 199, 0.98) 100%);
-  backdrop-filter: blur(10px) saturate(145%);
-  border-color: #0369a1;
+  background: linear-gradient(155deg, #06b6d4 0%, #0891b2 60%, #0e7490 100%);
+  border-color: rgba(103, 232, 249, 0.6);
   color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), inset 0 -2px 0 rgba(7, 89, 133, 0.35), 0 6px 14px -4px rgba(2, 132, 199, 0.4);
+  font-weight: 750;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 16px -6px rgba(6, 182, 212, 0.5);
 }
 .lp-btn--sapphire:hover:not(:disabled) {
-  background: linear-gradient(155deg, #0284c7 0%, #0369a1 100%);
-  border-color: #075985;
+  background: linear-gradient(155deg, #22d3ee 0%, #06b6d4 60%, #0891b2 100%);
+  border-color: #a5f3fc;
+  color: #042f2e;
 }
 
+/* VIVID CRIMSON RED — Stop / Delete / Abort */
 .lp-btn--danger,
 .lp-btn--rose {
-  background: linear-gradient(155deg, rgba(255, 241, 242, 0.9) 0%, rgba(254, 205, 211, 0.78) 100%);
-  backdrop-filter: blur(12px) saturate(160%);
-  border-color: rgba(225, 29, 72, 0.36);
-  color: #9f1239;
+  background: linear-gradient(155deg, #ef4444 0%, #dc2626 58%, #b91c1c 100%) !important;
+  border: 1px solid rgba(252, 165, 165, 0.72) !important;
+  color: #ffffff !important;
+  font-weight: 800;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    inset 0 -2px 0 rgba(225, 29, 72, 0.18),
-    0 6px 14px -4px rgba(225, 29, 72, 0.25),
-    0 2px 4px rgba(15, 23, 42, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -2px 0 rgba(127, 29, 29, 0.5),
+    0 8px 20px -6px rgba(239, 68, 68, 0.6) !important;
 }
 .lp-btn--danger:hover:not(:disabled),
 .lp-btn--rose:hover:not(:disabled) {
-  background: linear-gradient(155deg, rgba(255, 228, 230, 0.96) 0%, rgba(253, 164, 175, 0.78) 100%);
-  border-color: rgba(225, 29, 72, 0.54);
-  color: #881337;
+  background: linear-gradient(155deg, #f87171 0%, #ef4444 55%, #dc2626 100%) !important;
+  border-color: #fecaca !important;
+  color: #ffffff !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    inset 0 -2px 0 rgba(225, 29, 72, 0.22),
-    0 8px 18px -4px rgba(225, 29, 72, 0.34);
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 10px 26px -6px rgba(239, 68, 68, 0.76) !important;
 }
 .lp-btn--danger:active:not(:disabled),
 .lp-btn--rose:active:not(:disabled) {
-  transform: translateY(1px) scale(0.98);
-  box-shadow: inset 0 2px 4px rgba(159, 18, 57, 0.25);
+  transform: translateY(1px) scale(0.975);
+  box-shadow: inset 0 2px 6px rgba(127, 29, 29, 0.6) !important;
 }
 
 /* Badge */
@@ -222,48 +207,19 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
-.lp-btn--glass .lp-btn__badge,
-.lp-btn--secondary .lp-btn__badge,
-.lp-btn--outline .lp-btn__badge,
-.lp-btn--ghost .lp-btn__badge,
-.lp-btn--glass-gold .lp-btn__badge {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: #334155;
-}
-
-.is-nav-link { font-weight: 600 !important; }
+.is-nav-link { font-weight: 650 !important; }
 
 /* Live pulse */
 @keyframes lp-btn-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.28); }
-  50% { box-shadow: 0 0 0 5px rgba(5, 150, 105, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.42); }
+  50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
 }
 .lp-btn--pulse { animation: lp-btn-pulse 1.8s ease-in-out infinite; }
-
-@media (pointer: coarse) {
-  .lp-btn { min-height: 44px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lp-btn { transition-duration: 0.01ms !important; }
-  .lp-btn--pulse { animation: none !important; }
-}
-
-/* Adaptive software GPU fallback: eliminate heavy backdrop-filter composition lag */
-html[data-gpu-tier="low_software"] .lp-btn--glass,
-html[data-gpu-tier="low_software"] .lp-btn--secondary,
-html[data-gpu-tier="low_software"] .lp-btn--outline,
-html[data-gpu-tier="low_software"] .lp-btn--emerald,
-html[data-gpu-tier="low_software"] .lp-btn--sapphire,
-html[data-gpu-tier="low_software"] .lp-btn--danger,
-html[data-gpu-tier="low_software"] .lp-btn--rose {
-  backdrop-filter: none !important;
-}

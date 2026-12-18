@@ -77,7 +77,7 @@ export const TERMS_SECTIONS = [
     heading: '6. Quotas, Fair Use, Subscriptions & Third-Party Payment Gateways',
     paragraphs: [
       'All scrape runs require an active paid scrape pack (starting with the 1-Scrape Pack), time pass, or subscription. Resuming an already-paid incomplete job from its uncompleted zones costs zero extra credits. Creating duplicate accounts or sharing credentials to bypass quotas results in permanent suspension.',
-      'All paid subscriptions, time passes, and scrape packs are processed strictly through PCI-DSS compliant third-party gateways (Razorpay for India INR/UPI/Cards; Stripe for US/GB/AU/AE/Global). Scraper never stores credit card numbers, CVVs, or UPI PINs. Paid tiers activate solely upon cryptographic server-side signature/webhook verification. See our Refund & Cancellation Policy (/refund-policy) for billing and cancellation terms.'
+      'All paid subscriptions, time passes, and scrape packs are processed strictly through PCI-DSS compliant third-party gateways (Razorpay for India INR/UPI/Cards; Stripe for US/GB/AU/AE/Global). Scraper never stores credit card numbers, CVVs, or UPI PINs. Paid tiers activate solely upon cryptographic server-side signature/webhook verification. ALL SALES ARE FINAL AND STRICTLY NON-REFUNDABLE once payment completes and access/credits are provisioned. See our No-Refund & Cancellation Policy (/refund-policy) for full billing and cancellation terms.'
     ]
   },
   {

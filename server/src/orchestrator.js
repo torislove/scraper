@@ -21,6 +21,8 @@ const { scrapeSocialDorks } = require('./engines/socialDork');
 const { scrapeDeepWebSerp } = require('./engines/serp');
 const { scrapeSovereignRegistries } = require('./engines/registries');
 const { shouldRunSocialDorks } = require('./engines/engineRouter');
+const redisScheduler = require('./services/redisScheduler');
+const turboLeaseCoordinator = require('./services/turboLeaseCoordinator');
 const { queueLeadEnrichment, drainPhoneRescue, drainSessionEnrichment, abortSessionEnrichment, getEnricherStats } = require('./services/leadEnricher');
 const { resolveCanonicalSubcategory } = require('./services/canonicalSubcategory');
 const { parseAddress } = require('./services/addressParser');
@@ -645,7 +647,25 @@ class PolyglotOrchestrator {
           maxLeads: session.maxLeads, phonesFound, mobilesFound, landlinesFound, emailsFound,
           activeWorkers: Object.values(session.activeWorkers)
         }, sessionId, sseAudience);
-        queueLeadEnrichment(targetLead, sessionId, cc);
+        if (targetLead.website && !(targetLead.email && targetLead.instagram && targetLead.linkedin)) {
+          turboLeaseCoordinator.hasActiveExtension(cleanOwnerId).then((extOn) => {
+            if (extOn) {
+              turboLeaseCoordinator.enqueueEnrichTask({
+                sessionId,
+                ownerUserId: cleanOwnerId,
+                leadId: targetLead.id,
+                website: targetLead.website,
+                name: targetLead.name,
+                city: targetLead.city || resolvedCity,
+                country: cc
+              }).catch(() => {});
+            } else {
+              queueLeadEnrichment(targetLead, sessionId, cc);
+            }
+          }).catch(() => queueLeadEnrichment(targetLead, sessionId, cc));
+        } else {
+          queueLeadEnrichment(targetLead, sessionId, cc);
+        }
         return true;
       }
       if (saveResult && !saveResult.isNewForSession && saveResult.enriched && passesUniversalPurityGate(saveResult.lead, specificity)) {
@@ -837,10 +857,18 @@ class PolyglotOrchestrator {
             const etaAtStart = etaTracker.snapshot();
 
             let zoneLeadsHarvested = 0;
+            const zoneCacheBuffer = [];
+            const zoneCacheKey = redisScheduler.buildZoneCacheKey({
+              country: cc,
+              city: zoneBaseLoc,
+              category: cleanQuery,
+              zone: zone.name
+            });
             const zoneOnLead = async (raw, mSub) => {
               const saved = await safeOnLead(raw, zone.name, mSub, zone);
               if (saved) {
                 zoneLeadsHarvested += 1;
+                if (zoneCacheBuffer.length < 600) zoneCacheBuffer.push({ raw, mSub });
                 if (session.activeWorkers[workerId]) {
                   session.activeWorkers[workerId].leadsInZone = zoneLeadsHarvested;
                 }
@@ -1034,22 +1062,47 @@ class PolyglotOrchestrator {
 
             let zoneTimer;
             let zoneTimedOut = false;
-            try {
-              await Promise.race([
-                runAllCategoryChunks(),
-                new Promise((resolve) => {
-                  zoneTimer = setTimeout(() => {
-                    zoneTimedOut = true;
-                    dropCounts.zoneTimeout += 1;
-                    zoneAbort.abort();
-                    resolve();
-                  }, zoneDeadlineMs);
-                })
-              ]);
-            } finally {
-              clearTimeout(zoneTimer);
+            const cachedZoneBatch = await redisScheduler.getCachedZoneLeads(zoneCacheKey);
+            if (Array.isArray(cachedZoneBatch) && cachedZoneBatch.length > 0) {
+              emitPoint({
+                workerId, name: zone.name, lat: zone.lat, lng: zone.lng, city: resolvedCity,
+                zoneIndex: zIdx + 1, totalZones: zones.length, subcatIndex: 1, subcatTotal: queriesToRun.length,
+                activeSubcategory: queriesToRun[0],
+                stage: `Zone ${zIdx + 1}/${zones.length}: ${zone.name} · Instant Cache (${cachedZoneBatch.length})`,
+                ...etaAtStart, zoneEtaSec: 0, cityEtaSec: etaAtStart.etaSec, activeSubvectors: queriesToRun
+              });
+              for (const item of cachedZoneBatch) {
+                if (signal.aborted) break;
+                const leadObj = item?.raw || item;
+                if (!leadObj || typeof leadObj !== 'object') continue;
+                await safeOnLead(leadObj, zone.name, item?.mSub || leadObj.matchedSubcategory || cleanQuery, zone);
+                zoneLeadsHarvested += 1;
+              }
               signal.removeEventListener('abort', onParentAbort);
               delete session.activeWorkers[workerId];
+            } else {
+              const slotLease = await redisScheduler.acquireFairSlot('zone', cleanOwnerId, { signal, maxWaitMs: 30000 });
+              try {
+                await Promise.race([
+                  runAllCategoryChunks(),
+                  new Promise((resolve) => {
+                    zoneTimer = setTimeout(() => {
+                      zoneTimedOut = true;
+                      dropCounts.zoneTimeout += 1;
+                      zoneAbort.abort();
+                      resolve();
+                    }, zoneDeadlineMs);
+                  })
+                ]);
+                if (!zoneTimedOut && !signal.aborted && zoneCacheBuffer.length > 0) {
+                  redisScheduler.setCachedZoneLeads(zoneCacheKey, zoneCacheBuffer).catch(() => {});
+                }
+              } finally {
+                clearTimeout(zoneTimer);
+                signal.removeEventListener('abort', onParentAbort);
+                delete session.activeWorkers[workerId];
+                await slotLease.release?.();
+              }
             }
             if (signal.aborted && !session.targetReached) break;
 

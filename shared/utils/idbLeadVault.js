@@ -1,13 +1,20 @@
 /**
  * shared/utils/idbLeadVault.js
- * Lightweight IndexedDB cold-spill vault so mobile browsers never exceed RAM caps.
+ * Local-first IndexedDB v3 vault allocating >= 25% device RAM budget safely across
+ * folder metadata, multi-facet indexed leads, WAL durability, and resume checkpoints.
  */
+
+import { resolveUserHardwareProfile } from './hardwareProfile.js';
+import { rehydrateClientLead, evictOldFoldersIfNeeded } from './idbEviction.js';
+
+export { rehydrateClientLead, rehydrateClientLeads } from './idbEviction.js';
 
 const DB_NAME = 'scraper_mobile_vault_v1';
 const STORE_NAME = 'leads_overflow';
 const WAL_STORE = 'unsynced_wal';
 const CHECKPOINT_STORE = 'job_checkpoints';
-const DB_VERSION = 2;
+const META_STORE = 'folder_meta';
+const DB_VERSION = 3;
 
 function openVaultDb() {
   return new Promise((resolve, reject) => {
@@ -18,10 +25,20 @@ function openVaultDb() {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
+      const tx = req.transaction;
+      let store;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
-        const store = db.createObjectStore(STORE_NAME, { keyPath: 'vaultKey' });
-        store.createIndex('by_folder', 'folderKey', { unique: false });
+        store = db.createObjectStore(STORE_NAME, { keyPath: 'vaultKey' });
+      } else {
+        store = tx.objectStore(STORE_NAME);
       }
+      if (!store.indexNames.contains('by_folder')) store.createIndex('by_folder', 'folderKey', { unique: false });
+      if (!store.indexNames.contains('by_folder_zone')) store.createIndex('by_folder_zone', ['folderKey', 'zone'], { unique: false });
+      if (!store.indexNames.contains('by_folder_score')) store.createIndex('by_folder_score', ['folderKey', 'qualityScore'], { unique: false });
+      if (!store.indexNames.contains('by_folder_phone')) store.createIndex('by_folder_phone', ['folderKey', 'hasPhone'], { unique: false });
+      if (!store.indexNames.contains('by_folder_email')) store.createIndex('by_folder_email', ['folderKey', 'hasEmail'], { unique: false });
+      if (!store.indexNames.contains('by_saved_at')) store.createIndex('by_saved_at', 'savedAt', { unique: false });
+
       if (!db.objectStoreNames.contains(WAL_STORE)) {
         const wal = db.createObjectStore(WAL_STORE, { keyPath: 'walKey' });
         wal.createIndex('by_session', 'sessionId', { unique: false });
@@ -29,10 +46,33 @@ function openVaultDb() {
       if (!db.objectStoreNames.contains(CHECKPOINT_STORE)) {
         db.createObjectStore(CHECKPOINT_STORE, { keyPath: 'folderId' });
       }
+      if (!db.objectStoreNames.contains(META_STORE)) {
+        const meta = db.createObjectStore(META_STORE, { keyPath: 'folderId' });
+        meta.createIndex('by_accessed', 'lastAccessedAt', { unique: false });
+      }
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error || new Error('indexedDB open failed'));
   });
+}
+
+function toIndexedRecord(fk, rawLead, now = Date.now()) {
+  const lead = rehydrateClientLead(rawLead);
+  const leadId = String(lead?.id || lead?.placeId || lead?.phone || lead?.name || Math.random().toString(36).slice(2));
+  const zone = String(lead?.zone || lead?.zoneName || lead?.locality || lead?.area || '').trim().toLowerCase();
+  const qualityScore = Number(lead?.quality_score ?? lead?.qualityScore ?? 0);
+  const hasPhone = (lead?.mobilePhone || lead?.phone || lead?.landlinePhone) ? 1 : 0;
+  const hasEmail = (lead?.email || (Array.isArray(lead?.emails) && lead.emails.length > 0)) ? 1 : 0;
+  return {
+    vaultKey: `${fk}::${leadId}`,
+    folderKey: fk,
+    zone,
+    qualityScore,
+    hasPhone,
+    hasEmail,
+    savedAt: now,
+    lead
+  };
 }
 
 export async function spillLeadsToVault(folderKey = 'default', overflowLeads = []) {
@@ -40,25 +80,30 @@ export async function spillLeadsToVault(folderKey = 'default', overflowLeads = [
   try {
     const db = await openVaultDb();
     const fk = String(folderKey || 'default');
-    const saved = await new Promise((resolve) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      let count = 0;
-      for (const lead of overflowLeads) {
-        const leadId = String(lead?.id || lead?.phone || lead?.name || Math.random().toString(36).slice(2));
-        store.put({
-          vaultKey: `${fk}::${leadId}`,
-          folderKey: fk,
-          savedAt: Date.now(),
-          lead
-        });
-        count += 1;
-      }
-      tx.oncomplete = () => resolve(count);
-      tx.onerror = () => resolve(0);
-    });
+    const hw = resolveUserHardwareProfile();
+    const batchSize = Math.max(100, Number(hw.idbBatchSize) || 500);
+    const now = Date.now();
+    let totalSaved = 0;
+
+    for (let i = 0; i < overflowLeads.length; i += batchSize) {
+      const slice = overflowLeads.slice(i, i + batchSize);
+      const saved = await new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        let count = 0;
+        for (const lead of slice) {
+          if (!lead) continue;
+          store.put(toIndexedRecord(fk, lead, now));
+          count += 1;
+        }
+        tx.oncomplete = () => resolve(count);
+        tx.onerror = () => resolve(0);
+      });
+      totalSaved += saved;
+    }
+    void evictOldFoldersIfNeeded(db, META_STORE, STORE_NAME, hw.idbCacheBudgetMb, fk);
     db.close();
-    return saved;
+    return totalSaved;
   } catch (_) {
     return 0;
   }
@@ -72,7 +117,7 @@ export async function readVaultLeads(folderKey = 'default') {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const idx = tx.objectStore(STORE_NAME).index('by_folder');
       const req = idx.getAll(fk);
-      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result.map((r) => r.lead).filter(Boolean) : []);
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result.map((r) => rehydrateClientLead(r.lead)).filter(Boolean) : []);
       req.onerror = () => resolve([]);
     });
     db.close();
@@ -82,18 +127,105 @@ export async function readVaultLeads(folderKey = 'default') {
   }
 }
 
+export async function readVaultLeadsChunked(folderKey = 'default', chunkSize = 500, onChunk = async () => {}) {
+  try {
+    const db = await openVaultDb();
+    const fk = String(folderKey || 'default');
+    let total = 0;
+    let buffer = [];
+    await new Promise((resolve) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const idx = tx.objectStore(STORE_NAME).index('by_folder');
+      const req = idx.openCursor(IDBKeyRange.only(fk));
+      req.onsuccess = async (ev) => {
+        const cursor = ev.target.result;
+        if (!cursor) {
+          resolve();
+          return;
+        }
+        if (cursor.value?.lead) {
+          buffer.push(rehydrateClientLead(cursor.value.lead));
+          total += 1;
+          if (buffer.length >= chunkSize) {
+            const batch = buffer;
+            buffer = [];
+            await onChunk(batch);
+          }
+        }
+        cursor.continue();
+      };
+      req.onerror = () => resolve();
+    });
+    if (buffer.length > 0) await onChunk(buffer);
+    db.close();
+    return total;
+  } catch (_) {
+    return 0;
+  }
+}
+
+export async function saveFolderMeta(folderId, meta = {}) {
+  if (!folderId) return null;
+  try {
+    const db = await openVaultDb();
+    const fid = String(folderId);
+    const now = Date.now();
+    const saved = await new Promise((resolve) => {
+      const tx = db.transaction(META_STORE, 'readwrite');
+      const store = tx.objectStore(META_STORE);
+      const getReq = store.get(fid);
+      let next = null;
+      getReq.onsuccess = () => {
+        const prev = getReq.result || {};
+        next = {
+          ...prev,
+          ...meta,
+          folderId: fid,
+          lastAccessedAt: now,
+          lastSyncedAt: Number(meta.lastSyncedAt || prev.lastSyncedAt || now)
+        };
+        store.put(next);
+      };
+      tx.oncomplete = () => resolve(next);
+      tx.onerror = () => resolve(null);
+    });
+    db.close();
+    return saved;
+  } catch (_) {
+    return null;
+  }
+}
+
+export async function readFolderMeta(folderId) {
+  if (!folderId) return null;
+  try {
+    const db = await openVaultDb();
+    const item = await new Promise((resolve) => {
+      const tx = db.transaction(META_STORE, 'readonly');
+      const req = tx.objectStore(META_STORE).get(String(folderId));
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+    db.close();
+    return item;
+  } catch (_) {
+    return null;
+  }
+}
+
 export async function clearVaultFolder(folderKey = 'default') {
   try {
     const db = await openVaultDb();
     const fk = String(folderKey || 'default');
     await new Promise((resolve) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const tx = db.transaction([STORE_NAME, META_STORE], 'readwrite');
       const store = tx.objectStore(STORE_NAME);
       const idx = store.index('by_folder');
       const req = idx.getAllKeys(fk);
       req.onsuccess = () => {
         for (const k of req.result || []) store.delete(k);
       };
+      tx.objectStore(META_STORE).delete(fk);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     });

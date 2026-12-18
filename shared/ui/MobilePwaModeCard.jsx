@@ -38,17 +38,17 @@ export default function MobilePwaModeCard({ hardware = {}, onContinueMobile }) {
       <div style={{ padding: '12px 14px', borderRadius: 14, background: 'linear-gradient(135deg, #fffbeb 0%, #ffffff 100%)', border: '1px solid rgba(217, 119, 6, 0.3)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
           <Smartphone size={17} color="#d97706" />
-          <b style={{ fontSize: 13.5, color: '#0f172a' }}>Mobile Turbo PWA Engine Active</b>
+          <b style={{ fontSize: 13.5, color: 'var(--sc-ink)' }}>Mobile Turbo PWA Engine Active</b>
         </div>
-        <p style={{ margin: 0, fontSize: 12, color: '#475569', lineHeight: 1.45 }}>
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--sc-ink-2)', lineHeight: 1.45 }}>
           On phones, Scraper runs inside a bounded mobile RAM pool with automatic IndexedDB overflow so your browser tab stays crisp and crash-free — no installs, no add-ons.
         </p>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-        <div style={{ padding: '10px', borderRadius: 12, background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: 10, fontWeight: 800, color: '#64748b' }}>MOBILE RAM</div>
-          <div style={{ fontSize: 14, fontWeight: 800, color: '#0f172a', marginTop: 2 }}>{mobile.ramGb || 4} GB · {mobile.cpuCores || 4} Cores</div>
+        <div style={{ padding: '10px', borderRadius: 12, background: 'var(--sc-surface-2)', border: '1px solid var(--sc-border)' }}>
+          <div style={{ fontSize: 10, fontWeight: 800, color: 'var(--sc-ink-muted)' }}>MOBILE RAM</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--sc-ink)', marginTop: 2 }}>{mobile.ramGb || 4} GB · {mobile.cpuCores || 4} Cores</div>
         </div>
         <div style={{ padding: '10px', borderRadius: 12, background: '#ecfdf5', border: '1px solid #a7f3d0' }}>
           <div style={{ fontSize: 10, fontWeight: 800, color: '#047857' }}>IN-RAM CAP</div>
@@ -60,7 +60,7 @@ export default function MobilePwaModeCard({ hardware = {}, onContinueMobile }) {
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 10, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: 11.5, color: '#334155', fontWeight: 600 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderRadius: 10, background: 'var(--sc-surface-2)', border: '1px solid var(--sc-border)', fontSize: 11.5, color: 'var(--sc-ink-2)', fontWeight: 600 }}>
         <Cpu size={14} color="#059669" />
         <span>{mobile.tierLabel}</span>
       </div>
@@ -110,7 +110,7 @@ export default function MobilePwaModeCard({ hardware = {}, onContinueMobile }) {
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 11, color: '#64748b' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 11, color: 'var(--sc-ink-muted)' }}>
         <Database size={12} />
         <span>Zero-install on every device · Overflow leads save to on-device Vault.</span>
       </div>

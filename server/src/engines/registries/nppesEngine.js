@@ -27,12 +27,15 @@ const US_STATE_BY_CITY = {
 
 const TAXONOMY_MAP = {
   pediatric: 'Pediatrics', pediatrician: 'Pediatrics', dental: 'Dentist', dentist: 'Dentist', dentists: 'Dentist',
-  orthodont: 'Orthodontics', orthopedic: 'Orthopaedic', ophthalmolog: 'Ophthalmology', eye: 'Ophthalmology',
+  orthodont: 'Orthodontics and Dentofacial Orthopedics', orthopedic: 'Orthopaedic Surgery', orthopedist: 'Orthopaedic Surgery',
+  ophthalmolog: 'Ophthalmology', eye: 'Ophthalmology',
   ent: 'Otolaryngology', otolaryngolog: 'Otolaryngology', gastroenterolog: 'Gastroenterology', urolog: 'Urology',
-  nephrolog: 'Nephrology', oncolog: 'Oncology', endocrinolog: 'Endocrinology', diabetolog: 'Endocrinology',
-  pulmonolog: 'Pulmonary', psychiatr: 'Psychiatry', gynecolog: 'Obstetrics & Gynecology', 'ob-gyn': 'Obstetrics & Gynecology',
-  cardiology: 'Cardiology', cardiologist: 'Cardiology', dermatology: 'Dermatology', dermatologist: 'Dermatology',
-  neurology: 'Neurology', surgeon: 'Surgery', hospital: 'General Acute Care Hospital', clinic: 'Clinic/Center',
+  nephrolog: 'Nephrology', oncolog: 'Medical Oncology', endocrinolog: 'Endocrinology, Diabetes & Metabolism', diabetolog: 'Endocrinology, Diabetes & Metabolism',
+  pulmonolog: 'Pulmonary Disease', psychiatr: 'Psychiatry', gynecolog: 'Obstetrics & Gynecology', 'ob-gyn': 'Obstetrics & Gynecology',
+  cardiology: 'Cardiovascular Disease', cardiologist: 'Cardiovascular Disease', cardiac: 'Cardiovascular Disease',
+  dermatology: 'Dermatology', dermatologist: 'Dermatology',
+  neurology: 'Neurology', neurologist: 'Neurology', neurosurg: 'Neurological Surgery',
+  physiotherap: 'Physical Therapist', surgeon: 'Surgery', hospital: 'General Acute Care Hospital', clinic: 'Clinic/Center',
   doctor: 'Internal Medicine', doctors: 'Internal Medicine', physician: 'Family Medicine'
 };
 

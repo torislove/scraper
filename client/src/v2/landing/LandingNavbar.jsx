@@ -5,6 +5,8 @@ import HeroBrandLockup from '@shared/ui/HeroBrandLockup';
 import { isMasterRuntime } from '../utils/editionSwitch';
 import { requestEditionSwitch } from '@shared/utils/editionCompareHelpers';
 import EditionSwitchPill from '@shared/ui/EditionSwitchPill';
+import ThemeTogglePill from '@shared/ui/ThemeTogglePill';
+import { useUiTheme } from '@shared/ui/uiTheme';
 import { canPromptPwaInstall, promptPwaInstall } from '@shared/utils/pwaRuntime';
 import { useAuthSession } from '../auth';
 import AccountMenu from '../components/AccountMenu';
@@ -26,6 +28,7 @@ export default function LandingNavbar() {
   const masterActive = isMasterRuntime();
   const session = useAuthSession();
   const isCompactNav = useIsMobileViewport(1023);
+  const { isObsidian } = useUiTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [serverHealthy, setServerHealthy] = useState(true);
   const [canInstallApp, setCanInstallApp] = useState(() => canPromptPwaInstall());
@@ -122,12 +125,13 @@ export default function LandingNavbar() {
             </>
           )}
           <Link to="/#overview" className="ln-logo" aria-label="Scraper home">
-            <HeroBrandLockup compact />
+            <HeroBrandLockup compact theme={isObsidian ? 'dark' : 'light'} />
           </Link>
         </div>
 
         {isCompactNav ? (
           <div className="ln-actions">
+            <ThemeTogglePill compact />
             {canInstallApp && (
               <button
                 type="button"
@@ -178,22 +182,10 @@ export default function LandingNavbar() {
                 onClick={() => window.dispatchEvent(new Event('open-command-palette'))}
                 title="Quick Jump & Keyboard Shortcuts (Ctrl+K / Cmd+K)"
                 aria-label="Keyboard shortcuts menu"
-                style={{
-                  height: 30,
-                  padding: '0 8px',
-                  borderRadius: 8,
-                  border: '1px solid #e2e8f0',
-                  background: '#ffffff',
-                  color: '#334155',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  alignItems: 'center',
-                  gap: 4,
-                  cursor: 'pointer'
-                }}
               >
                 <kbd style={{ fontSize: 10.5, fontFamily: 'monospace' }}>⌘K</kbd>
               </button>
+              <ThemeTogglePill compact />
               <span
                 className={`ln-health ${serverHealthy ? 'is-healthy' : 'is-offline'}`}
                 title={serverHealthy ? 'Server Online' : 'Server Offline'}
@@ -213,7 +205,7 @@ export default function LandingNavbar() {
                   <span className="ln-install-label">App</span>
                 </button>
               )}
-              <EditionSwitchPill theme="light" isMaster={masterActive} onRequestSwitch={switchEdition} />
+              <EditionSwitchPill theme={isObsidian ? 'dark' : 'light'} isMaster={masterActive} onRequestSwitch={switchEdition} />
               {session?.token ? (
                 <AccountMenu variant={masterActive ? 'master' : 'client'} />
               ) : (
@@ -249,7 +241,7 @@ export default function LandingNavbar() {
                 ))}
               </div>
               <div className="ln-mobile-row" style={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                <EditionSwitchPill theme="light" isMaster={masterActive} onRequestSwitch={switchEdition} />
+                <EditionSwitchPill theme={isObsidian ? 'dark' : 'light'} isMaster={masterActive} onRequestSwitch={switchEdition} />
               </div>
               <div className="ln-mobile-row">
                 <button

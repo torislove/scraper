@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Scraper.co.in Desktop Turbo</title>
+  <style>
+    body { margin: 0; padding: 14px; width: 270px; background: #070b14; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    .hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .brand { font-weight: 800; font-size: 14px; color: #fbbf24; }
+    .pill { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+    .pill.off { background: rgba(245,158,11,0.12); color: #fbbf24; border-color: rgba(245,158,11,0.35); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 8px 10px; }
+    .lbl { font-size: 10px; color: #94a3b8; }
+    .val { font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .note { font-size: 11px; color: #cbd5e1; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <span class="brand">Scraper.co.in Turbo</span>
+    <span id="statusPill" class="pill off">Standby</span>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="lbl">Parallel Lanes</div><div id="lanesVal" class="val">12</div></div>
+    <div class="card"><div class="lbl">Contacts Enriched</div><div id="enrichedVal" class="val">0</div></div>
+    <div class="card"><div class="lbl">Active Leases</div><div id="inFlightVal" class="val">0</div></div>
+    <div class="card"><div class="lbl">Native Bridge</div><div id="nativeVal" class="val">Optional</div></div>
+  </div>
+  <div class="note">Open <strong>scraper.co.in</strong> or <strong>master.scraper.co.in</strong> while signed in — Desktop Turbo links automatically over 20s WSS keepalive.</div>
+  <script src="popup.js"></script>
+</body>
+</html>

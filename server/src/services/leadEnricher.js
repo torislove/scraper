@@ -22,9 +22,10 @@ const { extractStreetToken, parseAddress } = require('./addressParser');
 const { lookupBusinessInJustdial } = require('../engines/justdial');
 const { lookupPlaceInGoogleMaps } = require('../engines/gmapDirect');
 const { isTlsSidecarHealthy } = require('../engines/tlsSidecar');
-const { searchSerpCards, NON_OFFICIAL_WEBSITE_HOSTS_RE } = require('../engines/serp');
+const { searchSerpCards, unwrapSerpUrl, NON_OFFICIAL_WEBSITE_HOSTS_RE } = require('../engines/serp');
 
 const SOCIAL_SITE_RE = /(?:instagram\.com|facebook\.com|linkedin\.com|youtube\.com|twitter\.com|x\.com|tiktok\.com|wikipedia\.org|wikidata\.org|reddit\.com|quora\.com)/i;
+const JUNK_SERP_HOST_RE = /(?:apollo\.io|zoominfo\.com|business\.facebook\.com|l\.facebook\.com|dnb\.com|rocketreach\.co|lusha\.com|signalhire\.com)/i;
 
 function parseSerpCardsForLead(cards = [], lead = {}, country = 'IN') {
   const cc = String(country || lead.country || 'IN').toUpperCase();
@@ -33,16 +34,17 @@ function parseSerpCardsForLead(cards = [], lead = {}, country = 'IN') {
   const emailsSet = new Set();
 
   for (const card of cards) {
-    const url = String(card?.url || card?.rawUrl || '').trim();
+    const url = unwrapSerpUrl(String(card?.url || card?.rawUrl || '').trim());
     const title = String(card?.title || '').trim();
     const snippet = String(card?.snippet || '').trim();
     const combined = `${title} ${snippet} ${url}`;
+    if (url && JUNK_SERP_HOST_RE.test(url)) continue;
     if (!bingMatchesLeadIdentity(combined, lead)) continue;
 
     if (!out.website && /^https?:\/\//i.test(url)) {
       try {
         const u = new URL(url);
-        if (!NON_OFFICIAL_WEBSITE_HOSTS_RE.test(u.hostname) && !SOCIAL_SITE_RE.test(u.hostname) && !isSharedDirectoryHost(u.hostname)) {
+        if (!NON_OFFICIAL_WEBSITE_HOSTS_RE.test(u.hostname) && !SOCIAL_SITE_RE.test(u.hostname) && !isSharedDirectoryHost(u.hostname) && !JUNK_SERP_HOST_RE.test(u.hostname)) {
           out.website = u.origin;
         }
       } catch (_) {}
@@ -51,21 +53,33 @@ function parseSerpCardsForLead(cards = [], lead = {}, country = 'IN') {
     const socialHay = `${url}\n${snippet}`;
     if (!out.instagram) {
       const ig = socialHay.match(/https?:\/\/(?:www\.)?instagram\.com\/([a-zA-Z0-9_.-]+)/i);
-      if (ig) out.instagram = sanitizeSocialUrl(`https://instagram.com/${ig[1]}`, 'instagram') || '';
+      if (ig && !/^(?:popular|explore|hashtag|tags|p|reel|reels|stories|about|legal|accounts)$/i.test(ig[1])) {
+        out.instagram = sanitizeSocialUrl(`https://instagram.com/${ig[1]}`, 'instagram') || '';
+      }
     }
     if (!out.facebook) {
       const fb = socialHay.match(/https?:\/\/(?:www\.|m\.|mbasic\.)?(?:facebook|fb)\.com\/([a-zA-Z0-9_.-]+)/i);
-      if (fb && !/^(?:popular|explore|hashtag|tags|groups|events|pages|sharer|share|login|watch|marketplace|directory|search)$/i.test(fb[1])) {
+      if (fb && !/^(?:popular|explore|hashtag|tags|groups|events|pages|sharer|share|login|watch|marketplace|directory|search|home\.php|l\.php|profile\.php|business|meta)$/i.test(fb[1])) {
         out.facebook = sanitizeSocialUrl(`https://facebook.com/${fb[1]}`, 'facebook') || '';
       }
     }
     if (!out.linkedin) {
-      const li = socialHay.match(/https?:\/\/(?:www\.)?linkedin\.com\/((?:company|in)\/[a-zA-Z0-9_.-]+)/i);
-      if (li) out.linkedin = sanitizeSocialUrl(`https://linkedin.com/${li[1]}`, 'linkedin') || '';
+      const li = socialHay.match(/https?:\/\/(?:[a-z]{2,3}\.)?linkedin\.com\/((?:company|in)\/[a-zA-Z0-9_.-]+)/i);
+      if (li) out.linkedin = sanitizeSocialUrl(`https://www.linkedin.com/${li[1]}`, 'linkedin') || '';
     }
     if (!out.youtube) {
-      const yt = socialHay.match(/https?:\/\/(?:www\.)?youtube\.com\/((?:@|channel\/|c\/)[a-zA-Z0-9_.-]+)/i);
+      const yt = socialHay.match(/https?:\/\/(?:www\.)?youtube\.com\/((?:@[a-zA-Z0-9_.-]+|(?:channel|c|user)\/[a-zA-Z0-9_.-]+))/i);
       if (yt) out.youtube = sanitizeSocialUrl(`https://youtube.com/${yt[1]}`, 'youtube') || '';
+    }
+    if (!out.twitter) {
+      const tw = socialHay.match(/https?:\/\/(?:www\.)?(?:twitter|x)\.com\/([a-zA-Z0-9_]{2,})/i);
+      if (tw && !/^(?:intent|share|home|search|explore|hashtag|i)$/i.test(tw[1])) {
+        out.twitter = sanitizeSocialUrl(`https://x.com/${tw[1]}`, 'twitter') || '';
+      }
+    }
+    if (!out.tiktok) {
+      const tt = socialHay.match(/https?:\/\/(?:www\.)?tiktok\.com\/(@[a-zA-Z0-9_.-]+)/i);
+      if (tt) out.tiktok = sanitizeSocialUrl(`https://www.tiktok.com/${tt[1]}`, 'tiktok') || '';
     }
 
     const emailMatches = `${title} ${snippet}`.match(/[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z]{2,15}/g) || [];
@@ -104,9 +118,13 @@ async function rescueEmailAndWebsiteViaSerp(lead, country = 'IN') {
   if (!lead?.name) return {};
   const cc = String(country || lead.country || 'IN').toUpperCase();
   const city = String(lead.city || lead.locality || '').trim();
-  const q = `"${lead.name}" ${city ? `"${city}"` : ''} (email OR contact OR reservations OR instagram OR facebook)`.replace(/\s+/g, ' ').trim();
-  const cards = await searchSerpCards(q, 0).catch(() => []);
-  const parsed = parseSerpCardsForLead(cards, lead, cc);
+  const qSocial = `"${lead.name}" ${city ? `"${city}"` : ''} (site:instagram.com OR site:facebook.com OR site:linkedin.com OR site:youtube.com OR site:x.com OR site:tiktok.com)`.replace(/\s+/g, ' ').trim();
+  const qContact = `"${lead.name}" ${city ? `"${city}"` : ''} (contact OR email OR official website)`.replace(/\s+/g, ' ').trim();
+  const [socialCards, contactCards] = await Promise.all([
+    searchSerpCards(qSocial, 0).catch(() => []),
+    (!lead.website || !lead.email) ? searchSerpCards(qContact, 0).catch(() => []) : Promise.resolve([])
+  ]);
+  const parsed = parseSerpCardsForLead([...(socialCards || []), ...(contactCards || [])], lead, cc);
   if (parsed.email) {
     const mxOk = await checkDomainMx(parsed.email);
     if (mxOk === false) {
@@ -371,11 +389,9 @@ async function rescuePhoneAndBasics(lead, country = 'IN') {
 async function huntOnlineDossier(name, locality, city, country = 'IN', website = '', placeId = '', leadContext = {}) {
   const cc = String(country || 'IN').toUpperCase();
   const safeSite = website && !isSharedDirectoryHost(website) ? website : '';
-  const sidecarAvailable = !safeSite && (await isTlsSidecarHealthy());
-  const [sidecarRes, gmapPlace, jdMatch] = await Promise.all([
-    sidecarAvailable
-      ? postJson(`${(process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '')}/enrich/lead`, { name, locality, city, country: cc, website: safeSite }, 3500)
-      : Promise.resolve(null),
+  // Run fast Node SERP (Yahoo + DDG Lite, ~2s) in parallel with Google Maps & JustDial — never stall 8.5s on blocked Python sidecar
+  const [serpFast, gmapPlace, jdMatch] = await Promise.all([
+    rescueEmailAndWebsiteViaSerp({ ...leadContext, name, city, website: safeSite, country: cc }, cc).catch(() => ({})),
     lookupPlaceInGoogleMaps({ name, locality, city, country: cc, placeId }).catch(() => null),
     cc === 'IN' ? lookupBusinessInJustdial(name, locality, city).catch(() => null) : Promise.resolve(null)
   ]);
@@ -383,7 +399,7 @@ async function huntOnlineDossier(name, locality, city, country = 'IN', website =
   const res = { phones: [] };
   const phonesMap = new Map();
 
-  for (const hit of [gmapPlace, jdMatch]) {
+  for (const hit of [gmapPlace, jdMatch, serpFast]) {
     if (!hit) continue;
     if (!placeId && hit.name && !namesMatchLoosely(name, hit.name)) continue;
 
@@ -413,40 +429,23 @@ async function huntOnlineDossier(name, locality, city, country = 'IN', website =
     if (hit.mapsLink && !res.mapsLink) res.mapsLink = hit.mapsLink;
     if (hit.rating && !res.rating) res.rating = hit.rating;
     if (hit.reviewsCount && !res.reviewsCount) res.reviewsCount = hit.reviewsCount;
+    if (hit.email && isValidBusinessEmail(hit.email) && !res.email) res.email = hit.email;
+    for (const sk of ['instagram', 'facebook', 'linkedin', 'youtube', 'twitter', 'tiktok']) {
+      if (hit[sk] && !res[sk]) res[sk] = hit[sk];
+    }
   }
 
-  if (sidecarRes?.success && sidecarRes.lead && bingMatchesLeadIdentity(JSON.stringify(sidecarRes.lead), { ...leadContext, name, city, country: cc })) {
-    const l = sidecarRes.lead;
-    const sidecarCandidates = [
-      l.phone, l.mobilePhone, l.landlinePhone,
-      ...(Array.isArray(l.phones) ? l.phones : [])
-    ].filter(Boolean).map(x => String(x).trim());
-
-    for (const cand of sidecarCandidates) {
-      const pInfo = parsePhoneDetails(cand, cc);
-      const d10 = pInfo.primary ? pInfo.primary.replace(/\D/g, '').slice(-10) : cand.replace(/\D/g, '').slice(-10);
-      if (d10 && !BLACKLISTED_PHONES.has(d10) && !isDummyPhoneDigits(d10) && !phonesMap.has(d10)) {
-        phonesMap.set(d10, pInfo.primary || cand);
-      }
-      if (pInfo.isMobile && !pInfo.isVirtualProxy && !res.mobilePhone) {
-        res.mobilePhone = pInfo.mobile || cand;
-        res.isMobile = true;
-        res.whatsappLink = l.whatsappLink || pInfo.whatsappLink || `https://wa.me/${String(res.mobilePhone).replace(/\D/g, '')}`;
-        res.whatsappAvailable = true;
-      } else if (pInfo.isLandline && !res.landlinePhone) {
-        res.landlinePhone = pInfo.landline || cand;
-        res.isLandline = true;
-      }
+  // If website is known/discovered and we still lack email or socials, crawl website directly (~1.5s)
+  const targetSite = safeSite || (res.website && !isSharedDirectoryHost(res.website) ? res.website : '');
+  if (targetSite && (!res.email || !res.instagram || !res.facebook || !res.linkedin || !res.youtube || !res.twitter)) {
+    const tmpLead = { name, city, country: cc, website: targetSite, email: res.email || '', instagram: res.instagram || '', facebook: res.facebook || '', linkedin: res.linkedin || '', youtube: res.youtube || '', twitter: res.twitter || '', tiktok: res.tiktok || '' };
+    await extractDeepBusinessContacts(tmpLead, cc).catch(() => false);
+    if (tmpLead.email && !res.email) { res.email = tmpLead.email; res.emails = tmpLead.emails || [tmpLead.email]; }
+    for (const sk of ['instagram', 'facebook', 'linkedin', 'youtube', 'twitter', 'tiktok']) {
+      if (tmpLead[sk] && !res[sk]) res[sk] = tmpLead[sk];
     }
-
-    if (l.email && isValidBusinessEmail(l.email) && !res.email) res.email = l.email;
-    for (const k of ['instagram', 'facebook', 'linkedin', 'youtube']) {
-      const cleanSoc = sanitizeSocialUrl(l[k] || '', k);
-      if (cleanSoc && !res[k]) res[k] = cleanSoc;
-    }
-    for (const k of ['mapsLink', 'address', 'rating', 'reviewsCount', 'website']) {
-      if (l[k] && !res[k]) res[k] = l[k];
-    }
+    if (tmpLead.mobilePhone && !res.mobilePhone) { res.mobilePhone = tmpLead.mobilePhone; res.isMobile = true; res.whatsappLink = tmpLead.whatsappLink || ''; res.whatsappAvailable = Boolean(tmpLead.whatsappLink); }
+    if (tmpLead.landlinePhone && !res.landlinePhone) { res.landlinePhone = tmpLead.landlinePhone; res.isLandline = true; }
   }
 
   res.phones = Array.from(phonesMap.values());
@@ -458,13 +457,14 @@ async function huntOnlineDossier(name, locality, city, country = 'IN', website =
     else if (mxOk === true) res.emailVerified = true;
   }
 
-  if (website && res.mobilePhone && res.instagram && res.facebook && res.email) return res;
+  if (res.instagram || res.facebook || res.linkedin || res.youtube || res.twitter || res.tiktok || res.email || res.website || res.mobilePhone) {
+    return res;
+  }
 
-  // Query working Yahoo + TLS SERP first (plain Node Bing gets honeypot decoys / JS shells)
-  const serpRes = await rescueEmailAndWebsiteViaSerp({ ...leadContext, name, city, country: cc, phone: res.phone || leadContext.phone }, cc);
+  const serpRes = serpFast || {};
   const mergedPhones = Array.from(new Set([...(res.phones || []), ...(serpRes.phones || [])]));
   const phone = res.mobilePhone || res.landlinePhone || res.phone || serpRes.mobilePhone || serpRes.phone || mergedPhones[0] || '';
-  if (serpRes.instagram || serpRes.facebook || serpRes.email || serpRes.website || serpRes.mobilePhone) {
+  if (serpRes.instagram || serpRes.facebook || serpRes.linkedin || serpRes.youtube || serpRes.twitter || serpRes.tiktok || serpRes.email || serpRes.website || serpRes.mobilePhone) {
     return {
       ...serpRes,
       ...res,
@@ -568,7 +568,7 @@ function applyHuntedToLead(lead, hunted) {
     lead.emails = Array.from(new Set([...(lead.emails || []).filter(isValidBusinessEmail), lead.email]));
     changed = true;
   }
-  for (const k of ['instagram', 'facebook', 'linkedin', 'twitter', 'youtube', 'mapsLink']) {
+  for (const k of ['instagram', 'facebook', 'linkedin', 'twitter', 'youtube', 'tiktok', 'mapsLink']) {
     if (hunted[k] && !lead[k]) { lead[k] = hunted[k]; changed = true; }
   }
   if (hunted.decisionMaker && !lead.decisionMaker) { lead.decisionMaker = hunted.decisionMaker; changed = true; }
@@ -589,7 +589,7 @@ function applyHuntedToLead(lead, hunted) {
 
 const _lastEnrichEmit = new Map();
 function finalizeEnrichedLead(lead, sessionId) {
-  const socials = [lead.instagram, lead.facebook, lead.linkedin, lead.twitter, lead.youtube].filter(Boolean);
+  const socials = [lead.instagram, lead.facebook, lead.linkedin, lead.twitter, lead.youtube, lead.tiktok].filter(Boolean);
   lead.socialMediaCount = socials.length;
   lead._socialCount = socials.length;
   store.saveVendor(lead, sessionId);
@@ -674,7 +674,7 @@ function getQueueLimits(profOverride = null) {
       maxZeroPhone: 300,
       maxUpgradePhone: 150,
       maxSocial: 150,
-      socialDeferZeroThreshold: 40
+      socialDeferZeroThreshold: 180
     };
   }
   if (gb <= 2.5) {
@@ -725,11 +725,10 @@ function enqueuePhoneRescue(item, lead) {
 
 function handlePostWebItem(item) {
   if (!item || stoppedSessions.has(item.sessionId)) return;
-  const { lead, sessionId } = item;
+  const { lead } = item;
   const limits = getQueueLimits();
-  if (!lead.mobilePhone) {
-    enqueuePhoneRescue(item, lead);
-  } else if ((!lead.email || !lead.instagram || !lead.facebook) && socialEnrichQueue.length < limits.maxSocial) {
+  if (!lead.mobilePhone) enqueuePhoneRescue(item, lead);
+  if ((!lead.email || !lead.instagram || !lead.facebook || !lead.linkedin || !lead.youtube) && socialEnrichQueue.length < limits.maxSocial) {
     socialEnrichQueue.push(item);
     pumpSocialQueue();
   }
@@ -819,9 +818,11 @@ function pumpPhoneRescueQueue() {
 
 function pumpSocialQueue() {
   const limits = getQueueLimits();
-  if (zeroPhoneRescueQueue.length > limits.socialDeferZeroThreshold) return;
   const { maxSocial } = getWorkerLimits();
-  const limit = phoneRescueQueue.length > 80 ? Math.min(2, maxSocial) : maxSocial;
+  // Never completely starve social enrichment when zero-phone rescue backlog builds up
+  const limit = zeroPhoneRescueQueue.length > limits.socialDeferZeroThreshold
+    ? 1
+    : (phoneRescueQueue.length > 80 ? Math.min(2, maxSocial) : maxSocial);
   while (activeSocialWorkers < limit && socialEnrichQueue.length > 0) {
     const item = socialEnrichQueue.shift();
     if (!item || stoppedSessions.has(item.sessionId)) continue;

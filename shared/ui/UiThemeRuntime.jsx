@@ -1,15 +1,17 @@
 import { useEffect } from 'react';
-import { applyUiTheme } from './uiTheme';
+import { applyUiTheme, getUiTheme } from './uiTheme';
+import '../design/themeTokens.css';
+import '../design/obsidianTokens.css';
+import '../design/layoutSystem.css';
+import '../design/cockpitObsidian.css';
 
 /**
- * Locks html[data-ui-theme="classic"] and <meta name="theme-color"> (#ffffff)
- * across Client, Master, Admin, routes, and PWA window chrome.
+ * Applies the active theme (Obsidian 3D Dark by default, Porcelain Light when toggled)
+ * across Client, Master, routes, and PWA window chrome.
  */
 export default function UiThemeRuntime() {
   useEffect(() => {
-    applyUiTheme('classic');
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', '#ffffff');
+    applyUiTheme(getUiTheme());
   }, []);
 
   return null;

@@ -12,6 +12,7 @@ const { normalizeLead } = require('../contract');
 const { extractPhonesFromText } = require('../phoneUtils');
 const { isUnsafeLeadOrUrl } = require('../../taxonomy/safetyFilter');
 const { classifyQuery, passesUniversalPurityGate } = require('../../taxonomy/classifier');
+const { isEngineCircuitOpen, recordEngineResult } = require('../../services/engineHealthRegistry');
 
 const REGISTRY_SPEC_ANCHOR_RE = /\b(dentist\w*|dental|orthodont\w*|endodont\w*|dermatolog\w*|cardiolog\w*|orthop[ae]d\w*|pediatr\w*|paediatr\w*|gyna?ecolog\w*|obstetr\w*|ophthalmolog\w*|neurolog\w*|neurosurg\w*|gastroenterolog\w*|urolog\w*|nephrolog\w*|oncolog\w*|endocrinolog\w*|diabetolog\w*|pulmonolog\w*|psychiatr\w*|psycholog\w*|otolaryngolog\w*|\bent\b|general\s*practitioner\w*|family\s*medicine|physiotherap\w*)\b/i;
 
@@ -71,7 +72,8 @@ async function scrapeIntlPractitioners({
 }) {
   const cc = String(countryCode || 'GB').toUpperCase();
   const sources = REGISTRY_DOMAINS_BY_COUNTRY[cc];
-  if (!sources || sources.length === 0 || signal?.aborted) return [];
+  if (!sources || sources.length === 0 || signal?.aborted || isEngineCircuitOpen('intl_practitioner', cc)) return [];
+  const t0Ip = Date.now();
 
   const cleanCity = String(city || '').split(',')[0].trim();
   const puritySpec = classifyQuery(category, cc);
@@ -178,6 +180,7 @@ async function scrapeIntlPractitioners({
     }
   }
 
+  recordEngineResult({ engine: 'intl_practitioner', country: cc, latencyMs: Date.now() - t0Ip, leads: collected.length });
   return collected;
 }
 

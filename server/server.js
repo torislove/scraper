@@ -74,11 +74,15 @@ function triggerFastHealthRefresh() {
 // Fast-path lightweight probes MUST run before heavy body parsers / auth middleware (<50ms)
 app.get('/health', (_req, res) => {
   const commit = String(process.env.COOLIFY_GIT_COMMIT_SHA || process.env.RAILWAY_GIT_COMMIT_SHA || process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || '').trim().slice(0, 10);
+  let redis = null;
+  try { redis = require('./src/services/redisClient').getRedisStatus(); } catch (_) {}
   res.json({
     ok: true,
     healthy: true,
     status: 'healthy',
     service: 'scraper-api',
+    role: process.env.ROLE || 'all',
+    ...(redis ? { redis } : {}),
     ...(commit ? { commit } : {}),
     timestamp: Date.now()
   });
@@ -908,8 +912,9 @@ const handleStartScrape = async (req, res) => {
     }
     if (reservation?.trial && !reservation.resume) searchUsage.setLimits(usageUserId, usageKey, {});
     const sourceLimits = reservation?.resume ? reservation.limits || {} : {};
+const { startSweepRouted, startMasterSweepRouted, stopSweepRouted } = require('./src/services/workerBridge');
     try {
-      const result = await orchestrator.startSweep({
+      const result = await startSweepRouted(orchestrator, {
         query,
         location,
         country,
@@ -973,7 +978,7 @@ const handleStopScrape = (req, res) => {
   const abortedInFlight = sessionId ? markSessionStopped(sessionId) : 0;
   if (sessionId) finalizeScrapeSandbox(sessionId, 'stopped');
   const result = sessionId
-    ? orchestrator.stopSweep(sessionId, {
+    ? stopSweepRouted(orchestrator, sessionId, {
         ownerUserId: requesterId(req),
         isAdmin: hasAdminRole(req),
         isMaster: String(req.body?.edition || req.headers['x-scraper-edition'] || 'client').toLowerCase() === 'master'
@@ -1145,7 +1150,9 @@ app.post('/api/scrape/resume', async (req, res) => {
         maxLeads: Number.isFinite(Number(limits.maxLeads)) ? Number(limits.maxLeads) : 0,
         maxStateDistricts: Number.isFinite(Number(limits.maxStateDistricts)) ? Number(limits.maxStateDistricts) : undefined
       };
-      const result = isResumeMaster ? await require('./src/master/masterOrchestrator').startMasterSweep(payload) : await orchestrator.startSweep(payload);
+      const result = isResumeMaster
+        ? await startMasterSweepRouted(require('./src/master/masterOrchestrator').startMasterSweep, payload)
+        : await startSweepRouted(orchestrator, payload);
       if (reservation) {
         const accepted = searchUsage.complete(usageUserId, resumeKey, result);
         if (lastRunSid) searchUsage.linkSession(usageUserId, resumeKey, lastRunSid);
@@ -1972,7 +1979,7 @@ app.delete(['/api/sessions/:id', '/api/sessions'], (req, res) => {
   if (detail && !folderStore.canAccessFolder(detail.folder, requesterId(req), hasAdminRole(req))) {
     return res.status(403).json({ ok: false, error: 'This session belongs to another workspace.' });
   }
-  orchestrator.stopSweep(id, { ownerUserId: requesterId(req), isAdmin: hasAdminRole(req), isMaster: null });
+  stopSweepRouted(orchestrator, id, { ownerUserId: requesterId(req), isAdmin: hasAdminRole(req), isMaster: null });
   orchestrator.activeSessions.delete(id);
   folderStore.deleteFolder(id);
   res.json({ ok: true, deleted: id });

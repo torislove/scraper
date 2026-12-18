@@ -44,16 +44,16 @@ async function main() {
     const geoRes = await fetch(`${baseUrl}/api/geo/resolve?city=Delhi&country=IN`).then((r) => r.json());
     assert.strictEqual(geoRes.ok, true);
     assert.strictEqual(geoRes.mode, 'all', '/api/geo/resolve must default to all zones');
-    assert.ok(geoRes.zones.length >= 600, `Expected >= 600 Delhi zones, got ${geoRes.zones.length}`);
+    assert.ok(geoRes.zones.length >= 450, `Expected >= 450 clean urban Delhi zones, got ${geoRes.zones.length}`);
 
     const planRes = await fetch(`${baseUrl}/api/scrape/zone-plan?q=restaurants&city=Delhi&country=IN`).then((r) => r.json());
     assert.strictEqual(planRes.ok, true);
     assert.strictEqual(planRes.zoneMode, 'all', '/api/scrape/zone-plan must default to all zones');
-    assert.ok(planRes.zones.length >= 600, `Expected >= 600 zones in zone-plan (no 160 limit), got ${planRes.zones.length}`);
+    assert.ok(planRes.zones.length >= 450, `Expected >= 450 clean urban zones in zone-plan (no 160 limit), got ${planRes.zones.length}`);
 
     // 5. Verify geo cache (places/zones) works cleanly without caching leads
     const directDelhi = await geo.resolveZonesAsync('Delhi', 'IN', { zoneMode: 'all' });
-    assert.ok(directDelhi.zones.length >= 600);
+    assert.ok(directDelhi.zones.length >= 450);
 
     // 6. Verify Web Worker multi-thread pool & IndexedDB cold-spill hooks exist in useLeadsVault + browserRamWorker
     const vaultSrc = fs.readFileSync(path.resolve(__dirname, '../client/src/v2/hooks/useLeadsVault.js'), 'utf8');

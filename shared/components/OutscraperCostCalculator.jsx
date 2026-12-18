@@ -28,9 +28,10 @@ export default function OutscraperCostCalculator({ country = 'IN' }) {
   return (
     <section
       aria-label="Scraper vs Outscraper Cost Calculator"
+      className="sc-obsidian-card"
       style={{
-        background: 'linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%)',
-        border: '1px solid #cbd5e1',
+        background: 'linear-gradient(145deg, rgba(16, 25, 42, 0.94) 0%, rgba(6, 78, 59, 0.22) 100%)',
+        border: '1px solid rgba(52, 211, 153, 0.28)',
         borderRadius: 18,
         padding: '18px 20px',
         display: 'flex',
@@ -39,19 +40,19 @@ export default function OutscraperCostCalculator({ country = 'IN' }) {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 850, fontSize: 15, color: '#0b1220' }}>
-          <span style={{ width: 32, height: 32, borderRadius: 9, background: '#ecfdf5', color: '#059669', display: 'grid', placeItems: 'center' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 850, fontSize: 15, color: '#f8fafc' }}>
+          <span style={{ width: 32, height: 32, borderRadius: 9, background: 'rgba(16,185,129,0.16)', border: '1px solid rgba(52,211,153,0.34)', color: '#34d399', display: 'grid', placeItems: 'center' }}>
             <Calculator size={16} />
           </span>
           Scraper vs. Outscraper Interactive Cost Calculator
         </div>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 800, color: '#047857', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 999, padding: '4px 10px' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 800, color: '#6ee7b7', background: 'rgba(16,185,129,0.16)', border: '1px solid rgba(52,211,153,0.36)', borderRadius: 999, padding: '4px 10px' }}>
           <TrendingDown size={13} /> Save up to {pctSaved}% ({fmt(savings)})
         </span>
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, alignItems: 'center' }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#475569', marginRight: 4 }}>Target Leads:</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: '#cbd5e1', marginRight: 4 }}>Target Leads:</span>
         {LEAD_TIERS.map((tier) => {
           const active = leads === tier;
           return (
@@ -62,9 +63,9 @@ export default function OutscraperCostCalculator({ country = 'IN' }) {
               style={{
                 padding: '6px 12px',
                 borderRadius: 999,
-                border: `1px solid ${active ? '#059669' : '#cbd5e1'}`,
-                background: active ? '#059669' : '#ffffff',
-                color: active ? '#ffffff' : '#334155',
+                border: `1px solid ${active ? 'rgba(52,211,153,0.6)' : 'rgba(255,255,255,0.12)'}`,
+                background: active ? 'rgba(16,185,129,0.2)' : 'rgba(15,23,42,0.85)',
+                color: active ? '#6ee7b7' : '#cbd5e1',
                 fontSize: 12,
                 fontWeight: 750,
                 cursor: 'pointer'
@@ -77,20 +78,20 @@ export default function OutscraperCostCalculator({ country = 'IN' }) {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
-        <div style={{ padding: 14, borderRadius: 14, background: '#ffffff', border: '1.5px solid #10b981' }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#047857', display: 'flex', alignItems: 'center', gap: 5 }}>
+        <div style={{ padding: 14, borderRadius: 14, background: 'rgba(6, 11, 20, 0.85)', border: '1.5px solid rgba(52,211,153,0.5)' }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: '#34d399', display: 'flex', alignItems: 'center', gap: 5 }}>
             <Sparkles size={12} /> SCRAPER ({scrapesNeeded} SCRAPE{scrapesNeeded > 1 ? 'S' : ''})
           </div>
-          <div style={{ fontSize: 24, fontWeight: 900, color: '#0b1220', marginTop: 4 }}>{fmt(scraperCost)}</div>
-          <div style={{ fontSize: 11.5, color: '#475569', marginTop: 2 }}>
+          <div style={{ fontSize: 24, fontWeight: 900, color: '#f8fafc', marginTop: 4 }}>{fmt(scraperCost)}</div>
+          <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 2 }}>
             Flat per-scrape · Phone + WhatsApp + Email + Free Resume
           </div>
         </div>
 
-        <div style={{ padding: 14, borderRadius: 14, background: '#fff1f2', border: '1px solid #fecdd3' }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#be123c' }}>OUTSCRAPER (~${outscraperUsdPer1k}/1k ENRICHED)</div>
-          <div style={{ fontSize: 24, fontWeight: 900, color: '#64748b', textDecoration: 'line-through', marginTop: 4 }}>{fmt(outscraperCost)}</div>
-          <div style={{ fontSize: 11.5, color: '#881337', marginTop: 2 }}>
+        <div style={{ padding: 14, borderRadius: 14, background: 'rgba(244,63,94,0.11)', border: '1px solid rgba(251,113,133,0.34)' }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: '#fda4af' }}>OUTSCRAPER (~${outscraperUsdPer1k}/1k ENRICHED)</div>
+          <div style={{ fontSize: 24, fontWeight: 900, color: '#94a3b8', textDecoration: 'line-through', marginTop: 4 }}>{fmt(outscraperCost)}</div>
+          <div style={{ fontSize: 11.5, color: '#fecdd3', marginTop: 2 }}>
             Metered per row + add-on email/enrichment fees
           </div>
         </div>

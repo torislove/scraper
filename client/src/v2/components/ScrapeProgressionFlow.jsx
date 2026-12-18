@@ -119,7 +119,7 @@ export default function ScrapeProgressionFlow({ onLaunch }) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#10b981', display: 'inline-block' }} />
-          <span style={{ fontSize: 12, fontWeight: 800, color: '#0f172a' }}>
+          <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--sc-ink)' }}>
             PARALLEL SCRAPE PIPELINE · HOW IT PROCEEDS IN REAL-TIME
           </span>
         </div>
@@ -131,11 +131,11 @@ export default function ScrapeProgressionFlow({ onLaunch }) {
             style={{
               padding: '4px 10px',
               borderRadius: 8,
-              border: '1px solid #cbd5e1',
-              background: '#ffffff',
+              border: '1px solid var(--sc-border-strong)',
+              background: 'var(--sc-surface)',
               fontSize: 11,
               fontWeight: 750,
-              color: '#475569',
+              color: 'var(--sc-ink-2)',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
@@ -150,10 +150,10 @@ export default function ScrapeProgressionFlow({ onLaunch }) {
             style={{
               padding: '4px 8px',
               borderRadius: 8,
-              border: '1px solid #cbd5e1',
-              background: '#ffffff',
+              border: '1px solid var(--sc-border-strong)',
+              background: 'var(--sc-surface)',
               fontSize: 11,
-              color: '#64748b',
+              color: 'var(--sc-ink-muted)',
               cursor: 'pointer'
             }}
             title="Reset to Step 1"
@@ -205,7 +205,7 @@ export default function ScrapeProgressionFlow({ onLaunch }) {
                 </span>
                 {isPassed && <CheckCircle2 size={12} color="#10b981" />}
               </div>
-              <strong style={{ fontSize: 11, color: '#0f172a', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <strong style={{ fontSize: 11, color: 'var(--sc-ink)', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {s.title.replace(/^\d+\.\s*/, '')}
               </strong>
             </button>
@@ -239,7 +239,7 @@ export default function ScrapeProgressionFlow({ onLaunch }) {
                     width: 36,
                     height: 36,
                     borderRadius: 10,
-                    background: '#ffffff',
+                    background: 'var(--sc-surface)',
                     border: `1.5px solid ${currentStep.color}`,
                     color: currentStep.color,
                     display: 'flex',
@@ -254,17 +254,17 @@ export default function ScrapeProgressionFlow({ onLaunch }) {
                   <span style={{ fontSize: 10, fontWeight: 800, color: currentStep.color, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
                     {currentStep.badge}
                   </span>
-                  <h3 style={{ margin: 0, fontSize: 18, fontWeight: 850, color: '#0f172a' }}>
+                  <h3 style={{ margin: 0, fontSize: 18, fontWeight: 850, color: 'var(--sc-ink)' }}>
                     {currentStep.title}
                   </h3>
                 </div>
               </div>
 
-              <h4 style={{ margin: '0 0 6px', fontSize: 13.5, fontWeight: 750, color: '#334155' }}>
+              <h4 style={{ margin: '0 0 6px', fontSize: 13.5, fontWeight: 750, color: 'var(--sc-ink-2)' }}>
                 {currentStep.headline}
               </h4>
 
-              <p style={{ margin: 0, fontSize: 12, color: '#475569', lineHeight: 1.55 }}>
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--sc-ink-2)', lineHeight: 1.55 }}>
                 {currentStep.detail}
               </p>
             </div>
@@ -272,7 +272,7 @@ export default function ScrapeProgressionFlow({ onLaunch }) {
             {/* Right: Telemetry & Parallel Proof */}
             <div
               style={{
-                background: '#ffffff',
+                background: 'var(--sc-surface)',
                 border: '1.5px solid rgba(226,232,240,0.9)',
                 borderRadius: 14,
                 padding: '14px 16px',
@@ -283,15 +283,15 @@ export default function ScrapeProgressionFlow({ onLaunch }) {
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
-                <span style={{ color: '#64748b' }}>Pipeline Metric:</span>
+                <span style={{ color: 'var(--sc-ink-muted)' }}>Pipeline Metric:</span>
                 <span style={{ fontWeight: 800, color: currentStep.color }}>{currentStep.statLabel}</span>
               </div>
 
-              <div style={{ fontSize: 15, fontWeight: 850, color: '#0f172a', padding: '6px 10px', background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0', textAlign: 'center' }}>
+              <div style={{ fontSize: 15, fontWeight: 850, color: 'var(--sc-ink)', padding: '6px 10px', background: 'var(--sc-surface-2)', borderRadius: 8, border: '1px solid var(--sc-border)', textAlign: 'center' }}>
                 {currentStep.statVal}
               </div>
 
-              <div style={{ fontSize: 10.5, color: '#64748b', display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
+              <div style={{ fontSize: 10.5, color: 'var(--sc-ink-muted)', display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
                 <CheckCircle2 size={13} color="#10b981" />
                 <span>Runs automatically in every business sweep</span>
               </div>

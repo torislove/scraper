@@ -110,7 +110,7 @@ export default function BrandLogo({
   variant = 'full', // 'full' | 'icon' | 'compact'
   theme = 'light',  // 'light' (default) | 'dark'
   showTagline = false,
-  tagline = 'Autonomous Lead Radar',
+  tagline = 'Hyperlocal Lead Intelligence',
   use3d = true,
   className = '',
   style = {},
