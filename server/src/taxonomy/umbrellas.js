@@ -250,7 +250,7 @@ const UMBRELLA_REGISTRY = [
     key: 'restaurants',
     label: 'Restaurants & Dining (All Cuisines)',
     matchRe: /^(?:restaurants?|dining|food\s+and\s+dining|eateries|bar\s*(?:and|&)\s*restaurants?|resto[\s-]*bars?)$/i,
-    strictFilterRe: /(restaurant|dining|bistro|brasserie|cafe|coffee|biryani|grill|barbecue|bbq|steakhouse|pizzeria|thali|tiffin|darshini|dhaba|kitchen|eatery|gastropub|resto[\s-]*bar|wine\s*bar|cocktail\s*bar|sports\s*bar|lounge|brewery|taproom|pub|tavern|shawarma|mandi|chai|meals|diners?|brunch|breakfast|fish\s*(?:&|and)\s*chip|chippies|pie\s*house|asian\s*fusion|ramen|sweet\s*(?:house|shop)|mithai|sweets)/i,
+    strictFilterRe: /(restaurant|dining|bistro|brasserie|cafe|coffee|biryani|grill|barbecue|bbq|steakhouse|pizzeria|thali|tiffin|darshini|dhaba|kitchen|eatery|gastropub|resto[\s-]*bar|wine\s*bar|cocktail\s*bar|sports\s*bar|bars?\b|lounge|brewer(?:y|ies)|beer\s*gardens?|taproom|pubs?\b|tavern|shawarma|mandi|chai|meals|diners?|brunch|breakfast|fish\s*(?:&|and)\s*chip|chippies|pie\s*house|asian\s*fusion|ramen|sweet\s*(?:house|shop)|mithai|sweets)/i,
     rejectRe: /(kitchen\s*equipment|utensil\s*wholesaler|grocery\s*supermarket|fertilizer|commercial\s*catering\s*equipment|restaurant\s*supply\s*store)/i,
     subcategoriesByCountry: RESTAURANTS_SUBS_BY_COUNTRY
   },
@@ -417,7 +417,7 @@ const UMBRELLA_REGISTRY = [
     key: 'tent_house',
     label: 'Tent House, Stage & Event Decoration',
     matchRe: /^(?:(?:(?:wedding|marriage|function|party)\s*)?tent\s*wal(?:a|e|ah)s?|tent\s*houses?|tent\s*rentals?|marquee\s*hire|party\s*(?:tent\s*)?rentals?|shamiyanas?|shamianas?|pandals?|stage\s*decorations?|mandap\s*decorations?|wedding\s*decorations?|event\s*decorations?|led\s*light\s*rentals?|chair\s*(?:&|and)?\s*table\s*rentals?)$/i,
-    strictFilterRe: /(tents?|marquees?|shamiyanas?|shamianas?|stage\s*decor\w*|stage.*staging|event\s*staging|mandap\s*decor\w*|floral.*decor|light.*decor|lighting.*hire|led\s*light\s*rental|chair.*rental|seating\s*rental|chandelier.*rental|furniture\s*rental|linen\s*rental|party\s*(?:hire|rental)|event\s*(?:equipment|rental)|generator\s*rental|sound\s*system)/i,
+    strictFilterRe: /(tents?|marquees?|shamiyanas?|shamianas?|pandals?|german\s*hang(?:er|ar)\s*rentals?|cooling\s*mist|stage\s*decor\w*|stage.*staging|event\s*staging|mandap\s*decor\w*|floral.*decor|light.*decor|lighting.*hire|led\s*light\s*rental|chair.*rental|seating\s*(?:rental|hire)|chandelier.*rental|furniture\s*rental|linen\s*rental|party\s*(?:hire|rental)|event\s*(?:equipment|rental)|generator\s*rental|sound\s*system)/i,
     rejectRe: /(banquet\s*hall|hotel|hostel|hospital|clinic)/i,
     subcategoriesByCountry: {
       IN: ['Tent House & Shamiyana Rentals', 'Mandap & Stage Decoration Contractors', 'Wedding Floral & Light Decoration', 'Plastic Chair, Table & Furniture Rentals', 'Generator & LED Light Rentals', 'Pandal & Waterproof German Hanger Rentals', 'Cooling Mist Fan & Event Seating Hire'],
@@ -432,7 +432,7 @@ const UMBRELLA_REGISTRY = [
     key: 'kirana',
     label: 'Kirana, Grocery & Provision Stores',
     matchRe: /^(?:kiran(?:a|as)(?:\s*(?:stores?|shops?))?|kirna|krana|kiryana(?:\s*(?:stores?|shops?))?|provision\s*stores?|general\s*stores?|grocery\s*stores?|milk\s*bars?|dair(?:y|ies)(?:\s*(?:stores?|shops?|parlou?rs?))?|corner\s*shops?|baqala|mama\s*shops?)$/i,
-    strictFilterRe: /(kirana|provision|grocery|general\s*store|supermarket|departmental|kiryana|milk\s*bar|dairy|corner\s*shop|convenience|baqala|minimart|deli|specialty\s*food|sp[aä]ti|[eé]picerie)/i,
+    strictFilterRe: /(kirana|provision|grocery|grocers?|general\s*store|supermarket|departmental|kiryana|milk\s*bar|dairy|corner\s*shop|convenience|baqala|minimart|deli|specialty\s*food|organic\s*food|dry\s*fruits?|sp[aä]ti|[eé]picerie)/i,
     rejectRe: /(hospital|clinic|pharmacy|restaurant|hotel|computer|electrical)/i,
     subcategoriesByCountry: {
       IN: ['Kirana & Provision Stores', 'General & Departmental Stores', 'Wholesale Grocery & Ration Dealers', 'Supermarkets & Mini Marts', 'Organic Food & Dry Fruit Stores', 'Dairy Booths & Milk Parlours'],

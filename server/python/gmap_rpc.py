@@ -873,8 +873,8 @@ def scrape_gmap_zone_batch(zone_query, lat=None, lng=None, country="IN",
             for batch in pool.map(lambda off: _fetch_gmap_offset(zone_query, lat, lng, cc, off, radius), deeper):
                 absorb(batch)
 
-    # Stage C: tight H3 res-8/7 hex ring subdivision when crowded commercial hubs hit >=20 results
-    if h3 is not None and len(collected) >= 20 and pages >= 2:
+    # Stage C: tight H3 res-8/7 hex ring subdivision when crowded commercial hubs hit >=12 results
+    if h3 is not None and len(collected) >= 12 and pages >= 2:
         try:
             h3_res = 8 if radius <= 6000 else 7
             center_cell = h3.latlng_to_cell(float(lat), float(lng), h3_res)
@@ -882,11 +882,11 @@ def scrape_gmap_zone_batch(zone_query, lat=None, lng=None, country="IN",
             sub_centers = [h3.cell_to_latlng(c) for c in ring]
             if sub_centers:
                 sub_tasks = [(pt[0], pt[1], 0) for pt in sub_centers]
-                if len(collected) >= 40 and pages >= 3:
-                    sub_tasks.extend([(pt[0], pt[1], 20) for pt in sub_centers[:3]])
+                if len(collected) >= 28 and pages >= 3:
+                    sub_tasks.extend([(pt[0], pt[1], 20) for pt in sub_centers[:4]])
                 with ThreadPoolExecutor(max_workers=min(6, len(sub_tasks))) as pool:
                     for batch in pool.map(
-                        lambda st: _fetch_gmap_offset(zone_query, st[0], st[1], cc, st[2], max(2200, radius // 2)),
+                        lambda st: _fetch_gmap_offset(zone_query, st[0], st[1], cc, st[2], max(1500, radius // 2)),
                         sub_tasks
                     ):
                         absorb(batch)

@@ -250,29 +250,19 @@ async function requestH3SubdivisionZones(zone = {}, { cityName = '', countryCode
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Number(zone?.tileDepth || 0) >= 1) return [];
   const cc = String(countryCode || 'IN').toUpperCase();
   const city = String(cityName || '').trim();
-  const sidecarUrl = String(process.env.TLS_SIDECAR_URL || '').trim().replace(/\/+$/, '');
-  if (sidecarUrl) {
-    try {
-      const res = await fetch(`${sidecarUrl}/geo/h3-subdivide`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          city,
-          country: cc,
-          uniqueHits,
-          maxChildren,
-          isTier1Hub: true,
-          tile: { name: zone.name || city, lat, lng, resolution: Number(zone.resolution || 8), tile_depth: Number(zone.tileDepth || 0), h3_cell: zone.h3Cell || '' },
-          zones: (Array.isArray(zones) ? zones : []).slice(0, 250).map((z) => ({ name: z?.name, lat: z?.lat, lng: z?.lng }))
-        }),
-        signal: AbortSignal.timeout(1200)
-      });
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        if (data?.ok && Array.isArray(data.zones) && data.zones.length > 0) return data.zones;
-      }
-    } catch (_) {}
-  }
+  try {
+    const { postSidecarJson } = require('../engines/sidecarPost');
+    const data = await postSidecarJson('/geo/h3-subdivide', {
+      city,
+      country: cc,
+      uniqueHits,
+      maxChildren,
+      isTier1Hub: true,
+      tile: { name: zone.name || city, lat, lng, resolution: Number(zone.resolution || 8), tile_depth: Number(zone.tileDepth || 0), h3_cell: zone.h3Cell || '' },
+      zones: (Array.isArray(zones) ? zones : []).slice(0, 250).map((z) => ({ name: z?.name, lat: z?.lat, lng: z?.lng }))
+    }, 1500);
+    if (data?.ok && Array.isArray(data.zones) && data.zones.length > 0) return data.zones;
+  } catch (_) {}
 
   // Pure-JS deterministic 4-quadrant compass fallback (~0.55km offset) with unique names
   if (uniqueHits < 17) return [];

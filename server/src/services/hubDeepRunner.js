@@ -28,7 +28,8 @@ const { isSessionStopped } = require('./stoppedSessionGate');
 const { foldCampusSubEntities } = require('./subEntityFolder');
 const { snapLeadsToCleanZonesBatch } = require('./localityMapper');
 const { scrapeSovereignDirectory } = require('../engines/directories');
-const { scrapeJustdialTurbo } = require('../engines/justdial');
+const { scrapeJustdialTurbo, prewarmNcatIds } = require('../engines/justdial');
+const { resolveTwinCityNames } = require('../geo/geoCanonical');
 const { scrapeSocialDorks } = require('../engines/socialDork');
 const { scrapeSovereignRegistries } = require('../engines/registries');
 const { planZoneEngineDispatch } = require('../engines/engineRouter');
@@ -98,7 +99,7 @@ function launchHubDeepScrape({
   const subQueries = (Array.isArray(queries) && queries.length > 0 ? queries : [queryText])
     .map((q) => String(q || '').trim())
     .filter(Boolean)
-    .slice(0, 30);
+    .slice(0, 60);
   const targetState = String(stateName || '').trim();
   const targetCity = String(city || cleanHub).trim();
   const targetScope = String(scope || (isMaster ? 'district' : 'city')).toLowerCase();
@@ -110,7 +111,7 @@ function launchHubDeepScrape({
   const hubZones = effectiveZones.filter((z) => {
     const zCity = String(z?.searchLocation || z?.districtName || z?.city || '').split(',')[0].trim().toLowerCase();
     return !zCity || zCity === cleanHub.toLowerCase();
-  }).slice(0, 24);
+  }).slice(0, 150);
 
   const specificity = classifyQuery(queryText, cc);
   const dispatchPlan = planZoneEngineDispatch({
@@ -126,7 +127,7 @@ function launchHubDeepScrape({
     const runCtrl = new AbortController();
     const budgetTimer = setTimeout(() => {
       try { runCtrl.abort(new Error('hub_deep_timeout')); } catch (_) {}
-    }, Math.max(15000, Math.min(180000, Number(timeoutMs) || 105000)));
+    }, Math.max(25000, Math.min(300000, Number(timeoutMs) || 180000)));
     const stopPoll = setInterval(() => {
       if (isSessionStopped(sid) || runCtrl.signal.aborted) {
         try { runCtrl.abort(new Error('session_stopped')); } catch (_) {}
@@ -261,7 +262,9 @@ function launchHubDeepScrape({
 
     try {
       const hubTasks = [];
+      const twinHubs = resolveTwinCityNames(cleanHub, cc);
       if (cc === 'IN') {
+        await prewarmNcatIds(subQueries.slice(0, 24), cleanHub).catch(() => {});
         hubTasks.push(
           scrapeJustdialTurbo({
             category: queryText,
@@ -271,11 +274,27 @@ function launchHubDeepScrape({
             stateName: targetState,
             targetBounds,
             zones: hubZones,
-            maxPages: 6,
+            maxPages: 8,
             signal: runCtrl.signal,
             onLead: (r) => accept(r, 'justdial_hub_deep')
           }).catch(() => [])
         );
+        for (const twin of twinHubs.slice(0, 2)) {
+          hubTasks.push(
+            scrapeJustdialTurbo({
+              category: queryText,
+              subcategories: subQueries.slice(0, 16),
+              city: twin,
+              district: districtName || '',
+              stateName: targetState,
+              targetBounds,
+              zones: hubZones,
+              maxPages: 6,
+              signal: runCtrl.signal,
+              onLead: (r) => accept(r, 'justdial_twin_deep')
+            }).catch(() => [])
+          );
+        }
       }
 
       hubTasks.push(
@@ -301,13 +320,29 @@ function launchHubDeepScrape({
           city: cleanHub,
           zones: hubZones,
           countryCode: cc,
-          maxResults: 600,
-          maxPages: 25,
+          maxResults: 900,
+          maxPages: 30,
           deep: true,
           signal: runCtrl.signal,
           onLead: (r) => accept(r, 'registry_hub_deep')
         }).catch(() => [])
       );
+      for (const twin of twinHubs.slice(0, 2)) {
+        hubTasks.push(
+          scrapeSovereignRegistries({
+            category: queryText,
+            subcategories: subQueries.slice(0, 16),
+            city: twin,
+            zones: hubZones,
+            countryCode: cc,
+            maxResults: 500,
+            maxPages: 20,
+            deep: true,
+            signal: runCtrl.signal,
+            onLead: (r) => accept(r, 'registry_twin_deep')
+          }).catch(() => [])
+        );
+      }
 
       if (dispatchPlan.runSocialDorks) {
         const socialSlice = subQueries.slice(0, 3);

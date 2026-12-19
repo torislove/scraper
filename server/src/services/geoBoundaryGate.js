@@ -8,14 +8,20 @@
  */
 
 const { parseAddress, US_STATES } = require('./addressParser');
-const { resolveCityAliases } = require('../geo/geoCanonical');
+const { resolveCityAliases, resolveTwinCityNames } = require('../geo/geoCanonical');
 
 const COUNTRY_BOXES = {
   IN: { minLat: 6.5, maxLat: 35.8, minLng: 68.0, maxLng: 97.5 },
   US: { minLat: 18.9, maxLat: 71.5, minLng: -179.2, maxLng: -66.8 },
   GB: { minLat: 49.8, maxLat: 60.9, minLng: -8.7, maxLng: 1.8 },
   AU: { minLat: -43.7, maxLat: -10.5, minLng: 112.8, maxLng: 153.7 },
-  AE: { minLat: 22.6, maxLat: 26.2, minLng: 51.5, maxLng: 56.5 }
+  AE: { minLat: 22.6, maxLat: 26.2, minLng: 51.5, maxLng: 56.5 },
+  CA: { minLat: 41.6, maxLat: 83.2, minLng: -141.1, maxLng: -52.5 },
+  DE: { minLat: 47.2, maxLat: 55.1, minLng: 5.8, maxLng: 15.1 },
+  FR: { minLat: 41.3, maxLat: 51.2, minLng: -5.2, maxLng: 9.7 },
+  IE: { minLat: 51.3, maxLat: 55.5, minLng: -10.7, maxLng: -5.9 },
+  NZ: { minLat: -47.4, maxLat: -34.0, minLng: 166.2, maxLng: 178.9 },
+  SG: { minLat: 1.13, maxLat: 1.48, minLng: 103.58, maxLng: 104.12 }
 };
 
 // Authoritative Indian Postal Index Number (PIN) prefix rules per State/UT
@@ -180,11 +186,16 @@ const IN_CITY_PIN3 = {
   belagavi: ['590'], belgaum: ['590'],
   mangaluru: ['575'], mangalore: ['575'],
   chennai: ['600', '601', '602', '603'], coimbatore: ['641'], madurai: ['625'],
-  mumbai: ['400', '401'], pune: ['411', '412'], nagpur: ['440'], nashik: ['422'],
-  delhi: ['110'], 'new delhi': ['110'], noida: ['201'], gurugram: ['122'], gurgaon: ['122'],
-  kolkata: ['700'], ahmedabad: ['380', '382'], surat: ['395'], vadodara: ['390'],
+  mumbai: ['400', '401', '410'], 'navi mumbai': ['400', '410'], thane: ['400', '401'],
+  pune: ['411', '412'], 'pimpri chinchwad': ['411', '412'], nagpur: ['440'], nashik: ['422'],
+  delhi: ['110'], 'new delhi': ['110'], 'delhi ncr': ['110', '201', '122', '121'],
+  noida: ['201'], gurugram: ['122'], gurgaon: ['122'],
+  kolkata: ['700', '711', '743'], howrah: ['711'],
+  ahmedabad: ['380', '382'], gandhinagar: ['382'], surat: ['395'], vadodara: ['390'],
   jaipur: ['302'], lucknow: ['226'], kanpur: ['208'], indore: ['452'], bhopal: ['462'],
-  kochi: ['682'], thiruvananthapuram: ['695'], patna: ['800'], bhubaneswar: ['751']
+  kochi: ['682'], ernakulam: ['682'], thiruvananthapuram: ['695'],
+  patna: ['800'], bhubaneswar: ['751', '753'], cuttack: ['753'],
+  chandigarh: ['160', '140', '134']
 };
 
 const US_FULL_TO_ABBR = {
@@ -381,7 +392,9 @@ function passesGeoBoundaryGate(lead = {}, target = {}) {
   if (targetStateCanon && parsedStateCanon && parsedStateCanon !== targetStateCanon) {
     // Allow Delhi-NCR or Greater London inside England exceptions
     const allowedAlias = (targetStateCanon === 'delhi' && (parsedStateCanon === 'haryana' || parsedStateCanon === 'uttar pradesh') && targetCityLower.includes('ncr'))
-      || (cc === 'GB' && targetStateCanon === 'england' && parsedStateCanon === 'greater london');
+      || (targetStateCanon === 'chandigarh' && (parsedStateCanon === 'punjab' || parsedStateCanon === 'haryana'))
+      || (cc === 'GB' && targetStateCanon === 'england' && parsedStateCanon === 'greater london')
+      || (cc === 'CA' && targetStateCanon === 'ontario' && parsedStateCanon === 'quebec' && targetCityLower.includes('ottawa'));
     if (!allowedAlias) {
       return { ok: false, reason: `state_mismatch:${parsedStateCanon}!=${targetStateCanon}` };
     }
@@ -395,7 +408,10 @@ function passesGeoBoundaryGate(lead = {}, target = {}) {
       const bm = `${rawAddr} ${leadCity} ${leadState} ${leadNameClean} ${mediaUrls}`.match(IN_BORDER_SPILLOVER_RE);
       if (bm) return { ok: false, reason: `wb_border_spillover:${bm[1].toLowerCase()}` };
     }
-    const targetCityAliases = resolveCityAliases(targetCityLower);
+    const targetCityAliases = Array.from(new Set([
+      ...resolveCityAliases(targetCityLower),
+      ...resolveTwinCityNames(targetCityLower, cc)
+    ]));
     const isStateOrDistrictTarget = scope === 'state' || scope === 'district' || !targetCityLower || targetCityLower === targetStateCanon;
     for (const metro of IN_MAJOR_METROS) {
       const targetMatchesMetro = targetCityLower.includes(metro.city)

@@ -285,7 +285,12 @@ function registerUserRamRoutes(app) {
 
 async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerProxy = false } = {}) {
     const reqCtrl = new AbortController();
-    const hardTimeoutMs = Math.min(42000, Math.max(250, Number(process.env.ZONE_FETCH_TIMEOUT_MS || 38000)));
+    const explicitTimeoutEnv = Number(process.env.ZONE_FETCH_TIMEOUT_MS || 0);
+    const bodyQueriesCount = Array.isArray(req.body?.queries) ? req.body.queries.length : 1;
+    const defaultTimeoutMs = Math.min(105000, Math.max(48000, Math.ceil(Math.max(1, bodyQueriesCount) / 5) * 14000));
+    const hardTimeoutMs = explicitTimeoutEnv > 0
+      ? Math.min(115000, Math.max(250, explicitTimeoutEnv))
+      : defaultTimeoutMs;
     let timedOut = false;
     let leaseSid = '';
     let leaseIdx = -1;
@@ -333,11 +338,11 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       const targetScope = String(claims.scope || zone.stage || (claims.m ? 'district' : 'city')).toLowerCase();
       const targetBounds = unpackCompactBounds(claims.b || b.bounds);
       const queries = Array.isArray(b.queries) && b.queries.length > 0
-        ? b.queries.map((q) => String(q || '').trim()).filter(Boolean).slice(0, 45)
+        ? b.queries.map((q) => String(q || '').trim()).filter(Boolean).slice(0, 90)
         : [claims.q || 'Businesses'];
       const zoneHubCity = String(zone.searchLocation || zone.districtName || '').split(',')[0].replace(/\s+district$/i, '').trim() || city;
 
-      if (zoneSid && zoneHubCity && claimUniqueHubForSession(zoneSid, 'hubDeepStarted', zoneHubCity, 32)) {
+      if (zoneSid && zoneHubCity && claimUniqueHubForSession(zoneSid, 'hubDeepStarted', zoneHubCity, 250)) {
         sse.trackActiveSession?.(zoneSid, authCheck.uid, Boolean(claims.m));
         workerBridge.startHubDeepRouted(launchHubDeepScrape, {
           sessionId: zoneSid,
@@ -354,7 +359,7 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
           bounds: packCompactBounds(targetBounds),
           scope: targetScope,
           isMaster: Boolean(claims.m),
-          timeoutMs: 110000
+          timeoutMs: claims.m ? 240000 : 180000
         }).catch(() => {});
       }
 
@@ -468,14 +473,14 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
         emitAccepted(norm, engineKey);
       };
 
-      const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(Math.min(26000, hardTimeoutMs))]);
+      const zSignal = reqCtrl.signal;
       const stageLow = String(zone.stage || targetScope || '').toLowerCase();
       const stageMinRadius = stageLow === 'mandals' || stageLow === 'villages' ? 5500 : (stageLow === 'towns' ? 4200 : 2200);
       const radiusM = Math.max(stageMinRadius, Math.min(12000, Math.round((Number(zone.radiusKm) || 2.5) * 1000)));
       const hardwareTier = String(b.hardwareTier || '');
       const compactServer = isCompactServerRuntime();
       const isUltraHardware = !compactServer && (hardwareTier === 'desktop_ultra' || Number(process.env.MEMORY_LIMIT_MB || 512) >= 4096);
-      const isInnerCoreZone = zoneIndex < 16 || stageLow === 'hq_wards' || (Number.isFinite(Number(zone.radiusKm)) && Number(zone.radiusKm) <= 1.8);
+      const isInnerCoreZone = zoneIndex < 32 || stageLow === 'hq_wards' || Number(zone.hubTier) === 1 || (Number.isFinite(Number(zone.radiusKm)) && Number(zone.radiusKm) <= 2.2);
       const dispatchPlan = planZoneEngineDispatch({
         category: claims.q || queries[0],
         queries,
@@ -487,32 +492,45 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
         isInnerCoreZone
       });
       const isVillageZone = stageLow === 'villages';
-      const tasks = [
-        runGmapBulkZoneBatch({
-          queries: dispatchPlan.bulkQueries,
-          zone,
-          baseCity: city,
-          countryCode: cc,
-          radius: radiusM,
-          depth: compactServer ? 5 : (isUltraHardware ? 10 : 8),
-          concurrency: compactServer ? 3 : (isUltraHardware ? 8 : 6),
-          timeoutMs: 26000,
-          signal: zSignal,
-          onLead: (r) => accept(r, 'gmapBulk')
-        }).catch(() => []),
-        scrapeDirectGoogleMapsBatch({
-          queries: dispatchPlan.directQueries,
-          zone,
-          baseCity: city,
-          countryCode: cc,
-          radius: radiusM,
-          maxPages: compactServer ? 3 : 6,
-          secondaryMaxPages: compactServer ? 2 : 4,
-          concurrency: compactServer ? 3 : (isUltraHardware ? 6 : 5),
-          signal: zSignal,
-          onLead: (r) => accept(r, 'gmapDirect')
-        }).catch(() => []),
-        runBoundedSecondary(zoneSid, 'directories', zSignal, 10000, (sig, hit) =>
+      const waves = Array.isArray(dispatchPlan.waves) && dispatchPlan.waves.length > 0
+        ? dispatchPlan.waves
+        : [{ waveIndex: 0, bulkQueries: dispatchPlan.bulkQueries, directQueries: dispatchPlan.directQueries }];
+      const activeWaves = isVillageZone ? waves.slice(0, compactServer ? 1 : 3) : waves;
+      const wave0 = activeWaves[0];
+      const waveTimeout = Math.max(8000, Math.min(28000, hardTimeoutMs - 2000));
+
+      const runPrimaryEnginesWave = async (wave) => {
+        if (!wave || zSignal.aborted) return;
+        await Promise.allSettled([
+          runGmapBulkZoneBatch({
+            queries: wave.bulkQueries,
+            zone,
+            baseCity: city,
+            countryCode: cc,
+            radius: radiusM,
+            depth: compactServer ? 5 : (isUltraHardware ? 10 : 8),
+            concurrency: compactServer ? 3 : (isUltraHardware ? 8 : 6),
+            timeoutMs: waveTimeout,
+            signal: zSignal,
+            onLead: (r) => accept(r, 'gmapBulk')
+          }).catch(() => []),
+          scrapeDirectGoogleMapsBatch({
+            queries: wave.directQueries,
+            zone,
+            baseCity: city,
+            countryCode: cc,
+            radius: radiusM,
+            maxPages: compactServer ? 3 : 6,
+            secondaryMaxPages: compactServer ? 2 : 4,
+            concurrency: compactServer ? 3 : (isUltraHardware ? 6 : 5),
+            signal: zSignal,
+            onLead: (r) => accept(r, 'gmapDirect')
+          }).catch(() => [])
+        ]);
+      };
+
+      const secondaryTasks = [
+        runBoundedSecondary(zoneSid, 'directories', zSignal, Math.min(18000, waveTimeout), (sig, hit) =>
           scrapeSovereignSingleZone({
             country: cc,
             ownerUserId: authCheck.uid,
@@ -528,7 +546,7 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
           })
         ),
         ...(!isVillageZone && dispatchPlan.runSocialDorks ? [
-          runBoundedSecondary(zoneSid, 'socialDorks', zSignal, 8500, (sig, hit) =>
+          runBoundedSecondary(zoneSid, 'socialDorks', zSignal, Math.min(12000, waveTimeout), (sig, hit) =>
             scrapeSocialDorks({
               category: queries[(zoneIndex * 2) % queries.length],
               location: (!zone.name || zone.placeTag === 'sector' || zone.source === 'polygon_grid' || /·|\bsector\b/i.test(zone.name))
@@ -546,7 +564,20 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       let tier1RetryCount = 0;
       const isTier1Hub = Boolean(Number(zone.hubTier) === 1 || zone.source === 'curated');
       const runEnginesAndRescue = async () => {
-        await Promise.allSettled(tasks);
+        const waveZeroAndSecondaries = Promise.allSettled([
+          runPrimaryEnginesWave(wave0),
+          ...secondaryTasks
+        ]);
+        await waveZeroAndSecondaries;
+
+        // Execute remaining subcategory waves without truncation so EVERY zone harvests 100% of subcategories
+        const waveStride = compactServer ? 1 : (isUltraHardware ? 3 : 2);
+        for (let wi = 1; wi < activeWaves.length; wi += waveStride) {
+          if (zSignal.aborted || reqCtrl.signal.aborted || timedOut) break;
+          const burst = activeWaves.slice(wi, wi + waveStride);
+          await Promise.allSettled(burst.map((w) => runPrimaryEnginesWave(w)));
+        }
+
         // Silent Throttling / Zero-Hit Anomaly Guard: retry suspiciously quiet Tier-1 commercial hubs once
         if (isTier1Hub && emittedCount < 5 && !reqCtrl.signal.aborted && !timedOut) {
           tier1RetryCount = 1;
@@ -587,22 +618,23 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       await Promise.race([runEnginesAndRescue(), abortPromise]);
 
       const isAnomaly = Boolean(isTier1Hub && emittedCount === 0 && !timedOut);
-      if (reqCtrl.signal.aborted && !timedOut) {
+      if (reqCtrl.signal.aborted || timedOut) {
         settledStatus = 'pending';
       } else if (isAnomaly) {
         settledStatus = 'retry_backoff';
       } else {
-        settledStatus = timedOut ? 'pending' : 'completed';
+        settledStatus = 'completed';
       }
 
       const gmapTotal = (Number(engineStats.gmapBulk) || 0) + (Number(engineStats.gmapDirect) || 0);
-      const needsSubdivision = Boolean(isInnerCoreZone && Number(zone.tileDepth || 0) < 1 && gmapTotal >= 38);
+      const needsSubdivision = Boolean(!isVillageZone && Number(zone.tileDepth || 0) < 1 && gmapTotal >= 20);
       let subdivisionZones = [];
       if (needsSubdivision && !timedOut && !reqCtrl.signal.aborted) {
         subdivisionZones = await requestH3SubdivisionZones(zone, {
           cityName: city,
           countryCode: cc,
           uniqueHits: gmapTotal,
+          zones: folderRow?.zonesSnapshot || [],
           maxChildren: 6
         }).catch(() => []);
       }

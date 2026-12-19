@@ -123,7 +123,7 @@ function proxyZoneFetchToWorker(req, res, { authUid = '', wantStream = false } =
         'x-worker-secret': INTERNAL_SECRET,
         'x-auth-uid': String(authUid || '')
       },
-      timeout: 38000
+      timeout: 110000
     }, (upRes) => {
       if (!res.headersSent) {
         const ct = upRes.headers['content-type'] || (wantStream ? 'application/x-ndjson; charset=utf-8' : 'application/json; charset=utf-8');

@@ -423,39 +423,48 @@ async function scrapeJustdialTurbo({ category, city, district = '', stateName = 
   if (!signal?.aborted) {
     const resolvedCats = [];
     const seenCatNcats = new Set();
-    for (const kw of keywords.slice(0, 8)) {
-      if (signal?.aborted || resolvedCats.length >= 6) break;
-      const nid = (await lookupNcatId(kw, queryCity)) || (hubs[0] ? await lookupNcatId(kw, hubs[0]) : null) || ncatid;
-      if (nid && !seenCatNcats.has(nid)) {
-        seenCatNcats.add(nid);
-        resolvedCats.push({ kw, nid });
-      }
+    const catLookupPairs = await Promise.all(
+      keywords.slice(0, 20).map(async (kw) => {
+        if (signal?.aborted) return null;
+        const nid = (await lookupNcatId(kw, queryCity).catch(() => null))
+          || (hubs[0] ? await lookupNcatId(kw, hubs[0]).catch(() => null) : null)
+          || ncatid;
+        return nid ? { kw, nid } : null;
+      })
+    );
+    for (const pair of catLookupPairs) {
+      if (!pair || seenCatNcats.has(pair.nid) || resolvedCats.length >= 16) continue;
+      seenCatNcats.add(pair.nid);
+      resolvedCats.push(pair);
     }
     if (ncatid && resolvedCats.length === 0) resolvedCats.push({ kw: category, nid: ncatid });
 
-    // City-wide paginated sweep across up to 6 distinct ncatid taxonomies (10-12 pages primary, 6 pages secondary)
-    await Promise.all(
-      resolvedCats.map(async ({ kw, nid }, idx) => {
-        if (signal?.aborted) return;
-        const ssrRows = await fetchJustdialDesktopSsrRows({
-          category: kw,
-          city: queryCity,
-          ncatid: nid,
-          maxPages: idx === 0 ? 12 : 6,
-          ownerUserId,
-          signal
-        });
-        ingestRows(ssrRows, kw);
-      })
-    );
+    // City-wide paginated sweep across up to 16 distinct ncatid taxonomies (12 pages primary, 6 pages secondary)
+    for (let ci = 0; ci < resolvedCats.length; ci += 4) {
+      if (signal?.aborted) break;
+      await Promise.all(
+        resolvedCats.slice(ci, ci + 4).map(async ({ kw, nid }, idx) => {
+          if (signal?.aborted) return;
+          const ssrRows = await fetchJustdialDesktopSsrRows({
+            category: kw,
+            city: queryCity,
+            ncatid: nid,
+            maxPages: ci === 0 && idx === 0 ? 12 : 6,
+            ownerUserId,
+            signal
+          });
+          ingestRows(ssrRows, kw);
+        })
+      );
+    }
 
-    // Top neighborhood zone SSR pages inside Wave-0 burst (subsequent zones run inside zone workers)
+    // Neighborhood zone SSR pages across commercial hubs & twin corridors
     if (!signal?.aborted && Array.isArray(zones) && zones.length > 0 && resolvedCats[0]) {
-      const topZ = zones.filter((z) => z?.name).slice(0, 16);
-      for (let zi = 0; zi < topZ.length; zi += 4) {
+      const topZ = zones.filter((z) => z?.name).slice(0, 75);
+      for (let zi = 0; zi < topZ.length; zi += 6) {
         if (signal?.aborted) break;
         await Promise.all(
-          topZ.slice(zi, zi + 4).map(async (z) => {
+          topZ.slice(zi, zi + 6).map(async (z) => {
             if (signal?.aborted) return;
             const zoneCity = String(z.searchLocation || z.districtName || '').split(',')[0].replace(/\s+district$/i, '').trim() || queryCity;
             const zRows = await fetchJustdialDesktopSsrRows({
@@ -509,9 +518,9 @@ async function scrapeJustdialTurbo({ category, city, district = '', stateName = 
 
 async function scrapeJustdialSingleZone({ category, city = '', district = '', zoneName = '', zone = null, zoneIndex = 0, subcategories = [], onLead, signal, ownerUserId = '', sessionSeenDocIds = null }) {
   if (signal?.aborted) return [];
-  const zoneBudgetSig = signal ? AbortSignal.any([signal, AbortSignal.timeout(18000)]) : AbortSignal.timeout(18000);
+  const zoneBudgetSig = signal ? AbortSignal.any([signal, AbortSignal.timeout(28000)]) : AbortSignal.timeout(28000);
   const baseKeywords = expandJdKeywords(category, subcategories);
-  const queries = Array.from(new Set([category, ...baseKeywords].map((s) => String(s || '').trim()).filter(Boolean))).slice(0, 10);
+  const queries = Array.from(new Set([category, ...baseKeywords].map((s) => String(s || '').trim()).filter(Boolean))).slice(0, 20);
   const hubs = resolveParentHubs(city, district);
   // Resolve only the primary category here; other categories use the same short zone budget.
 
@@ -552,11 +561,17 @@ async function scrapeJustdialSingleZone({ category, city = '', district = '', zo
 
   // Sweep each zone across distinct categories within a bounded request budget.
   const catTargets = [];
-  for (const cat of queries) {
+  const catNcatPairs = await Promise.all(
+    queries.map(async (cat) => ({
+      cat,
+      resolvedNcat: cat === category
+        ? primaryFallbackNcat
+        : (NCAT_CACHE.get(`${city.toLowerCase()}::${cat.toLowerCase()}`)
+          || await lookupNcatId(cat, city).catch(() => null))
+    }))
+  );
+  for (const { cat, resolvedNcat } of catNcatPairs) {
     if (zoneBudgetSig.aborted) break;
-    const resolvedNcat = cat === category
-      ? primaryFallbackNcat
-      : (NCAT_CACHE.get(`${city.toLowerCase()}::${cat.toLowerCase()}`) || null);
     const useNcat = resolvedNcat && !seenNcats.has(resolvedNcat)
       ? resolvedNcat
       : (catTargets.length === 0 && primaryFallbackNcat && !seenNcats.has(primaryFallbackNcat) ? primaryFallbackNcat : null);

@@ -110,7 +110,7 @@ function slugPart(str = '') {
 }
 
 function buildZoneCacheKey({ country = 'IN', city = '', category = '', zone = '' } = {}) {
-  return `zone:v1:${slugPart(country)}:${slugPart(city)}:${slugPart(category)}:${slugPart(zone)}`;
+  return `zone:v2:${slugPart(country)}:${slugPart(city)}:${slugPart(category)}:${slugPart(zone)}`;
 }
 
 async function getCachedZoneLeads(cacheKey) {

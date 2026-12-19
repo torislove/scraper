@@ -62,20 +62,19 @@ async function scrapeSovereignSingleZone({
     tasks.push(runTracked('sulekha', cc, (tick) => scrapeSulekha({ category, city: fullLoc, maxPages: 2, onLead: (l) => { tick(); onLead?.(l); }, signal })));
     tasks.push(runTracked('serp', cc, (tick) => scrapeDeepWebSerp({ category, city: fullLoc, country: cc, maxPages: 1, onLead: (l) => { tick(); onLead?.(l); }, signal })));
   } else if (cc === 'US' || cc === 'CA') {
-    const queries = Array.from(new Set([category, ...(subcategories || [])].filter(Boolean))).slice(0, 4);
+    const queries = Array.from(new Set([category, ...(subcategories || [])].filter(Boolean))).slice(0, 10);
     if (!isEngineCircuitOpen('yellowpages', cc)) {
-      for (const q of queries) {
-        tasks.push(runTracked('yellowpages', cc, (tick) => scrapeYellowpagesTls({ category: q, city: fullLoc, country: cc, maxPages: 2, signal, onLead: (l) => { tick(); onLead?.(l); }, log })));
-      }
+      const ypJobs = queries.map((q) => ({ category: q, city: fullLoc, country: cc, engine: 'yellowpages', maxPages: 2 }));
+      tasks.push(runTracked('yellowpages', cc, (tick) => scrapeDirectoryBatchTls({ jobs: ypJobs, signal, onLead: (l) => { tick(); onLead?.(l); } })));
     }
     if (cc === 'US') {
-      const usBbbJobs = queries.slice(0, 2).map((q) => ({ category: q, city: fullLoc, country: cc, engine: 'bbb', maxPages: 2 }));
+      const usBbbJobs = queries.slice(0, 4).map((q) => ({ category: q, city: fullLoc, country: cc, engine: 'bbb', maxPages: 2 }));
       tasks.push(runTracked('bbb', cc, (tick) => scrapeDirectoryBatchTls({ jobs: usBbbJobs, signal, onLead: (l) => { tick(); onLead?.(l); } })));
     }
     tasks.push(runTracked('serp', cc, (tick) => scrapeDeepWebSerp({ category: queries[0] || category, city: fullLoc, country: cc, maxPages: 1, onLead: (l) => { tick(); onLead?.(l); }, signal })));
   } else {
     // Sovereign Directories across GB, AU, AE + secondary markets: batch into 1 sidecar IPC per zone
-    const intlQueries = Array.from(new Set([category, ...(subcategories || [])].filter(Boolean))).slice(0, 4);
+    const intlQueries = Array.from(new Set([category, ...(subcategories || [])].filter(Boolean))).slice(0, 10);
     const dirJobs = [];
     const registryEngine = shouldRunCompanyRegistry(cc, category, { intentType });
     const runTwoGis = shouldRunTwoGis(cc);
@@ -86,6 +85,8 @@ async function scrapeSovereignSingleZone({
       if (runTwoGis) {
         dirJobs.push({ category: q, city: fullLoc, country: cc, engine: 'twogis', maxPages: 2 });
       }
+    }
+    for (const q of intlQueries.slice(0, 4)) {
       dirJobs.push({ category: q, city: fullLoc, country: cc, engine: 'bing_local', maxPages: 1 });
     }
     if (registryEngine && intlQueries[0]) {
@@ -154,10 +155,10 @@ async function scrapeSovereignDirectory({
     await Promise.allSettled([
       poiPromise,
       ...serpBurst,
-      ...topQueries.slice(0, 6).map((q) =>
+      ...topQueries.slice(0, 12).map((q) =>
         scrapeYellowpagesTls({ category: q, city, country: cc, onLead, log }).catch(() => null)
       ),
-      ...(cc === 'US' ? topQueries.slice(0, 3).map((q) =>
+      ...(cc === 'US' ? topQueries.slice(0, 6).map((q) =>
         scrapeDirectoryTls({ category: q, city, country: cc, engine: 'bbb', maxPages: 2, signal, onLead, log }).catch(() => null)
       ) : [])
     ]);
@@ -170,16 +171,16 @@ async function scrapeSovereignDirectory({
     await Promise.allSettled([
       poiPromise,
       ...serpBurst,
-      ...topQueries.slice(0, 4).map((q) =>
+      ...topQueries.slice(0, 10).map((q) =>
         scrapeDirectoryTls({ category: q, city, country: cc, maxPages: 2, signal, onLead, log }).catch(() => null)
       ),
-      ...(runTwoGis ? topQueries.slice(0, 3).map((q) =>
+      ...(runTwoGis ? topQueries.slice(0, 6).map((q) =>
         scrapeDirectoryTls({ category: q, city, country: cc, engine: 'twogis', maxPages: 2, signal, onLead, log }).catch(() => null)
       ) : []),
       ...(registryEngine ? [
         scrapeDirectoryTls({ category: topQueries[0] || category, city, country: cc, engine: registryEngine, maxPages: 2, signal, onLead, log }).catch(() => null)
       ] : []),
-      ...topQueries.slice(0, 2).map((q) =>
+      ...topQueries.slice(0, 4).map((q) =>
         scrapeDirectoryTls({ category: q, city, country: cc, engine: 'bing_local', maxPages: 1, signal, onLead, log }).catch(() => null)
       )
     ]);

@@ -77,6 +77,20 @@ async function runGmapBulkZoneBatch({
     lat: zone?.lat ?? null,
     lng: zone?.lng ?? null
   }));
+  // Include uncovered geometric nook-and-corner subCells attached to this real parent zone
+  if (Array.isArray(zone?.subCells) && zone.subCells.length > 0 && entries[0]) {
+    for (const sc of zone.subCells.slice(0, 3)) {
+      const sLat = Number(sc?.lat);
+      const sLng = Number(sc?.lng);
+      if (!Number.isFinite(sLat) || !Number.isFinite(sLng)) continue;
+      zoneObjects.push({
+        q: buildZoneQuery(entries[0].q, safeZoneName, safeBaseCity, zone),
+        variants: entries[0].variants,
+        lat: sLat,
+        lng: sLng
+      });
+    }
+  }
 
   const maxPages = Math.max(1, Math.min(12, Number(depth) || 8));
   const workers = Math.max(2, Math.min(10, Number(concurrency) || 4));

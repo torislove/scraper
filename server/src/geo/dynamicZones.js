@@ -18,6 +18,7 @@ const { buildCityZonePlan, filterZonesToClientUrbanRadius } = require('./coverag
 const { COUNTRY_CENTROIDS } = require('./worldCountries');
 const { findCuratedPack } = require('./curatedPacks');
 const zoneTopologyStore = require('./zoneTopologyStore');
+const { resolveTwinCityNames } = require('./geoCanonical');
 const {
   loadCuratedCityHub,
   isExcludedRuralPlace,
@@ -32,7 +33,7 @@ const CACHE_FILE = process.env.STORAGE_ROOT
   : path.resolve(__dirname, '../../../cache/geo_zones.json');
 const { haversineKm } = require('./osmPolygon');
 const { fetchQleverOsmZones, fetchOverpassWards, fetchWikipediaPlaces, isNoiseZoneLabel } = require('./externalHarvesters');
-const GEO_CACHE_VERSION = 15;
+const GEO_CACHE_VERSION = 16;
 const MAX_CACHE_ENTRIES = Number(process.env.MEMORY_LIMIT_MB || 512) <= 768 ? 10 : 32;
 
 const memoryCache = new Map();
@@ -215,6 +216,41 @@ async function resolveDynamicCity(
     };
   } else {
     curatedCity = hubCurated || packCurated;
+  }
+  const ccUpperEarly = String(countryCode || curatedCity?.country || 'IN').toUpperCase();
+  const twinCities = resolveTwinCityNames(location, ccUpperEarly);
+  if (twinCities.length > 0) {
+    const mergedZones = [...(curatedCity?.zones || [])];
+    const seenMerged = new Set(mergedZones.map((z) => String(z?.name || '').toLowerCase()));
+    let mergedBounds = curatedCity?.bounds ? { ...curatedCity.bounds } : null;
+    for (const twin of twinCities) {
+      const twinHub = hubPackToCuratedCity(loadCuratedCityHub(twin, ccUpperEarly));
+      const twinPack = findCuratedPack(twin, ccUpperEarly);
+      for (const srcPack of [twinHub, twinPack]) {
+        if (!srcPack?.zones?.length) continue;
+        for (const z of srcPack.zones) {
+          const low = String(z?.name || '').toLowerCase();
+          if (!low || seenMerged.has(low)) continue;
+          seenMerged.add(low);
+          mergedZones.push(z);
+        }
+        if (srcPack.bounds) {
+          mergedBounds = mergedBounds ? {
+            minLat: Math.min(mergedBounds.minLat, srcPack.bounds.minLat),
+            maxLat: Math.max(mergedBounds.maxLat, srcPack.bounds.maxLat),
+            minLng: Math.min(mergedBounds.minLng, srcPack.bounds.minLng),
+            maxLng: Math.max(mergedBounds.maxLng, srcPack.bounds.maxLng)
+          } : { ...srcPack.bounds };
+        }
+      }
+    }
+    if (mergedZones.length > (curatedCity?.zones?.length || 0)) {
+      curatedCity = {
+        ...(curatedCity || { city: String(location || '').trim(), country: ccUpperEarly }),
+        ...(mergedBounds ? { bounds: mergedBounds } : {}),
+        zones: mergedZones
+      };
+    }
   }
   let cleanCity = String(location || curatedCity?.city || '').trim();
   const cc = String(countryCode || curatedCity?.country || 'IN').toUpperCase();
@@ -439,18 +475,29 @@ async function resolveDynamicCity(
     }));
     const rawInBbox = cc === 'IN' ? await getIndiaSettlementsInBbox(bounds).catch(() => []) : [];
     const inBboxCandidates = (!includeOutskirts && curatedCity?.zones?.length >= 10)
-      ? rawInBbox.filter((z) => z.fcode === 'PIN' || ['suburb', 'ward'].includes(z.placeTag))
+      ? rawInBbox.filter((z) => z.fcode === 'PIN' || ['suburb', 'ward', 'neighbourhood', 'quarter', 'town'].includes(z.placeTag))
       : rawInBbox;
+
+    const twinStoredCandidates = [];
+    for (const twin of twinCities) {
+      const twinHit = zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: twin });
+      if (Array.isArray(twinHit?.allZones)) {
+        for (const tz of twinHit.allZones) {
+          if (tz && tz.name && !isSyntheticZone(tz)) twinStoredCandidates.push({ ...tz, source: tz.source || 'twin_stored', weight: Math.max(92, Number(tz.weight) || 92) });
+        }
+      }
+    }
 
     const curatedCandidates = Array.isArray(curatedCity?.zones)
       ? curatedCity.zones.map((z) => ({ ...z, placeTag: z.placeTag || 'suburb', source: 'curated', weight: z.weight || 100 }))
       : [];
 
-    const initialCoreRealCount = [...curatedCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates]
+    const initialCoreRealCount = [...curatedCandidates, ...twinStoredCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates]
       .filter((z) => z && Number.isFinite(Number(z.lat)) && haversineKm(Number(z.lat), Number(z.lng), center.lat, center.lng) <= 5.5)
       .length;
+    const targetCoreThreshold = (fallbackPop >= 1000000 || twinCities.length > 0) ? 40 : 12;
     let osmCandidates = [];
-    if (!curatedCity && initialCoreRealCount < 10 && process.env.GEO_LOCAL_ONLY !== '1') {
+    if (initialCoreRealCount < targetCoreThreshold && process.env.GEO_LOCAL_ONLY !== '1') {
       osmCandidates = await fetchQleverOsmZones(bounds, baseCityName, 2500, cc, includeOutskirts).catch(() => []);
       if (osmCandidates.length < 8) {
         const ovp = await fetchOverpassWards({ bounds }, baseCityName, 2200).catch(() => []);
@@ -461,7 +508,7 @@ async function resolveDynamicCity(
       ? await fetchWikipediaPlaces(center.lat, center.lng, 10, baseCityName, 1200).catch(() => [])
       : [];
 
-    const candidates = [...curatedCandidates, ...osmCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates, ...wikiCandidates]
+    const candidates = [...curatedCandidates, ...twinStoredCandidates, ...osmCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates, ...wikiCandidates]
       .filter((c) => !isNoiseZoneLabel(c?.name, c?.source || '') && !isExcludedRuralPlace(c?.name, cc, baseCityName, includeOutskirts));
     const resolvedDisplay = boundary?.displayName || curatedCity?.city || cleanCity;
     const latinSectorBase = /[a-zA-Z]{2,}/.test(String(curatedCity?.city || baseCityName || ''))

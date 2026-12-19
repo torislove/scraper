@@ -549,20 +549,32 @@ async function buildDistrictPlan(districtMeta, cc, labels) {
   const majorTownsToExpand = resolvedTownCandidates
     .filter((t) => t.isMajorCity)
     .sort((a, b) => (b.pt?.pop || 0) - (a.pt?.pop || 0))
-    .slice(0, 12);
+    .slice(0, 14);
   const majorTownGridMap = new Map();
   const townGridCandidates = [...inExtras.villages, ...p5BboxVillages, ...gnWards];
   for (const town of majorTownsToExpand) {
+    const storedTown = zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: town.name });
+    const townUrbanWards = Array.isArray(storedTown?.allZones)
+      ? storedTown.allZones.filter((z) => z && z.name && Number.isFinite(Number(z.lat)) && Number.isFinite(Number(z.lng)) && insideDistrict(Number(z.lat), Number(z.lng)))
+      : [];
     const nearby = townGridCandidates
       .filter((place) => place.name && Number.isFinite(place.lat) && Number.isFinite(place.lng)
         && normKey(place.name) !== town.k && insideDistrict(place.lat, place.lng))
       .map((place) => ({ place, km: haversineKm(town.pt.lat, town.pt.lng, place.lat, place.lng) }))
       .filter((item) => item.km <= 8)
       .sort((a, b) => a.km - b.km)
-      .slice(0, 24);
-    if (nearby.length > 1) majorTownGridMap.set(town.k, nearby.map(({ place }) => ({
-      name: place.name, lat: place.lat, lng: place.lng, radiusKm: 2.5
-    })));
+      .slice(0, 24)
+      .map(({ place }) => ({ name: place.name, lat: place.lat, lng: place.lng, radiusKm: 2.5 }));
+    const combinedTownZones = [];
+    const seenTz = new Set();
+    for (const tz of [...townUrbanWards, ...nearby]) {
+      const tk = normKey(tz.name);
+      if (!tk || seenTz.has(tk)) continue;
+      seenTz.add(tk);
+      combinedTownZones.push({ name: tz.name, lat: Number(tz.lat), lng: Number(tz.lng), radiusKm: tz.radiusKm || 2.5 });
+      if (combinedTownZones.length >= 36) break;
+    }
+    if (combinedTownZones.length > 1) majorTownGridMap.set(town.k, combinedTownZones);
   }
 
   const townStageLabel = labels.stageNames?.towns || 'Towns & Municipalities';
@@ -717,7 +729,7 @@ async function buildDistrictPlan(districtMeta, cc, labels) {
     });
   }
 
-  const compactedDist = compactVillageCatchments(zones, 4.5);
+  const compactedDist = compactVillageCatchments(zones, 3.4);
   return {
     scope: 'district',
     districtName: distName,
@@ -1024,7 +1036,7 @@ function scheduleBackgroundStateHydration(stateName, districtNames, cc, labels, 
           total: plan.zones.length
         };
       }
-      const compactedState = compactVillageCatchments(districtPlans.flatMap((d) => d.zones), 4.5);
+      const compactedState = compactVillageCatchments(districtPlans.flatMap((d) => d.zones), 3.4);
     const allZones = compactedState.zones;
       const primary = districtPlans[0]?.center || { lat: 20.5937, lng: 78.9629 };
       const fullPayload = {
@@ -1188,6 +1200,101 @@ function compactVillageCatchments(zones = [], minGapKm = 4.5) {
   return { zones: kept, villageCount };
 }
 
+function enrichStoredDistrictZones(baseZones = [], { canonicalName = '', hqCity = '', stateName = '', cc = 'IN', labels = {} } = {}) {
+  const staticDist = findStaticDistrict(canonicalName, cc, { strict: false });
+  if (!staticDist) return baseZones;
+  const hqNorm = normKey(staticDist.hq || hqCity);
+  const mandalSet = new Set((staticDist.mandals || []).map((m) => normKey(m)).filter(Boolean));
+  const townList = Array.isArray(staticDist.towns) ? staticDist.towns : [];
+  const townStageLabel = labels.stageNames?.towns || 'Towns & Municipalities';
+  const mandalStageLabel = labels.stageNames?.mandals || labels.level3 || 'Mandals / Taluks';
+  const mandalUnitTag = String(labels.level3 || 'Mandal').split('/')[0].trim();
+
+  const seenCoordKeys = new Set();
+  const out = baseZones.map((z) => {
+    if (!z) return z;
+    seenCoordKeys.add(`${normKey(z.name)}|${Number(z.lat || 0).toFixed(3)}|${Number(z.lng || 0).toFixed(3)}`);
+    const nUnit = normKey(z.rawUnitName || z.name);
+    if (z.stage !== 'hq_wards' && nUnit && nUnit !== hqNorm && mandalSet.has(nUnit) && z.stage !== 'mandals') {
+      return {
+        ...z,
+        stage: 'mandals',
+        stageLabel: mandalStageLabel,
+        rawUnitName: z.rawUnitName || z.name,
+        priority: 3
+      };
+    }
+    return z;
+  });
+
+  // Expand secondary major towns inside the district with stored urban wards (e.g., Tenali/Mangalagiri inside Guntur District)
+  const existingMandals = new Set(out.filter((z) => z?.stage === 'mandals').map((z) => normKey(z.rawUnitName || z.name)));
+  for (const townName of townList.slice(0, 12)) {
+    const tNorm = normKey(townName);
+    if (!tNorm || tNorm === hqNorm) continue;
+    let cityHit = null;
+    for (const alias of [townName, ...resolveCityAliases(townName)]) {
+      cityHit = zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: alias });
+      if (cityHit?.allZones?.length) break;
+    }
+    if (!cityHit?.allZones?.length) continue;
+    let added = 0;
+    for (const w of cityHit.allZones) {
+      if (!w?.name || isNoiseZoneLabel(w.rawUnitName || w.name, w.source || '')) continue;
+      const lat = Number(w.lat);
+      const lng = Number(w.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      const label = normKey(w.name) === tNorm ? `${townName} (Town)` : `${w.name} (${townName})`;
+      const ck = `${normKey(label)}|${lat.toFixed(3)}|${lng.toFixed(3)}`;
+      if (seenCoordKeys.has(ck)) continue;
+      seenCoordKeys.add(ck);
+      out.push({
+        name: label,
+        rawUnitName: townName,
+        parentTown: townName,
+        lat,
+        lng,
+        radiusKm: Number(w.radiusKm) || 2.5,
+        stage: 'towns',
+        stageLabel: townStageLabel,
+        districtName: canonicalName,
+        stateName,
+        searchLocation: `${w.name}, ${townName}, ${canonicalName}`,
+        priority: 2
+      });
+      added += 1;
+      if (added >= 24) break;
+    }
+  }
+
+  // Re-tag or append any static mandal still missing after towns tagging (e.g., rural mandal HQs matching by exact name)
+  for (const mName of staticDist.mandals || []) {
+    const mk = normKey(mName);
+    if (!mk || mk === hqNorm || existingMandals.has(mk)) continue;
+    const matched = out.find((z) => z && z.stage !== 'hq_wards' && normKey(z.rawUnitName || z.name) === mk);
+    if (matched) {
+      matched.stage = 'mandals';
+      matched.stageLabel = mandalStageLabel;
+      matched.priority = 3;
+      existingMandals.add(mk);
+    } else if (/east|west/i.test(mName)) {
+      const hqMatch = out.find((z) => z && normKey(z.rawUnitName || z.name) === mk);
+      if (hqMatch) {
+        out.push({
+          ...hqMatch,
+          name: `${mName} (${mandalUnitTag})`,
+          rawUnitName: mName,
+          stage: 'mandals',
+          stageLabel: mandalStageLabel,
+          priority: 3
+        });
+        existingMandals.add(mk);
+      }
+    }
+  }
+  return out;
+}
+
 async function resolveMasterTerritoryAsync(rawLocation, countryCode = 'IN', { maxStateDistricts = 0, instantStateFast = true } = {}) {
   const cc = String(countryCode || 'IN').toUpperCase();
   const labels = getCountryAdminLabels(cc);
@@ -1196,7 +1303,7 @@ async function resolveMasterTerritoryAsync(rawLocation, countryCode = 'IN', { ma
     return { ok: false, code: validation.code, error: validation.error, suggestions: validation.suggestions, labels };
   }
 
-  const cacheKey = `v14:${cc}:${validation.scope}:${slugLower(validation.canonicalName)}`;
+  const cacheKey = `v15:${cc}:${validation.scope}:${slugLower(validation.canonicalName)}`;
   // Persistent SQLite / Bundled Atlas lookup (<3ms, 0 HTTP)
   const storedHit = zoneTopologyStore.getTerritory({ scope: validation.scope, country: cc, name: validation.canonicalName });
   const isSparseAtlasDistrict = Boolean(
@@ -1241,7 +1348,16 @@ async function resolveMasterTerritoryAsync(rawLocation, countryCode = 'IN', { ma
           storedHit.bounds
         );
       }
-      const compacted = compactVillageCatchments(baseZones, 4.5);
+      if (validation.scope === 'district') {
+        baseZones = enrichStoredDistrictZones(baseZones, {
+          canonicalName: storedHit.locationName || validation.canonicalName,
+          hqCity: storedHit.hqCity || validation.hqCity || '',
+          stateName: storedHit.stateName || validation.stateName || '',
+          cc,
+          labels
+        });
+      }
+      const compacted = compactVillageCatchments(baseZones, 3.4);
       const counts = {
         ...(storedHit.counts || {}),
         hqWards: compacted.zones.filter((z) => z.stage === 'hq_wards').length,
@@ -1365,7 +1481,7 @@ async function resolveMasterTerritoryAsync(rawLocation, countryCode = 'IN', { ma
         total: plan.zones.length
       };
     }
-    const compactedState = compactVillageCatchments(districtPlans.flatMap((d) => d.zones), 4.5);
+    const compactedState = compactVillageCatchments(districtPlans.flatMap((d) => d.zones), 3.4);
     const allZones = compactedState.zones;
     const primary = districtPlans[0]?.center || { lat: 20.5937, lng: 78.9629 };
     payload = {

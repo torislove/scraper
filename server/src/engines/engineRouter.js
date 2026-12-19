@@ -11,7 +11,8 @@
 const PURE_HOSPITAL_RE = /\b(hospitals?|nursing\s*homes?|medicity|medical\s*cent(?:er|re)s?)\b/i;
 const DOCTOR_CLINIC_RE = /\b(doctors?|clinics?|polyclinics?|physicians?|dentists?|dental|tooth|teeth|oral|orthodont\w*|endodont\w*|periodont\w*|prosthodont\w*|surgeons?|eye|ophthalm\w*|netralaya|lasik|cataract|skin|dermatol\w*|tricholog\w*|hair\s*transplant|cosmet\w*|plastic\s*surg\w*|ortho\w*|spine|joint|pediatr\w*|paediatr\w*|gynecol\w*|maternity|fertility|ivf|infertility|cardiolog\w*|heart|neurolog\w*|oncolog\w*|cancer|urolog\w*|psychiatr\w*|psycholog\w*|gastro\w*|liver|nephrolog\w*|kidney|pulmonolog\w*|chest|endocrinolog\w*|diabet\w*|dietitian\w*|physiotherap\w*|physio|rehab|ayurved\w*|homeopath\w*|homoeopath\w*|\bent\b|vet(?:erinary)?)\b/i;
 
-const NOISY_SOCIAL_DORK_SECTOR_RE = /\b(hospitals?|schools?|preschools?|colleges?|universit(?:y|ies)|pharmacies|chemists?|diagnostics?|pathology|blood\s*banks?|petrol|gas\s*stations?|supermarkets?|kirana|ration)\b/i;
+const UTILITY_SOCIAL_SKIP_RE = /\b(pharmacies|chemists?|diagnostics?|pathology|blood\s*banks?|petrol|gas\s*stations?|supermarkets?|kirana|ration)\b/i;
+const BARE_CONTAINER_SOCIAL_SKIP_RE = /^(?:hospitals?|nursing\s*homes?|medical\s*cent(?:er|re)s?|schools?|preschools?|colleges?|universit(?:y|ies))$/i;
 
 const UK_B2B_REGISTRY_RE = /\b(software|it\s*compan\w*|digital\s*marketing|seo|agenc(?:y|ies)|accountants?|chartered|solicitors?|lawyers?|law\s*firms?|consult\w*|architects?|manufactur\w*|wholesal\w*|distributors?|logistics|freight|real\s*estate|estate\s*agents?|developers?|builders?|contractors?|engineering|finance)\b/i;
 const AU_ABR_REGISTRY_RE = /\b(contractors?|tradies?|builders?|plumb\w*|electr\w*|solar|roofing|software|it\s*compan\w*|accountants?|lawyers?|real\s*estate|manufactur\w*|wholesal\w*|logistics|engineering|commercial)\b/i;
@@ -27,12 +28,13 @@ function isPureHospitalsQuery(category = '') {
 }
 
 function shouldRunSocialDorks(category = '', specificity = {}) {
-  const text = `${String(category || '')} ${String(specificity?.label || '')} ${String(specificity?.key || '')}`;
-  if (/\b(petrol|gas\s*stations?|ration|blood\s*banks?)\b/i.test(text)) {
+  const catTrim = String(category || '').trim();
+  const text = `${catTrim} ${String(specificity?.label || '')} ${String(specificity?.key || '')}`;
+  if (UTILITY_SOCIAL_SKIP_RE.test(text) || BARE_CONTAINER_SOCIAL_SKIP_RE.test(catTrim)) {
     return false;
   }
   const intent = String(specificity?.intentType || '').toLowerCase();
-  return intent !== 'venue' || /\b(banquet|event|hotel|resort|fitness|gym|studio|salon|bar|pub|restaurant|clinic|hospital|school|college)\b/i.test(text);
+  return intent !== 'venue' || /\b(banquet|event|hotel|resort|fitness|gym|studio|salon|bar|pub|restaurant)\b/i.test(text);
 }
 
 function shouldRunTwoGis(countryCode) {
@@ -82,6 +84,8 @@ const HIGH_RECALL_SYNONYMS = [
   { re: /\b(?:bars?|pubs?|resto[\s-]*bars?|gastropubs?|nightclubs?|breweries)\b/i, extra: ['bar', 'bar and restaurant', 'resto bar', 'pub', 'cocktail bar', 'sports bar', 'brewery', 'lounge bar'] }
 ];
 
+const TYPE_NOUN_SUFFIX_RE = /\b(hospitals?|clinics?|doctors?|surgeons?|physicians?|specialists?|colleges?|schools?|academ(?:y|ies)|institutes?|universit(?:y|ies)|restaurants?|bars?|pubs?|hotels?|resorts?|contractors?|builders?|lawyers?|advocates?|attorneys?|accountants?|consultants?|agencies|firms|companies|dealers?|stores?|shops?|suppliers?|manufacturers?|wholesalers?|distributors?|centers?|centres?|studios?|salons?|services?)\s*$/i;
+
 function decomposeDisplaySubcategoriesToSearchTerms(queries = [], baseQuery = '') {
   const input = Array.isArray(queries) ? queries : [queries];
   const out = [];
@@ -103,9 +107,18 @@ function decomposeDisplaySubcategoriesToSearchTerms(queries = [], baseQuery = ''
     if (!s) continue;
     const noParen = s.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
     if (/[&,/]/.test(noParen)) {
+      const nounMatch = noParen.match(TYPE_NOUN_SUFFIX_RE);
+      const headNoun = nounMatch ? nounMatch[1] : '';
       const parts = noParen.split(/\s*(?:&|,|\/|\band\b)\s*/i).map((p) => p.trim()).filter((p) => p.length >= 3);
       for (const p of parts) {
-        if (p.split(/\s+/).length <= 5) push(p);
+        const words = p.split(/\s+/).length;
+        if (words <= 5) {
+          if (headNoun && !TYPE_NOUN_SUFFIX_RE.test(p) && words <= 3) {
+            push(`${p} ${headNoun}`);
+          } else {
+            push(p);
+          }
+        }
       }
     } else {
       push(noParen);
@@ -127,34 +140,32 @@ function decomposeDisplaySubcategoriesToSearchTerms(queries = [], baseQuery = ''
 
 /**
  * Splits expanded subcategories between gmapBulk (high-depth viewport scraper)
- * and gmapDirect (multi-page paginated scraper) so both pin the core queries in
- * inner urban zones while covering complementary long-tail subcategories.
+ * and gmapDirect (multi-page paginated scraper), AND builds complete zero-drop
+ * subcategory `waves` so EVERY requested subcategory executes in EVERY zone.
  */
 function splitGmapZoneQueries(queries = [], zoneIndex = 0, opts = {}) {
   const clean = decomposeDisplaySubcategoriesToSearchTerms(queries, opts.baseQuery || '');
-  if (clean.length === 0) return { bulkQueries: [], directQueries: [] };
+  if (clean.length === 0) return { bulkQueries: [], directQueries: [], allQueries: [], waves: [] };
 
   const compactServer = Boolean(opts.compactServer);
   const isUltraHardware = Boolean(opts.isUltraHardware);
   const isInnerCoreZone = Boolean(opts.isInnerCoreZone);
 
-  // Minimize wasted duplicate RPCs: pin ONLY the single primary anchor to both
-  // engines and partition all remaining tail subcategories disjointly across
-  // gmapBulk (viewport depth) and gmapDirect (multi-page pagination) for 100%
-  // combined coverage with zero redundant overlap.
   const corePinned = [clean[0]];
   const tail = clean.slice(1);
 
   if (tail.length === 0) {
+    const single = clean.slice(0, 1);
     return {
-      bulkQueries: clean.slice(0, 1),
-      directQueries: clean.slice(0, 1)
+      bulkQueries: single,
+      directQueries: single,
+      allQueries: single,
+      waves: [{ waveIndex: 0, bulkQueries: single, directQueries: single }]
     };
   }
 
-  const maxBulk = compactServer ? 8 : (isInnerCoreZone ? 18 : (isUltraHardware ? 16 : 14));
-  const maxDirect = compactServer ? 8 : (isInnerCoreZone ? 15 : (isUltraHardware ? 14 : 12));
-  // Partition tail ~50/50 when tail fits within combined capacity so unpickedTail is never empty
+  const maxBulk = compactServer ? 7 : (isInnerCoreZone ? 22 : (isUltraHardware ? 20 : 18));
+  const maxDirect = compactServer ? 6 : (isInnerCoreZone ? 18 : (isUltraHardware ? 16 : 14));
   const halfTail = Math.ceil(tail.length / 2);
   const bulkTailCount = Math.min(Math.max(1, maxBulk - 1), tail.length <= (maxBulk + maxDirect - 2) ? halfTail : (maxBulk - 1));
   const bulkRot = rotateSlice(tail, zoneIndex * 3, bulkTailCount);
@@ -164,9 +175,27 @@ function splitGmapZoneQueries(queries = [], zoneIndex = 0, opts = {}) {
     ? rotateSlice(unpickedTail, zoneIndex * 2, Math.max(0, maxDirect - 1))
     : [];
 
+  const bulkQueries = Array.from(new Set([...corePinned, ...bulkRot])).slice(0, maxBulk);
+  const directQueries = Array.from(new Set([corePinned[0], ...directRot])).slice(0, maxDirect);
+
+  // Full zero-drop wave schedule: chunks ALL canonical terms into fast waves (chunkSize=5-6)
+  // so no tail subcategory is ever discarded on high-subvector umbrellas like hospitals.
+  const waveSize = compactServer ? 4 : (isUltraHardware ? 6 : 5);
+  const waves = [];
+  for (let i = 0; i < clean.length; i += waveSize) {
+    const slice = clean.slice(i, i + waveSize);
+    waves.push({
+      waveIndex: waves.length,
+      bulkQueries: slice,
+      directQueries: slice
+    });
+  }
+
   return {
-    bulkQueries: Array.from(new Set([...corePinned, ...bulkRot])).slice(0, maxBulk),
-    directQueries: Array.from(new Set([corePinned[0], ...directRot])).slice(0, maxDirect)
+    bulkQueries,
+    directQueries,
+    allQueries: clean,
+    waves
   };
 }
 
@@ -181,7 +210,7 @@ function planZoneEngineDispatch({
   isInnerCoreZone = false
 } = {}) {
   const cc = normalizeCountryCode(countryCode);
-  const { bulkQueries, directQueries } = splitGmapZoneQueries(queries, zoneIndex, {
+  const { bulkQueries, directQueries, allQueries, waves } = splitGmapZoneQueries(queries, zoneIndex, {
     compactServer,
     isUltraHardware,
     isInnerCoreZone,
@@ -191,6 +220,8 @@ function planZoneEngineDispatch({
     countryCode: cc,
     bulkQueries,
     directQueries,
+    allQueries,
+    waves,
     includeDoctors: !isPureHospitalsQuery(category),
     runSocialDorks: shouldRunSocialDorks(category, specificity),
     runTwoGis: shouldRunTwoGis(cc),

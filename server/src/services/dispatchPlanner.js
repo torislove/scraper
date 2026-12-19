@@ -471,7 +471,7 @@ async function prepareCategoryZoneDispatch({
   const cleanLoc = norm.location || String(location || '').trim();
   const cleanCatInput = norm.query || String(query || '').trim();
 
-  const zonePlanKey = `geo:zones:v5:${cc.toLowerCase()}:${cleanLoc.toLowerCase().replace(/[^a-z0-9]+/g, '-')}:${String(scope || 'auto').toLowerCase()}:${String(zoneMode || 'all').toLowerCase()}:${explicitMaster ? 'm' : 'c'}`;
+  const zonePlanKey = `geo:zones:v6:${cc.toLowerCase()}:${cleanLoc.toLowerCase().replace(/[^a-z0-9]+/g, '-')}:${String(scope || 'auto').toLowerCase()}:${String(zoneMode || 'all').toLowerCase()}:${explicitMaster ? 'm' : 'c'}`;
   let target = await redisScheduler.getCachedZonePlan(zonePlanKey);
   if (!target) {
     target = await resolveTargetZones({ location: cleanLoc, country: cc, scope, zoneMode, isMaster: Boolean(explicitMaster), locationMeta });
@@ -497,14 +497,14 @@ async function prepareCategoryZoneDispatch({
   const hasExplicit = Array.isArray(subcategories) && subcategories.length > 0;
   const queries = catPlan.queriesToRun.length > 0 ? catPlan.queriesToRun : (cleanCatInput ? [cleanCatInput] : ['Businesses']);
 
-  const compactContainer = effectiveGb <= 1.2;
+  const compactContainer = effectiveGb <= 1.2 && !(process.env.WORKER_INTERNAL_URL || process.env.ROLE === 'worker');
   const fullPerZone = !compactContainer || hasExplicit;
   const packets = zones.map((z, idx) => {
-    // Tier-1 commercial hubs & inner-core zones ALWAYS receive 100% of subcategories
-    // (zero silent truncation past MAX_QUERIES_PER_ZONE). Only sparse outer zones rotate on compact containers.
-    const isTier1OrInner = idx < 16 || Number(z.hubTier) === 1 || z.source === 'curated';
+    // Pass 100% of resolved subcategories per zone on non-compact runtimes; only
+    // non-hub rural/village catch-alls rotate on strict <=512MB micro containers.
+    const isTier1OrUrban = idx < 64 || Number(z.hubTier) === 1 || z.source === 'curated' || String(z.stage || '') !== 'villages';
     let zoneQueries = queries;
-    if (!fullPerZone && !isTier1OrInner && queries.length > MAX_QUERIES_PER_ZONE) {
+    if (!fullPerZone && !isTier1OrUrban && queries.length > MAX_QUERIES_PER_ZONE) {
       const offset = idx % queries.length;
       zoneQueries = offset === 0
         ? queries.slice(0, MAX_QUERIES_PER_ZONE)

@@ -225,6 +225,116 @@ function resolveCityAliases(str) {
   return CITY_ALIASES_MAP.get(k) || [k];
 }
 
+// Contiguous twin-city & conurbation metro pairs across all 11 countries.
+// Kept separate from resolveCityAliases so district-boundary tests remain strict
+// while metro sweeps harvest every contiguous suburb across city borders.
+const TWIN_CITY_CLUSTERS = {
+  IN: [
+    ['hyderabad', 'secunderabad'],
+    ['mumbai', 'navi mumbai', 'thane'],
+    ['delhi', 'new delhi'],
+    ['delhi ncr', 'delhi', 'new delhi', 'noida', 'gurugram', 'gurgaon', 'faridabad', 'ghaziabad'],
+    ['pune', 'pimpri chinchwad', 'pimpri-chinchwad'],
+    ['kolkata', 'howrah', 'salt lake', 'new town'],
+    ['ahmedabad', 'gandhinagar'],
+    ['bhubaneswar', 'cuttack'],
+    ['hubballi', 'hubli', 'dharwad'],
+    ['kochi', 'cochin', 'ernakulam'],
+    ['durg', 'bhilai'],
+    ['tirunelveli', 'palayamkottai'],
+    ['chandigarh', 'mohali', 'panchkula'],
+    ['asansol', 'durgapur'],
+    ['mangalagiri', 'tadepalli']
+  ],
+  US: [
+    ['dallas', 'fort worth', 'arlington'],
+    ['minneapolis', 'st paul', 'saint paul'],
+    ['tampa', 'st petersburg', 'saint petersburg', 'clearwater'],
+    ['san francisco', 'oakland', 'berkeley'],
+    ['seattle', 'bellevue'],
+    ['miami', 'fort lauderdale']
+  ],
+  GB: [
+    ['manchester', 'salford'],
+    ['liverpool', 'birkenhead'],
+    ['leeds', 'bradford'],
+    ['newcastle', 'newcastle upon tyne', 'gateshead']
+  ],
+  AU: [
+    ['sydney', 'parramatta', 'north sydney'],
+    ['melbourne', 'dandenong'],
+    ['brisbane', 'logan'],
+    ['perth', 'fremantle']
+  ],
+  AE: [
+    ['sharjah', 'ajman']
+  ],
+  CA: [
+    ['toronto', 'mississauga', 'north york', 'scarborough', 'etobicoke'],
+    ['vancouver', 'burnaby', 'richmond', 'surrey'],
+    ['ottawa', 'gatineau'],
+    ['montreal', 'laval']
+  ],
+  DE: [
+    ['cologne', 'koln', 'bonn'],
+    ['mannheim', 'ludwigshafen'],
+    ['frankfurt', 'offenbach']
+  ],
+  FR: [
+    ['paris', 'saint denis', 'boulogne billancourt', 'nanterre']
+  ],
+  IE: [
+    ['dublin', 'dun laoghaire']
+  ],
+  NZ: [
+    ['auckland', 'north shore', 'manukau'],
+    ['wellington', 'lower hutt', 'upper hutt']
+  ],
+  SG: [
+    ['singapore', 'jurong', 'tampines', 'woodlands']
+  ]
+};
+
+const TWIN_MAP_BY_COUNTRY = new Map();
+for (const [cc, groups] of Object.entries(TWIN_CITY_CLUSTERS)) {
+  const map = new Map();
+  for (const grp of groups) {
+    const clean = grp.map((x) => foldGeoWords(x)).filter(Boolean);
+    const keys = clean.map((x) => foldGeoKey(x));
+    for (let i = 0; i < keys.length; i += 1) {
+      const k = keys[i];
+      const siblings = clean.filter((_, idx) => idx !== i);
+      const prev = map.get(k) || [];
+      map.set(k, Array.from(new Set([...prev, ...siblings])));
+    }
+  }
+  TWIN_MAP_BY_COUNTRY.set(cc, map);
+}
+
+function resolveTwinCityNames(city = '', countryCode = 'IN') {
+  const cc = String(countryCode || 'IN').toUpperCase();
+  const norm = cc === 'UK' ? 'GB' : cc;
+  const k = foldGeoKey(String(city || '').split(',')[0]);
+  if (!k) return [];
+  const map = TWIN_MAP_BY_COUNTRY.get(norm);
+  if (!map) return [];
+  const direct = map.get(k);
+  if (direct) return direct;
+  for (const alias of resolveCityAliases(k)) {
+    const hit = map.get(alias);
+    if (hit) return hit;
+  }
+  return [];
+}
+
+function areTwinCities(cityA = '', cityB = '', countryCode = 'IN') {
+  const kA = foldGeoKey(String(cityA || '').split(',')[0]);
+  const kB = foldGeoKey(String(cityB || '').split(',')[0]);
+  if (!kA || !kB) return false;
+  if (kA === kB) return true;
+  return resolveTwinCityNames(cityA, countryCode).some((t) => foldGeoKey(t) === kB);
+}
+
 module.exports = {
   IN_STATES_LIST,
   IN_STATE_NAMES,
@@ -234,11 +344,14 @@ module.exports = {
   STATE_ABBR_BY_COUNTRY,
   STATE_ABBR_DEFAULT,
   LEGACY_DIRECTORY_ALIAS_MAP,
+  TWIN_CITY_CLUSTERS,
   foldDiacritics,
   foldGeoKey,
   foldGeoWords,
   normalizeAdminNameKey,
   resolveStateQualifier,
   resolveCityAliases,
+  resolveTwinCityNames,
+  areTwinCities,
   getLegacyDirectoryAlias
 };

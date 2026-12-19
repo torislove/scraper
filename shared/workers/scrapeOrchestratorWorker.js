@@ -204,12 +204,19 @@ async function runOrchestration(cfg) {
     });
   };
 
+  let hydratingDone = !(cfg.isMaster && cfg.progressiveHydrating && cfg.stateName && apiBase);
   const workerLoop = async (workerId) => {
     while (!stopped && !signal.aborted && !targetReached) {
       while (paused && !stopped && !signal.aborted) await sleep(200);
       if (stopped || signal.aborted || targetReached) break;
       const batchCursor = cursor;
-      if (batchCursor >= pendingIndices.length) break;
+      if (batchCursor >= pendingIndices.length) {
+        if (!hydratingDone) {
+          await sleep(250);
+          continue;
+        }
+        break;
+      }
       cursor += 1;
       const zIdx = pendingIndices[batchCursor];
       const zone = zones[zIdx];
@@ -416,23 +423,27 @@ async function runOrchestration(cfg) {
     lanePromises.push(workerLoop(spawnedLanes));
   }
   let stopHydratePoll = false;
-  if (cfg.isMaster && cfg.progressiveHydrating && cfg.stateName && apiBase) {
+  if (!hydratingDone) {
     (async () => {
-      for (let t = 0; t < 15 && !stopHydratePoll && !stopped && !signal.aborted; t += 1) {
-        await sleep(2500);
-        if (stopHydratePoll || stopped || signal.aborted) break;
-        const r = await fetchJsonWithRetry(`${apiBase}/api/scrape/master-hydrated?sessionId=${encodeURIComponent(cfg.sessionId)}&stateName=${encodeURIComponent(cfg.stateName)}&country=${encodeURIComponent(cfg.country || 'IN')}&offset=${zones.length}`, { headers }, signal, 1).catch(() => null);
-        const hData = r?.ok ? await r.json().catch(() => null) : null;
-        if (hData && Array.isArray(hData.zones)) {
-          for (const hz of hData.zones) {
-            const k = String(hz?.name || '').toLowerCase().trim();
-            if (!k || knownZoneNames.has(k)) continue;
-            knownZoneNames.add(k);
-            pendingIndices.push(zones.length);
-            zones.push(hz);
+      try {
+        for (let t = 0; t < 60 && !stopHydratePoll && !stopped && !signal.aborted; t += 1) {
+          await sleep(2500);
+          if (stopHydratePoll || stopped || signal.aborted) break;
+          const r = await fetchJsonWithRetry(`${apiBase}/api/scrape/master-hydrated?sessionId=${encodeURIComponent(cfg.sessionId)}&stateName=${encodeURIComponent(cfg.stateName)}&country=${encodeURIComponent(cfg.country || 'IN')}&offset=${zones.length}`, { headers }, signal, 1).catch(() => null);
+          const hData = r?.ok ? await r.json().catch(() => null) : null;
+          if (hData && Array.isArray(hData.zones)) {
+            for (const hz of hData.zones) {
+              const k = String(hz?.name || '').toLowerCase().trim();
+              if (!k || knownZoneNames.has(k)) continue;
+              knownZoneNames.add(k);
+              pendingIndices.push(zones.length);
+              zones.push(hz);
+            }
+            if (!hData.progressiveHydrating) break;
           }
-          if (!hData.progressiveHydrating) break;
         }
+      } finally {
+        hydratingDone = true;
       }
     })();
   }

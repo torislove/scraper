@@ -83,7 +83,13 @@ async function getJson(url, { lane = 'practo:json', interval = 200, signal } = {
       interval,
       headers: { Accept: 'application/json, text/plain, */*', Referer: 'https://www.practo.com/', Origin: 'https://www.practo.com' }
     });
-    if (dir.ok && dir.body) res = dir; else stats.laneFailures += 1;
+    if (dir.ok && dir.body) res = dir;
+  }
+  if ((!res.ok || !res.body) && !signal?.aborted && typeof translate === 'function') {
+    const tr = await translate(url, { kind: 'json', tries: 3, timeout: 18000, signal });
+    if (tr.ok && tr.body) res = tr; else stats.laneFailures += 1;
+  } else if (!res.ok || !res.body) {
+    stats.laneFailures += 1;
   }
   if (!res.ok || !res.body) return null;
   try { return JSON.parse(res.body); } catch (_) { return null; }
@@ -462,23 +468,29 @@ async function scrapePractoEstablishments({
     await enrichPhones(docs, { concurrency: Math.max(concurrency, 8), lanes, interval, signal });
     for (const { doc, ctx } of pendingDoctors) {
       if (signal?.aborted) break;
-      emit(doc, { ...ctx, entityType: 'individual' }, onLead, collected, seen);
+      emit(doc, { ...ctx, entityType: 'individual', purityCategory: 'doctors' }, onLead, collected, seen);
     }
   }
 
-  // 2. Locality/zone-level sweep for this city (discovered area links + matching zone slugs).
+  // 2. Locality/zone-level sweep for this city (discovered area links + matching zone slugs) in parallel waves.
   if (includeLocalities && !signal?.aborted) {
     const localityTargets = new Set(discoveredLocalityUrls);
-    for (const loc of [...zoneLocalitySlugs].slice(0, 30)) {
+    for (const loc of [...zoneLocalitySlugs].slice(0, 120)) {
       localityTargets.add(`https://www.practo.com/${cSlug}/hospitals/${loc}`);
       localityTargets.add(`https://www.practo.com/${cSlug}/clinics/${loc}`);
     }
-    const locPageLimit = maxPages > 0 ? Math.min(maxPages, 4) : 6;
-    for (const locUrl of localityTargets) {
+    const locList = Array.from(localityTargets);
+    const locPageLimit = maxPages > 0 ? Math.min(maxPages, 5) : 6;
+    for (let li = 0; li < locList.length; li += 4) {
       if (signal?.aborted) break;
-      const parts = locUrl.replace('https://www.practo.com/', '').split('/');
-      const slugLabel = parts[1] || 'hospitals';
-      await crawlListingUrl(locUrl, slugLabel, locPageLimit);
+      await Promise.all(
+        locList.slice(li, li + 4).map(async (locUrl) => {
+          if (signal?.aborted) return;
+          const parts = locUrl.replace('https://www.practo.com/', '').split('/');
+          const slugLabel = parts[1] || 'hospitals';
+          await crawlListingUrl(locUrl, slugLabel, locPageLimit);
+        })
+      );
     }
   }
 

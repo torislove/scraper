@@ -61,23 +61,22 @@ async function scrapeSovereignRegistries({
       const doctorSlugs = deep ? resolved.doctorSlugs : resolved.doctorSlugs.slice(0, 12);
       const establishmentSlugs = deep ? resolved.establishmentSlugs : resolved.establishmentSlugs.slice(0, 10);
 
-      // Practo individual doctors: skip when strictly searching Hospitals/Nursing Homes.
-      if (!isPureHospitalsOnly) {
-        tasks.push(runSafe('practo', (async () => {
-          const jsonLeads = await scrapePractoJsonDoctors({
-            city,
-            category,
-            doctorSlugs,
-            isBroad: Boolean(resolved.isBroad),
-            maxPages: deep ? 0 : Math.max(maxPages, 12),
-            deep,
-            onLead,
-            signal
-          });
-          if (jsonLeads.length > 0) return jsonLeads;
-          return scrapePractoDoctors({ city, category, maxPages: maxPages || (deep ? 80 : 12), deep, onLead, signal });
-        })()));
-      }
+      // Practo Doctors & Specialists: run in ALL medical/hospital/clinic sweeps
+      // (excluding non-medical categories) so both specialists and establishments flow.
+      tasks.push(runSafe('practo', (async () => {
+        const jsonLeads = await scrapePractoJsonDoctors({
+          city,
+          category,
+          doctorSlugs,
+          isBroad: Boolean(resolved.isBroad),
+          maxPages: deep ? 0 : Math.max(maxPages, 12),
+          deep,
+          onLead,
+          signal
+        });
+        if (jsonLeads.length > 0) return jsonLeads;
+        return scrapePractoDoctors({ city, category, maxPages: maxPages || (deep ? 80 : 12), deep, onLead, signal });
+      })()));
 
       // Hospitals & clinics across EVERY matching category/subcategory + city localities/zones.
       if (ORG_RE.test(lowCat) || deep || establishmentSlugs.length > 0) {
@@ -88,32 +87,26 @@ async function scrapeSovereignRegistries({
           zones,
           includeLocalities: Boolean(deep || (Array.isArray(zones) && zones.length > 0)),
           maxPages: deep ? 0 : Math.max(maxPages, 12),
-          includeDoctors: !isPureHospitalsOnly,
+          includeDoctors: true,
           enrichProfiles: false,
           onLead,
           signal
         })));
       }
 
-      // Lybrate targets individual doctors; skip when strictly searching inpatient Hospitals.
-      if (!isPureHospitalsOnly) {
-        tasks.push(runSafe('lybrate', scrapeLybrateDoctors({ city, category, maxAreas: deep ? 90 : 12, onLead, signal })));
-      }
+      // Lybrate targets individual doctors & clinics across areas (live 200 JSON-LD).
+      tasks.push(runSafe('lybrate', scrapeLybrateDoctors({ city, category, maxAreas: deep ? 120 : 16, onLead, signal })));
     } else if (cc === 'US') {
-      if (!isPureHospitalsOnly) {
-        tasks.push(runSafe('nppes', scrapeUsNppesDoctors({
-          city, category, limit: Math.max(maxResults, 200), deep, onLead, signal
-        })));
-      }
-      if (ORG_RE.test(lowCat) || isPureHospitalsOnly) {
+      tasks.push(runSafe('nppes', scrapeUsNppesDoctors({
+        city, category, limit: Math.max(maxResults, 250), deep, onLead, signal
+      })));
+      if (ORG_RE.test(lowCat) || isPureHospitalsOnly || deep) {
         tasks.push(runSafe('nppes_org', scrapeUsNppesOrganizations({
           city, category, deep, onLead, signal
         })));
       }
     } else if (['GB', 'AU', 'AE', 'CA', 'DE', 'FR', 'IE', 'NZ', 'SG'].includes(cc)) {
-      if (!isPureHospitalsOnly) {
-        tasks.push(runSafe(`intl_${cc}`, scrapeIntlPractitioners({ city, category, countryCode: cc, maxResults, onLead, signal })));
-      }
+      tasks.push(runSafe(`intl_${cc}`, scrapeIntlPractitioners({ city, category, countryCode: cc, maxResults: Math.max(maxResults, 120), onLead, signal })));
     }
   }
 

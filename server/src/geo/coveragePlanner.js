@@ -306,19 +306,19 @@ function resolveCityTierLimits({ cityName = '', population = 0, realCount = 0, s
     }
     return { tier: 'town', maxUrbanRadiusKm: 6.5, minSpacingKm: 0.25, maxSmart: 22, maxAll: 32 };
   }
-  // Client urban envelope: compact Tier-2/3 cities keep 7.5-9.5km strict bounds (never drifting into neighboring towns like Prattipadu 17.6km out),
-  // while 3M+ / named megacities (Hyderabad, Bengaluru, Mumbai, Delhi, NY, London, Sydney, Dubai) preserve full 20.5km municipal corridors.
+  // Client urban envelope: compact Tier-2/3 cities keep strict municipal bounds,
+  // while Tier-2 cities (11.5km) and Mega/Twin metros (up to 28-32km) capture every contiguous corridor.
   if (isNamedMega || pop >= 3000000 || realCount >= 140) {
-    return { tier: 'metro', maxUrbanRadiusKm: 20.5, minSpacingKm: 0.35, maxSmart: 180, maxAll: 320 };
+    return { tier: 'metro', maxUrbanRadiusKm: 26.5, minSpacingKm: 0.35, maxSmart: 220, maxAll: 460 };
   }
   if (pop >= 1200000 || realCount >= 75) {
-    return { tier: 'metro', maxUrbanRadiusKm: 13.5, minSpacingKm: 0.35, maxSmart: 140, maxAll: 260 };
+    return { tier: 'metro', maxUrbanRadiusKm: 13.5, minSpacingKm: 0.35, maxSmart: 160, maxAll: 300 };
   }
   if ((pop >= 250000 && pop < 1200000) || (realCount >= 22 && realCount < 75)) {
-    return { tier: 'city', maxUrbanRadiusKm: 9.5, minSpacingKm: 0.30, maxSmart: 60, maxAll: 110 };
+    return { tier: 'city', maxUrbanRadiusKm: 9.5, minSpacingKm: 0.30, maxSmart: 75, maxAll: 135 };
   }
   // Compact Tier-3 town (e.g. Tenali, Frisco, Bath, Al Ain): strict 5-7.5 km belt.
-  return { tier: 'town', maxUrbanRadiusKm: 7.5, minSpacingKm: 0.25, maxSmart: 22, maxAll: 36 };
+  return { tier: 'town', maxUrbanRadiusKm: 7.5, minSpacingKm: 0.25, maxSmart: 24, maxAll: 42 };
 }
 
 function tightenClientBounds(center, zones = [], maxRadiusKm = 10.0) {
@@ -460,12 +460,62 @@ function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geoj
   const smartList = dedupeByNormalizedName(selectSmartCoverage(allClean, center)).slice(0, limits.maxSmart);
   const deepList = dedupeByNormalizedName(dedupeByRadius(allClean, limits.minSpacingKm, center, limits.maxAll));
 
-  const smartZones = assignSpacingRadius(smartList, center).map(({ weight, ...rest }) => rest);
-  const allZones = assignSpacingRadius(deepList, center).map(({ weight, ...rest }) => rest);
-  const tightCapKm = (geojson || isWideMetro) ? Math.max(limits.maxUrbanRadiusKm, 26.0) : limits.maxUrbanRadiusKm;
-  const tightBounds = !includeOutskirts ? tightenClientBounds(center, allZones, tightCapKm) : bounds;
+  const smartSpaced = assignSpacingRadius(smartList, center).map(({ weight, ...rest }) => rest);
+  const deepSpaced = assignSpacingRadius(deepList, center).map(({ weight, ...rest }) => rest);
+  const tightCapKm = (geojson || isWideMetro) ? Math.max(limits.maxUrbanRadiusKm, 26.5) : limits.maxUrbanRadiusKm;
+  const tightBounds = !includeOutskirts ? tightenClientBounds(center, deepSpaced, tightCapKm) : bounds;
+  const effectiveBounds = tightBounds || bounds;
+  const smartZones = attachUncoveredSubCells(smartSpaced, { center, bounds: effectiveBounds, geojson, maxUrbanRadiusKm: limits.maxUrbanRadiusKm });
+  const allZones = attachUncoveredSubCells(deepSpaced, { center, bounds: effectiveBounds, geojson, maxUrbanRadiusKm: limits.maxUrbanRadiusKm });
 
-  return { allZones, smartZones, bounds: tightBounds || bounds, maxUrbanRadiusKm: limits.maxUrbanRadiusKm };
+  return { allZones, smartZones, bounds: effectiveBounds, maxUrbanRadiusKm: limits.maxUrbanRadiusKm };
+}
+
+/**
+ * Attaches uncovered urban spatial pockets (>1.9km from any named zone) as internal
+ * `subCells` on the nearest real parent zone so gmapBulk sweeps every street/nook
+ * without inventing synthetic "Commercial Zone" / "Grid Sector" UI labels.
+ */
+function attachUncoveredSubCells(zones = [], { center = null, bounds = null, geojson = null, maxUrbanRadiusKm = 12 } = {}) {
+  if (!Array.isArray(zones) || zones.length === 0 || !center || !bounds) return zones;
+  if (zones.length > 600) return zones;
+  const cLat = Number(center.lat);
+  const cLng = Number(center.lng);
+  if (!Number.isFinite(cLat) || !Number.isFinite(cLng)) return zones;
+  const out = zones.map((z) => ({ ...z }));
+  const stepKm = 2.3;
+  const dLat = stepKm / 111.0;
+  const dLng = stepKm / (111.0 * Math.max(0.25, Math.cos((cLat * Math.PI) / 180)));
+  const maxCheckDistKm = Math.max(4.5, Math.min(28, Number(maxUrbanRadiusKm) || 12));
+  let totalAdded = 0;
+  for (let lat = Math.max(bounds.minLat, cLat - maxCheckDistKm / 111.0); lat <= Math.min(bounds.maxLat, cLat + maxCheckDistKm / 111.0); lat += dLat) {
+    for (let lng = bounds.minLng; lng <= bounds.maxLng; lng += dLng) {
+      if (totalAdded >= 48) return out;
+      if (haversineKm(lat, lng, cLat, cLng) > maxCheckDistKm) continue;
+      if (geojson && !isPointInGeoJson(lat, lng, geojson)) continue;
+      let nearestIdx = -1;
+      let nearestKm = Infinity;
+      for (let i = 0; i < out.length; i += 1) {
+        const zLat = Number(out[i]?.lat);
+        const zLng = Number(out[i]?.lng);
+        if (!Number.isFinite(zLat) || !Number.isFinite(zLng)) continue;
+        const km = haversineKm(lat, lng, zLat, zLng);
+        if (km < nearestKm) {
+          nearestKm = km;
+          nearestIdx = i;
+        }
+      }
+      if (nearestIdx >= 0 && nearestKm > 1.9 && nearestKm <= 5.5) {
+        const host = out[nearestIdx];
+        const list = Array.isArray(host.subCells) ? host.subCells : (host.subCells = []);
+        if (list.length < 3) {
+          list.push({ lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)), radiusKm: 1.5 });
+          totalAdded += 1;
+        }
+      }
+    }
+  }
+  return out;
 }
 
 /**
