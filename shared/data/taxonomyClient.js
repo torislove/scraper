@@ -12,6 +12,7 @@ import { resolveTradeExpansion } from './tradeExpansions.js';
 import { detectClientIntent, SECTOR_INTENT_MAP, PRODUCT_STORE_EXPANSIONS, INTENT_META } from './intentRules.js';
 import { EDUCATION_UMBRELLAS_CLIENT, EDUCATION_PARTICULAR_EXPANSIONS_CLIENT } from './educationTaxonomy.js';
 import { EXTRA_UMBRELLAS_CLIENT, TRENDING_CLIENT_EXPANSIONS } from './trendingTaxonomy.js';
+import { EXPANDED_UMBRELLAS_CLIENT } from './expandedUmbrellasClient.js';
 
 const COMMON_TYPOS = STATIC_WORD_TYPOS;
 
@@ -381,7 +382,8 @@ export const UMBRELLA_TAXONOMY = [
     label: 'Veterinary & Pet Care (4 Segments)',
     subcategories: ['Veterinary Hospitals & Surgeons', 'Pet Clinics & Vaccination', 'Pet Grooming & Boarding', 'Animal Diagnostics & Care']
   },
-  ...EXTRA_UMBRELLAS_CLIENT
+  ...EXTRA_UMBRELLAS_CLIENT,
+  ...EXPANDED_UMBRELLAS_CLIENT
 ];
 
 export const PURITY_SHOWCASE_CASES = [

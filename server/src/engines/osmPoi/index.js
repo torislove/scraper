@@ -100,7 +100,14 @@ const OSM_TAG_GROUPS = [
   { re: /\b(?:cab|taxi|chauffeur|tempo\s*traveller|coach\s*hire|bus\s*charter|airport\s*transfer|shuttle|ferry|boat\s*rental)\b/i, clauses: [{ key: 'amenity', tags: ['"taxi"', '"car_rental"', '"bus_station"', '"boat_rental"', '"ferry_terminal"'] }, { key: 'office', tags: ['"travel_agent"', '"logistics"'] }] },
   { re: /photograph|photo\s*studio|videograph/i, clauses: [{ key: 'craft', tags: ['"photographer"'] }, { key: 'shop', tags: ['"photo"'] }] },
   { re: /banquet|function\s*hall|marriage\s*hall|mandap|convention|reception\s*hall|wedding\s*venue/i, clauses: [{ key: 'amenity', tags: ['"events_venue"', '"conference_centre"'] }] },
-  { re: /event\s*(?:planner|management|organi)|wedding\s*planner/i, clauses: [{ key: 'shop', tags: ['"party"'] }, { key: 'craft', tags: ['"event_planner"'] }] },
+  { re: /coworking|co[\s-]*working|managed\s*office|serviced\s*office|virtual\s*office/i, clauses: [{ key: 'amenity', tags: ['"coworking_space"'] }, { key: 'office', tags: ['"coworking"', '"company"'] }] },
+  { re: /packaging|corrugated|signage|sign\s*board|led\s*sign/i, clauses: [{ key: 'craft', tags: ['"signmaker"', '"printer"'] }, { key: 'shop', tags: ['"copyshop"'] }, { key: 'office', tags: ['"company"'] }] },
+  { re: /fire\s*(?:safety|fighting|extinguisher)|security\s*(?:guard|system|agenc)|access\s*control|home\s*automation/i, clauses: [{ key: 'office', tags: ['"security"', '"company"'] }, { key: 'shop', tags: ['"electronics"', '"security"'] }] },
+  { re: /home\s*(?:health|nursing|care)|elder\w*\s*care|assisted\s*living|senior\s*(?:living|care)/i, clauses: [{ key: 'amenity', tags: ['"social_facility"', '"nursing_home"'] }, { key: 'office', tags: ['"healthcare"'] }] },
+  { re: /textile|garment|uniform|embroidery|tailor/i, clauses: [{ key: 'craft', tags: ['"tailor"'] }, { key: 'shop', tags: ['"tailor"', '"fabric"', '"clothes"', '"wholesale"'] }] },
+  { re: /sports?\s*(?:academ|club|complex)|cricket|badminton|tennis|swimming|martial/i, clauses: [{ key: 'leisure', tags: ['"sports_centre"', '"fitness_centre"', '"swimming_pool"', '"stadium"'] }] },
+  { re: /warehouse|3pl|fulfil?lment/i, clauses: [{ key: 'building', tags: ['"warehouse"'] }, { key: 'office', tags: ['"logistics"'] }] },
+  { re: /events?(?:[\s_]*management|[\s_]*planners?)?|wedding\s*planner|corporate\s*event/i, clauses: [{ key: 'amenity', tags: ['"events_venue"', '"conference_centre"'] }, { key: 'shop', tags: ['"party"'] }, { key: 'craft', tags: ['"event_planner"'] }] },
   { re: /tent[\s_]*house|tent\s*wal|marquee|party\s*(?:tent\s*)?rental|shamiyana|shamiana/i, clauses: [{ key: 'shop', tags: ['"party"'] }] }
 ];
 

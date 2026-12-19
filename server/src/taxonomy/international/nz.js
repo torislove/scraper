@@ -16,7 +16,9 @@ module.exports = {
       schools: [
         'State High Schools & Secondary Colleges',
         'Integrated & Private Secondary Schools',
-        'Primary & Intermediate Schools',
+        'Primary & Intermediate Schools'
+      ],
+      preschools: [
         'Early Childhood Education (ECE) & Kohanga Reo'
       ],
       colleges: [

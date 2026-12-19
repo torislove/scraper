@@ -27,7 +27,7 @@ const EXTRA_PRODUCT_STORES = [
   },
   {
     key: 'jewellery_stores',
-    matchRe: /\b(gold\s*jewel\w*|diamonds?|jewel\w*|silver\s*jewel\w*|bangles?|bridal\s*jewel\w*)\b/i,
+    matchRe: /\b(gold\s*jewel\w*|diamonds?|jewel\w*(?!\s*(?:loan|finance|pledge))|silver\s*jewel\w*|bangles?|bridal\s*jewel\w*)\b/i,
     label: 'Jewellery, Gold & Diamond Showrooms',
     strictFilterRe: /\b(jewel\w*|gold|diamonds?|silver|bullion|bangles?|pearls?|gems?|gemstones?|goldsmiths?|tanishq|kalyan\s*jewell\w*|malabar\s*gold|joyalukkas|lalithaa|pandora|tiffany|zales|kay\s*jewelers?|damas)\b/i,
     rejectCategoryRe: new RegExp(`\\b(${COMMON_STORE_NOISE_CAT}|electronics?\\s*store|hardware\\s*store|clothing\\s*store|shoe\\s*store)\\b`, 'i'),

@@ -16,7 +16,9 @@ module.exports = {
       schools: [
         'Gymnasien, Realschulen & Gesamtschulen',
         'Grundschulen & Ganztagsschulen',
-        'Internationale Schulen & Privatschulen',
+        'Internationale Schulen & Privatschulen'
+      ],
+      preschools: [
         'Kindertagesstätten (Kitas) & Krippen'
       ],
       colleges: [

@@ -25,11 +25,28 @@ const EXPLICIT_SERVICE_RE = /\b(services?|plumbers?|plumbing|electricians?|wirem
 const SERVICE_SHOP_RE = /\b(?:oil\s*change|lube|auto\s*repair|car\s*repair|body|panel|tyre\s*repair|muffler|brake|transmission|tint|detailing|barber|print(?:ing)?|xerox|photocopy|copy|repair|tailor|tattoo|alteration|shoe\s*repair|watch\s*repair)\s*shops?\b/i;
 const EXPLICIT_VENUE_RE = /\b(schools?|colleges?|universit(?:y|ies)|educational?\s*(?:institutions?|institutes?)|preschools?|playschools?|kindergartens?|montessori|polytechnic|pu\s*colleges?|junior\s*colleges?|inter\s*colleges?|\biti\b|vidyalayas?|hotels?|resorts?|restaurants?|cafes?|gyms?|fitness|banquet|schule|[eé]cole)\b/i;
 
-const HEALTHCARE_SECTOR_KEYS = new Set(['hospitals', 'clinics', 'dental', 'diagnostics']);
-const SERVICE_SECTOR_KEYS = new Set(['contractors', 'lawyers', 'automotive', 'salons', 'real_estate', 'financial', 'it_software', 'logistics', 'events', 'veterinary', 'travel_tourism']);
+const HEALTHCARE_SECTOR_KEYS = new Set([
+  'hospitals', 'clinics', 'dental', 'diagnostics', 'home_healthcare_elder_care'
+]);
+const SERVICE_SECTOR_KEYS = new Set([
+  'contractors', 'lawyers', 'automotive', 'salons', 'real_estate', 'financial',
+  'it_software', 'logistics', 'events', 'veterinary', 'travel_tourism',
+  'coworking_managed_offices', 'interior_design_modular', 'architecture_engineering_consultants',
+  'solar_ev_clean_energy', 'beauty_medspa_aesthetics', 'insurance_loans_tax_advisory',
+  'security_fire_automation', 'facility_mgmt_property_services'
+]);
 const STORE_SECTOR_KEYS = new Set(['pharmacies', 'retail', 'kirana']);
-const VENUE_SECTOR_KEYS = new Set(['educational_institutions', 'schools', 'preschools', 'residential_govt_schools', 'colleges', 'iti_vocational', 'restaurants', 'hotels', 'fitness']);
-const B2B_SECTOR_KEYS = new Set(['manufacturing', 'wholesale', 'agriculture_agro']);
+const VENUE_SECTOR_KEYS = new Set([
+  'educational_institutions', 'schools', 'preschools', 'residential_govt_schools',
+  'colleges', 'iti_vocational', 'business_schools_mba', 'childcare_special_education',
+  'restaurants', 'cafes_coffee_desserts', 'bars_pubs_nightlife', 'hotels', 'fitness',
+  'banquet_halls', 'sports_academies_wellness'
+]);
+const B2B_SECTOR_KEYS = new Set([
+  'manufacturing', 'wholesale', 'agriculture_agro',
+  'packaging_printing_signage', 'warehousing_cold_chain_3pl',
+  'medical_b2b_hospital_supply', 'textiles_garments_manufacturing'
+]);
 
 // Product keywords (when queried bare without 'repair'/'service'/'contractor') -> Related Stores / Showrooms across 11 Nations
 const PRODUCT_TO_STORE_REGISTRY = [
@@ -142,7 +159,7 @@ const PRODUCT_TO_STORE_REGISTRY = [
   },
   {
     key: 'mobile_phone_products',
-    matchRe: /\b(smartphones?|mobile\s*phones?|cell\s*phones?|iphones?|tablets?|mobiles?|mobile\s*(?:shops?|stores?|showrooms?|points?|dealers?))\b/i,
+    matchRe: /\b(smartphones?|mobile\s*phones?|cell\s*phones?|iphones?|tablets?|mobiles?(?!\s*(?:kitchens?|food|catering|van|truck|pet|grooming|mechanic|clinic|vet|chiropod|barber|massage|notary))|mobile\s*(?:shops?|stores?|showrooms?|points?|dealers?))\b/i,
     label: 'Mobile Phone & Smartphone Stores',
     strictFilterRe: /\b(mobiles?(?:\s*(?:stores?|shops?|world|point|zone|galaxy))?|smartphones?|mobile\s*phones?|cell\s*phones?|iphones?|tablets?|telecom|cellular|sangeetha|poorvika|big\s*c\s*mobiles?|oneplus|apple\s*store|samsung\s*smart\s*cafe)\b/i,
     compatibleCategoryRe: ELECTRONICS_COMPAT_CAT_RE,
@@ -270,7 +287,11 @@ const NON_ENGLISH_STORE_RE = /(దుకాణం|సరఫరా|స్టో�
 const GENERIC_NON_SERVICE_CAT_TOKEN_RE = /\b(suppliers?|dealers?|distributors?|wholesalers?|stockists?|manufacturers?|traders?|stores?|showrooms?|malls?|supermarkets?|hypermarkets?|emporiums?|outlets?|boutiques?|marts?)\b/i;
 const GENERIC_SHOP_RE = /\bshops?\b/i;
 const ALLOWED_SHOP_SERVICE_CAT_RE = /\b(barber\s*shop|auto\s*(?:repair|body)\s*shop|car\s*(?:repair|body)\s*shop|motorcycle\s*repair\s*shop|machine\s*shop|fabrication\s*shop|welding\s*shop|print\s*shop|repair\s*shop|mechanic\s*shop|brake\s*shop|transmission\s*shop|smog\s*check\s*shop|oil\s*change\s*shop|tire\s*(?:&|and\s*wheel\s*)?shop|muffler\s*shop|fish\s*(?:&|and)\s*chip\s*shops?|sweet\s*shops?|indian\s*sweets?\s*shops?)\b/i;
-const SERVICE_EXEMPT_KEYS = new Set(['automotive', 'salons', 'solar_energy', 'contractors', 'manufacturing', 'wholesale', 'it_software', 'restaurants', 'tent_house']);
+const SERVICE_EXEMPT_KEYS = new Set([
+  'automotive', 'salons', 'solar_energy', 'solar_ev_clean_energy', 'contractors',
+  'manufacturing', 'wholesale', 'it_software', 'restaurants', 'tent_house',
+  'security_fire_automation', 'packaging_printing_signage'
+]);
 const PLUMBING_NON_SERVICE_NAME_RE = /\b(sanitary\s*(?:ware|mart|store|shop|showroom)|sanitations?|pvc\s*products|pipe\s*fittings?\s*store|water\s*tank\s*(?:dealer|supply|supplier)|bathroom\s*(?:supply|fittings?|gallery)|tiles?\s*(?:&|and)\s*sanitary|hardware\s*(?:&|and)\s*sanitary|paints?\s*(?:&|and)\s*(?:pipe|sanitary|hardware)|colourideas|plymart|brand\s*store|tools\s*on\s*rent)\b/i;
 
 function getLocalizedStoreSubs(entry, countryCode = 'IN') {
@@ -293,6 +314,8 @@ function detectIntentAndProduct(rawQuery = '', countryCode = 'IN') {
 
   for (const prod of PRODUCT_TO_STORE_REGISTRY) {
     if (prod.key === 'medical_pharma_products' && EXPLICIT_HEALTHCARE_RE.test(lower) && !storeQualified) continue;
+    if (prod.key === 'mobile_phone_products' && /\b(food\s*truck|mobile\s*kitchen|street\s*food|mobile\s*pet|mobile\s*chiropod)\b/i.test(lower)) continue;
+    if (prod.key === 'jewellery_stores' && /\b(gold\s*loans?|jewel\s*loans?|pledge\s*loans?)\b/i.test(lower)) continue;
     if (prod.matchRe.test(lower) && (!EXPLICIT_SERVICE_RE.test(lower) || (storeQualified && !serviceIntentWord))) {
       const countrySubs = getLocalizedStoreSubs(prod, cc);
       const BROAD_GENERIC_PRODUCT_RE = /^(?:computers?|computer\s*(?:stores?|shops?|showrooms?)|laptops?|laptop\s*(?:stores?|shops?)|electronics?(?:\s*(?:stores?|shops?))?|mobiles?|mobile\s*(?:phones?|stores?|shops?)|furniture(?:\s*(?:stores?|shops?|showrooms?))?|hardwares?(?:\s*(?:stores?|shops?))?|paints?(?:\s*(?:stores?|shops?))?|appliances?(?:\s*(?:stores?|shops?))?|bakery|bakeries)$/i;

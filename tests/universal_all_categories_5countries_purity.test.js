@@ -65,7 +65,23 @@ test('All 28 umbrellas localize across IN, US, GB, AU, AE and reject cross-secto
     ['kirana store', 'kirana stores', 'kirana', { name: 'Balaji Kirana & Provision Store', category: 'Grocery store' }, { name: 'Apollo Pharmacy', category: 'Pharmacy' }],
     ['veterinarian', 'veterinarians', 'veterinary', { name: 'Happy Paws Veterinary Hospital', category: 'Veterinary care' }, { name: 'Care Multi-Speciality Human Hospital', category: 'Hospital' }],
     ['agriculture', 'agriculture', 'agriculture_agro', { name: 'Sri Lakshmi Seeds & Fertilizer Mandi', category: 'Agricultural service' }, { name: 'Style Hub Beauty Salon', category: 'Beauty salon' }],
-    ['bar', 'bars', 'bars_pubs_nightlife', { name: 'Social Resto Bar & Pub', category: 'Cocktail bar' }, { name: 'Glamour Nail Salon', category: 'Nail salon' }]
+    ['bar', 'bars', 'bars_pubs_nightlife', { name: 'Social Resto Bar & Pub', category: 'Cocktail bar' }, { name: 'Glamour Nail Salon', category: 'Nail salon' }],
+    ['cafe', 'cafes', 'cafes_coffee_desserts', { name: 'Third Wave Coffee Roasters & Cafe', category: 'Cafe' }, { name: 'Apollo Pharmacy', category: 'Pharmacy' }],
+    ['coworking space', 'coworking spaces', 'coworking_managed_offices', { name: 'WeWork Co-Working Hub', category: 'Coworking space' }, { name: 'Apollo Hospital', category: 'Hospital' }],
+    ['interior designer', 'interior designers', 'interior_design_modular', { name: 'Livspace Modular Kitchens & Interiors', category: 'Interior designer' }, { name: 'Kaveri Pharmacy', category: 'Pharmacy' }],
+    ['architect', 'architects', 'architecture_engineering_consultants', { name: 'Hafeez Contractor Architecture Firm', category: 'Architect' }, { name: 'Zara Clothing Store', category: 'Clothing store' }],
+    ['solar epc', 'solar installers', 'solar_ev_clean_energy', { name: 'Tata Power Solar EPC Installers', category: 'Solar energy contractor' }, { name: 'Taj Hotel', category: 'Hotel' }],
+    ['packaging manufacturer', 'packaging manufacturers', 'packaging_printing_signage', { name: 'Balaji Corrugated Box & Printing Press', category: 'Packaging supply store' }, { name: 'Apollo Clinic', category: 'Medical clinic' }],
+    ['cctv', 'security systems', 'security_fire_automation', { name: 'Hikvision CCTV & Fire Safety Integrators', category: 'Security system supplier' }, { name: 'Paradise Restaurant', category: 'Restaurant' }],
+    ['home healthcare', 'elderly care', 'home_healthcare_elder_care', { name: 'Portea Home Nursing & Elder Care', category: 'Home health care service' }, { name: 'Lakme Salon', category: 'Beauty salon' }],
+    ['med spas', 'med spas', 'beauty_medspa_aesthetics', { name: 'Oliva Aesthetic Laser & MedSpa Clinic', category: 'Med spa' }, { name: 'Laxmi Hardware', category: 'Hardware store' }],
+    ['insurance agent', 'insurance agents', 'insurance_loans_tax_advisory', { name: 'Bajaj Health Insurance & Loan Advisors', category: 'Insurance agency' }, { name: 'Pizza Hut', category: 'Restaurant' }],
+    ['warehouse', 'warehouses', 'warehousing_cold_chain_3pl', { name: 'DHL 3PL Cold Storage & Fulfillment Warehouse', category: 'Warehouse' }, { name: 'Dental Care Clinic', category: 'Dental clinic' }],
+    ['sports academy', 'sports academies', 'sports_academies_wellness', { name: 'Gopichand Badminton & Sports Academy', category: 'Sports club' }, { name: 'Nike Shoe Store', category: 'Shoe store' }],
+    ['childcare', 'childcare', 'childcare_special_education', { name: 'KLAY Montessori Daycare & Child Care', category: 'Day care center' }, { name: 'Royal Auto Garage', category: 'Auto repair shop' }],
+    ['facility management', 'property management', 'facility_mgmt_property_services', { name: 'CBRE Integrated Facility Management', category: 'Property management company' }, { name: 'Kalyan Jewellers', category: 'Jewelry store' }],
+    ['medical equipment', 'hospital equipment', 'medical_b2b_hospital_supply', { name: 'MedTech ICU Bed & Surgical Equipment Suppliers', category: 'Medical supply store' }, { name: 'Paws Pet Shop', category: 'Pet store' }],
+    ['textile', 'textiles', 'textiles_garments_manufacturing', { name: 'Raymond Textile & Garment Manufacturers', category: 'Textile mill' }, { name: 'Croma Electronics', category: 'Electronics store' }]
   ];
 
   assert.strictEqual(UMBRELLA_CASES.length, UMBRELLA_REGISTRY.length, 'Must test every single umbrella');

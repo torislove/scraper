@@ -16,13 +16,23 @@ export const INTENT_META = {
 
 export const SECTOR_INTENT_MAP = {
   hospitals: 'healthcare', clinics: 'healthcare', dental: 'healthcare', diagnostics: 'healthcare',
-  educational_institutions: 'venue', schools: 'venue', preschools: 'venue', residential_govt_schools: 'venue', colleges: 'venue', iti_vocational: 'venue',
-  restaurants: 'venue', bars_pubs_nightlife: 'venue', hotels: 'venue', fitness: 'venue', banquet_halls: 'venue',
+  home_healthcare_elder_care: 'healthcare',
+  educational_institutions: 'venue', schools: 'venue', preschools: 'venue', residential_govt_schools: 'venue',
+  colleges: 'venue', iti_vocational: 'venue', business_schools_mba: 'venue', childcare_special_education: 'venue',
+  restaurants: 'venue', cafes_coffee_desserts: 'venue', bars_pubs_nightlife: 'venue', hotels: 'venue',
+  fitness: 'venue', banquet_halls: 'venue', sports_academies_wellness: 'venue',
   pharmacies: 'store', retail: 'store', kirana: 'store',
-  manufacturing: 'b2b', wholesale: 'b2b',
+  manufacturing: 'b2b', wholesale: 'b2b', agriculture_agro: 'b2b',
+  packaging_printing_signage: 'b2b', warehousing_cold_chain_3pl: 'b2b',
+  medical_b2b_hospital_supply: 'b2b', textiles_garments_manufacturing: 'b2b',
   contractors: 'service', lawyers: 'service', automotive: 'service', travel_tourism: 'service',
-  salons: 'service', real_estate: 'service', financial: 'service', it_software: 'service', logistics: 'service', events: 'service', veterinary: 'service',
-  agriculture_agro: 'b2b', photography: 'service', catering: 'service', tent_house: 'service'
+  salons: 'service', real_estate: 'service', financial: 'service', it_software: 'service',
+  logistics: 'service', events: 'service', veterinary: 'service',
+  photography: 'service', catering: 'service', tent_house: 'service',
+  coworking_managed_offices: 'service', interior_design_modular: 'service',
+  architecture_engineering_consultants: 'service', solar_ev_clean_energy: 'service',
+  security_fire_automation: 'service', beauty_medspa_aesthetics: 'service',
+  insurance_loans_tax_advisory: 'service', facility_mgmt_property_services: 'service'
 };
 
 export const PRODUCT_STORE_EXPANSIONS = [

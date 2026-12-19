@@ -15,8 +15,12 @@ module.exports = {
       educational_institutions: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY.SG,
       schools: [
         'MOE Secondary & Primary Schools',
-        'International & IB World Schools',
-        'Pre-Schools & Childcare Centres',
+        'International & IB World Schools'
+      ],
+      preschools: [
+        'Pre-Schools & Childcare Centres'
+      ],
+      coaching: [
         'Tuition & Enrichment Centres'
       ],
       colleges: [

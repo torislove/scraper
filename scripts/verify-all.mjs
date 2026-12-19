@@ -101,7 +101,8 @@ const NODE_CI_TESTS = [
   'tests/client_city_radius_bars_restaurants_all_engines.test.js',
   'tests/clean_mumbai_polygon_h3_localhost_speed.test.js',
   'tests/max_speed_handshakes_full_city_details.test.js',
-  'tests/zero_drop_all_subcategories_twin_cities_master.test.js'
+  'tests/zero_drop_all_subcategories_twin_cities_master.test.js',
+  'tests/all_51_umbrellas_11_countries_taxonomy.test.js'
 ];
 
 const failures = [];

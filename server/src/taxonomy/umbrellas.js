@@ -7,6 +7,7 @@
  * Every sub-category in an umbrella is searched in EVERY municipal zone.
  */
 
+const { EXPANDED_UMBRELLAS } = require('./expandedUmbrellas');
 const { DOCTOR_16_BY_COUNTRY } = require('./specialists');
 const {
   DENTAL_SUBS_BY_COUNTRY,
@@ -52,11 +53,11 @@ const INTERNATIONAL_LOCALE_TAX = {
 };
 
 const UMBRELLA_TO_INTL_KEY = {
-  educational_institutions: ['educational_institutions', 'schools', 'colleges'],
+  educational_institutions: ['educational_institutions'],
   schools: ['schools'],
-  preschools: ['preschools', 'schools'],
+  preschools: ['preschools'],
   colleges: ['colleges'],
-  iti_vocational: ['iti_vocational', 'colleges'],
+  iti_vocational: ['iti_vocational'],
   clinics: ['doctors'],
   doctors: ['doctors'],
   dental: ['dental'],
@@ -178,7 +179,7 @@ const UMBRELLA_REGISTRY = [
     key: 'clinics',
     label: 'Medical Clinics & Doctors (All Specialties)',
     matchRe: /^(?:clinics?(?:\s*(?:&|and|\/)\s*doctors?)?|medical\s+(?:clinics?|doctors?|specialists?)|(?:all|specialist|medical)\s+doctors?|doctors?(?:\s*(?:&|and|\/)\s*clinics?)?|physicians?|polyclinics?|(?:private|bulk[\s-]*billing)\s*(?:gp|general\s*practitioners?|doctors?|clinics?)|arztprax(?:is|en)|[aä]rzte|cabinets?\s+m[eé]dicaux|m[eé]decins?)$/i,
-    strictFilterRe: /(clinic|doctor|physician|surgeon|polyclinic|specialist|consultant|dent|odont|ortho|eye|ophthalm|dermat|skin|pediatr|paediatr|ent\b|gynec|gynaec|ob[\s-]*gyn|obstetric|cardio|neuro|gastro|urolog|androlog|oncolog|hematol|haematol|diabet|endocrin|pulmon|respirat|nephrol|rheumatol|psychiatr|psycholog|physio|chiropract|osteo|podiatr|ayurved|homeopath|panchakarma|naturopath|dietitian|nutrition|sexolog|infertility|fertility|ivf|general\s*practitioner|\bgp\b|family\s*medicine|primary\s*care|internal\s*medicine|bariatric|plastic|cosmetic|vascular|geriatr|anesthes|anaesthes|speech|audiol|rehab|pain|sports\s*medicine|allerg|immunol|mohs|hypertension|behavioral|praxis|arzt|cabinet|m[eé]decin)/i,
+    strictFilterRe: /(clinic|doctor|physician|surgeon|polyclinic|specialist|consultant|dent|odont|ortho|eye|ophthalm|ophtalmol|dermat|skin|pediatr|paediatr|ent\b|gynec|gynaec|ob[\s-]*gyn|obstetric|cardio|kardiolog|herz|neuro|gastro|urolog|androlog|oncolog|onkolog|krebs|hematol|haematol|diabet|endocrin|pulmon|pneumolog|respirat|nephrol|rheumatol|rhumatolog|psychiatr|psycholog|physio|chiropract|osteo|podiatr|ayurved|homeopath|homoopath|panchakarma|naturopath|dietitian|nutrition|ernahrung|sexolog|infertility|fertility|ivf|general\s*practitioner|\bgp\b|family\s*medicine|primary\s*care|internal\s*medicine|bariatric|plastic|cosmetic|vascular|gefasschirurg|allgemeinchirurg|geriatr|anesthes|anaesthes|speech|audiol|rehab|pain|sports\s*medicine|allerg|immunol|mohs|hypertension|behavioral|praxis|arzt|cabinet|medecin|tcm\b)/i,
     rejectRe: /(pet\s*clinic|animal\s*clinic|veterinary|\bvet\s*clinic\b|lenskart|\bopticals\b|optician|eyewear|sunglass|medical\s*store|\bchemist\b|\bpharmacy\b|\bpharmacies\b|\bdrugstore\b|beauty\s*salon|hair\s*salon|(?:diagnostic\s*(?:cent(?:er|re)s?|labs?)|pathology\s*(?:labs?|cent(?:er|re)s?)|imaging\s*cent(?:er|re)s?|scan\s*cent(?:er|re)s?|blood\s*banks?)(?!.*\b(?:clinic|doctor|physician|hospital)\b))/i,
     subcategoriesByCountry: DOCTOR_16_BY_COUNTRY
   },
@@ -186,7 +187,7 @@ const UMBRELLA_REGISTRY = [
     key: 'dental',
     label: 'Dental & Oral Care (All Sub-Categories)',
     matchRe: /^(?:dental|dentists?(?:\s*(?:&|and|\/)\s*(?:dental\s*(?:hospitals?|clinics?|care)|orthodont\w*))?|dental\s*(?:hospitals?|clinics?|practices?|surger(?:y|ies)|care|(?:clinics?\s*&\s*)?orthodont\w*)|dental\s*clinics?\s*&\s*\w+|orthodont\w*|dentistry|zahn(?:arzt|ärzte|medizin|klinik)|dentistes?)$/i,
-    strictFilterRe: /(dental|dentist|orthodont|endodont|teeth|tooth|dental\s*implant|periodont|prosthodont|oral\s*care|oral\s*surgery|dento|zahn|chirurgien\s*dentiste|cabinet\s*dentaire)/i,
+    strictFilterRe: /(dental|dentist|orthodont|endodont|teeth|tooth|dental\s*implant|aligners?|braces|implantolog\w*|oralchirurg\w*|kieferorthop\w*|periodont|parodont\w*|prosthodont|prothetik|prothes\w*|oral\s*care|oral\s*(?:&\s*maxillofacial\s*)?(?:surgery|surgeon)|chirurgie\s*orale|smile\s*(?:makeover|design|studio|clinic)|veneers?|whitening|crowns?|dentures?|esthetique\s*dentaire|urgences?\s*dent\w*|pedodont\w*|dento|zahn\w*|chirurgien\s*dentiste|cabinet\s*dentaire|cliniques?\s*dent\w*)/i,
     rejectRe: /(eye\s*clinic|eye\s*hospital|optician|lenskart|optical|netralaya|ophthalmolog|maternity|fertility|gynec|orthopedic|ortho\s*care|general\s*hospital|hair\s*implant|breast\s*implant|cochlear|veterinary)/i,
     subcategoriesByCountry: DENTAL_SUBS_BY_COUNTRY
   },
@@ -202,7 +203,7 @@ const UMBRELLA_REGISTRY = [
     key: 'preschools',
     label: 'Preschools, Play Schools, Montessori & Nurseries',
     matchRe: /^(?:preschools?|pre[\s-]*schools?|playschools?|play\s*schools?|kindergartens?|montessoris?|daycare(?:\s*cent(?:er|re)s?)?|creches?|anganwadis?|balvatikas?|early\s*(?:learning|childhood)(?:\s*cent(?:er|re)s?)?|eyfs\s*nurser(?:y|ies)|kind(?:y|ies)|kitas?|maternelles?)$/i,
-    strictFilterRe: /(preschool|pre[\s-]*school|playschool|play\s*school|kindergarten|montessori|daycare|day\s*care|creche|crèche|nursery|lkg|ukg|pre[\s-]*k|anganwadi|balvatika|early\s*(?:learning|childhood)|early\s*years|reception\s*cent|eyfs|kindy|kita\b|maternelle)/i,
+    strictFilterRe: /(preschool|pre[\s-]*school|playschool|play\s*school|kindergarten|montessori|daycare|day\s*care|creche|crèche|nursery|lkg|ukg|pre[\s-]*k|anganwadi|balvatika|early\s*(?:learning|childhood)|early\s*years|reception\s*cent|eyfs|kindy|kitas?|kindertagesst\w*|maternelle)/i,
     rejectRe: /(plant\s*nursery|garden\s*cent|senior\s*living|nursing\s*home|nursing\s*college|pet\s*daycare|doggy\s*daycare|high\s*school|engineering\s*college|university|hospital)/i,
     subcategoriesByCountry: PRESCHOOLS_SUBS_BY_COUNTRY
   },
@@ -218,7 +219,7 @@ const UMBRELLA_REGISTRY = [
     key: 'colleges',
     label: 'Colleges & Universities (All Disciplines & Councils)',
     matchRe: /^(?:colleges?|universit(?:y|ies)|higher\s+education|all\s*colleges?|colleges?\s*(?:and|&)\s*universit(?:y|ies)|hochschulen|universit[eé]s?)$/i,
-    strictFilterRe: /(colleges?|universit(?:y|ies)|facult(?:y|ies)|polytechnic|\biti\b|itc\b|institute\s+of\s+technology|tech(?:nical)?\s+institute|engineering\s*(?:college|institute|university)|medical\s*(?:college|school|university|facult)|business\s*(?:&|and)?\s*(?:mba\s*)?school|management\s*(?:institute|college)|law\s*(?:college|school)|nursing\s*(?:college|school)|pharmacy\s*(?:college|institute)|paramedical|physiotherapy\s*college|ayush|bams|bhms|bums|b\.?ed\b|d\.?el\.?ed|diet\b|pu\s*college|pre[\s-]*university|junior\s*college|inter\s*college|intermediate\s*college|community\s*college|liberal\s*arts|hbcu|campus|sixth\s*form|tafe|rto\b|cegep|grandes?\s*[eé]coles?|fachhochschule|hct\b|vidyapeeth|mahavidyalaya|hotel\s*management|ihm\b|culinary|aviation|maritime|conservatoire|conservatory|agricult\w*\s*(?:college|university)|veterinary\s*(?:college|university)|architecture|nift\b|nid\b|design\s*(?:college|institute)|fine\s*arts|mass\s*comm|journalism|open\s*university)/i,
+    strictFilterRe: /(colleges?|universit\w*|facult(?:y|ies)|polytechnic|\biti\b|itc\b|institute\s+of\s+technology|tech(?:nical)?\s+institute|engineering\s*(?:college|institute|university)|medical\s*(?:college|school|university|facult)|business\s*(?:&|and)?\s*(?:mba\s*)?school|management\s*(?:&|and|mba|institute|college)|law\s*(?:college|school)|nursing\s*(?:college|school)|pharmacy\s*(?:college|institute)|paramedical|physiotherapy\s*college|ayush|bams|bhms|bums|b\.?ed\b|d\.?el\.?ed|diet\b|pu\s*college|pre[\s-]*university|junior\s*college|inter\s*college|intermediate\s*college|community\s*college|liberal\s*arts|hbcu|campus|sixth\s*form|tafe|rto\b|cegep|grandes?\s*ecoles?|iut\b|bts\b|cpge\b|ecoles?\s*d'ingenieurs?|fachhochschule|education\s*institutes?|hct\b|vidyapeeth|mahavidyalaya|hotel\s*management|ihm\b|culinary|aviation|maritime|conservatoire|conservatory|agricult\w*\s*(?:college|university)|veterinary\s*(?:college|university)|architecture|nift\b|nid\b|design\s*(?:college|institute)|fine\s*arts|mass\s*comm|journalism|open\s*university)/i,
     rejectRe: /(\belementary\b|\bprimary\s*school|\bmiddle\s*school|\bkindergarten|\bpreschool|\bplay\s*school|\bdaycare|\bnursery\b|\bchild\s*care|\binfant\b|\bbabies\b|\bmartial\s*arts|jiu-jitsu|karate|kung\s*fu|taekwondo|kickboxing|driving\s*school|motor\s*training|dog\s*training|dance\s*(?:school|studio|academy)|ballet\s*school|music\s*school|swim\s*school|gymnastics|sports\s*academy|^(?!.*\b(?:colleges?|schools?|facult(?:y|ies)|institutes?|universit(?:y|ies)|academ(?:y|ies))\b).*\b(?:hospitals?|medical\s*cent(?:er|re)s?|clinics?|dental|dentists?|pharmac(?:y|ies)|chemists?|diagnostics?)\b|women'?s\s*institute|non-profit\s*organi[sz]ation|wikipedia|britannica|libretexts|explained)/i,
     subcategoriesByCountry: COLLEGES_SUBS_BY_COUNTRY
   },
@@ -234,7 +235,7 @@ const UMBRELLA_REGISTRY = [
     key: 'contractors',
     label: 'Contractors & Home Trades (All Trades)',
     matchRe: /^(?:contractors?|trades|tradies|home\s+services?|builders?|mep\s*contractors?|fit[\s-]*out\s*(?:compan(?:y|ies)|contractors?))$/i,
-    strictFilterRe: /(contractors?|builders?|constructions?|plumb\w*|electr\w*|hvac|heating|air\s*conditioning|roof\w*|paint\w*|carpent\w*|joiners?|masons?|floor\w*|til(?:ing|er)s?|solar|waterproof\w*|borewell|false\s*ceiling|gypsum|pop\b|welding|fabricat\w*|cctv|mep\b|glaz\w*|window\w*|upvc|fitter|fit[\s-]*out|renovat\w*)/i,
+    strictFilterRe: /(contractors?|builders?|bauunternehmen|batiment|entreprises?\s*generales?|constructions?|plumb\w*|electr\w*|hvac|heating|air\s*conditioning|roof\w*|paint\w*|maler|innenausbau|interior\s*design\w*|carpent\w*|joiners?|masons?|floor\w*|til(?:ing|er)s?|solar|waterproof\w*|borewell|false\s*ceiling|gypsum|pop\b|welding|fabricat\w*|cctv|mep\b|glaz\w*|window\w*|upvc|fitter|fit[\s-]*out|renovat\w*)/i,
     rejectRe: /(real\s*estate\s*agent|property\s*broker|interior\s*gift\s*shop|paint\s*store\s*only|hardware\s*store\s*only|sanitary\s*store|tile\s*store|furniture\s*(?:store|showroom)|shopping\s*mall)/i,
     subcategoriesByCountry: CONTRACTORS_SUBS_BY_COUNTRY
   },
@@ -242,7 +243,7 @@ const UMBRELLA_REGISTRY = [
     key: 'lawyers',
     label: 'Lawyers & Law Firms (All Practice Areas)',
     matchRe: /^(?:lawyers?|attorneys?|solicitors?|advocates?|law\s+firms?)$/i,
-    strictFilterRe: /(lawyers?|attorneys?|solicitors?|barristers?|advocates?|law\s*firms?|legal|chambers?|conveyanc\w*|criminal\s*defense|personal\s*injury|migration\s*(?:agents?|lawyers?)|avocats?|rechtsanw[aä]lte?)/i,
+    strictFilterRe: /(lawyers?|attorneys?|solicitors?|barristers?|advocates?|law\s*firms?|legal|chambers?|conveyanc\w*|criminal\s*defense|personal\s*injury|migration\s*(?:agents?|lawyers?)|avocats?|notaires?|notare?|kanzlei\w*|arbeitsrecht|verkehrsrecht|wirtschaftskanzlei\w*|conseils?\s*juridiques?|rechtsanw[ae]lte?)/i,
     rejectRe: /(stamp\s*vendor|photocopy|xerox\s*shop|legal\s*stationery|printing\s*press|copy\s*shop|sub\s*registrar)/i,
     subcategoriesByCountry: LAWYERS_SUBS_BY_COUNTRY
   },
@@ -298,15 +299,15 @@ const UMBRELLA_REGISTRY = [
     key: 'real_estate',
     label: 'Real Estate & Property (All Sub-Categories)',
     matchRe: /^(?:real\s+estate(?:\s*(?:agents?|agenc(?:y|ies)|brokers?|brokerages?|advisors?|consultants?|dealers?|compan(?:y|ies)))?|realtors?|realty|property(?:\s*(?:agents?|dealers?|brokers?|consultants?|advisors?))?|estate\s+agents?|buyers?\s*agents?|immobilien\w*)$/i,
-    strictFilterRe: /\b(real\s*estate|realt(?:y|ors?)|brokers?|brokerages?|propert(?:y|ies)|estate\s*agents?|lettings?|leasing|strata|surveyors?|auctioneers?|developers?|builders?|housing|rera\b|mls\b|commercial\s*(?:real\s*estate|leasing|property)|residential\s*(?:sales|property|real\s*estate)|buying\s*agents?|holiday\s*homes|land\s*(?:agents?|promoters?)|open\s*plot|layout\s*promoters?|industrial\s*sheds?|godowns?|title.*escrow|settlement\s*compan|immobilien\w*|agence\s*immobili[eè]re|makler)\b/i,
+    strictFilterRe: /\b(real\s*estate|realt(?:y|ors?)|brokers?|brokerages?|propert(?:y|ies)|estate\s*agents?|lettings?|leasing|strata|surveyors?|auctioneers?|developers?|builders?|housing|rera\b|mls\b|commercial\s*(?:real\s*estate|leasing|property)|residential\s*(?:sales|property|real\s*estate)|buying\s*agents?|holiday\s*homes|land\s*(?:agents?|promoters?)|open\s*plot|layout\s*promoters?|industrial\s*sheds?|godowns?|title.*escrow|settlement\s*compan|immobilien\w*|agences?\s*immobilieres?|chasseurs?\s*immobiliers?|gestion\s*locative|makler)\b/i,
     rejectRe: /\b(cement\s*(?:retail|store|dealer)|paint\s*(?:shop|store)|hardware\s*store|building\s*materials?\s*store|shopping\s*mall|hospital|clinic|pharmacy|chemist|restaurant|hotel|pg\b|paying\s*guest|hostels?|bank\s*atm|\batm\b|salon|supermarket|grocery|driving\s*school)\b/i,
     subcategoriesByCountry: REAL_ESTATE_SUBS_BY_COUNTRY
   },
   {
     key: 'financial',
     label: 'Accountants, Banking & Financial Services (All Sub-Categories)',
-    matchRe: /^(?:accountants?|accounting|auditors?|auditing|chartered\s*accountants?|ca\s*firms?|cpa\s*firms?|financial\s+services?|finance|banks?|banking|insurance(?:\s*(?:agents?|brokers?|agenc(?:y|ies)))?|tax\s*(?:consultants?|advisors?)|steuerberater)$/i,
-    strictFilterRe: /\b(accountants?|chartered\s*accountants?|\bca\b|\bcpa\b|auditors?|audits?|tax(?:ation)?|bookkeep\w*|wealth|financial\s*advisors?|finance|nbfc|banks?|banking|loans?|insurance|mortgages?|credit\s*unions?|company\s*secretary|steuerberater|expert[\s-]comptable)\b/i,
+    matchRe: /^(?:accountants?|accounting|auditors?|auditing|chartered\s*accountants?|ca\s*firms?|cpa\s*firms?|financial\s+services?|finance|banks?|banking|tax\s*(?:consultants?|advisors?)|steuerberater)$/i,
+    strictFilterRe: /\b(accountants?|chartered\s*accountants?|\bca\b|\bcpa\b|auditors?|audits?|tax(?:ation)?|bookkeep\w*|wealth|financial\s*advisors?|finance|nbfc|banks?|banking|loans?|insurance|mortgages?|credit\s*unions?|company\s*secretary|steuerberater|lohnbuchhaltung|finanzberatung|experts?[\s-]*comptables?|commissaires?\s*aux\s*comptes|gestion\s*comptable)\b/i,
     rejectRe: /(atm\s*machine|\batm\b|pawn\s*shop|cash\s*point\s*only|money\s*transfer\s*kiosk|shopping\s*mall|general\s*store)/i,
     subcategoriesByCountry: FINANCIAL_SUBS_BY_COUNTRY
   },
@@ -330,15 +331,19 @@ const UMBRELLA_REGISTRY = [
     key: 'pharmacies',
     label: 'Pharmacies, Chemists & Medical Stores',
     matchRe: /^(?:pharmac(?:y|ies)|(?:discount|community|late[\s-]*night|24\/7)?\s*chemists?|medical\s+stores?|drugstores?|apothek(?:e|en))$/i,
-    strictFilterRe: /(pharmac|chemist|medical\s*(?:store|supply|equipment)|surgical|mobility\s*(?:supply|equipment)|drugstore|apotheke|apollo\s*pharmacy|medplus|wellness\s*forever|generic\s*medicine)/i,
+    strictFilterRe: /(pharmac|chemist|medical\s*(?:store|supply|equipment|&\s*drug|hall)|tcm\b|surgical|mobility\s*(?:supply|equipment|aid|medical)?|drug\s*stores?|drugstore|apotheke\w*|sanitatsh[ae]us\w*|medizinisch\w*|apollo\s*pharmacy|medplus|wellness\s*forever|generic\s*medicine)/i,
     rejectRe: /(veterinary|animal\s*clinic|pet\s*clinic|beauty\s*salon)/i,
     subcategoriesByCountry: {
-      IN: ['Retail Medical Stores & Chemists', '24/7 Apollo / MedPlus Pharmacies', 'Surgical & Medical Supply Stores', 'Ayurvedic & Homeopathy Pharmacies'],
-      US: ['Retail Pharmacies & Drugstores', '24/7 Drive-Thru Pharmacies', 'Compounding & Specialty Pharmacies', 'Surgical & Mobility Supply Stores'],
-      GB: ['NHS & Community Chemists', 'Late-Night Pharmacies', 'Mobility & Medical Equipment Shops', 'Private Travel Clinics & Pharmacies'],
-      AU: ['Discount & Community Chemists', '24/7 Late-Night Pharmacies', 'Compounding Pharmacies', 'Medical & Mobility Supply Stores'],
-      AE: ['24/7 Licensed Pharmacies', 'Hospital & Clinic Pharmacies', 'Surgical & Medical Equipment Stores'],
-      default: ['Retail Pharmacies & Chemists', '24/7 Medical & Drug Stores', 'Surgical & Medical Supply Stores']
+      IN: ['Retail Medical Stores & Chemists', '24/7 Apollo / MedPlus Pharmacies', 'Surgical & Medical Supply Stores', 'Ayurvedic & Homeopathy Pharmacies', 'Generic & Jan Aushadhi Medical Stores', 'Compounding & Specialty Chemists', 'Orthopedic & Mobility Aid Stores', 'Wholesale & Hospital Pharma Chemists'],
+      US: ['Retail Pharmacies & Drugstores', '24/7 Drive-Thru Pharmacies', 'Compounding & Specialty Pharmacies', 'Surgical & Mobility Supply Stores', 'Independent Neighborhood Pharmacies', 'Infusion & Oncology Specialty Pharmacies'],
+      GB: ['NHS & Community Chemists', 'Late-Night & 24/7 Pharmacies', 'Mobility & Medical Equipment Shops', 'Private Travel Clinics & Pharmacies', 'Compounding & Dermatology Chemists', 'Online Prescription & Local Chemists'],
+      AU: ['Discount & Community Chemists', '24/7 Late-Night Pharmacies', 'Compounding Pharmacies', 'Medical & Mobility Supply Stores', 'Naturopathic & Wellness Pharmacies', 'Aged Care & Residential Pharmacies'],
+      AE: ['24/7 Licensed Pharmacies', 'Clinical & Community Pharmacies', 'Surgical & Medical Equipment Stores', 'Dermatology & Wellness Pharmacies', 'Homeopathy & Herbal Chemists'],
+      CA: ['Community Pharmacies & Drugstores', '24/7 Walk-In Pharmacies', 'Compounding & Travel Health Pharmacies', 'Home Health & Mobility Supply Pharmacies', 'Specialty & Infusion Pharmacies'],
+      DE: ['Apotheken & Nachtapotheken', 'Internationale & Bahnhofsapotheken', 'Sanitätshäuser & Medizinischer Bedarf', 'Homöopathische & Naturheil-Apotheken', 'Spezialapotheken & Rezeptur'],
+      FR: ['Pharmacies de Quartier & de Garde 24/7', 'Parapharmacies & Herboristeries', 'Matériel Médical & Orthopédie Pharmacies', 'Pharmacies Homéopathiques & Préparatoires', 'Pharmacies d\'Officine & Conseil'],
+      SG: ['Retail Pharmacies & Community Chemists', '24-Hour Polyclinic & Medical Pharmacies', 'Traditional Chinese Medicine (TCM) Medical Halls', 'Surgical & Home Medical Supply Stores', 'Compounding & Wellness Pharmacies'],
+      default: ['Retail Pharmacies & Chemists', '24/7 Medical & Drug Stores', 'Surgical & Medical Supply Stores', 'Compounding & Specialty Pharmacies', 'Orthopedic & Mobility Medical Shops']
     }
   },
   {
@@ -368,7 +373,7 @@ const UMBRELLA_REGISTRY = [
   {
     key: 'logistics',
     label: 'Logistics, Transport & Packers',
-    matchRe: /^(?:logistics?|transport|packers?\s*(?:and|&)?\s*movers?|freight|cargo|warehousing|couriers?)$/i,
+    matchRe: /^(?:logistics?(?:\s*(?:compan(?:y|ies)|services?|providers?))?|transport(?:ation)?(?:\s*compan(?:y|ies))?|packers?\s*(?:and|&)?\s*movers?|freight(?:\s*forwarders?)?|cargo|supply\s*chain(?:\s*compan(?:y|ies))?|shipping\s*compan(?:y|ies)|couriers?)$/i,
     strictFilterRe: /(logistics|transport|packer|mover|moving|removal(?:ist)?s|customs\s*clearing|forwarding|freight|cargo|shipping|warehouse|warehousing|3pl|fulfilment|haulage|cold\s*storage|courier|supply\s*chain|fleet)/i,
     rejectRe: /(travel\s*agent|driving\s*school|bus\s*stop|auto\s*stand)/i,
     subcategoriesByCountry: LOGISTICS_SUBS_BY_COUNTRY
@@ -401,7 +406,7 @@ const UMBRELLA_REGISTRY = [
     key: 'catering',
     label: 'Catering Services & Food Caterers',
     matchRe: /^(?:cater(?:ing|ers?)|food\s*catering)$/i,
-    strictFilterRe: /(cater|caterer|catering|biryani\s*cater|buffet\s*service|live\s*counter|wedding\s*food)/i,
+    strictFilterRe: /(cater|caterer|catering|biryani\s*cater|buffet\s*service|live\s*counter|wedding\s*food|private\s*chef)/i,
     rejectRe: /(event\s*hall|banquet\s*hall|tent\s*house|mandap|photographer)/i,
     subcategoriesByCountry: CATERING_SUBS_BY_COUNTRY
   },
@@ -417,7 +422,7 @@ const UMBRELLA_REGISTRY = [
     key: 'tent_house',
     label: 'Tent House, Stage & Event Decoration',
     matchRe: /^(?:(?:(?:wedding|marriage|function|party)\s*)?tent\s*wal(?:a|e|ah)s?|tent\s*houses?|tent\s*rentals?|marquee\s*hire|party\s*(?:tent\s*)?rentals?|shamiyanas?|shamianas?|pandals?|stage\s*decorations?|mandap\s*decorations?|wedding\s*decorations?|event\s*decorations?|led\s*light\s*rentals?|chair\s*(?:&|and)?\s*table\s*rentals?)$/i,
-    strictFilterRe: /(tents?|marquees?|shamiyanas?|shamianas?|pandals?|german\s*hang(?:er|ar)\s*rentals?|cooling\s*mist|stage\s*decor\w*|stage.*staging|event\s*staging|mandap\s*decor\w*|floral.*decor|light.*decor|lighting.*hire|led\s*light\s*rental|chair.*rental|seating\s*(?:rental|hire)|chandelier.*rental|furniture\s*rental|linen\s*rental|party\s*(?:hire|rental)|event\s*(?:equipment|rental)|generator\s*rental|sound\s*system)/i,
+    strictFilterRe: /(tents?|marquees?|shamiyanas?|shamianas?|pandals?|german\s*hang(?:er|ar)\s*rentals?|cooling\s*mist|stage\s*(?:&\s*event\s*)?decor\w*|stage.*staging|event\s*staging|mandap\s*decor\w*|floral.*decor|light.*decor|lighting.*hire|led\s*light\s*rental|chair.*rental|seating\s*(?:rental|hire)|chandelier.*rental|furniture\s*rental|linen\s*rental|party\s*(?:hire|rental)|event\s*(?:equipment|rental)|generator\s*rental|sound\s*system)/i,
     rejectRe: /(banquet\s*hall|hotel|hostel|hospital|clinic)/i,
     subcategoriesByCountry: {
       IN: ['Tent House & Shamiyana Rentals', 'Mandap & Stage Decoration Contractors', 'Wedding Floral & Light Decoration', 'Plastic Chair, Table & Furniture Rentals', 'Generator & LED Light Rentals', 'Pandal & Waterproof German Hanger Rentals', 'Cooling Mist Fan & Event Seating Hire'],
@@ -432,27 +437,28 @@ const UMBRELLA_REGISTRY = [
     key: 'kirana',
     label: 'Kirana, Grocery & Provision Stores',
     matchRe: /^(?:kiran(?:a|as)(?:\s*(?:stores?|shops?))?|kirna|krana|kiryana(?:\s*(?:stores?|shops?))?|provision\s*stores?|general\s*stores?|grocery\s*stores?|milk\s*bars?|dair(?:y|ies)(?:\s*(?:stores?|shops?|parlou?rs?))?|corner\s*shops?|baqala|mama\s*shops?)$/i,
-    strictFilterRe: /(kirana|provision|grocery|grocers?|general\s*store|supermarket|departmental|kiryana|milk\s*bar|dairy|corner\s*shop|convenience|baqala|minimart|deli|specialty\s*food|organic\s*food|dry\s*fruits?|sp[aä]ti|[eé]picerie)/i,
+    strictFilterRe: /(kirana|provision|grocery|grocers?|general\s*store|supermarket|supermarkte|supermarche\w*|alimentation|newsagents?|mini\s*market\w*|neighbourhood\s*corner|departmental|kiryana|milk\s*bar|dairy|corner\s*shop|corner\s*market|bodega|convenience|baqala|minimart|deli|iga\b|specialty\s*food|organic\s*food|dry\s*fruits?|spati|bio[\s-]*laden|naturkost|feinkost|superette|epicerie)/i,
     rejectRe: /(hospital|clinic|pharmacy|restaurant|hotel|computer|electrical)/i,
     subcategoriesByCountry: {
       IN: ['Kirana & Provision Stores', 'General & Departmental Stores', 'Wholesale Grocery & Ration Dealers', 'Supermarkets & Mini Marts', 'Organic Food & Dry Fruit Stores', 'Dairy Booths & Milk Parlours'],
-      GB: ['Corner Shops & General Stores', 'Off-Licence & Convenience Stores'],
-      US: ['Grocery & Convenience Stores', 'Deli & Specialty Food Stores'],
-      AU: ['Convenience Stores & Milk Bars', 'Local Grocers & Supermarkets'],
-      NZ: ['Dairies & Convenience Stores', 'Local Supermarkets & Grocers'],
-      IE: ['Local Grocers & Convenience Stores', 'Corner Shops & Supermarkets'],
-      AE: ['Baqala & Grocery Stores', 'Hypermarkets & Convenience Stores'],
-      DE: ['Lebensmittelgeschäfte & Spätis', 'Supermärkte & Nachbarschaftsläden'],
-      FR: ['Épiceries & Supérettes', 'Commerces d\'Alimentation Générale'],
-      SG: ['Provision Shops & Minimarts', 'Supermarkets & Neighbourhood Grocers'],
-      default: ['Grocery & Provision Stores', 'General Stores & Supermarkets']
+      GB: ['Corner Shops & General Stores', 'Off-Licence & Convenience Stores', 'Independent Neighbourhood Grocers', 'Specialty & Organic Food Stores', 'Local Supermarkets & Mini Marts'],
+      US: ['Grocery & Convenience Stores', 'Deli & Specialty Food Stores', 'Organic & Natural Grocery Markets', 'Bodegas & Corner Markets', 'Supermarkets & Ethnic Grocers'],
+      AU: ['Convenience Stores & Milk Bars', 'Local Grocers & Supermarkets', 'Organic Food & Deli Grocers', 'IGA & Neighbourhood Food Stores', 'Specialty Pantry & Dairy Stores'],
+      NZ: ['Dairies & Convenience Stores', 'Local Supermarkets & Grocers', 'Artisan Delis & Organic Food Stores', 'Neighbourhood Corner Stores'],
+      IE: ['Local Grocers & Convenience Stores', 'Corner Shops & Supermarkets', 'Delis & Specialty Food Stores', 'Newsagents & Mini Markets'],
+      CA: ['Convenience Stores & Dépanneurs', 'Local Grocers & Supermarkets', 'Organic & Specialty Food Markets', 'Delis & Neighbourhood Markets'],
+      AE: ['Baqala & Grocery Stores', 'Hypermarkets & Convenience Stores', '24/7 Mini Marts & Supermarkets', 'Organic & Specialty Food Grocers'],
+      DE: ['Lebensmittelgeschäfte & Spätis', 'Supermärkte & Nachbarschaftsläden', 'Bio-Läden & Naturkostmärkte', 'Feinkost & Spezialitätenläden'],
+      FR: ['Épiceries & Supérettes', 'Commerces d\'Alimentation Générale', 'Épiceries Fines & Bio', 'Supermarchés de Proximité'],
+      SG: ['Provision Shops & Minimarts', 'Supermarkets & Neighbourhood Grocers', 'Specialty Food & Organic Grocers', '24-Hour Convenience Stores'],
+      default: ['Grocery & Provision Stores', 'General Stores & Supermarkets', 'Convenience & Corner Stores', 'Organic & Specialty Food Grocers']
     }
   },
   {
     key: 'veterinary',
     label: 'Veterinary & Pet Care',
     matchRe: /^(?:veterinar(?:y|ians?)|vets?|pet\s*clinics?|pet\s*hospitals?|animal\s*hospitals?|pet\s*care)$/i,
-    strictFilterRe: /(vet|veterinar|pet\s*clinic|pet\s*hospital|pet\s*vaccination|pet\s*hotel|pet\s*boarding|animal\s*hospital|animal\s*clinic|animal\s*care|ngo\s*shelter|equine|falcon|pet\s*care|pet\s*grooming|kennel)/i,
+    strictFilterRe: /(vet|veterinar|pet\s*clinic|pet\s*hospital|pet\s*vaccination|pet\s*hotel|pet\s*boarding|animal\s*(?:hospital|clinic|care|diagnostic)|ngo\s*shelter|equine|falcon|pet\s*care|pet\s*grooming|kennel)/i,
     rejectRe: /(human\s*hospital|dental\s*clinic|maternity|orthopedic|cardiology|pediatric)/i,
     subcategoriesByCountry: VETERINARY_SUBS_BY_COUNTRY
   },
@@ -463,7 +469,8 @@ const UMBRELLA_REGISTRY = [
     strictFilterRe: /(agricultur\w*|agro|farm\w*|mandis?|commission\s*agent|fertiliz\w*|pesticid\w*|seeds?|tractor|harvester|irrigat\w*|rice\s*mill|dal\s*mill|oil\s*mill|flour\s*mill|cold\s*stor\w*|dairy|poultry|hatcher\w*|fisher\w*|aqua\w*|nurser\w*|greenhouse|polyhouse|grain|livestock|stockfeed|hydroponic|apmc)/i,
     rejectRe: /(beauty\s*salon|clothing|apparel|mobile\s*phone\s*shop|computer\s*store|hospital|dental|lawyer|architect)/i,
     subcategoriesByCountry: AGRICULTURE_AGRO_SUBS_BY_COUNTRY
-  }
+  },
+  ...EXPANDED_UMBRELLAS
 ];
 
 function resolveUmbrella(query, countryCode = 'IN') {
@@ -478,18 +485,30 @@ function resolveUmbrella(query, countryCode = 'IN') {
   for (const item of UMBRELLA_REGISTRY) {
     const labelLow = String(item.label || '').toLowerCase();
     const keyLow = String(item.key || '').toLowerCase();
+    const keySpaced = keyLow.replace(/_/g, ' ');
     if (
       item.matchRe.test(clean)
       || (stripped && item.matchRe.test(stripped))
       || lowClean === keyLow
-      || (lowStripped && lowStripped === keyLow)
+      || lowClean === keySpaced
+      || (lowStripped && (lowStripped === keyLow || lowStripped === keySpaced))
       || (labelLow && (lowClean === labelLow || lowStripped === labelLow))
     ) {
-      const subs =
-        item.subcategoriesByCountry[code] ||
-        resolveIntlUmbrellaSubs(item.key, code) ||
-        item.subcategoriesByCountry.default ||
-        [];
+      const explicitSubs = item.subcategoriesByCountry[code];
+      let subs;
+      if (Array.isArray(explicitSubs) && explicitSubs.length > 0) {
+        subs = explicitSubs;
+      } else {
+        const intlSubs = resolveIntlUmbrellaSubs(item.key, code);
+        const defSubs = item.subcategoriesByCountry.default || [];
+        if (Array.isArray(intlSubs) && intlSubs.length >= 6) {
+          subs = intlSubs;
+        } else if (Array.isArray(intlSubs) && intlSubs.length > 0) {
+          subs = Array.from(new Set([...intlSubs, ...defSubs]));
+        } else {
+          subs = defSubs;
+        }
+      }
       return {
         key: item.key,
         label: item.label,

@@ -15,7 +15,9 @@ module.exports = {
       educational_institutions: eduSubs.EDU_INSTITUTIONS_SUBS_BY_COUNTRY.IE,
       schools: [
         'Secondary, Community & Voluntary Schools',
-        'Primary National Schools & Gaelscoileanna',
+        'Primary National Schools & Gaelscoileanna'
+      ],
+      preschools: [
         'Montessori Schools & Early Years Crèches'
       ],
       colleges: [

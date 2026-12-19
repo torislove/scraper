@@ -263,7 +263,9 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
     }
   }
 
-  if (rawCat && specificity?.key && specificity.strictFilterRe && !specificity.strictFilterRe.test(rawCat)) {
+  const rawCatFolded = rawCat ? rawCat.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : '';
+  const nameFolded = nameWithoutLandmark ? nameWithoutLandmark.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : '';
+  if (rawCat && specificity?.key && specificity.strictFilterRe && !specificity.strictFilterRe.test(rawCat) && !specificity.strictFilterRe.test(rawCatFolded)) {
     for (const u of UMBRELLA_REGISTRY) {
       if (u.key === specificity.key) continue;
       const medicalPair = new Set(['hospitals', 'clinics', 'dental']);
@@ -277,8 +279,9 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
         continue;
       }
       const isRetailOrB2bCategory = u.key === 'retail' || u.key === 'wholesale' || u.key === 'manufacturing';
-      if (u.strictFilterRe && u.strictFilterRe.test(coreOf(rawCat) || rawCat)) {
-        if ((specificity.intentType === 'service' && isRetailOrB2bCategory) || !specificity.strictFilterRe.test(coreOf(nameWithoutLandmark) || nameWithoutLandmark)) {
+      if (u.strictFilterRe && (u.strictFilterRe.test(coreOf(rawCat) || rawCat) || u.strictFilterRe.test(coreOf(rawCatFolded) || rawCatFolded))) {
+        const nameMatchesTarget = specificity.strictFilterRe.test(coreOf(nameWithoutLandmark) || nameWithoutLandmark) || specificity.strictFilterRe.test(coreOf(nameFolded) || nameFolded);
+        if ((specificity.intentType === 'service' && isRetailOrB2bCategory) || !nameMatchesTarget) {
           return false;
         }
       }

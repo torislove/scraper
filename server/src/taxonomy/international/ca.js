@@ -16,7 +16,9 @@ module.exports = {
       schools: [
         'Public Elementary & Secondary Schools',
         'Catholic District High Schools',
-        'Private & French Immersion Schools',
+        'Private & French Immersion Schools'
+      ],
+      preschools: [
         'Montessori & Early Learning Daycares'
       ],
       colleges: [

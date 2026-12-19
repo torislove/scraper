@@ -148,7 +148,7 @@ function registerPublicRoutes(app, orchestrator) {
   // 2c. Live Differentiated Category & Sub-Category Catalog (Services vs Product Stores vs Venues vs B2B across 5 Active Countries)
   app.get('/api/search/taxonomy', (req, res) => {
     const cc = String(req.query.country || 'IN').toUpperCase();
-    const { UMBRELLA_REGISTRY } = require('../taxonomy/umbrellas');
+    const { UMBRELLA_REGISTRY, resolveUmbrella } = require('../taxonomy/umbrellas');
     const { PRODUCT_TO_STORE_REGISTRY, resolveIntentForUmbrellaKey } = require('../taxonomy/intentDifferentiator');
     const { PARTICULAR_NICHE_REGISTRY } = require('../taxonomy/classifier');
     const pickSubs = (map = {}) => map[cc] || map.default || [];
@@ -161,12 +161,13 @@ function registerPublicRoutes(app, orchestrator) {
     };
 
     for (const u of UMBRELLA_REGISTRY) {
+      const resolved = resolveUmbrella(u.key, cc);
       pushItem({
         key: u.key,
         label: u.label,
         intentType: resolveIntentForUmbrellaKey(u.key),
         query: u.key.replace(/_/g, ' '),
-        subcategories: pickSubs(u.subcategoriesByCountry)
+        subcategories: resolved?.subvectors?.length ? resolved.subvectors : pickSubs(u.subcategoriesByCountry)
       });
     }
     for (const p of PRODUCT_TO_STORE_REGISTRY) {

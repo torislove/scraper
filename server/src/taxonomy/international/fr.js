@@ -16,7 +16,9 @@ module.exports = {
       schools: [
         'Lycées Généraux, Technologiques & Collèges',
         'Écoles Primaires & Écoles Maternelles',
-        'Écoles Privées Sous Contrat',
+        'Écoles Privées Sous Contrat'
+      ],
+      preschools: [
         'Crèches & Halte-Garderies'
       ],
       colleges: [

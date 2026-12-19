@@ -23,6 +23,7 @@ const secExp = require('./sectorExpansionSubs');
 const { TRAVEL_TOURISM_SUBS_BY_COUNTRY, VETERINARY_SUBS_BY_COUNTRY } = require('./umbrellaSubs');
 const { HOSPITAL_SUBS_BY_COUNTRY } = require('./umbrellas');
 const { TRENDING_5_COUNTRY_NICHES } = require('./trendingNiches');
+const { EXPANDED_UMBRELLAS } = require('./expandedUmbrellas');
 
 // ─── 1. MASTER ENTRY TABLE ────────────────────────────────────────────────────
 // { key, label, sector, intentType, aliases[], subvectors{CC, default} }
@@ -866,6 +867,25 @@ for (const niche of TRENDING_5_COUNTRY_NICHES) {
     subvectors: niche.synonyms || { default: [niche.label] },
     strictFilterRe: niche.strictFilterRe || null,
     rejectRe: niche.rejectRe || null
+  });
+}
+
+for (const u of EXPANDED_UMBRELLAS) {
+  if (MASTER_ENTRIES.some((e) => e.key === u.key)) continue;
+  const spacedKey = u.key.replace(/_/g, ' ');
+  const labelClean = String(u.label || '').replace(/\s*\([^)]*\)/g, '').trim().toLowerCase();
+  const aliasSet = new Set([spacedKey, labelClean].filter((s) => s && s.length >= 3 && !/business\s*school/i.test(s)));
+  MASTER_ENTRIES.push({
+    key: u.key,
+    sector: u.key,
+    intentType: 'service',
+    isGeneric: true,
+    mode: 'umbrella',
+    label: u.label,
+    aliases: Array.from(aliasSet),
+    subvectors: u.subcategoriesByCountry,
+    strictFilterRe: u.strictFilterRe || null,
+    rejectRe: u.rejectRe || null
   });
 }
 

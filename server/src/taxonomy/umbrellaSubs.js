@@ -9,30 +9,70 @@
 const DENTAL_SUBS_BY_COUNTRY = {
   IN: [
     'Dental Clinics & Dental Care', 'Multispeciality Dental Hospitals', 'Dental Implants & Root Canal Centers',
-    'Orthodontics & Braces Clinics', 'Pediatric Dentistry & Child Dental', 'Cosmetic Dentistry & Teeth Whitening'
+    'Orthodontics & Braces Clinics', 'Clear Aligners & Invisible Braces Studios', 'Pediatric Dentistry & Child Dental Clinics',
+    'Oral & Maxillofacial Surgery Hospitals', 'Endodontics & Micro-Root Canal Clinics', 'Periodontics & Laser Gum Care Centers',
+    'Prosthodontics, Crowns & Dentures Clinics', 'Cosmetic Dentistry & Smile Makeover Clinics', 'Teeth Whitening & Veneers Studios',
+    'Emergency 24/7 Dental Care Clinics', 'Wisdom Tooth Extraction & Impaction Centers', 'Laser & Painless Dentistry Clinics',
+    'Geriatric & Full Mouth Rehabilitation Dental Centers'
   ],
   US: [
-    'Family Dentistry Practices', 'Dental Implant & Oral Surgery Centers', 'Orthodontists & Clear Aligners',
-    'Pediatric Dental Clinics', 'Periodontics & Gum Disease Centers', 'Cosmetic & Restorative Dentistry'
+    'Family Dentistry & General Dental Practices', 'Dental Implant & Oral Surgery Centers', 'Orthodontists & Clear Aligner Studios',
+    'Endodontists & Root Canal Specialists', 'Pediatric Dental Clinics', 'Periodontics & Gum Disease Centers',
+    'Prosthodontists, Crowns & Denture Clinics', 'Cosmetic & Veneers Dentistry', 'Teeth Whitening & Smile Design Studios',
+    'Emergency 24/7 Dental Care Clinics', 'Wisdom Teeth & Maxillofacial Surgeons', 'Holistic & Biocompatible Dental Practices',
+    'Sedation & Sleep Apnea Dental Clinics', 'Multi-Specialty Dental Centers'
   ],
   GB: [
-    'NHS & Private Dental Surgeries', 'Dental Implants & Oral Surgery', 'Orthodontic & Teeth Straightening Practices',
-    'Paediatric Dental Clinics', 'Cosmetic Dentistry & Smile Clinics', 'Emergency Dental Practices'
+    'NHS & Private Dental Surgeries', 'Dental Implants & Oral Surgery Clinics', 'Orthodontic & Clear Aligner Practices',
+    'Endodontists & Root Canal Dentists', 'Paediatric Dental Clinics', 'Periodontists & Hygienist Dental Practices',
+    'Prosthodontists & Denture Clinics', 'Cosmetic Dentistry & Veneers Clinics', 'Emergency 24/7 Dental Practices',
+    'Wisdom Tooth Extraction & Sedation Dentists', 'Multispecialist Dental Hospitals', 'Teeth Whitening & Smile Studios'
   ],
   AU: [
-    'Dental Surgeries & Family Dental', 'Dental Implant & Oral Surgery Centers', 'Orthodontists & Clear Aligners',
-    'Children\'s Dental Clinics', 'Cosmetic Dentistry Studios', 'Emergency Dental Services'
+    'Dental Surgeries & Family Dental Practices', 'Dental Implant & Oral Surgery Centers', 'Orthodontists & Clear Aligner Clinics',
+    'Endodontists & Root Canal Clinics', 'Children\'s & Paediatric Dental Clinics', 'Periodontics & Gum Care Dentists',
+    'Prosthodontics & Denture Clinics', 'Cosmetic Dentistry & Smile Studios', 'Emergency Dental Practices',
+    'Wisdom Teeth & Sleep Dentistry Clinics', 'Teeth Whitening & Porcelain Veneer Dentists'
   ],
   AE: [
-    'Dental Clinics & Surgical Centers', 'Cosmetic Dentistry & Hollywood Smile', 'Orthodontic & Aligners Centers',
-    'Pediatric Dental Clinics', 'Dental Implantology Centers', 'Laser Dentistry Clinics'
+    'Dental Clinics & Surgical Dental Centers', 'Cosmetic Dentistry & Hollywood Smile Clinics', 'Dental Implantology & Full-Arch Centers',
+    'Orthodontic & Clear Aligner Studios', 'Endodontics & Root Canal Clinics', 'Pediatric Dental Clinics',
+    'Oral & Maxillofacial Surgery Dental Centers', 'Periodontics & Laser Gum Clinics', 'Prosthodontics & Zirconia Crown Clinics',
+    'Emergency 24/7 Dental Care', 'Laser & Painless Dentistry Clinics', 'Teeth Whitening & Lumineers Studios'
+  ],
+  CA: [
+    'Family Dentistry & General Dental Clinics', 'Dental Implant & Oral Surgery Centers', 'Orthodontists & Clear Aligner Clinics',
+    'Endodontists & Root Canal Clinics', 'Pediatric Dentistry Clinics', 'Periodontists & Gum Specialists',
+    'Prosthodontics & Denture Clinics', 'Cosmetic Dentistry & Smile Makeovers', 'Emergency Dental Care Clinics',
+    'Wisdom Tooth Extraction & Sedation Dentistry'
+  ],
+  DE: [
+    'Zahnärzte & Allgemeine Zahnmedizin', 'Zahnkliniken & MVZ Zahnmedizin', 'Implantologie & Oralchirurgie Zentren',
+    'Kieferorthopädie & Aligner Praxen', 'Endodontie & Wurzelbehandlung Spezialisten', 'Kinderzahnarzt & Jugendzahnmedizin',
+    'Parodontologie & Prophylaxe Praxen', 'Ästhetische Zahnmedizin & Bleaching', 'Zahnersatz, Kronen & Prothetik',
+    'Zahnärztlicher Notdienst & Schmerzsprechstunde'
+  ],
+  FR: [
+    'Dentistes & Cabinets Dentaires', 'Cliniques Dentaires & Implantologie', 'Orthodontie & Aligneurs Dentaires',
+    'Endodontie & Soins des Racines', 'Dentistes Pédiatriques & Pédodontie', 'Chirurgie Orale & Maxillo-Faciale',
+    'Parodontologie & Soins des Gencives', 'Prothèses Dentaires & Couronnes', 'Esthétique Dentaire & Blanchiment',
+    'Urgences Dentaires 24/7'
   ],
   default: [
-    'Dental Clinics', 'Dental Hospitals', 'Dental Implants Centers',
-    'Orthodontics & Braces Clinics', 'Root Canal & Endodontics', 'Pediatric Dentistry',
-    'Oral & Maxillofacial Surgery', 'Prosthodontics & Cosmetic Dentistry'
+    'Dental Clinics & Family Dentistry', 'Dental Hospitals & Multi-Specialty Centers', 'Dental Implants & Oral Surgery',
+    'Orthodontics & Clear Aligners', 'Root Canal & Endodontics', 'Pediatric Dentistry Clinics',
+    'Periodontics & Gum Care', 'Prosthodontics, Crowns & Dentures', 'Cosmetic Dentistry & Teeth Whitening',
+    'Emergency 24/7 Dental Care', 'Wisdom Tooth & Maxillofacial Surgery', 'Laser & Sedation Dentistry'
   ]
 };
+DENTAL_SUBS_BY_COUNTRY.IE = DENTAL_SUBS_BY_COUNTRY.GB;
+DENTAL_SUBS_BY_COUNTRY.NZ = DENTAL_SUBS_BY_COUNTRY.AU;
+DENTAL_SUBS_BY_COUNTRY.SG = [
+  'Dental Clinics & Family Dental Surgeries', 'Specialist Dental Implant & Oral Surgery Centres', 'Orthodontics & Braces Clinics',
+  'Root Canal & Endodontics Specialists', 'Paediatric Dentistry Clinics', 'Periodontics & Gum Care Centres',
+  'Prosthodontics & Aesthetic Smile Clinics', 'CHAS & Polyclinic Dental Practices', 'Emergency 24/7 Dental Surgeries',
+  'Wisdom Tooth Extraction & Jaw Surgery Clinics'
+];
 
 const HOTEL_SUBS_BY_COUNTRY = {
   IN: [
@@ -206,28 +246,31 @@ const WHOLESALE_SUBS_BY_COUNTRY = {
 
 const DIAGNOSTICS_SUBS_BY_COUNTRY = {
   IN: [
-    'Pathology & Blood Test Labs', 'MRI, CT Scan & Diagnostic Centers', 'Ultrasound & Sonography Clinics',
-    'X-Ray & Digital Radiology Labs', 'Health Checkup & Screening Centers'
+    'Pathology & Blood Test Labs', 'MRI, CT Scan & Diagnostic Centers', 'Ultrasound & 3D/4D Sonography Clinics',
+    'Digital X-Ray, OPG & CBCT Radiology Labs', 'Full-Body Health Checkup & Screening Centers',
+    'ECG, 2D Echo & TMT Cardiac Diagnostic Labs', 'Histopathology, Biopsy & Oncology Diagnostic Labs',
+    'Hormone, Allergy & Molecular PCR Labs', 'Home Blood Sample Collection Labs'
   ],
   US: [
-    'Clinical Pathology & Diagnostic Labs', 'Medical Imaging & Radiology Centers', 'MRI & CT Scan Centers',
-    'Ultrasound & Mammography Clinics', 'Outpatient Diagnostic & Blood Draw Labs'
+    'Clinical Pathology & Diagnostic Labs', 'Medical Imaging, MRI & CT Scan Centers', 'Ultrasound & Mammography Clinics',
+    'Digital X-Ray & Diagnostic Radiology Centers', 'Preventive Health Screening & Wellness Labs',
+    'Outpatient Diagnostic & Blood Draw Labs', 'Cardiopulmonary Echo & Sleep Study Labs', 'Genetic, Biopsy & Molecular Testing Labs'
   ],
   GB: [
     'Private Pathology & Blood Test Labs', 'Diagnostic Imaging & MRI Centres', 'Ultrasound & Screening Clinics',
-    'Radiology & X-Ray Centres', 'Health Screening & Diagnostic Clinics'
+    'Radiology & X-Ray Centres', 'Health Screening & Diagnostic Clinics', 'Cardiac Echo & Allergy Testing Labs'
   ],
   AU: [
     'Pathology Collection Centres & Labs', 'Diagnostic Imaging & Radiology Clinics', 'MRI & CT Scanning Centers',
-    'Ultrasound & Women\'s Imaging', 'Medical Diagnostic Clinics'
+    'Ultrasound & Women\'s Imaging Clinics', 'Medical Diagnostic & Nuclear Imaging Centres', 'Health Screening & Blood Labs'
   ],
   AE: [
     'Accredited Pathology & Diagnostic Labs', 'Radiology & Medical Imaging Centers', 'MRI & CT Scan Clinics',
-    'Ultrasound & Genetic Testing Centers', 'Comprehensive Health Screening Centers'
+    'Ultrasound & Genetic Testing Centers', 'Visa Medical & Executive Health Screening Centers'
   ],
   default: [
     'Pathology & Blood Test Labs', 'MRI, CT Scan & Radiology Centers', 'Diagnostic & Health Checkup Centers',
-    'Ultrasound & Sonography Clinics', 'Blood Banks & Genetic Labs'
+    'Ultrasound & Sonography Clinics', 'Blood Banks, X-Ray & Genetic Labs'
   ]
 };
 

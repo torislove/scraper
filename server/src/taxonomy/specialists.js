@@ -90,6 +90,17 @@ const DOCTOR_16_BY_COUNTRY = {
 DOCTOR_16_BY_COUNTRY.IE = DOCTOR_16_BY_COUNTRY.GB;
 DOCTOR_16_BY_COUNTRY.AU = DOCTOR_16_BY_COUNTRY.GB;
 DOCTOR_16_BY_COUNTRY.NZ = DOCTOR_16_BY_COUNTRY.GB;
+DOCTOR_16_BY_COUNTRY.CA = DOCTOR_16_BY_COUNTRY.US;
+DOCTOR_16_BY_COUNTRY.SG = [
+  'GP Clinics & Family Medicine Doctors', 'Internal Medicine Physicians', 'Orthopaedic Surgeons & Sports Medicine',
+  'Cardiologists & Heart Specialists', 'Dermatologists & Aesthetic Clinics', 'Obstetricians & Gynaecologists',
+  'Paediatricians & Child Specialists', 'Neurologists & Neurosurgeons', 'Ophthalmologists & LASIK Eye Doctors',
+  'ENT Surgeons & Sinus Specialists', 'Gastroenterologists & Liver Doctors', 'Urologists & Andrologists',
+  'Oncologists & Cancer Specialists', 'Endocrinologists & Diabetes Doctors', 'Respiratory & Chest Physicians',
+  'Renal & Nephrology Specialists', 'Psychiatrists & Mental Wellness Doctors', 'General, Laparoscopic & Bariatric Surgeons',
+  'Plastic & Reconstructive Surgeons', 'Rheumatologists & Pain Specialists', 'Fertility & IVF Specialists',
+  'TCM Physicians & Acupuncture Clinics', 'Physiotherapists & Chiropractors', 'Dietitians & Nutrition Specialists'
+];
 
 const SPECIALIST_NICHES = [
   {
@@ -230,7 +241,7 @@ const SPECIALIST_NICHES = [
   },
   {
     key: 'general_surgeons',
-    patterns: [/\b((?:general|laparoscopic|bariatric|plastic|cosmetic|reconstructive|vascular|colorectal|thoracic|pediatric|paediatric)\s*surgeons?|hair\s*transplant\s*(?:doctors?|surgeons?|clinics?)|mohs\s*surgeons?|podiatrists?)\b/i],
+    patterns: [/\b((?:general|laparoscopic|bariatric|plastic|cosmetic|reconstructive|vascular|colorectal|thoracic|pediatric|paediatric)\s*surgeons?|hair\s*transplant\s*(?:doctors?|surgeons?|clinics?)|mohs\s*surgeons?)\b/i],
     categoryFamily: 'healthcare',
     label: 'General, Laparoscopic, Plastic & Specialty Surgeons',
     strictFilterRe: /(surgeon|surgery|laparoscop|bariatric|plastic|cosmetic|reconstructive|vascular|colorectal|thoracic|pediatr|paediatr|hair\s*transplant|podiatr|surgical|klinik|chirurg)/i,

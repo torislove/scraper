@@ -396,7 +396,7 @@ const TRENDING_5_COUNTRY_NICHES = [
   },
   {
     key: 'removals_movers',
-    patterns: [/\b(removal\s*(?:compan(?:y|ies)|services?)|house\s*removals?|removals?|man\s*(?:and|&)\s*van)\b/i],
+    patterns: [/\b(packers?\s*(?:and|&)?\s*movers?|moving\s*compan(?:y|ies)|furniture\s*removalists?|house\s*removals?|office\s*removals?|man\s*(?:and|&)\s*van|(?<!\b(?:tree|stump|junk|rubbish|debris|waste|hair|laser|tattoo|snow|asbestos)\s+)removals?(?:\s*(?:compan(?:y|ies)|services?))?)\b/i],
     categoryFamily: 'logistics',
     label: 'Removal Companies, Packers & House Movers',
     intentType: 'service',
