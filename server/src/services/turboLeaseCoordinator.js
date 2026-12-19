@@ -117,7 +117,13 @@ function sanitizeExtractedContacts(raw = {}) {
     linkedin: cleanSoc('linkedin', raw.linkedin),
     youtube: cleanSoc('youtube', raw.youtube),
     twitter: cleanSoc('twitter', raw.twitter),
-    tiktok: cleanSoc('tiktok', raw.tiktok)
+    tiktok: cleanSoc('tiktok', raw.tiktok),
+    threads: cleanSoc('threads', raw.threads),
+    decisionMaker: raw.decisionMaker && typeof raw.decisionMaker === 'object' ? raw.decisionMaker : null,
+    description: String(raw.description || '').trim().slice(0, 300),
+    openingHours: String(raw.openingHours || '').trim().slice(0, 120),
+    registrationId: String(raw.registrationId || '').trim().slice(0, 60),
+    postalCode: String(raw.postalCode || '').trim().slice(0, 16)
   };
 }
 
@@ -155,9 +161,19 @@ function applyEnrichedContactsToLead(leadId, sessionId, ownerUserId, contacts, f
     existing.whatsappAvailable = true;
     changed = true;
   }
-  for (const field of ['instagram', 'facebook', 'linkedin', 'youtube', 'twitter', 'tiktok']) {
+  for (const field of ['instagram', 'facebook', 'linkedin', 'youtube', 'twitter', 'tiktok', 'threads']) {
     if (contacts[field] && !existing[field]) {
       existing[field] = contacts[field];
+      changed = true;
+    }
+  }
+  if (contacts.decisionMaker && !existing.decisionMaker) {
+    existing.decisionMaker = contacts.decisionMaker;
+    changed = true;
+  }
+  for (const metaField of ['description', 'openingHours', 'registrationId', 'postalCode']) {
+    if (contacts[metaField] && !existing[metaField]) {
+      existing[metaField] = contacts[metaField];
       changed = true;
     }
   }

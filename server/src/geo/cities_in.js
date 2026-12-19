@@ -5,7 +5,7 @@
  * Authoritative municipal zone clusters for India (IN).
  */
 
-module.exports = {
+const CITIES_IN = {
   guntur: {
     city: 'Guntur',
     district: 'Guntur District',
@@ -481,3 +481,5 @@ module.exports = {
     ]
   }
 };
+CITIES_IN.bengaluru = { ...CITIES_IN.bangalore, city: 'Bengaluru' };
+module.exports = CITIES_IN;

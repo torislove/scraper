@@ -9,57 +9,105 @@
 const RESTAURANTS_SUBS_BY_COUNTRY = {
   IN: [
     'Family Multi-Cuisine Restaurants',
+    'Bar & Restaurants, Resto-Bars & Permit Room Dining',
     'Hyderabadi Biryani, Pulao & Tandoor Houses',
     'Pure Vegetarian, Thali & Udupi Darshini Dining',
     'South Indian Tiffin, Dosa & Breakfast Centers',
     'Andhra, Chettinad & Regional Coastal Meals',
     'North Indian, Punjabi Dhaba & Mughlai Dining',
-    'Gujarati, Rajasthani & Kathiyawadi Thali Houses',
-    'Bengali, Street Food, Chaat & Sweets Dining',
+    'Pubs, Microbreweries & Rooftop Lounge Dining',
     'Cloud Kitchens, Takeaways & Shawarma / Grill Bars',
     'Cafes, Tea / Chai Bars & Fine Dining Rooftops'
   ],
   US: [
     'Steakhouses & American Bar & Grill',
+    'Bar & Restaurants, Gastropubs & Craft Brewpubs',
     'Italian Trattorias, Pasta & Wood-Fired Pizzerias',
     'Mexican, Taquerias & Tex-Mex Restaurants',
     'Family Diners, Brunch & Breakfast Spots',
     'Seafood, Oyster Bars & Sushi Restaurants',
-    'Southern BBQ, Smokehouses & Craft Gastropubs',
-    'Asian, Thai, Indian & Mediterranean Dining',
-    'Specialty Coffee Shops, Cafes & Food Trucks'
+    'Southern BBQ, Smokehouses & Sports Bars',
+    'Specialty Coffee Shops, Cafes & Cocktail Lounges'
   ],
   GB: [
     'Traditional British Gastropubs & Country Inns',
+    'Bar & Restaurants, Brasserie Bars & Wine Bars',
     'Indian, Curry Houses & Tandoori Restaurants',
     'Fish & Chip Shops (Chippies) & Pie Houses',
-    'Italian Pizzerias, Trattorias & Wine Bars',
+    'Italian Pizzerias, Trattorias & Cocktail Bars',
     'Sunday Carvery, Steakhouses & Brasseries',
-    'Turkish Grill, Lebanese & Thai Dining',
-    'Artisan Cafes, Tearooms & Sandwich Delis'
+    'Artisan Cafes, Tearooms & Craft Beer Pubs'
   ],
   AU: [
     'Modern Australian Bistros & Coastal Dining',
+    'Pub Bistros, Resto-Bars & RSL Dining',
     'Specialty Coffee Roasters & All-Day Brunch Cafes',
-    'Craft Breweries, RSLs & Pub Bistros',
+    'Craft Breweries, Beer Gardens & Small Bars',
     'Asian Fusion, Thai, Vietnamese & Ramen Houses',
-    'Italian Wood-Fired Pizzerias & Steakhouses',
-    'Seafood Grills, Fish & Chips & Kebabs'
+    'Italian Wood-Fired Pizzerias & Steakhouses'
   ],
   AE: [
     'Arabic, Emirati & Levantine Fine Dining',
+    'Licensed Resto-Bars, Hotel Bars & Rooftop Lounges',
     'Luxury Hotel & Waterfront Fine Dining',
     'Indian, Pakistani, Hyderabadi & Mandi Houses',
     'Shawarma, Charcoal Grills & Turkish Restaurants',
-    'Specialty Cafes, Bakeries & Dessert Lounges',
-    'Multi-Cuisine, Seafood & Japanese Dining'
+    'Specialty Cafes, Bakeries & Shisha Lounges'
   ],
   default: [
     'Family & Casual Dining Restaurants',
+    'Bar & Restaurants, Resto-Bars & Gastropubs',
     'Fine Dining, Bistros & Rooftop Restaurants',
     'Steakhouse, BBQ & Grill Houses',
-    'Cafes, Coffee Houses & Bakeries',
+    'Cafes, Coffee Houses & Cocktail Lounges',
     'Seafood, Pizzerias & Regional Cuisines'
+  ]
+};
+
+const BARS_PUBS_SUBS_BY_COUNTRY = {
+  IN: [
+    'Resto-Bars, Lounge Bars & Casual Dining',
+    'Family Bar & Restaurant (Permit Room & Dining)',
+    'Pubs, Microbreweries & Craft Beer Taprooms',
+    'Cocktail Bars, Speakeasies & Rooftop Lounges',
+    'Sports Bars, Pool Lounges & Live Screening Bars',
+    'Wine Bars, Tasting Lounges & Bistros',
+    'Nightclubs, DJ Clubs & Live Music Venues'
+  ],
+  US: [
+    'Neighborhood Bars, Taverns & Sports Bars',
+    'Bar & Grill, Resto-Bars & Gastropubs',
+    'Cocktail Bars, Speakeasies & Rooftop Lounges',
+    'Craft Breweries, Brewpubs & Taprooms',
+    'Wine Bars, Tasting Rooms & Dive Bars',
+    'Nightclubs, Dance Clubs & Live Music Lounges'
+  ],
+  GB: [
+    'Traditional British Pubs, Inns & Taverns',
+    'Gastropubs, Craft Beer Pubs & Taprooms',
+    'Cocktail Bars, Wine Bars & Gin Bars',
+    'Sports Bars, Pool Bars & Late-Night Bars',
+    'Resto-Bars, Brasserie Bars & Microbreweries'
+  ],
+  AU: [
+    'Pubs, Hotel Bars & Beer Gardens',
+    'Craft Breweries, Taprooms & RSL / Bowls Clubs',
+    'Small Bars, Wine Bars & Cocktail Lounges',
+    'Resto-Bars, Modern Bistro Bars & Rooftops',
+    'Sports Bars & Live Music Pubs'
+  ],
+  AE: [
+    'Luxury Hotel Bars, Sky Bars & Rooftop Lounges',
+    'Gastropubs, Sports Bars & British/Irish Pubs',
+    'Beach Clubs, Marina Bars & Shisha Lounges',
+    'Licensed Resto-Bars & Lounge Dining',
+    'Nightclubs & Late-Night Supper Clubs'
+  ],
+  default: [
+    'Bar & Restaurants (Resto-Bars & Gastropubs)',
+    'Pubs, Taverns & Craft Breweries',
+    'Cocktail Bars, Wine Bars & Rooftop Lounges',
+    'Sports Bars, Nightclubs & Live Music Venues'
   ]
 };
 
@@ -355,6 +403,7 @@ const AGRICULTURE_AGRO_SUBS_BY_COUNTRY = {
 
 module.exports = {
   RESTAURANTS_SUBS_BY_COUNTRY,
+  BARS_PUBS_SUBS_BY_COUNTRY,
   CONTRACTORS_SUBS_BY_COUNTRY,
   LAWYERS_SUBS_BY_COUNTRY,
   FINANCIAL_SUBS_BY_COUNTRY,

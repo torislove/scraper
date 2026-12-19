@@ -257,7 +257,8 @@ function createLocalEngineApp() {
       const { classifyQuery, passesUniversalPurityGate } = require('../server/src/taxonomy/classifier');
       const { normalizeLead } = require('../server/src/engines/contract');
       const { sanitizePublicLead } = require('../server/src/services/leadSanitizer');
-      const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(22000)]);
+      const { planZoneEngineDispatch } = require('../server/src/engines/engineRouter');
+      const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(28000)]);
       const specificity = classifyQuery(b.query || queries[0], cc);
       const seen = new Set();
       const leads = [];
@@ -293,16 +294,27 @@ function createLocalEngineApp() {
         }
       };
       const radiusM = Math.max(1200, Math.round((Number(zone.radiusKm) || 2.5) * 1000));
-      const bulkQueries = rotateZoneQueries(queries, zoneIndex, 16);
-      const directQueries = rotateZoneQueries(queries, zoneIndex, 12);
+      const dPlan = planZoneEngineDispatch({
+        category: b.query || queries[0],
+        queries,
+        zoneIndex,
+        countryCode: cc,
+        specificity,
+        compactServer: false,
+        isUltraHardware: true,
+        isInnerCoreZone: zoneIndex < 16
+      });
+      const { requestH3SubdivisionZones } = require('../server/src/services/localityMapper');
       const zoneHubCity = String(zone.searchLocation || zone.districtName || '').split(',')[0].replace(/\s+district$/i, '').trim() || city;
+      const gmapBulkConc = Math.max(8, Number(bootProfile.gmapBulkConcurrency) || 12);
+      const gmapDirectConc = Math.max(8, Number(bootProfile.gmapDirectConcurrency) || 12);
       const tasks = [
-        runGmapBulkZoneBatch({ queries: bulkQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, depth: 7, concurrency: 8, timeoutMs: 18000, signal: zSignal, onLead: (r) => accept(r, 'gmapBulk') }).catch(() => []),
-        scrapeDirectGoogleMapsBatch({ queries: directQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, maxPages: 4, secondaryMaxPages: 2, concurrency: 6, signal: zSignal, onLead: (r) => accept(r, 'gmapDirect') }).catch(() => []),
-        runBoundedSecondary(sid, 'directories', zSignal, 4500, (sig, hit) =>
+        runGmapBulkZoneBatch({ queries: dPlan.bulkQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, depth: 4, concurrency: gmapBulkConc, timeoutMs: 24000, signal: zSignal, onLead: (r) => accept(r, 'gmapBulk') }).catch(() => []),
+        scrapeDirectGoogleMapsBatch({ queries: dPlan.directQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, maxPages: 3, secondaryMaxPages: 2, concurrency: gmapDirectConc, signal: zSignal, onLead: (r) => accept(r, 'gmapDirect') }).catch(() => []),
+        runBoundedSecondary(sid, 'directories', zSignal, 8500, (sig, hit) =>
           scrapeSovereignSingleZone({ country: cc, category: queries[0], city: zoneHubCity, zoneName: zone.name || zoneHubCity, zone, zoneIndex, intentType: specificity.intentType || 'service', subcategories: queries, signal: sig, onLead: (r) => { hit(); accept(r, 'directories'); } })
         ),
-        runBoundedSecondary(sid, 'socialDorks', zSignal, 3500, (sig, hit) =>
+        runBoundedSecondary(sid, 'socialDorks', zSignal, 5500, (sig, hit) =>
           scrapeSocialDorks({ category: queries[zoneIndex % queries.length], location: `${zone.name || zoneHubCity}, ${zoneHubCity}`, countryCode: cc, maxPages: 1, signal: sig, onLead: (r) => { hit(); accept(r, 'socialDorks'); } })
         )
       ];
@@ -310,7 +322,7 @@ function createLocalEngineApp() {
       if (isHubTrigger) {
         if (cc === 'IN') {
           tasks.push(
-            runBoundedSecondary(sid, 'justdialTurbo', zSignal, 9500, (sig, hit) =>
+            runBoundedSecondary(sid, 'justdialTurbo', zSignal, 9000, (sig, hit) =>
               scrapeJustdialTurbo({ category: queries[0], subcategories: queries, city: zoneHubCity, district: zone.districtName || '', stateName: targetState, targetBounds, zones: [zone], maxPages: 2, signal: sig, onLead: (r) => { hit(); accept(r, 'justdialTurbo'); } })
             )
           );
@@ -327,13 +339,24 @@ function createLocalEngineApp() {
         }
       }
       await Promise.allSettled(tasks);
+      const gmapTotal = (Number(engineStats.gmapBulk) || 0) + (Number(engineStats.gmapDirect) || 0);
+      const needsSubdivision = Boolean(Number(zone.tileDepth || 0) < 1 && gmapTotal >= 40 && !reqCtrl.signal.aborted);
+      let subdivisionZones = [];
+      if (needsSubdivision) {
+        subdivisionZones = await requestH3SubdivisionZones(zone, {
+          cityName: city,
+          countryCode: cc,
+          uniqueHits: gmapTotal,
+          maxChildren: 4
+        }).catch(() => []);
+      }
       if (wantStream) {
         if (!res.writableEnded) {
-          res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: leads.length, engineStats })}\n`);
+          res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: leads.length, needsSubdivision, subdivisionZones, engineStats })}\n`);
           res.end();
         }
       } else {
-        res.json({ ok: true, zoneIndex, count: leads.length, leads, engineStats });
+        res.json({ ok: true, zoneIndex, count: leads.length, leads, needsSubdivision, subdivisionZones, engineStats });
       }
     } catch (err) {
       if (wantStream) {

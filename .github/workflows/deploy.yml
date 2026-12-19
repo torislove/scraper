@@ -28,7 +28,42 @@ env:
 jobs:
   verify:
     name: Verify Code & Tests Before VPS Deploy
-    uses: ./.github/workflows/verify.yml
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: server/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python test deps
+        run: pip install --no-cache-dir -r server/python/requirements.txt
+      - name: Install Server dependencies
+        run: npm ci --prefix server --no-audit --no-fund
+      - name: Parity, Line Budget & Obsidian Token checks
+        run: |
+          node scripts/check-lines.mjs
+          node scripts/check-parity.mjs
+          node scripts/check-theme-tokens.mjs
+      - name: Python sidecar unit tests
+        run: python -m unittest discover -s server/python -p "test_*.py" -v
+      - name: Run core backend regression suites
+        run: |
+          node tests/max_yield_engines_enrichment_csv.test.js
+          node tests/tenali_95_precision_fixes.test.js
+          node tests/multi_sidecar_pool_and_boot_profile.test.js
+          node tests/global_taxonomy_hospitals_vs_doctors_zones.test.js
+          node tests/csv_export_mobile_scroll_enrichment_share_e2e.test.js
+          node tests/client_city_radius_bars_restaurants_all_engines.test.js
+          node tests/strtree_h3_subcategories_no_extension.test.js
+          node server/scripts/tests/engine_health_and_router.test.js
+          node server/scripts/tests/final_hardening_cache_fold_score.test.js
+          node server/scripts/tests/guntur_audit_universal_fixes.test.js
+          node tests/global_country_policy_and_zero_leak.test.js
 
   deploy:
     name: Sync & Deploy /opt/scraper-api on VPS

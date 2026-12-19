@@ -27,6 +27,7 @@ const {
   searchAdminInPlaces5
 } = require('../geo/places5Index');
 const { resolveCityAliases } = require('../geo/geoCanonical');
+const { isNoiseZoneLabel } = require('../geo/externalHarvesters');
 const { lookupIndiaPin, lookupIndiaPinPrefix, lookupIndiaAlphaMany, getDistrictSettlementsFromIndiaExtras, getStateDistrictSettlementsMap } = require('../geo/indiaExtrasIndex');
 const { queryNearbyPlaces } = require('../geo/geonamesIndex');
 
@@ -779,8 +780,10 @@ async function buildInstantStateWave0({ stateName, districtNames = [], cc = 'IN'
   };
 
   const pushUniqueZone = (z, targetArr) => {
+    const rawCheck = String(z.rawUnitName || z.name || '');
+    if (!z.name || isNoiseZoneLabel(rawCheck, z.source || '') || !Number.isFinite(Number(z.lat)) || !Number.isFinite(Number(z.lng))) return;
     const key = `${normKey(z.name)}|${Number(z.lat).toFixed(3)}|${Number(z.lng).toFixed(3)}`;
-    if (!z.name || !Number.isFinite(Number(z.lat)) || !Number.isFinite(Number(z.lng)) || seenKeys.has(key)) return;
+    if (seenKeys.has(key)) return;
     seenKeys.add(key);
     targetArr.push(z);
     allZones.push(z);
@@ -1229,7 +1232,7 @@ async function resolveMasterTerritoryAsync(rawLocation, countryCode = 'IN', { ma
   );
   if (storedHit && !isSparseAtlasDistrict && !isSparseAtlasState && Array.isArray(storedHit.allZones) && storedHit.allZones.length > 0) {
     if (validation.scope !== 'state' || maxStateDistricts === 0 || (storedHit.districts?.length || 0) <= maxStateDistricts) {
-      let baseZones = storedHit.allZones;
+      let baseZones = (storedHit.allZones || []).filter((z) => z && z.name && !isNoiseZoneLabel(z.rawUnitName || z.name, z.source || ''));
       if (cc === 'IN' && validation.scope === 'district') {
         baseZones = await filterForeignIndiaDistrictZones(
           baseZones,
@@ -1331,8 +1334,8 @@ async function resolveMasterTerritoryAsync(rawLocation, countryCode = 'IN', { ma
       return { ok: true, ...wave0, cached: false };
     }
     const districtPlans = [];
-    for (let i = 0; i < targetDistricts.length; i += 3) {
-      const batch = targetDistricts.slice(i, i + 3);
+    for (let i = 0; i < targetDistricts.length; i += 6) {
+      const batch = targetDistricts.slice(i, i + 6);
       const settled = await Promise.allSettled(batch.map(async (dName) => {
         const v = await validateMasterLocationAsync(dName, cc);
         const distMeta = v.ok ? v : { canonicalName: dName, districtName: dName, stateName: validation.stateName, hqCity: dName.replace(/\b(District|County)\b/gi, '').trim() };

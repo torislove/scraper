@@ -154,17 +154,31 @@ export const UMBRELLA_TAXONOMY = [
   },
   {
     key: 'restaurants',
-    matchRe: /^(?:restaurants?|dining|food\s+and\s+dining|eateries)$/i,
-    label: 'Restaurants & Dining (8 Cuisines)',
+    matchRe: /^(?:restaurants?|dining|food\s+and\s+dining|eateries|bar\s*(?:and|&)\s*restaurants?|resto[\s-]*bars?)$/i,
+    label: 'Restaurants & Dining (9 Cuisines + Resto-Bars)',
     subcategories: [
       'Family Multi-Cuisine Restaurants',
+      'Bar & Restaurants, Resto-Bars & Gastropubs',
       'Traditional & Regional Dining',
       'Vegetarian & Plant-Based Dining',
       'Grill, Biryani & Barbecue',
-      'Fine Dining & Bistros',
+      'Fine Dining, Bistros & Rooftops',
       'Cafes & Coffee Houses',
       'Fast Casual & Quick Service',
       'Seafood Restaurants'
+    ]
+  },
+  {
+    key: 'bars_pubs_nightlife',
+    matchRe: /^(?:bars?|pubs?|resto[\s-]*bars?|gastropubs?|cocktail\s*bars?|wine\s*bars?|sports\s*bars?|brewer(?:y|ies)|microbrewer(?:y|ies)|nightclubs?|lounges?)$/i,
+    label: 'Bars, Pubs & Resto-Bars (6 Formats)',
+    subcategories: [
+      'Resto-Bars, Lounge Bars & Bar & Grill',
+      'Pubs, Gastropubs & Craft Breweries',
+      'Cocktail Bars, Rooftops & Speakeasies',
+      'Sports Bars & Neighborhood Taverns',
+      'Wine Bars & Tasting Lounges',
+      'Nightclubs & Live Music Venues'
     ]
   },
   {

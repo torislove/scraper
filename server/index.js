@@ -18,6 +18,15 @@ const app = require('./server');
 const ROLE = String(process.env.ROLE || 'all').trim().toLowerCase();
 const PORT = process.env.PORT || (ROLE === 'worker' ? 5004 : 5002);
 
+// Apply hardware-adaptive concurrency profile immediately on boot so scraper-worker
+// and localhost dev NEVER stay stuck on 512 MB defaults (gmapBulk=2, gmapRpc=3, tls=8)!
+try {
+  const hwProfile = require('./src/services/hardwareSafety').getProfile();
+  const conc = require('./src/services/concurrency');
+  conc.applyResourceProfile(hwProfile);
+  console.log(`[Boot:${ROLE}] Applied concurrency profile: tier=${hwProfile.tier} gb=${hwProfile.totalGb} gmapBulk=${conc.gmapBulkSemaphore.stats().limit} gmapRpc=${conc.gmapRpcSemaphore.stats().limit} tls=${conc.tlsSemaphore.stats().limit}`);
+} catch (_) {}
+
 let fatalCount = 0;
 
 process.on('unhandledRejection', (reason) => {
@@ -100,13 +109,17 @@ function startTurboReclaimer() {
             }
             if (hunted.landlinePhone && !leadObj.landlinePhone) leadObj.landlinePhone = hunted.landlinePhone;
             if (hunted.whatsappLink && !leadObj.whatsappLink) leadObj.whatsappLink = hunted.whatsappLink;
-            for (const sk of ['instagram', 'facebook', 'linkedin', 'youtube', 'twitter', 'tiktok']) {
+            for (const sk of ['instagram', 'facebook', 'linkedin', 'youtube', 'twitter', 'tiktok', 'threads']) {
               if (hunted[sk] && !leadObj[sk]) leadObj[sk] = hunted[sk];
+            }
+            if (hunted.decisionMaker && !leadObj.decisionMaker) leadObj.decisionMaker = hunted.decisionMaker;
+            for (const mk of ['description', 'openingHours', 'registrationId', 'postalCode']) {
+              if (hunted[mk] && !leadObj[mk]) leadObj[mk] = hunted[mk];
             }
           }
         }
         const clean = leaseCoordinator.sanitizeExtractedContacts(leadObj);
-        const hasUseful = clean.emails.length > 0 || clean.website || clean.mobilePhone || clean.landlinePhone || clean.whatsappLink || clean.instagram || clean.facebook || clean.linkedin || clean.youtube || clean.twitter || clean.tiktok;
+        const hasUseful = clean.emails.length > 0 || clean.website || clean.mobilePhone || clean.landlinePhone || clean.whatsappLink || clean.instagram || clean.facebook || clean.linkedin || clean.youtube || clean.twitter || clean.tiktok || clean.threads || clean.decisionMaker || clean.openingHours || clean.registrationId || clean.description;
         if (hasUseful) {
           const dom = task.domain || leaseCoordinator.cleanDomainFromUrl(clean.website || '');
           if (dom) domainCache.setCachedDomainContacts(dom, clean);
@@ -136,6 +149,11 @@ if (ROLE === 'worker') {
     leaseCoordinator
   });
   startTurboReclaimer();
+  setTimeout(() => {
+    require('./src/services/dispatchPlanner').prewarmTopZonePlans()
+      .then((r) => console.log(`[Prewarm:${ROLE}] Warmed ${r.warmed}/${r.total} top global zone plans into Redis`))
+      .catch(() => {});
+  }, 4000).unref();
   console.log(`[CleanWorker] Dedicated 12GB Scrape/Enrich Worker running on :${PORT} (${Math.round(process.memoryUsage().rss / (1024 * 1024))} MB RSS)`);
   if (typeof app.ensureSidecarRunning === 'function') {
     app.ensureSidecarRunning();

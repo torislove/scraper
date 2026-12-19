@@ -15,7 +15,20 @@ const {
   getCountryPolicy
 } = require('./countryPolicyRegistry');
 
-const STRICT_NOISE_RE = /\b(constituency|assembly|lok\s*sabha|rajya\s*sabha|mandal|district|tehsil|taluka|fire|loco\s*shed|workshop|railway|airport|academy|stadium|ground|tower|statue|temple|church|mosque|masjid|hospital|college|school|university|bridge|lake|pond|canal|dam|bhavan|highway|bus\s*stand|depot|rly|bpc|oldage\s*home|old\s*age|office|gate|junction|jn|police|battle\s+of|siege\s+of|treaty\s+of|massacre\s+of|castle|palace|cathedral|museum|entertainment\s+cent(?:er|re)|power\s+station|goods\s+yard|sewage|graveyard)\b/i;
+const STRICT_NOISE_RE = /\b(constituency|assembly|lok\s*sabha|rajya\s*sabha|mandal|district|tehsil|taluka|suburban\s+district|metropolitan\s+region|municipal\s+corp(?:oration)?|fire|loco\s*shed|workshop|railway|monorail|metro\s*station|subway\s*station|train\s*station|tram\s*stop|ferry\s*terminal|bus\s*(?:stand|stop|station|terminal)|airport|helipad|academy|institute|vidyalaya|university|college|school|stadium|arena|ground|tower|statue|monument|memorial|temple|church|mosque|masjid|gurudwara|synagogue|hospital|clinic|medical\s*college|bridge|flyover|tunnel|lake|pond|canal|dam|reservoir|bhavan|highway|depot|rly|bpc|oldage\s*home|old\s*age|office|headquarters|secretariat|tribunal|gate|junction|jn|police|prison|jail|barracks|cemetery|crematorium|bombing|riots?|killings?|massacre|landslide|crowd\s*crush|crash|flight\s*\d+|consulate|embassy|high\s*commission|export\s*promotion|stock\s*exchange|golf\s*club|yoga|kidzania|studios?|shopping\s*cent(?:er|re)|mall|battle\s+of|siege\s+of|treaty\s+of|castle|palace|cathedral|abbey|museum|entertainment\s+cent(?:er|re)|power\s+station|substation|goods\s*yard|sewage|graveyard)\b/i;
+
+const WIKI_ONLY_NOISE_RE = /\b(park|gardens?|zoo|fort|hotel|resort|theatre|theater|cinema|exchange|club|trust|foundation|society|board|council|commission|authority|corporation|limited|ltd|pvt|inc|chamber|association|union|expressway|road\s*\d+|line\s*\d+|phase\s*[ivx0-9]+|route\s*\d+)\b/i;
+
+function isNoiseZoneLabel(rawName = '', source = '') {
+  const s = stripDiacritics(rawName);
+  if (!s || s.length < 3 || s.length > 42) return true;
+  if (/^\d{4}\s+/.test(s)) return true;
+  if (/(?:metro|monorail|railway|train|subway|bus)\s*station$/i.test(s)) return true;
+  if (/metro\s*station/i.test(s)) return true;
+  if (STRICT_NOISE_RE.test(s)) return true;
+  if (source === 'wikipedia_geo' && WIKI_ONLY_NOISE_RE.test(s)) return true;
+  return false;
+}
 
 function stripCensusSuffixes(str) {
   return String(str || '')
@@ -74,12 +87,12 @@ function splitCompositePlaceNames(rawName, cityAliases = []) {
   return out;
 }
 
-function isCleanPlaceName(name, cityName = '', countryCode = 'IN', includeOutskirts = false) {
+function isCleanPlaceName(name, cityName = '', countryCode = 'IN', includeOutskirts = false, source = '') {
   const clean = stripDiacritics(name);
   if (!clean || clean.length < 3 || clean.length > 42) return false;
   if (/^\d+$/.test(clean) || /^Q\d+$/i.test(clean)) return false;
   if (cityName && clean.toLowerCase() === stripDiacritics(cityName).toLowerCase()) return false;
-  if (STRICT_NOISE_RE.test(clean)) return false;
+  if (isNoiseZoneLabel(clean, source)) return false;
   if (cityName && isSyntheticBanlistedLabel(clean, countryCode, cityName)) return false;
   if (isExcludedRuralPlace(clean, countryCode, cityName, includeOutskirts)) return false;
   return true;
@@ -181,7 +194,7 @@ async function fetchWikipediaPlaces(lat, lng, radiusKm = 12, cityName = '', time
     return (data?.query?.geosearch || [])
       .map((p) => {
         const name = cleanPlaceLabel(p.title);
-        if (!isCleanPlaceName(name, cityName)) return null;
+        if (!isCleanPlaceName(name, cityName, 'IN', false, 'wikipedia_geo')) return null;
         return {
           name,
           lat: Number(p.lat),
@@ -204,6 +217,7 @@ module.exports = {
   cleanPlaceLabel,
   splitCompositePlaceNames,
   isCleanPlaceName,
+  isNoiseZoneLabel,
   STRICT_NOISE_RE,
   stripCensusSuffixes,
   fetchQleverOsmZones,

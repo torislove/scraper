@@ -12,8 +12,8 @@
  *  - Fills any unmapped outer polygon gaps via geometric sector coordinates (no Photon calls).
  */
 
-const { haversineKm, isPointInGeoJson } = require('./osmPolygon');
-const { stripDiacritics, cleanPlaceLabel, STRICT_NOISE_RE } = require('./externalHarvesters');
+const { haversineKm, isPointInGeoJson, minDistanceToGeoJsonKm } = require('./osmPolygon');
+const { stripDiacritics, cleanPlaceLabel, STRICT_NOISE_RE, isNoiseZoneLabel } = require('./externalHarvesters');
 const {
   isExcludedRuralPlace,
   isSyntheticBanlistedLabel
@@ -45,11 +45,19 @@ function dedupeZones(candidates, cityName, countryCode = 'IN', includeOutskirts 
       clean = clean.replace(suffix, '').trim() || clean;
     }
     const lowClean = clean.toLowerCase();
-    // "Sydney CBD" and "Sydney Central Business District" are one place.
-    const key = lowClean.replace(/\bcentral\s+business\s+district\b/g, 'cbd').replace(/[^a-z0-9]/g, '');
+    // Fold cross-spelling locality variants (Sydney CBD, Santacruz/Santa Cruz, Mahalaxmi/Mahalakshmi, etc.)
+    const key = lowClean
+      .replace(/\bcentral\s+business\s+district\b/g, 'cbd')
+      .replace(/\bsanta\s+cruz\b/g, 'santacruz')
+      .replace(/\bmahalakshmi\b/g, 'mahalaxmi')
+      .replace(/\bmazagaon\b/g, 'mazgaon')
+      .replace(/\bgirgaum\b/g, 'girgaon')
+      .replace(/\bvesava\b/g, 'versova')
+      .replace(/\bpeta\b/g, 'pet')
+      .replace(/[^a-z0-9]/g, '');
     if (!key || lowClean === cleanCity) continue;
     if (cleanCity && (lowClean === `${cleanCity} district` || lowClean === `${cleanCity} city`)) continue;
-    if (STRICT_NOISE_RE && STRICT_NOISE_RE.test(clean)) continue;
+    if (isNoiseZoneLabel(clean, c.source || '') || (STRICT_NOISE_RE && STRICT_NOISE_RE.test(clean))) continue;
     if (c.source !== 'polygon_grid' && isSyntheticBanlistedLabel(clean, countryCode, cityName)) continue;
     if (isExcludedRuralPlace(clean, countryCode, cityName, includeOutskirts)) continue;
 
@@ -261,7 +269,9 @@ function isSyntheticGridZone(z) {
   if (z.source === 'polygon_grid' || z.isInternalGrid === true) return true;
   const n = String(z.name || '');
   const d = String(z.displayName || '');
-  return /\b(?:Grid\s+Sector|Commercial\s+Zone|Urban\s+Zone|\d+\s*km\s+Sector)\b/i.test(n)
+  return /·\s*(?:north|south|east|west|central).*sector/i.test(n)
+    || /\b(?:Grid\s+Sector|Commercial\s+Zone|Urban\s+Zone|\d+\s*km\s+Sector)\b/i.test(n)
+    || /\((?:Sector|HQ)\)$/i.test(n)
     || /\b(?:Commercial\s+Zone|Urban\s+Zone)\b/i.test(d);
 }
 
@@ -278,47 +288,129 @@ function dedupeByNormalizedName(zones = []) {
   return out;
 }
 
-function resolveCityTierLimits({ population = 0, realCount = 0, spanKm = 14 }) {
+function resolveCityTierLimits({ population = 0, realCount = 0, spanKm = 14, includeOutskirts = false } = {}) {
   const pop = Number(population || 0);
-  if (pop >= 1200000 || realCount >= 75 || spanKm >= 26) {
-    return { tier: 'metro', maxUrbanRadiusKm: 32, minSpacingKm: 0.40, maxSmart: 180, maxAll: 320 };
+  if (includeOutskirts) {
+    if (pop >= 1200000 || realCount >= 75 || spanKm >= 26) {
+      return { tier: 'metro', maxUrbanRadiusKm: 32, minSpacingKm: 0.40, maxSmart: 180, maxAll: 320 };
+    }
+    if ((pop >= 250000 && pop < 1200000) || (realCount >= 22 && realCount < 75)) {
+      return { tier: 'city', maxUrbanRadiusKm: 13.5, minSpacingKm: 0.35, maxSmart: 60, maxAll: 110 };
+    }
+    return { tier: 'town', maxUrbanRadiusKm: 6.5, minSpacingKm: 0.25, maxSmart: 22, maxAll: 32 };
+  }
+  // Client strict urban core + 5-10 km belt (giant 8M+ megacities capped at 11.5 km core footprint).
+  if (pop >= 8000000 || realCount >= 220) {
+    return { tier: 'metro', maxUrbanRadiusKm: 11.5, minSpacingKm: 0.35, maxSmart: 180, maxAll: 320 };
+  }
+  if (pop >= 1200000 || realCount >= 75 || spanKm >= 24) {
+    return { tier: 'metro', maxUrbanRadiusKm: 10.0, minSpacingKm: 0.35, maxSmart: 140, maxAll: 260 };
   }
   if ((pop >= 250000 && pop < 1200000) || (realCount >= 22 && realCount < 75)) {
-    return { tier: 'city', maxUrbanRadiusKm: 13.5, minSpacingKm: 0.35, maxSmart: 60, maxAll: 110 };
+    return { tier: 'city', maxUrbanRadiusKm: 9.5, minSpacingKm: 0.30, maxSmart: 60, maxAll: 110 };
   }
-  // Compact Tier-3 town (e.g. Tenali, Anakapalle, Bath, Bendigo, Al Ain)
-  return { tier: 'town', maxUrbanRadiusKm: 6.5, minSpacingKm: 0.25, maxSmart: 22, maxAll: 32 };
+  // Compact Tier-3 town (e.g. Tenali, Frisco, Bath, Al Ain): strict 5-7.5 km belt.
+  return { tier: 'town', maxUrbanRadiusKm: 7.5, minSpacingKm: 0.25, maxSmart: 22, maxAll: 36 };
+}
+
+function tightenClientBounds(center, zones = [], maxRadiusKm = 10.0) {
+  if (!center || !Number.isFinite(center.lat) || !Number.isFinite(center.lng)) return null;
+  const rKm = Math.max(4.5, Math.min(28.0, Number(maxRadiusKm) || 10.0));
+  const cosLat = Math.max(0.25, Math.cos((center.lat * Math.PI) / 180));
+  let minLat = center.lat;
+  let maxLat = center.lat;
+  let minLng = center.lng;
+  let maxLng = center.lng;
+  for (const z of zones) {
+    if (!z || !Number.isFinite(Number(z.lat)) || !Number.isFinite(Number(z.lng))) continue;
+    const zLat = Number(z.lat);
+    const zLng = Number(z.lng);
+    if (haversineKm(zLat, zLng, center.lat, center.lng) > rKm + 0.5) continue;
+    minLat = Math.min(minLat, zLat);
+    maxLat = Math.max(maxLat, zLat);
+    minLng = Math.min(minLng, zLng);
+    maxLng = Math.max(maxLng, zLng);
+  }
+  const padLat = Math.min(0.025, (rKm * 0.25) / 111.0);
+  const padLng = padLat / cosLat;
+  const maxDLat = rKm / 111.0;
+  const maxDLng = maxDLat / cosLat;
+  return {
+    minLat: Math.max(center.lat - maxDLat, minLat - padLat),
+    maxLat: Math.min(center.lat + maxDLat, maxLat + padLat),
+    minLng: Math.max(center.lng - maxDLng, minLng - padLng),
+    maxLng: Math.min(center.lng + maxDLng, maxLng + padLng)
+  };
+}
+
+function isZoneInsideCityOrCollar(zLat, zLng, cLat, cLng, { geojson = null, bounds = null, collarKm = 10.0, maxUrbanRadiusKm = 11.5, isWideMetro = false } = {}) {
+  if (geojson) {
+    if (isPointInGeoJson(zLat, zLng, geojson)) return true;
+    const edgeKm = minDistanceToGeoJsonKm(zLat, zLng, geojson);
+    return edgeKm <= collarKm;
+  }
+  if (isWideMetro && bounds && zLat >= bounds.minLat - 0.04 && zLat <= bounds.maxLat + 0.04 && zLng >= bounds.minLng - 0.04 && zLng <= bounds.maxLng + 0.04) {
+    // Allow full municipal corridor (e.g. Mumbai Colaba->Dahisar 38km) within city bounds + collar, capped at 26km from center
+    return haversineKm(zLat, zLng, cLat, cLng) <= Math.max(maxUrbanRadiusKm, 26.0);
+  }
+  return haversineKm(zLat, zLng, cLat, cLng) <= maxUrbanRadiusKm;
+}
+
+function filterZonesToClientUrbanRadius(zones = [], center = null, { cityName = '', population = 0, includeOutskirts = false, bounds = null, geojson = null } = {}) {
+  if (!Array.isArray(zones)) return { zones: [], limits: resolveCityTierLimits({ population, includeOutskirts }), bounds };
+  const cleanReal = zones.filter((z) => z && z.name && !isSyntheticGridZone(z) && !isNoiseZoneLabel(z.name, z.source || ''));
+  if (includeOutskirts || !center || !Number.isFinite(Number(center.lat)) || !Number.isFinite(Number(center.lng))) {
+    const limits = resolveCityTierLimits({ population, realCount: cleanReal.length, includeOutskirts: true });
+    const bounded = center && Number.isFinite(Number(center.lat))
+      ? cleanReal.filter((z) => !Number.isFinite(Number(z.lat)) || haversineKm(Number(z.lat), Number(z.lng), Number(center.lat), Number(center.lng)) <= 120)
+      : cleanReal;
+    return { zones: bounded, limits, bounds };
+  }
+  const cLat = Number(center.lat);
+  const cLng = Number(center.lng);
+  const core10Count = cleanReal.filter((z) => Number.isFinite(Number(z.lat)) && haversineKm(Number(z.lat), Number(z.lng), cLat, cLng) <= 10.5).length;
+  const spanKm = bounds ? Math.max(Math.abs(bounds.maxLat - bounds.minLat) * 111, Math.abs(bounds.maxLng - bounds.minLng) * 95) : 14;
+  const limits = resolveCityTierLimits({ population, realCount: core10Count || cleanReal.length, spanKm, includeOutskirts: false });
+  const isWideMetro = Boolean(/\bmumbai\b/i.test(String(cityName || '')) && limits.tier === 'metro');
+  const collarKm = limits.tier === 'town' ? 6.5 : (limits.tier === 'city' ? 8.5 : 10.0);
+  const within = cleanReal.filter((z) => {
+    const zLat = Number(z.lat);
+    const zLng = Number(z.lng);
+    if (!Number.isFinite(zLat) || !Number.isFinite(zLng)) return false;
+    const d = haversineKm(zLat, zLng, cLat, cLng);
+    if (!isZoneInsideCityOrCollar(zLat, zLng, cLat, cLng, { geojson, bounds, collarKm, maxUrbanRadiusKm: limits.maxUrbanRadiusKm, isWideMetro })) {
+      return false;
+    }
+    if (limits.tier === 'town' && (z.placeTag === 'village' || z.placeTag === 'hamlet') && d > 4.5) return false;
+    return true;
+  });
+  const kept = within.length > 0 ? within : cleanReal.filter((z) => Number.isFinite(Number(z.lat)) && haversineKm(Number(z.lat), Number(z.lng), cLat, cLng) <= 12).slice(0, 12);
+  const tightCapKm = (geojson || isWideMetro) ? Math.max(limits.maxUrbanRadiusKm, 26.0) : limits.maxUrbanRadiusKm;
+  const tightBounds = tightenClientBounds({ lat: cLat, lng: cLng }, kept, tightCapKm);
+  return { zones: kept, limits, bounds: tightBounds || bounds };
 }
 
 function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geojson, candidates, otherTowns = [], countryCode = 'IN', includeOutskirts = false, population = 0 }) {
   const realRaw = (Array.isArray(candidates) ? candidates : []).filter((c) => !isSyntheticGridZone(c));
   const spanKm = bounds ? Math.max(Math.abs(bounds.maxLat - bounds.minLat) * 111, Math.abs(bounds.maxLng - bounds.minLng) * 95) : 14;
-  const roughCoreCount = realRaw.filter((c) => c && Number.isFinite(c.lat) && Number.isFinite(c.lng) && haversineKm(c.lat, c.lng, center.lat, center.lng) <= 14).length;
-  const limits = resolveCityTierLimits({ population, realCount: roughCoreCount, spanKm });
+  const roughCoreCount = realRaw.filter((c) => c && Number.isFinite(c.lat) && Number.isFinite(c.lng) && haversineKm(c.lat, c.lng, center.lat, center.lng) <= 10.5).length;
+  const limits = resolveCityTierLimits({ population, realCount: roughCoreCount, spanKm, includeOutskirts });
+  const isWideMetro = Boolean(/\bmumbai\b/i.test(String(cityName || '')) && limits.tier === 'metro');
+  const collarKm = limits.tier === 'town' ? 6.5 : (limits.tier === 'city' ? 8.5 : 10.0);
 
   const inside = realRaw.filter((c) => {
     if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return false;
     const dTarget = haversineKm(c.lat, c.lng, center.lat, center.lng);
 
-    // City-size urban radius cap (excludes out-of-town rural villages like Tsundur 12km from Tenali)
-    if (!includeOutskirts && dTarget > limits.maxUrbanRadiusKm) return false;
-    if (!includeOutskirts && limits.tier === 'town' && (c.placeTag === 'village' || c.placeTag === 'hamlet') && dTarget > 4.8) return false;
-
-    if (c.lat < bounds.minLat - 0.008 || c.lat > bounds.maxLat + 0.008) return false;
-    if (c.lng < bounds.minLng - 0.008 || c.lng > bounds.maxLng + 0.008) return false;
-
-    if (geojson) {
-      if (!isPointInGeoJson(c.lat, c.lng, geojson)) {
-        return dTarget <= 2.2;
+    if (!includeOutskirts) {
+      if (!isZoneInsideCityOrCollar(c.lat, c.lng, center.lat, center.lng, { geojson, bounds, collarKm, maxUrbanRadiusKm: limits.maxUrbanRadiusKm, isWideMetro })) {
+        return false;
       }
-      return true;
+      if (limits.tier === 'town' && (c.placeTag === 'village' || c.placeTag === 'hamlet') && dTarget > 4.8) return false;
     }
 
-    // Without polygon, exclude places strictly closer to an external town outside bounds
-    for (const ot of otherTowns) {
-      if (ot.lat >= bounds.minLat && ot.lat <= bounds.maxLat && ot.lng >= bounds.minLng && ot.lng <= bounds.maxLng) continue;
-      if (haversineKm(c.lat, c.lng, ot.lat, ot.lng) + 0.5 < dTarget) return false;
-    }
+    if (c.lat < bounds.minLat - 0.04 || c.lat > bounds.maxLat + 0.04) return false;
+    if (c.lng < bounds.minLng - 0.04 || c.lng > bounds.maxLng + 0.04) return false;
     return true;
   });
 
@@ -359,8 +451,10 @@ function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geoj
 
   const smartZones = assignSpacingRadius(smartList, center).map(({ weight, ...rest }) => rest);
   const allZones = assignSpacingRadius(deepList, center).map(({ weight, ...rest }) => rest);
+  const tightCapKm = (geojson || isWideMetro) ? Math.max(limits.maxUrbanRadiusKm, 26.0) : limits.maxUrbanRadiusKm;
+  const tightBounds = !includeOutskirts ? tightenClientBounds(center, allZones, tightCapKm) : bounds;
 
-  return { allZones, smartZones };
+  return { allZones, smartZones, bounds: tightBounds || bounds, maxUrbanRadiusKm: limits.maxUrbanRadiusKm };
 }
 
 /**
@@ -385,4 +479,11 @@ function assignSpacingRadius(zones, center) {
   });
 }
 
-module.exports = { buildCityZonePlan, dedupeZones };
+module.exports = {
+  buildCityZonePlan,
+  dedupeZones,
+  resolveCityTierLimits,
+  filterZonesToClientUrbanRadius,
+  tightenClientBounds,
+  isSyntheticGridZone
+};

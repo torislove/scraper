@@ -164,7 +164,7 @@ console.log('  -> Test 3 PASSED: Campus and coordinate-free entity deduplication
 console.log('=== TEST 4: OUTER CORRIDOR EXPANSION ===');
 const geo = require('../server/src/geo');
 (async () => {
-  const vjaEntry = await geo.resolveZonesAsync('Vijayawada', 'IN', { zoneMode: 'all', lockCountry: true });
+  const vjaEntry = await geo.resolveZonesAsync('Vijayawada', 'IN', { zoneMode: 'all', lockCountry: true, includeOutskirts: true });
   assert.ok(vjaEntry && Array.isArray(vjaEntry.zones), 'IN:vijayawada must resolve via live geo engine');
   const zoneNames = new Set(vjaEntry.zones.map(z => z.name.toLowerCase()));
 

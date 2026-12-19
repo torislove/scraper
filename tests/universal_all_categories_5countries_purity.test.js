@@ -64,7 +64,8 @@ test('All 28 umbrellas localize across IN, US, GB, AU, AE and reject cross-secto
     ['tent house', 'tent houses', 'tent_house', { name: 'Lakshmi Tent House & Shamiana', category: 'Party equipment rental' }, { name: 'Taj Palace Hotel', category: 'Hotel' }],
     ['kirana store', 'kirana stores', 'kirana', { name: 'Balaji Kirana & Provision Store', category: 'Grocery store' }, { name: 'Apollo Pharmacy', category: 'Pharmacy' }],
     ['veterinarian', 'veterinarians', 'veterinary', { name: 'Happy Paws Veterinary Hospital', category: 'Veterinary care' }, { name: 'Care Multi-Speciality Human Hospital', category: 'Hospital' }],
-    ['agriculture', 'agriculture', 'agriculture_agro', { name: 'Sri Lakshmi Seeds & Fertilizer Mandi', category: 'Agricultural service' }, { name: 'Style Hub Beauty Salon', category: 'Beauty salon' }]
+    ['agriculture', 'agriculture', 'agriculture_agro', { name: 'Sri Lakshmi Seeds & Fertilizer Mandi', category: 'Agricultural service' }, { name: 'Style Hub Beauty Salon', category: 'Beauty salon' }],
+    ['bar', 'bars', 'bars_pubs_nightlife', { name: 'Social Resto Bar & Pub', category: 'Cocktail bar' }, { name: 'Glamour Nail Salon', category: 'Nail salon' }]
   ];
 
   assert.strictEqual(UMBRELLA_CASES.length, UMBRELLA_REGISTRY.length, 'Must test every single umbrella');

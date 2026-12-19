@@ -103,8 +103,12 @@ async function run() {
 
   const tlsPy = fs.readFileSync(path.join(ROOT, 'server/python/tls_engine.py'), 'utf8');
   const gmapPy = fs.readFileSync(path.join(ROOT, 'server/python/gmap_rpc.py'), 'utf8');
+  const handshakePy = fs.readFileSync(path.join(ROOT, 'server/python/tls_handshake.py'), 'utf8');
   const distPy = fs.readFileSync(path.join(ROOT, 'server/python/distiller.py'), 'utf8');
-  assert(tlsPy.includes('def _get_primp_client') && gmapPy.includes('def _get_primp_client'), 'Python TLS engines must pool primp.Client instances per thread');
+  assert(
+    handshakePy.includes('def get_primp_client') && tlsPy.includes('from tls_handshake import') && gmapPy.includes('from tls_handshake import'),
+    'Python TLS engines must pool primp.Client instances per thread via shared tls_handshake'
+  );
   assert(distPy.includes('def _get_duckdb'), 'distiller.py must lazy-load duckdb to save boot RAM');
 
   console.log('ALL zero_crash_512mb_and_infra tests passed!');

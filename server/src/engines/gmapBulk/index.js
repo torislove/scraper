@@ -18,8 +18,8 @@ const { isTlsSidecarHealthy } = require('../tlsSidecar');
 const { classifyAndBuildGmapLead } = require('../gmapDirect');
 const { postSidecarJson: postSidecarJsonShared, getSidecarPostStats } = require('../sidecarPost');
 
-const ZONES_PER_CALL = 10;
-const DEFAULT_CHUNK_TIMEOUT_MS = 22000;
+const ZONES_PER_CALL = 3;
+const DEFAULT_CHUNK_TIMEOUT_MS = 24000;
 
 // Kept as a named export for existing call sites; now a busy-retrying transport.
 function postSidecarJson(pathName, payload, timeoutMs = DEFAULT_CHUNK_TIMEOUT_MS, signal = null) {
@@ -85,9 +85,13 @@ async function runGmapBulkZoneBatch({
   const seen = new Set();
   const results = [];
 
+  const chunks = [];
   for (let i = 0; i < zoneObjects.length; i += ZONES_PER_CALL) {
-    if (signal?.aborted) break;
-    const chunk = zoneObjects.slice(i, i + ZONES_PER_CALL);
+    chunks.push({ offset: i, chunk: zoneObjects.slice(i, i + ZONES_PER_CALL) });
+  }
+
+  await Promise.all(chunks.map(async ({ offset, chunk }) => {
+    if (signal?.aborted) return;
     const res = await gmapBulkSemaphore.run(() => {
       if (signal?.aborted) return null;
       return postSidecarJson('/scrape/gmap-zone-batch', {
@@ -101,11 +105,11 @@ async function runGmapBulkZoneBatch({
     });
 
     const rawLeads = Array.isArray(res?.leads) ? res.leads : [];
-    log(`[gmapBulk] zone chunk ${Math.floor(i / ZONES_PER_CALL) + 1}: ${rawLeads.length} raw leads`);
+    log(`[gmapBulk] zone chunk ${Math.floor(offset / ZONES_PER_CALL) + 1}: ${rawLeads.length} raw leads`);
     for (const raw of rawLeads) {
       if (signal?.aborted) break;
       const qIdx = Number(raw._queryIndex) || 0;
-      const matchedQuery = entries[i + qIdx]?.q || entries[qIdx]?.q || entries[0].q;
+      const matchedQuery = entries[offset + qIdx]?.q || entries[qIdx]?.q || entries[0].q;
       const lead = classifyAndBuildGmapLead(raw, zone, safeBaseCity, cc, matchedQuery, 'gmap_bulk_rpc');
       if (!lead) continue;
       lead.matchedSubcategory = matchedQuery;
@@ -117,7 +121,7 @@ async function runGmapBulkZoneBatch({
         try { await onLead(lead); } catch (_) {}
       }
     }
-  }
+  }));
   return results;
 }
 

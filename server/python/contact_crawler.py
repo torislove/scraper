@@ -56,6 +56,8 @@ _LI_RE = re.compile(r'https?://(?:www\.)?linkedin\.com/((?:company|in)/[a-zA-Z0-
 _YT_RE = re.compile(r'https?://(?:www\.)?youtube\.com/(?:@|channel/|c/)([a-zA-Z0-9_.-]{3,})', re.I)
 _YT_UC_RE = re.compile(r'^UC[a-zA-Z0-9_-]{20,}$')
 _TW_RE = re.compile(r'https?://(?:www\.)?(?:twitter|x)\.com/([a-zA-Z0-9_]{3,})', re.I)
+_TT_RE = re.compile(r'https?://(?:www\.)?tiktok\.com/(@[a-zA-Z0-9_.-]{3,})', re.I)
+_TH_RE = re.compile(r'https?://(?:www\.)?threads\.(?:net|com)/(@[a-zA-Z0-9_.-]{3,})', re.I)
 _PHONE_TEXT_RE = re.compile(
     r'(?:(?:\+|0{0,2})(?:91|971|44|61|1)|0)?[\s.-]*(?:\(\d{2,4}\)[\s.-]?\d{3,4}[\s.-]?\d{3,4}|[6-9]\d{4}[\s.-]?\d{5}|[6-9]\d{2}[\s.-]?\d{3}[\s.-]?\d{4}|\d{3}[-.\s]\d{3}[-.\s]\d{4})\b'
 )
@@ -113,9 +115,22 @@ def _is_good_email(em):
     return True
 
 
+def _unwrap_social_redirect(url_str):
+    low = str(url_str or "").lower()
+    if "l.facebook.com" in low or "l.instagram.com" in low or "lm.facebook.com" in low:
+        try:
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(url_str).query)
+            if qs.get("u"):
+                return urllib.parse.unquote(qs["u"][0])
+        except Exception:
+            pass
+    return url_str
+
+
 def _extract_social_from_url(url_str, socials):
     if not url_str:
         return
+    url_str = _unwrap_social_redirect(url_str)
     if 'instagram' not in socials:
         m = _IG_RE.search(url_str)
         if m:
@@ -142,6 +157,14 @@ def _extract_social_from_url(url_str, socials):
         m = _TW_RE.search(url_str)
         if m and m.group(1).lower() not in _TW_BAD:
             socials['twitter'] = f"https://x.com/{m.group(1)}"
+    if 'tiktok' not in socials:
+        m = _TT_RE.search(url_str)
+        if m:
+            socials['tiktok'] = f"https://www.tiktok.com/{m.group(1)}"
+    if 'threads' not in socials:
+        m = _TH_RE.search(url_str)
+        if m:
+            socials['threads'] = f"https://www.threads.net/{m.group(1)}"
 
 
 def _extract_single_page_bundle(html, base_url="", collect_suburls=False):
@@ -249,7 +272,7 @@ def _extract_single_page_bundle(html, base_url="", collect_suburls=False):
         elif href.startswith("http"):
             _extract_social_from_url(href, socials)
 
-        if collect_suburls and base_root and len(sub_urls) < 2 and _CONTACT_SUBPATH_RE.search(href):
+        if collect_suburls and base_root and len(sub_urls) < 5 and _CONTACT_SUBPATH_RE.search(href):
             abs_u = urllib.parse.urljoin(base_root + "/", href).split("#")[0]
             if abs_u.startswith(base_root) and abs_u.rstrip("/") != base_root and not _SKIP_EXT_RE.search(abs_u):
                 if abs_u not in sub_urls:
@@ -292,8 +315,8 @@ def _extract_single_page_bundle(html, base_url="", collect_suburls=False):
             break
 
     if base_root and collect_suburls:
-        for fallback in (f"{base_root}/contact", f"{base_root}/contact-us", f"{base_root}/about"):
-            if len(sub_urls) >= 2:
+        for fallback in (f"{base_root}/contact", f"{base_root}/contact-us", f"{base_root}/about", f"{base_root}/about-us", f"{base_root}/appointments"):
+            if len(sub_urls) >= 5:
                 break
             if fallback not in sub_urls:
                 sub_urls.append(fallback)
@@ -311,7 +334,7 @@ def _extract_single_page_bundle(html, base_url="", collect_suburls=False):
         "address": address,
         "postalCode": postal_code,
         "registrationId": registration_id,
-        "subUrls": sub_urls[:2],
+        "subUrls": sub_urls[:5],
     }
 
 
@@ -358,9 +381,9 @@ def crawl_single_website_contacts(raw_url, fetch_fn, is_public_fn, is_aggregator
     contacts = _extract_single_page_bundle(home_html or "", base_url=u, collect_suburls=True)
     sub_urls = contacts.pop("subUrls", [])
 
-    # Crawl subpages only when needed and merge incrementally — home_html is NEVER re-parsed!
-    if sub_urls and (not contacts["emails"] or not contacts["socials"] or not contacts["phones"]):
-        with ThreadPoolExecutor(max_workers=2) as sub_pool:
+    # Crawl up to 5 priority contact/about subpages in parallel and merge incrementally
+    if sub_urls and (not contacts["emails"] or len(contacts["socials"]) < 3 or not contacts["phones"]):
+        with ThreadPoolExecutor(max_workers=3) as sub_pool:
             for sub_html in sub_pool.map(lambda su: fetch_fn(su, timeout=max(3, min(4.5, timeout))) if is_public_fn(su) else "", sub_urls):
                 if sub_html:
                     _merge_contact_bundles(contacts, _extract_single_page_bundle(sub_html, base_url=u, collect_suburls=False))

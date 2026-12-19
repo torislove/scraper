@@ -306,5 +306,51 @@ module.exports = {
       { name: 'Coral Springs', lat: 26.2706, lng: -80.2750, radiusKm: 2.5 },
       { name: 'Miami Gardens', lat: 25.9400, lng: -80.2450, radiusKm: 2.0 }
     ]
+  },
+
+  seattle: {
+    city: 'Seattle',
+    state: 'Washington',
+    country: 'US',
+    center: { lat: 47.6062, lng: -122.3321 },
+    bounds: { minLat: 47.52, maxLat: 47.70, minLng: -122.42, maxLng: -122.25 },
+    rejectTerms: ['bellevue', 'tacoma', 'spokane', 'portland'],
+    zones: [
+      { name: 'Downtown Seattle', lat: 47.6085, lng: -122.3350, radiusKm: 1.5 },
+      { name: 'Belltown', lat: 47.6148, lng: -122.3468, radiusKm: 1.2 },
+      { name: 'Capitol Hill', lat: 47.6238, lng: -122.3208, radiusKm: 1.6 },
+      { name: 'South Lake Union', lat: 47.6256, lng: -122.3372, radiusKm: 1.4 },
+      { name: 'Queen Anne', lat: 47.6324, lng: -122.3568, radiusKm: 1.6 },
+      { name: 'First Hill', lat: 47.6095, lng: -122.3238, radiusKm: 1.2 },
+      { name: 'Pioneer Square', lat: 47.6015, lng: -122.3338, radiusKm: 1.0 },
+      { name: 'Fremont', lat: 47.6510, lng: -122.3500, radiusKm: 1.5 },
+      { name: 'Ballard', lat: 47.6688, lng: -122.3842, radiusKm: 1.8 },
+      { name: 'University District', lat: 47.6606, lng: -122.3148, radiusKm: 1.6 },
+      { name: 'Wallingford', lat: 47.6612, lng: -122.3336, radiusKm: 1.5 },
+      { name: 'Green Lake', lat: 47.6802, lng: -122.3292, radiusKm: 1.6 },
+      { name: 'Central District', lat: 47.6088, lng: -122.2994, radiusKm: 1.6 },
+      { name: 'Columbia City', lat: 47.5594, lng: -122.2864, radiusKm: 1.8 },
+      { name: 'West Seattle Junction', lat: 47.5612, lng: -122.3868, radiusKm: 2.0 },
+      { name: 'SODO Seattle', lat: 47.5812, lng: -122.3342, radiusKm: 1.8 }
+    ]
+  },
+
+  frisco: {
+    city: 'Frisco',
+    state: 'Texas',
+    country: 'US',
+    center: { lat: 33.1507, lng: -96.8236 },
+    bounds: { minLat: 33.09, maxLat: 33.21, minLng: -96.89, maxLng: -96.76 },
+    rejectTerms: ['dallas', 'plano', 'mckinney', 'denton'],
+    zones: [
+      { name: 'Frisco Square', lat: 33.1502, lng: -96.8348, radiusKm: 1.5 },
+      { name: 'Downtown Frisco (Rail District)', lat: 33.1508, lng: -96.8214, radiusKm: 1.5 },
+      { name: 'The Star / Cowboys Way', lat: 33.1094, lng: -96.8286, radiusKm: 1.5 },
+      { name: 'Stonebriar Centre', lat: 33.1004, lng: -96.8096, radiusKm: 1.6 },
+      { name: 'Hall Park', lat: 33.1066, lng: -96.8254, radiusKm: 1.4 },
+      { name: 'Preston Road Corridor Frisco', lat: 33.1495, lng: -96.8038, radiusKm: 1.8 },
+      { name: 'Panther Creek Frisco', lat: 33.1846, lng: -96.8068, radiusKm: 1.8 },
+      { name: 'The Trails of Frisco', lat: 33.1610, lng: -96.8720, radiusKm: 2.0 }
+    ]
   }
 };

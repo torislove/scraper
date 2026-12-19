@@ -165,6 +165,9 @@ class LocalZoneRunner extends EventEmitter {
       return !doneSet.has(zIdx) && zIdx >= startIdx;
     });
     session.completedZones = Math.max(0, allPackets.length - packets.length);
+    const dynamicSubdivCap = Math.max(48, Math.min(240, Math.ceil(allPackets.length * 0.75)));
+    let dynamicSubdivAdded = 0;
+    const seenSubdivNames = new Set(allPackets.map((p) => String(p?.zoneName || '').toLowerCase().trim()).filter(Boolean));
     let qPos = 0;
     const workersCount = Math.min(packets.length || 1, profile.zoneConcurrency);
 
@@ -217,8 +220,8 @@ class LocalZoneRunner extends EventEmitter {
                   countryCode: session.country,
                   radius: Math.max(1200, Math.round((pkt.radiusKm || 2.5) * 1000)),
                   depth: 6,
-                  concurrency: Math.min(10, profile.gmapDirectConcurrency || 6),
-                  timeoutMs: 25000,
+                  concurrency: Math.max(8, Number(profile.gmapBulkConcurrency) || 12),
+                  timeoutMs: 24000,
                   signal: zSignal,
                   onLead: emitBulk
                 });
@@ -310,6 +313,23 @@ class LocalZoneRunner extends EventEmitter {
             (zResult.ranCount > 0 && zResult.failedCount === zResult.ranCount);
           if (zeroLeadRecheck(zResult.engineLeads)) recordRecheck(pkt.zoneName, zResult.engineLeads);
           else if (producedNothing) session.uncoveredZones.add(pkt.zoneName);
+          const gmapHits = (Number(zResult.engineLeads?.gmapBulk) || 0) + (Number(zResult.engineLeads?.gmapDirect) || 0);
+          if (gmapHits >= 40 && Number(pkt.tileDepth || 0) < 1 && dynamicSubdivAdded < dynamicSubdivCap && !signal.aborted) {
+            const { requestH3SubdivisionZones } = require('../server/src/services/localityMapper');
+            const subZones = await requestH3SubdivisionZones(
+              { name: pkt.zoneName, lat: pkt.lat, lng: pkt.lng, radiusKm: pkt.radiusKm, h3Cell: pkt.h3Cell, tileDepth: pkt.tileDepth || 0 },
+              { cityName: session.location, countryCode: session.country, uniqueHits: gmapHits, maxChildren: 4 }
+            ).catch(() => []);
+            for (const sub of subZones) {
+              if (dynamicSubdivAdded >= dynamicSubdivCap || !sub?.name) break;
+              const k = String(sub.name).toLowerCase().trim();
+              if (!k || seenSubdivNames.has(k)) continue;
+              seenSubdivNames.add(k);
+              packets.push({ ...pkt, zoneName: sub.name, lat: sub.lat, lng: sub.lng, radiusKm: sub.radiusKm || 1.2, h3Cell: sub.h3Cell, tileDepth: (pkt.tileDepth || 0) + 1, zoneIndex: packets.length });
+              session.totalZones += 1;
+              dynamicSubdivAdded += 1;
+            }
+          }
         } catch (err) {
           recordZoneError(pkt.zoneName, 'zone-dispatch', err);
           session.uncoveredZones.add(pkt.zoneName);

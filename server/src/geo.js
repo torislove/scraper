@@ -287,8 +287,9 @@ const STATE_BOUNDS = {
 // Big-city names that must never appear in another city's text-only lead.
 const OTHER_CITY_RE = /\b(?:bengaluru|bangalore|mysuru|mysore|mangaluru|mangalore|hubballi|hubli|belagavi|belgaum|kalaburagi|gulbarga|mumbai|thane|navi\s*mumbai|pune|nagpur|nashik|aurangabad|delhi|new\s*delhi|noida|gurugram|gurgaon|ghaziabad|faridabad|chennai|coimbatore|madurai|kolkata|howrah|siliguri|hyderabad|secunderabad|warangal|visakhapatnam|vijayawada|guntur|tirupati|nellore|kurnool|ahmedabad|surat|vadodara|rajkot|jaipur|jodhpur|udaipur|kota|lucknow|kanpur|varanasi|allahabad|prayagraj|meerut|mathura|firozabad|bareilly|aligarh|moradabad|indore|bhopal|jabalpur|gwalior|patna|ranchi|cuttack|bhubaneswar|raipur|guwahati|chandigarh|ludhiana|amritsar|kochi|cochin|thiruvananthapuram|trivandrum|kozhikode|calicut)\b/i;
 
-function isWithinCityBounds(lead, targetLocation, resolvedGeo = null) {
+function isWithinCityBounds(lead, targetLocation, resolvedGeo = null, opts = {}) {
   const targetCc = String(resolvedGeo?.country || lead?.country || '').toUpperCase();
+  const isMaster = Boolean(opts.isMaster || opts.scope === 'district' || opts.scope === 'state' || resolvedGeo?.scope === 'district' || resolvedGeo?.scope === 'state');
   const key = resolveCityKey(targetLocation, targetCc);
   const keyPack = key ? KNOWN_CITIES[key] : null;
   const conf = (keyPack && (!keyPack.isGeoNames || !resolvedGeo)) ? keyPack : (resolvedGeo || keyPack);
@@ -383,7 +384,8 @@ function isWithinCityBounds(lead, targetLocation, resolvedGeo = null) {
           if (hasCoords && conf.center) {
             const cLat = Number(conf.center.lat);
             const cLng = Number(conf.center.lng);
-            if (Number.isFinite(cLat) && Number.isFinite(cLng) && haversineKm(lat, lng, cLat, cLng) <= 45) {
+            const maxRejectKm = (isMaster || hasPrimaryLocality) ? 45 : 10;
+            if (Number.isFinite(cLat) && Number.isFinite(cLng) && haversineKm(lat, lng, cLat, cLng) <= maxRejectKm) {
               continue;
             }
           }
@@ -395,7 +397,7 @@ function isWithinCityBounds(lead, targetLocation, resolvedGeo = null) {
 
   if (hasCoords && conf.bounds && !hasPrimaryLocality) {
     const { minLat, maxLat, minLng, maxLng } = conf.bounds;
-    const pad = 0.18;
+    const pad = isMaster ? 0.18 : 0.045;
     if (lat < minLat - pad || lat > maxLat + pad || lng < minLng - pad || lng > maxLng + pad) {
       return false;
     }
@@ -403,7 +405,8 @@ function isWithinCityBounds(lead, targetLocation, resolvedGeo = null) {
     const cLat = Number(conf.center.lat);
     const cLng = Number(conf.center.lng);
     if (Number.isFinite(cLat) && Number.isFinite(cLng) && (cLat !== 0 || cLng !== 0)) {
-      if (haversineKm(lat, lng, cLat, cLng) > 75) return false;
+      const radialCapKm = (isMaster || hasPrimaryLocality) ? 75 : 14;
+      if (haversineKm(lat, lng, cLat, cLng) > radialCapKm) return false;
     }
   }
   return true;

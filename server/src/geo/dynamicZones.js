@@ -14,7 +14,7 @@ const path = require('path');
 const { resolveCityBoundary, classifyCityTierLabel } = require('./osmPolygon');
 const { queryNearbyPlaces, findPlaceByName } = require('./geonamesIndex');
 const { findPlaceCoords5, getPlacesInBbox5 } = require('./places5Index');
-const { buildCityZonePlan } = require('./coveragePlanner');
+const { buildCityZonePlan, filterZonesToClientUrbanRadius } = require('./coveragePlanner');
 const { COUNTRY_CENTROIDS } = require('./worldCountries');
 const { findCuratedPack } = require('./curatedPacks');
 const zoneTopologyStore = require('./zoneTopologyStore');
@@ -31,8 +31,8 @@ const CACHE_FILE = process.env.STORAGE_ROOT
   ? path.resolve(process.env.STORAGE_ROOT, 'cache/geo_zones.json')
   : path.resolve(__dirname, '../../../cache/geo_zones.json');
 const { haversineKm } = require('./osmPolygon');
-const { fetchWikipediaPlaces } = require('./externalHarvesters');
-const GEO_CACHE_VERSION = 13;
+const { fetchQleverOsmZones, fetchOverpassWards, fetchWikipediaPlaces, isNoiseZoneLabel } = require('./externalHarvesters');
+const GEO_CACHE_VERSION = 14;
 const MAX_CACHE_ENTRIES = Number(process.env.MEMORY_LIMIT_MB || 512) <= 768 ? 10 : 32;
 
 const memoryCache = new Map();
@@ -274,13 +274,39 @@ async function resolveDynamicCity(
     // keep their 500+ real localities, so only smaller cities get rebuilt.
     const storedPop = Number(p5Stored?.pop || findPlaceCoords5(cleanCity, cc)?.pop || 0);
     const storedSprawl = storedCount > 500 && storedPop > 0 && storedPop < 3000000;
-    const storedHasPollutedNames = !includeOutskirts && (storedEntry.allZones || []).some((z) => {
-      const zn = String(z?.name || '');
-      return /\b(?:HO|TS|SO|BO|AV|RS)\b/.test(zn) || isExcludedRuralPlace(zn, cc, baseCityName, false);
+    const cleanRealStored = (storedEntry.allZones || []).filter((z) => {
+      if (!z || !z.name || isSyntheticZone(z)) return false;
+      const zn = String(z.name || '');
+      if (z.source === 'wikipedia_geo' || isNoiseZoneLabel(zn, z.source || '')) return false;
+      if (/\b(?:HO|TS|SO|BO|AV|RS)\b/.test(zn)) return false;
+      if (!includeOutskirts && isExcludedRuralPlace(zn, cc, baseCityName, false)) return false;
+      return true;
     });
-    const storedMissingCuratedHubs = Boolean(hubCurated) && !(storedEntry.allZones || []).some((z) => z && Number(z.hubTier) === 1);
-    if (!isSparseStored && !storedOnlySynthetic && !storedSprawl && !storedHasPollutedNames && !storedMissingCuratedHubs && (!validPin || storedDistKm <= 50)) {
-      let entry = mergeCuratedIntoEntry(storedEntry, curatedCity);
+    const storedMissingCuratedHubs = Boolean(hubCurated) && !cleanRealStored.some((z) => z && Number(z.hubTier) === 1);
+    const tooFewAfterClean = cleanRealStored.length < 12;
+    const storedGeojson = storedEntry?.resolutionMeta?.polygon || null;
+    if (!isSparseStored && !storedOnlySynthetic && !storedSprawl && !tooFewAfterClean && !storedMissingCuratedHubs && (!validPin || storedDistKm <= 50)) {
+      let entry = mergeCuratedIntoEntry({ ...storedEntry, allZones: cleanRealStored, smartZones: cleanRealStored }, curatedCity);
+      const filteredClient = filterZonesToClientUrbanRadius(
+        stripSyntheticIfCovered(entry.allZones),
+        entry.center,
+        { cityName: entry.cityName || baseCityName, population: storedPop, includeOutskirts, bounds: entry.bounds, geojson: storedGeojson }
+      );
+      const clientFilteredZones = filteredClient.zones;
+      const clientBounds = filteredClient.bounds || entry.bounds;
+      if (!includeOutskirts && clientFilteredZones.length > 0 && (clientFilteredZones.length < entry.allZones.length || (entry.allZones || []).some(isSyntheticZone))) {
+        const smartFiltered = filterZonesToClientUrbanRadius(
+          stripSyntheticIfCovered(entry.smartZones),
+          entry.center,
+          { cityName: entry.cityName || baseCityName, population: storedPop, includeOutskirts: false, bounds: clientBounds, geojson: storedGeojson }
+        ).zones;
+        entry = {
+          ...entry,
+          bounds: clientBounds,
+          allZones: clientFilteredZones,
+          smartZones: smartFiltered.length > 0 ? smartFiltered : clientFilteredZones.slice(0, 60)
+        };
+      }
       // Strip any legacy synthetic grid/sector stubs from bundled atlas entries and apply city-tier radius
       const hasLegacySynth = (entry.allZones || []).some(isSyntheticZone);
       if (hasLegacySynth || (!includeOutskirts && storedPop > 0 && storedPop < 250000 && entry.center)) {
@@ -288,14 +314,14 @@ async function resolveDynamicCity(
           cityName: entry.cityName || baseCityName,
           sectorBaseName: baseCityName,
           center: entry.center,
-          bounds: entry.bounds || { minLat: entry.center.lat - 0.08, maxLat: entry.center.lat + 0.08, minLng: entry.center.lng - 0.08, maxLng: entry.center.lng + 0.08 },
-          geojson: null,
+          bounds: clientBounds || entry.bounds || { minLat: entry.center.lat - 0.08, maxLat: entry.center.lat + 0.08, minLng: entry.center.lng - 0.08, maxLng: entry.center.lng + 0.08 },
+          geojson: storedGeojson,
           candidates: stripSyntheticIfCovered(entry.allZones).map((z) => ({ ...z, weight: z.weight || 95 })),
           countryCode: cc,
           includeOutskirts,
           population: storedPop
         });
-        entry = { ...entry, allZones: plan.allZones, smartZones: plan.smartZones };
+        entry = { ...entry, bounds: plan.bounds || clientBounds || entry.bounds, allZones: plan.allZones, smartZones: plan.smartZones };
       }
       putMemory(entry);
       saveDiskCache();
@@ -314,11 +340,13 @@ async function resolveDynamicCity(
       ? (p5Meta || findPlaceByName(cleanCity, cc))
       : null;
     const hasOfflineAnchor = Boolean(curatedCity?.center || validPin || p5Meta || offlineFallbackHit);
-    // Offline-first <25ms geo resolution across IN, US, GB, AU, AE:
-    // Never block zone lookup on slow external Nominatim/Photon when bundled gazetteer already anchors the city!
-    const rawBoundary = hasOfflineAnchor
-      ? null
-      : await resolveCityBoundary(cleanCity, cc);
+    const nominatimUrlRaw = String(process.env.NOMINATIM_URL || '').trim().toLowerCase();
+    const isNominatimDisabled = nominatimUrlRaw === 'off' || nominatimUrlRaw === 'none' || nominatimUrlRaw === '0';
+    const isLocalNominatim = Boolean(!isNominatimDisabled && (!nominatimUrlRaw || /127\.0\.0\.1|localhost|nominatim/i.test(nominatimUrlRaw)));
+    // Use local Nominatim (:8089) immediately whenever available; skip blocking public HTTP when offline anchor covers small towns.
+    const rawBoundary = (!isNominatimDisabled && (!hasOfflineAnchor || isLocalNominatim))
+      ? await resolveCityBoundary(cleanCity, cc)
+      : null;
     if (hasOfflineAnchor && !curatedCity) {
       setTimeout(() => { resolveCityBoundary(cleanCity, cc).catch(() => {}); }, 250).unref?.();
     }
@@ -403,17 +431,25 @@ async function resolveDynamicCity(
     const initialCoreRealCount = [...curatedCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates]
       .filter((z) => z && Number.isFinite(Number(z.lat)) && haversineKm(Number(z.lat), Number(z.lng), center.lat, center.lng) <= 5.5)
       .length;
-    const wikiCandidates = (!curatedCity && initialCoreRealCount < 14)
+    let osmCandidates = [];
+    if (!curatedCity && initialCoreRealCount < 10 && process.env.GEO_LOCAL_ONLY !== '1') {
+      osmCandidates = await fetchQleverOsmZones(bounds, baseCityName, 2500, cc, includeOutskirts).catch(() => []);
+      if (osmCandidates.length < 8) {
+        const ovp = await fetchOverpassWards({ bounds }, baseCityName, 2200).catch(() => []);
+        if (ovp.length) osmCandidates = [...osmCandidates, ...ovp];
+      }
+    }
+    const wikiCandidates = (!curatedCity && initialCoreRealCount + osmCandidates.length < 10)
       ? await fetchWikipediaPlaces(center.lat, center.lng, 10, baseCityName, 1200).catch(() => [])
       : [];
 
-    const candidates = [...curatedCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates, ...wikiCandidates]
-      .filter((c) => !isExcludedRuralPlace(c?.name, cc, baseCityName, includeOutskirts));
+    const candidates = [...curatedCandidates, ...osmCandidates, ...gn.wards, ...p5BboxCandidates, ...inBboxCandidates, ...wikiCandidates]
+      .filter((c) => !isNoiseZoneLabel(c?.name, c?.source || '') && !isExcludedRuralPlace(c?.name, cc, baseCityName, includeOutskirts));
     const resolvedDisplay = boundary?.displayName || curatedCity?.city || cleanCity;
     const latinSectorBase = /[a-zA-Z]{2,}/.test(String(curatedCity?.city || baseCityName || ''))
       ? (curatedCity?.city || baseCityName)
       : cleanCity;
-    const { allZones, smartZones } = buildCityZonePlan({
+    const { allZones, smartZones, bounds: tightClientBounds } = buildCityZonePlan({
       cityName: resolvedDisplay,
       sectorBaseName: latinSectorBase,
       center,
@@ -425,6 +461,7 @@ async function resolveDynamicCity(
       includeOutskirts,
       population: fallbackPop
     });
+    const finalBounds = !includeOutskirts && tightClientBounds ? tightClientBounds : bounds;
 
     const entry = {
       cacheVersion: GEO_CACHE_VERSION,
@@ -436,10 +473,10 @@ async function resolveDynamicCity(
       hierarchyLabels: getClientHierarchyLabels(cc),
       center,
       bounds: {
-        minLat: bounds.minLat,
-        maxLat: bounds.maxLat,
-        minLng: bounds.minLng,
-        maxLng: bounds.maxLng
+        minLat: finalBounds.minLat,
+        maxLat: finalBounds.maxLat,
+        minLng: finalBounds.minLng,
+        maxLng: finalBounds.maxLng
       },
       tier: classifyCityTierLabel(allZones.length, bounds.areaKm2 || 150),
       allZones: allZones.length > 0 ? allZones : curatedCandidates,
@@ -447,9 +484,10 @@ async function resolveDynamicCity(
       resolutionMeta: {
         boundarySource: boundary ? (geojson ? 'OSM Municipal Relation Polygon' : 'Nominatim Urban Bounds') : 'Curated Pack',
         hasPolygon: Boolean(geojson),
+        ...(geojson && JSON.stringify(geojson).length <= 65536 ? { polygon: geojson } : {}),
         areaKm2: Math.round(bounds.areaKm2 || 150),
         counts: {
-          qleverOsm: 0,
+          qleverOsm: osmCandidates.length,
           geoNames: gn.wards.length,
           curated: curatedCandidates.length,
           allPlaces: allZones.length,

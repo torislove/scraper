@@ -62,7 +62,8 @@ export function probeGpuCapabilities() {
 
 export function resolveUserHardwareProfile({
   localEngineAvailable = false,
-  policyMaxLanes = 0
+  policyMaxLanes = 0,
+  isMaster = false
 } = {}) {
   const nav = typeof navigator !== 'undefined' ? navigator : {};
   const ua = String(nav.userAgent || '');
@@ -82,52 +83,53 @@ export function resolveUserHardwareProfile({
     tier = 'desktop_ultra';
   }
 
-  const planCap = Number(policyMaxLanes) > 0 ? clamp(Number(policyMaxLanes), 1, 32) : (tier === 'desktop_ultra' ? 24 : 14);
+  const planCap = Number(policyMaxLanes) > 0 ? clamp(Number(policyMaxLanes), 1, 32) : (tier === 'desktop_ultra' ? (isMaster ? 28 : 24) : 14);
 
   let rawLanes;
   if (localEngineAvailable) {
     if (tier === 'mobile_low') rawLanes = 3;
-    else if (tier === 'mobile_pro') rawLanes = clamp(cpuCores, 4, 6);
-    else if (tier === 'desktop_std') rawLanes = clamp(cpuCores, 6, 12);
-    else rawLanes = clamp(Math.max(12, cpuCores), 10, 20);
+    else if (tier === 'mobile_pro') rawLanes = clamp(cpuCores, 4, isMaster ? 8 : 6);
+    else if (tier === 'desktop_std') rawLanes = clamp(cpuCores, 6, isMaster ? 14 : 12);
+    else rawLanes = clamp(Math.max(12, cpuCores), isMaster ? 12 : 10, isMaster ? 24 : 20);
   } else if (tier === 'mobile_low') {
     rawLanes = saveData ? 2 : 3;
   } else if (tier === 'mobile_pro') {
-    rawLanes = clamp(Math.min(6, cpuCores), 4, 6);
+    rawLanes = clamp(Math.min(isMaster ? 8 : 6, cpuCores), 4, isMaster ? 8 : 6);
   } else if (tier === 'desktop_std') {
-    rawLanes = clamp(cpuCores, 6, 12);
+    rawLanes = clamp(cpuCores, 6, isMaster ? 14 : 12);
   } else {
-    rawLanes = clamp(Math.max(12, cpuCores), 10, 20);
+    rawLanes = clamp(Math.max(12, cpuCores), isMaster ? 12 : 10, isMaster ? 24 : 20);
   }
 
   const lanes = localEngineAvailable ? rawLanes : Math.min(planCap, rawLanes);
 
-  // Allocate AT LEAST 25% of detected device RAM across active JS window + Worker pool + IndexedDB vault.
+  // Allocate AT LEAST 25% of user device RAM for Client, and 35% for Master Fleet district/state sweeps.
   // Note: Chromium caps navigator.deviceMemory at 8 GB, so high-core desktops (>=12 threads) scale up cleanly.
   const effectiveRamGb = (!isMobile && ramGb >= 8 && cpuCores >= 12) ? Math.max(ramGb, 16) : ramGb;
-  const min25PercentMb = Math.round(effectiveRamGb * 1024 * 0.25);
-  const ramBudgetPercent = 25;
-  const userRamBudgetMb = Math.max(256, min25PercentMb);
+  const ramBudgetPercent = isMaster ? 35 : 25;
+  const targetBudgetMb = Math.round(effectiveRamGb * 1024 * (ramBudgetPercent / 100));
+  const userRamBudgetMb = Math.max(isMaster ? 384 : 256, targetBudgetMb);
   const jsHeapWindowMb = isMobile
-    ? (tier === 'mobile_low' ? Math.min(128, Math.round(userRamBudgetMb * 0.25)) : Math.min(256, Math.round(userRamBudgetMb * 0.25)))
-    : Math.min(1024, Math.round(userRamBudgetMb * 0.25));
-  const idbCacheBudgetMb = Math.max(192, userRamBudgetMb - jsHeapWindowMb);
+    ? (tier === 'mobile_low' ? Math.min(isMaster ? 160 : 128, Math.round(userRamBudgetMb * 0.25)) : Math.min(isMaster ? 320 : 256, Math.round(userRamBudgetMb * 0.25)))
+    : Math.min(isMaster ? 1536 : 1024, Math.round(userRamBudgetMb * 0.25));
+  const idbCacheBudgetMb = Math.max(isMaster ? 256 : 192, userRamBudgetMb - jsHeapWindowMb);
 
   const workerPoolSize = tier === 'mobile_low'
-    ? 1
-    : (tier === 'mobile_pro' ? 2 : (tier === 'desktop_std' ? clamp(cpuCores - 1, 2, 3) : clamp(cpuCores - 1, 2, 6)));
-  const idbBatchSize = tier === 'mobile_low' ? 250 : (tier === 'desktop_ultra' ? 1000 : 500);
+    ? (isMaster ? 2 : 1)
+    : (tier === 'mobile_pro' ? (isMaster ? 3 : 2) : (tier === 'desktop_std' ? clamp(cpuCores - 1, 2, isMaster ? 4 : 3) : clamp(cpuCores - 1, 2, isMaster ? 8 : 6)));
+  const idbBatchSize = tier === 'mobile_low' ? 250 : (tier === 'desktop_ultra' ? (isMaster ? 1500 : 1000) : (isMaster ? 750 : 500));
   const activeMemoryWindow = tier === 'mobile_low'
-    ? 1500
-    : (tier === 'mobile_pro' ? 4000 : (tier === 'desktop_std' ? 8000 : 16000));
+    ? (isMaster ? 2000 : 1500)
+    : (tier === 'mobile_pro' ? (isMaster ? 6000 : 4000) : (tier === 'desktop_std' ? (isMaster ? 12000 : 8000) : (isMaster ? 28000 : 16000)));
 
-  const seenMax = tier === 'mobile_low' ? 60000 : tier === 'mobile_pro' ? 200000 : tier === 'desktop_std' ? 500000 : 1200000;
+  const seenMax = tier === 'mobile_low' ? (isMaster ? 90000 : 60000) : tier === 'mobile_pro' ? (isMaster ? 300000 : 200000) : tier === 'desktop_std' ? (isMaster ? 800000 : 500000) : (isMaster ? 2000000 : 1200000);
   const ingestBatchSize = (tier === 'mobile_low' || saveData || downlinkMbps < 2) ? 50 : 100;
   const uiFlushMs = (tier === 'mobile_low' || gpu.tier === 'low_software') ? 220 : tier === 'mobile_pro' ? 130 : tier === 'desktop_std' ? 90 : 50;
 
   return {
     tier,
     isMobile,
+    isMaster: Boolean(isMaster),
     cpuCores,
     ramGb: effectiveRamGb,
     ramBudgetPercent,

@@ -93,7 +93,14 @@ const NODE_CI_TESTS = [
   'server/scripts/tests/engine_health_and_router.test.js',
   'server/scripts/tests/final_hardening_cache_fold_score.test.js',
   'tests/strtree_h3_subcategories_no_extension.test.js',
-  'tests/max_yield_engines_enrichment_csv.test.js'
+  'tests/max_yield_engines_enrichment_csv.test.js',
+  'tests/tenali_95_precision_fixes.test.js',
+  'tests/multi_sidecar_pool_and_boot_profile.test.js',
+  'tests/global_taxonomy_hospitals_vs_doctors_zones.test.js',
+  'tests/csv_export_mobile_scroll_enrichment_share_e2e.test.js',
+  'tests/client_city_radius_bars_restaurants_all_engines.test.js',
+  'tests/clean_mumbai_polygon_h3_localhost_speed.test.js',
+  'tests/max_speed_handshakes_full_city_details.test.js'
 ];
 
 const failures = [];

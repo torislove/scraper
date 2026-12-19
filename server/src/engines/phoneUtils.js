@@ -302,6 +302,35 @@ function extractPhonesFromText(text, countryCode = 'IN') {
   };
 }
 
+// Cloud-telephony aggregator virtual IVR tracking landlines (Practo/Lybrate 080 373x, 0731 711x).
+const AGGREGATOR_IVR_STD_RULES = [
+  { prefix: /^0?(?:91)?80373\d{5}$/, homeCities: /\b(?:bengaluru|bangalore)\b/i },
+  { prefix: /^0?(?:91)?731711\d{4}$/, homeCities: /\bindore\b/i }
+];
+
+function isNonLocalAggregatorIvrPhone(rawPhone = '', city = '', countryCode = 'IN') {
+  if (String(countryCode || 'IN').toUpperCase() !== 'IN') return false;
+  const d = String(rawPhone || '').replace(/\D/g, '');
+  if (d.length < 9) return false;
+  const cityStr = String(city || '').trim();
+  for (const rule of AGGREGATOR_IVR_STD_RULES) {
+    if (rule.prefix.test(d)) {
+      if (!cityStr) return true;
+      return !rule.homeCities.test(cityStr);
+    }
+  }
+  return false;
+}
+
+function formatInMobileConsistent(rawPhone = '') {
+  const d = String(rawPhone || '').replace(/\D/g, '');
+  const d10 = d.length === 12 && d.startsWith('91') ? d.slice(2) : (d.length === 11 && d.startsWith('0') ? d.slice(1) : d);
+  if (d10.length === 10 && /^[6-9]/.test(d10)) {
+    return `+91 ${d10.slice(0, 5)} ${d10.slice(5)}`;
+  }
+  return String(rawPhone || '').trim();
+}
+
 module.exports = {
   BLACKLISTED_PHONES,
   JD_VIRTUAL_P4,
@@ -309,6 +338,8 @@ module.exports = {
   isTollFreeNumber,
   isCoordinateLikePhone,
   isVirtualProxyInPhone,
+  isNonLocalAggregatorIvrPhone,
+  formatInMobileConsistent,
   parsePhoneDetails,
   extractPhonesFromText
 };

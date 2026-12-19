@@ -1482,10 +1482,21 @@ function dedupeLeadsForExport(leads = [], opts = {}) {
       });
       if (!check.ok) continue;
     }
+    const isDoctorLead = /^dr\.?\s/i.test(String(source.name || '').trim())
+      && !/\b(?:hospital|clinic|centre|center|dental\s+care|nursing\s+home)\b/i.test(String(source.name || ''));
     const digits = String(source.mobilePhone || (source.isMobile ? source.phone : '') || '').replace(/\D/g, '');
     const mobile = digits.length >= 10 ? digits.slice(-10) : '';
-    const name = cleanStr(source.name);
     const city = cleanStr(source.city);
+    const normalizeClinicBrand = (rawName, rawCity) => {
+      let s = String(rawName || '').toLowerCase()
+        .replace(/['’]s\b/g, '')
+        .replace(/[,|–—-].*$/, (m) => (m.toLowerCase().includes(String(rawCity || '').toLowerCase()) ? '' : m))
+        .replace(/\b(?:super|multi|multispeciality|multispecialty|speciality|specialty|skin|hair|implant|facial|trauma|children|childrens|center|centre|clinic|clinics|hospital|hospitals|care|tenali|guntur|pvt|ltd|inc|llc|dr|vanga|sambireddy)\b/g, ' ')
+        .replace(/[^a-z0-9]/g, '');
+      return s;
+    };
+    const name = cleanStr(String(source.name || '').replace(/['’]s\b/g, '').replace(/,\s*[a-z\s]+$/i, ''));
+    const brandCore = !isDoctorLead ? normalizeClinicBrand(source.name, source.city) : '';
     const stateSlug = cleanStr(source.state) || stateFallbackSlug;
     const rawMaps = String(source.mapsLink || source.googleMapsUrl || '').trim();
     const pid = String(source.placeId || source.place_id || '').trim()
@@ -1493,39 +1504,58 @@ function dedupeLeadsForExport(leads = [], opts = {}) {
     const mapsHref = rawMaps || (pid ? `https://www.google.com/maps/place/?q=place_id:${pid}` : '');
     const latNum = Number(source.lat), lngNum = Number(source.lng);
     const hasCoords = Number.isFinite(latNum) && Number.isFinite(lngNum) && (latNum !== 0 || lngNum !== 0);
-    let key = pid
-      ? `p:${pid}`
-      : mobile
-        ? `m:${mobile}`
-        : (name && stateSlug)
-          ? (hasCoords ? `ng:${name}:${stateSlug}:${Math.round(latNum * 10)}_${Math.round(lngNum * 10)}` : `ns:${name}:${stateSlug}`)
-          : (name && city ? `n:${name}:${city}` : `id:${source.id || unique.size}`);
-    const nonGenericStem = String(source.name || '').toLowerCase()
-      .replace(/\b(?:of|the|and|for|in|at|pvt|ltd|inc|llc|guntur|college|colleges|university|institute)\b/g, ' ')
-      .replace(/[^a-z0-9]/g, '');
-    if (pid && seenPlaceIdToKey.has(pid)) key = seenPlaceIdToKey.get(pid);
-    else if (mapsHref && seenMapsLinkToKey.has(mapsHref)) key = seenMapsLinkToKey.get(mapsHref);
-    else if (name && name.length >= 6 && (stateSlug || city) && !isGenericBusinessName(source.name)) {
+    // For clinics (non-doctor individuals), mobile 10-digit is the strongest cross-engine dedup key
+    // so Maps (place_id) + Directory (maps/search) always collapse into one Golden Record!
+    let key = (!isDoctorLead && mobile)
+      ? `m:${mobile}`
+      : (pid
+        ? `p:${pid}`
+        : (isDoctorLead && mobile && name)
+          ? `doc:${mobile}:${name}`
+          : (name && stateSlug)
+            ? (hasCoords ? `ng:${name}:${stateSlug}:${Math.round(latNum * 10)}_${Math.round(lngNum * 10)}` : `ns:${name}:${stateSlug}`)
+            : (name && city ? `n:${name}:${city}` : `id:${source.id || unique.size}`));
+    const nonGenericStem = brandCore.length >= 5
+      ? brandCore
+      : String(source.name || '').toLowerCase()
+        .replace(/['’]s\b/g, '')
+        .replace(/\b(?:of|the|and|for|in|at|pvt|ltd|inc|llc|guntur|tenali|college|colleges|university|institute)\b/g, ' ')
+        .replace(/[^a-z0-9]/g, '');
+    if (!unique.has(key) && pid && seenPlaceIdToKey.has(pid)) key = seenPlaceIdToKey.get(pid);
+    else if (!unique.has(key) && mapsHref && seenMapsLinkToKey.has(mapsHref)) key = seenMapsLinkToKey.get(mapsHref);
+    else if (!unique.has(key) && !isDoctorLead && name && name.length >= 6 && (stateSlug || city) && !isGenericBusinessName(source.name)) {
       const nsKey = `ns:${name}:${stateSlug || city}`;
-      const existingKey = nonGenericByNameState.get(nsKey) || (nonGenericStem.length >= 6 ? nonGenericByNameState.get(`cs:${nonGenericStem}:${city || stateSlug}`) : null);
+      const existingKey = nonGenericByNameState.get(nsKey) || (nonGenericStem.length >= 5 ? nonGenericByNameState.get(`cs:${nonGenericStem}:${city || stateSlug}`) : null);
       if (existingKey && unique.has(existingKey)) {
         const prev = unique.get(existingKey);
         const prevHasCoords = Number.isFinite(Number(prev.lat)) && Number.isFinite(Number(prev.lng)) && (Number(prev.lat) !== 0 || Number(prev.lng) !== 0);
         const withinDist = !(hasCoords && prevHasCoords) || haversineKm(latNum, lngNum, Number(prev.lat), Number(prev.lng)) <= 12;
         if (withinDist) key = existingKey;
-      } else if (!unique.has(key)) {
+      } else {
         nonGenericByNameState.set(nsKey, key);
-        if (nonGenericStem.length >= 6) nonGenericByNameState.set(`cs:${nonGenericStem}:${city || stateSlug}`, key);
+        if (nonGenericStem.length >= 5) nonGenericByNameState.set(`cs:${nonGenericStem}:${city || stateSlug}`, key);
       }
     }
     if (pid && !seenPlaceIdToKey.has(pid)) seenPlaceIdToKey.set(pid, key);
     if (mapsHref && !seenMapsLinkToKey.has(mapsHref)) seenMapsLinkToKey.set(mapsHref, key);
     if (!unique.has(key)) { unique.set(key, { ...source }); continue; }
     const target = unique.get(key);
+    // Golden-record preference: always keep Google Maps place_id URL, pincode, highest rating/reviewsCount, website, email & socials
+    const targetHasPid = /place_id:/i.test(String(target.mapsLink || target.googleMapsUrl || ''));
+    const sourceHasPid = /place_id:/i.test(String(source.mapsLink || source.googleMapsUrl || ''));
+    if (sourceHasPid && !targetHasPid) {
+      target.mapsLink = source.mapsLink || source.googleMapsUrl;
+      target.googleMapsUrl = source.googleMapsUrl || source.mapsLink;
+      if (source.placeId) target.placeId = source.placeId;
+    }
+    if (Number(source.reviewsCount || 0) > Number(target.reviewsCount || 0)) {
+      target.reviewsCount = source.reviewsCount;
+      if (source.rating) target.rating = source.rating;
+    }
     for (const [field, value] of Object.entries(source)) {
       if ((target[field] === '' || target[field] == null) && value != null && value !== '') target[field] = value;
     }
-    for (const field of ['sources', 'emails']) {
+    for (const field of ['sources', 'emails', 'phones']) {
       const merged = [...new Set([...(Array.isArray(target[field]) ? target[field] : []), ...(Array.isArray(source[field]) ? source[field] : [])].filter(Boolean))];
       if (merged.length) target[field] = merged;
     }
@@ -1588,7 +1618,7 @@ function buildCsvForLeads(leads = [], opts = {}) {
       escape(cleanAddr),
       escape(l.city),
       escape(l.state),
-      escape(l.postalCode || l.pincode),
+      escape(l.postalCode || l.pincode ? String(l.postalCode || l.pincode).replace(/\.0+$/, '') : ''),
       escape(l.country),
       escape(l.rating),
       escape(l.reviewsCount),

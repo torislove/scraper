@@ -305,6 +305,9 @@ button.cc-kpi-card { cursor: pointer; }
   background: rgba(16, 185, 129, 0.16); border-color: rgba(52, 211, 153, 0.4); color: #6ee7b7;
 }
 
+.cc-leads-frame { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cc-leads-surface { padding: 12px; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.cc-leads-inner { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: 8px; }
 .cc-table-scroll {
   flex: 1; min-height: 0; overflow-y: auto; border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -312,6 +315,30 @@ button.cc-kpi-card { cursor: pointer; }
   background-color: #070c16 !important;
   color-scheme: dark;
   overscroll-behavior: contain;
+}
+@media (max-width: 1023px) {
+  .cc-leads-frame,
+  .cc-leads-surface,
+  .cc-leads-inner {
+    flex: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    touch-action: pan-y;
+  }
+  .cc-leads-surface { padding: 9px !important; }
+  .cc-table-scroll {
+    flex: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow-y: visible !important;
+    overflow-x: visible !important;
+    overscroll-behavior: auto !important;
+    touch-action: pan-y !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .cc-mobile-feed { touch-action: pan-y !important; }
+  .sc-promo-bar__form { display: none !important; }
 }
 .cc-data-table,
 .cc-data-table tbody,

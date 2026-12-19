@@ -85,8 +85,13 @@ export default function CockpitLeadMetrics({
         <div className="cc-metrics-foot">
           <button type="button" onClick={onToggle} aria-expanded={expanded} className="cc-metrics-toggle">
             {expanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-            <span>{expanded ? 'Collapse KPIs' : 'Show Lead Metrics'}</span>
+            <span>{expanded ? 'Collapse KPIs' : 'Show Metrics'}</span>
           </button>
+          {!expanded && totalLeads > 0 && (
+            <span className="cc-metrics-hint" style={{ color: '#cbd5e1', fontWeight: 700 }}>
+              {totalLeads.toLocaleString()} Leads · {mobilesTotal.toLocaleString()} Mob · {emailsTotal.toLocaleString()} Email · {websitesTotal.toLocaleString()} Web
+            </span>
+          )}
           {expanded && onFilterChange && (
             <span className="cc-metrics-hint">Click any metric card to filter table</span>
           )}

@@ -22,11 +22,17 @@ except ImportError:
     curl_requests = None
 
 primp = None
-if os.environ.get('TLS_PRIMP_FALLBACK', '0') == '1':
+if os.environ.get('TLS_PRIMP_FALLBACK', '1') != '0':
     try:
         import primp
     except ImportError:
         pass
+
+from tls_handshake import (
+    get_curl_session as _get_session,
+    get_primp_client as _get_primp_client,
+    tls_fetch_response as _handshake_fetch,
+)
 
 from html_parser import has_html_parser, node_text, parse_html
 
@@ -87,73 +93,12 @@ def _clean_text(val):
     return re.sub(r"\s+", " ", s).strip()
 
 
-def _get_session(impersonate="chrome"):
-    if curl_requests is None:
-        return None
-    cache = getattr(_TLS_LOCAL, "sessions", None)
-    if cache is None:
-        cache = {}
-        _TLS_LOCAL.sessions = cache
-    sess = cache.get(impersonate)
-    if sess is None:
-        sess = curl_requests.Session(impersonate=impersonate)
-        cache[impersonate] = sess
-    return sess
-
-
-def _get_primp_client(impersonate="chrome", impersonate_os="windows"):
-    if primp is None:
-        return None
-    key = f"{impersonate}:{impersonate_os}"
-    cache = getattr(_TLS_LOCAL, "primp_clients", None)
-    if cache is None:
-        cache = {}
-        _TLS_LOCAL.primp_clients = cache
-    client = cache.get(key)
-    if client is None:
-        client = primp.Client(impersonate=impersonate, impersonate_os=impersonate_os)
-        cache[key] = client
-    return client
-
-
-def _http_get(url, timeout=6):
-    is_jd = "justdial.com" in str(url).lower()
-    host = urllib.parse.urlparse(str(url or "")).netloc.lower()
-    now_ts = time.time()
-    if host:
-        with _HOST_COOLDOWN_LOCK:
-            until = _HOST_COOLDOWN.get(host, 0)
-            if until > now_ts:
-                return ""
-    profiles = ("chrome", "chrome124", "chrome110")
-    attempts = 3 if not is_jd else 2
-    for attempt in range(attempts):
-        imp = profiles[attempt % len(profiles)]
-        curl_status = 0
-        try:
-            if curl_requests is not None:
-                sess = _get_session(imp)
-                r = sess.get(url, timeout=timeout)
-                curl_status = r.status_code
-                if r.status_code == 200 and not (is_jd and len(r.text or "") < 500):
-                    return r.text
-                if curl_status == 403 and host and not is_jd and "google.com" not in host:
-                    txt_l = (r.text or "").lower()
-                    if "just a moment" in txt_l or "challenge-platform" in txt_l or "cloudflare" in txt_l or "access denied" in txt_l:
-                        with _HOST_COOLDOWN_LOCK:
-                            _HOST_COOLDOWN[host] = time.time() + 600
-                        return ""
-                if curl_status in (429, 503) and attempt < attempts - 1:
-                    time.sleep(0.08 * (attempt + 1) + random.uniform(0.02, 0.08))
-                    continue
-            if primp is not None and not (is_jd and curl_status == 403):
-                p_client = _get_primp_client(imp, "windows")
-                r2 = p_client.get(url, timeout=timeout)
-                if r2.status_code == 200 and not (is_jd and len(r2.text or "") < 500):
-                    return r2.text
-        except Exception:
-            if attempt < attempts - 1:
-                time.sleep(0.25 + random.uniform(0.05, 0.2))
+def _http_get(url, timeout=6, country="IN"):
+    resp = _handshake_fetch(url, timeout=timeout, country=country)
+    if not resp:
+        return ""
+    if int(resp.get("status_code") or 0) in (200, 202):
+        return resp.get("text") or ""
     return ""
 
 
@@ -395,7 +340,7 @@ def _fetch_gmap_offset(query, lat, lng, country="IN", offset=0, radius_m=12000):
         lat, lng = COUNTRY_DEFAULT_COORDS.get(cc, (19.0760, 72.8777))
     pb = f"!4m12!1m3!1d{int(max(3000, radius_m))}!2d{lng}!3d{lat}!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!7i20!8i{int(offset)}!10b1!12m8!1m1!18b1!2m3!5m1!6e2!20e3!10b1!16b1!19m4!2m3!1i360!2i120!4i8"
     url = f"https://www.google.com/search?tbm=map&authuser=0&hl={hl}&gl={gl}&pb={pb}&q={urllib.parse.quote(query)}"
-    raw = _http_get(url, timeout=6)
+    raw = _http_get(url, timeout=6, country=cc)
     return _parse_gmap_items(raw, cc, query)
 
 
@@ -432,14 +377,15 @@ def scrape_gmap_paginated(query, lat=None, lng=None, country="IN", max_pages=6, 
         deep_res = list(pool.map(lambda off: _fetch_gmap_offset(query, lat, lng, country, off, radius_m), deeper_offsets))
     collect(deep_res)
 
-    # Adaptive H3 Cell Subdivision: when commercial hubs saturate >=45 results, sweep 6 child hex centers
-    if h3 is not None and lat is not None and lng is not None and len(all_places) >= 45 and pages >= 2:
+    # Adaptive H3 Cell Subdivision: when commercial hubs saturate >=24 results, sweep H3 res-8/7 child hex centers
+    if h3 is not None and lat is not None and lng is not None and len(all_places) >= 24 and pages >= 2:
         try:
-            center_cell = h3.latlng_to_cell(float(lat), float(lng), 7)
+            h3_res = 8 if radius_m <= 6000 else 7
+            center_cell = h3.latlng_to_cell(float(lat), float(lng), h3_res)
             ring = [c for c in h3.grid_ring(center_cell, 1) if c != center_cell][:6]
             sub_centers = [h3.cell_to_latlng(c) for c in ring]
             with ThreadPoolExecutor(max_workers=min(6, len(sub_centers))) as pool:
-                sub_res = list(pool.map(lambda pt: _fetch_gmap_offset(query, pt[0], pt[1], country, 0, max(2500, int(radius_m // 2))), sub_centers))
+                sub_res = list(pool.map(lambda pt: _fetch_gmap_offset(query, pt[0], pt[1], country, 0, max(2200, int(radius_m // 2))), sub_centers))
             collect(sub_res)
         except Exception:
             pass
@@ -911,10 +857,10 @@ def scrape_gmap_zone_batch(zone_query, lat=None, lng=None, country="IN",
             added += 1
         return added
 
-    # Stage A: tight-radius probe — if empty, try full radius once before exiting
-    probe = _fetch_gmap_offset(zone_query, lat, lng, cc, 0, min(radius, 4500))
+    # Stage A: tight-radius probe — ensure >=2.2km so dense corridor leads never drop on page 1
+    probe = _fetch_gmap_offset(zone_query, lat, lng, cc, 0, max(2200, min(radius, 5000)))
     count_a = absorb(probe)
-    if count_a == 0 and radius > 5500:
+    if count_a == 0 and radius > 5000:
         wide_probe = _fetch_gmap_offset(zone_query, lat, lng, cc, 0, radius)
         count_a = absorb(wide_probe)
     if count_a == 0 and not (variants or []):
@@ -927,17 +873,21 @@ def scrape_gmap_zone_batch(zone_query, lat=None, lng=None, country="IN",
             for batch in pool.map(lambda off: _fetch_gmap_offset(zone_query, lat, lng, cc, off, radius), deeper):
                 absorb(batch)
 
-    # Stage C: hex ring subdivision when crowded commercial hubs hit >=36 results
-    if h3 is not None and len(collected) >= 36 and pages >= 2:
+    # Stage C: tight H3 res-8/7 hex ring subdivision when crowded commercial hubs hit >=20 results
+    if h3 is not None and len(collected) >= 20 and pages >= 2:
         try:
-            center_cell = h3.latlng_to_cell(float(lat), float(lng), 7)
+            h3_res = 8 if radius <= 6000 else 7
+            center_cell = h3.latlng_to_cell(float(lat), float(lng), h3_res)
             ring = [c for c in h3.grid_ring(center_cell, 1) if c != center_cell][:6]
             sub_centers = [h3.cell_to_latlng(c) for c in ring]
             if sub_centers:
-                with ThreadPoolExecutor(max_workers=min(6, len(sub_centers))) as pool:
+                sub_tasks = [(pt[0], pt[1], 0) for pt in sub_centers]
+                if len(collected) >= 40 and pages >= 3:
+                    sub_tasks.extend([(pt[0], pt[1], 20) for pt in sub_centers[:3]])
+                with ThreadPoolExecutor(max_workers=min(6, len(sub_tasks))) as pool:
                     for batch in pool.map(
-                        lambda pt: _fetch_gmap_offset(zone_query, pt[0], pt[1], cc, 0, max(2500, radius // 2)),
-                        sub_centers
+                        lambda st: _fetch_gmap_offset(zone_query, st[0], st[1], cc, st[2], max(2200, radius // 2)),
+                        sub_tasks
                     ):
                         absorb(batch)
         except Exception:

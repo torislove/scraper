@@ -49,7 +49,8 @@ const SHARED_DIRECTORY_HOSTS = new Set([
   'zomato.com', 'zoma.to', 'zomato.onelink.me', 'swiggy.com', 'swiggy.in',
   'magicpin.in', 'magicpin.com', 'eazydiner.com', 'dineout.co.in',
   'thrivenow.in', 'dotpe.in', 'uengage.in', 'orderhere.io',
-  'bit.ly', 'tinyurl.com', 'goo.gl', 'wa.me', 'api.whatsapp.com'
+  'bit.ly', 'tinyurl.com', 'goo.gl', 'wa.me', 'api.whatsapp.com',
+  'drive.google.com', 'docs.google.com', 'forms.gle', 'dropbox.com'
 ]);
 
 const MX_CACHE = new Map();
@@ -100,29 +101,49 @@ function isSharedDirectoryHost(rawUrlOrHost) {
   return false;
 }
 
-function sanitizeSocialUrl(rawUrl, platform = '') {
+const SERP_NOISE_HANDLE_RE = /^(?:thv|sri|vip|ceo|pro|app|web|new|top|one|two|god|love|live|info|help|home|news|blog|shop|test|demo)$|(?:kamalaharris|officialmusic|musicby|itsaruna|singer|actor|actress|politician|celebrity|lyrics|kpop|cricket|bollywood|tollywood|kollywood)/i;
+
+function sanitizeSocialUrl(rawUrl, platform = '', { isSerpDiscovered = false } = {}) {
   const u = String(rawUrl || '').trim();
   if (!u || JUNK_SOCIAL_URL_RE.test(u)) return '';
+  const minHandleLen = isSerpDiscovered ? 4 : 3;
   if (platform === 'facebook' || /facebook\.com\//i.test(u)) {
     const m = u.match(/facebook\.com\/([^/?#]+)/i);
     const h = m ? m[1] : '';
-    if (!h || h.length < 3 || AGGREGATOR_SOCIAL_HANDLE_RE.test(h) || /^(?:2008|profile\.php|people|p|sharer(?:\.php)?|share(?:\.php)?|wordpresscom|tr|plugins|dialog|pages|settings|rsrc\.php|privacy|policies|directory|hashtag|marketplace|business\.php|wedmegood)$/i.test(h)) return '';
+    if (!h || h.length < minHandleLen || AGGREGATOR_SOCIAL_HANDLE_RE.test(h) || (isSerpDiscovered && SERP_NOISE_HANDLE_RE.test(h)) || /^(?:2008|profile\.php|people|p|sharer(?:\.php)?|share(?:\.php)?|wordpresscom|tr|plugins|dialog|pages|settings|rsrc\.php|privacy|policies|directory|hashtag|marketplace|business\.php|wedmegood)$/i.test(h)) return '';
   }
   if (platform === 'instagram' || /instagram\.com\//i.test(u)) {
     const m = u.match(/instagram\.com\/([^/?#]+)/i);
     const h = m ? m[1] : '';
-    if (!h || h.length < 3 || AGGREGATOR_SOCIAL_HANDLE_RE.test(h) || /^(?:p|reel|reels|stories|explore|accounts|o1|popular|search|settings|privacy|wedmegood|wix)$/i.test(h)) return '';
+    if (!h || h.length < minHandleLen || AGGREGATOR_SOCIAL_HANDLE_RE.test(h) || (isSerpDiscovered && SERP_NOISE_HANDLE_RE.test(h)) || /^(?:p|reel|reels|stories|explore|accounts|o1|popular|search|settings|privacy|wedmegood|wix)$/i.test(h)) return '';
   }
   if (platform === 'linkedin' || /linkedin\.com\//i.test(u)) {
     const m = u.match(/linkedin\.com\/(?:company|in)\/([^/?#]+)/i);
     const h = m ? m[1] : '';
-    if (h && AGGREGATOR_SOCIAL_HANDLE_RE.test(h)) return '';
+    if (!h || h.length < minHandleLen || AGGREGATOR_SOCIAL_HANDLE_RE.test(h) || (isSerpDiscovered && SERP_NOISE_HANDLE_RE.test(h))) return '';
   }
   if (platform === 'youtube' || /youtube\.com\//i.test(u)) {
     const m = u.match(/youtube\.com\/(?:@|channel\/|c\/)?([^/?#]+)/i);
     const h = m ? String(m[1] || '').replace(/^@/, '') : '';
-    if (!h || h.length < 3 || AGGREGATOR_SOCIAL_HANDLE_RE.test(h)) return '';
-    if (/^UC[a-zA-Z0-9_-]{20,}$/.test(h)) return `https://youtube.com/channel/${h}`;
+    if (!h || h.length < minHandleLen || AGGREGATOR_SOCIAL_HANDLE_RE.test(h) || (isSerpDiscovered && SERP_NOISE_HANDLE_RE.test(h))) return '';
+    if (/^UC[a-zA-Z0-9_-]{20,}$/.test(h)) {
+      return isSerpDiscovered ? '' : `https://youtube.com/channel/${h}`;
+    }
+  }
+  if (platform === 'twitter' || /(?:twitter|x)\.com\//i.test(u)) {
+    const m = u.match(/(?:twitter|x)\.com\/([^/?#]+)/i);
+    const h = m ? m[1] : '';
+    if (!h || h.length < minHandleLen || (isSerpDiscovered && SERP_NOISE_HANDLE_RE.test(h)) || /^(?:intent|share|home|search|explore|hashtag|i)$/i.test(h)) return '';
+  }
+  if (platform === 'tiktok' || /tiktok\.com\//i.test(u)) {
+    const m = u.match(/tiktok\.com\/(@[a-zA-Z0-9_.-]+)/i);
+    const h = m ? m[1].replace(/^@/, '') : '';
+    if (!h || h.length < minHandleLen || AGGREGATOR_SOCIAL_HANDLE_RE.test(h) || (isSerpDiscovered && SERP_NOISE_HANDLE_RE.test(h))) return '';
+  }
+  if (platform === 'threads' || /threads\.(?:net|com)\//i.test(u)) {
+    const m = u.match(/threads\.(?:net|com)\/(@[a-zA-Z0-9_.-]+)/i);
+    const h = m ? m[1].replace(/^@/, '') : '';
+    if (!h || h.length < minHandleLen || AGGREGATOR_SOCIAL_HANDLE_RE.test(h) || (isSerpDiscovered && SERP_NOISE_HANDLE_RE.test(h))) return '';
   }
   return u;
 }

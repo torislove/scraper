@@ -1,12 +1,31 @@
 import axios from 'axios';
 import { API_URL, getAuthToken } from './apiConfig';
+import { getDeviceHeaders } from './deviceFingerprint';
+
+export function getLocalClientHeaders() {
+  const out = {};
+  try {
+    let token = getAuthToken();
+    if (!token && typeof localStorage !== 'undefined') {
+      const sessRaw = localStorage.getItem('scraper.session.v1');
+      if (sessRaw) token = JSON.parse(sessRaw)?.token || '';
+    }
+    if (token) out.Authorization = `Bearer ${token}`;
+    if (typeof localStorage !== 'undefined') {
+      const uid = localStorage.getItem('lh_user_id') || localStorage.getItem('scraper_user_id') || '';
+      if (uid) out['x-user-id'] = uid;
+    }
+    Object.assign(out, getDeviceHeaders());
+  } catch (_) {}
+  return out;
+}
 
 const api = axios.create({ baseURL: API_URL, timeout: 25000, withCredentials: true, headers: { 'Cache-Control': 'no-cache' } });
 api.interceptors.request.use((config) => {
   try {
-    const token = getAuthToken() || localStorage.getItem('scraper.session.v1') && JSON.parse(localStorage.getItem('scraper.session.v1'))?.token;
-    if (token && !config.headers.Authorization) {
-      config.headers.Authorization = `Bearer ${token}`;
+    const hdrs = getLocalClientHeaders();
+    for (const [k, v] of Object.entries(hdrs)) {
+      if (v && !config.headers[k]) config.headers[k] = v;
     }
   } catch (_) {}
   return config;

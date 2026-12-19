@@ -387,7 +387,11 @@ async function scrapePractoEstablishments({
   };
 
   const crawlListingUrl = async (baseUrl, slugLabel, pageLimit) => {
-    const ctx = { city, category: slugLabel.replace(/-/g, ' '), purityCategory: 'hospitals' };
+    const slugCat = slugLabel.replace(/-/g, ' ');
+    const purityCategory = /^(?:hospitals?|clinics?|multispeciality[- ]hospitals?|nursing[- ]homes?)$/i.test(slugCat)
+      ? (category || 'hospitals')
+      : slugCat;
+    const ctx = { city, category: slugCat, purityCategory };
     const firstPage = Number(startPage[slugLabel] || 1) || 1;
     const url1 = firstPage === 1 ? baseUrl : `${baseUrl}?page=${firstPage}`;
     const res1 = await fetchWithCooldown(url1);

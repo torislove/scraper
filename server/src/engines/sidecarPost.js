@@ -14,11 +14,92 @@
  */
 
 const http = require('http');
+const dns = require('dns');
 const { localHttpAgent } = require('../services/concurrency');
 
-const SIDECAR_URL = new URL(process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003');
+function parseSidecarUrls() {
+  const listRaw = String(process.env.TLS_SIDECAR_URLS || '').trim();
+  const singleRaw = String(process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').trim();
+  const parts = (listRaw ? listRaw.split(',') : [singleRaw])
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  const out = [];
+  for (const p of parts) {
+    try { out.push(new URL(p)); } catch (_) {}
+  }
+  return out.length ? out : [new URL('http://127.0.0.1:5003')];
+}
+
+function parseEnrichSidecarUrl() {
+  const raw = String(process.env.TLS_ENRICH_SIDECAR_URL || '').trim().replace(/\/+$/, '');
+  if (!raw) return null;
+  try { return new URL(raw); } catch (_) { return null; }
+}
+
+let SCRAPE_POOL = parseSidecarUrls();
+let ENRICH_POOL = parseEnrichSidecarUrl() ? [parseEnrichSidecarUrl()] : [];
+const ENRICH_PATHS = new Set(['/crawl/website', '/crawl/contacts-batch', '/enrich/lead']);
+const nodeInFlight = new Map(); // host:port -> active request count
+let rrCursor = 0;
+
+if (process.env.SIDECAR_DNS_DISCOVERY === '1' || process.env.KUBERNETES_SERVICE_HOST) {
+  const expandHeadlessPool = async (seeds) => {
+    const out = [];
+    for (const u of seeds) {
+      if (/^(?:\d+\.){3}\d+$|127\.0\.0\.1|localhost/i.test(u.hostname)) { out.push(u); continue; }
+      try {
+        const addrs = await dns.promises.lookup(u.hostname, { all: true });
+        if (addrs.length > 0) {
+          for (const a of addrs) out.push(new URL(`${u.protocol}//${a.address}:${u.port || 5003}`));
+        } else { out.push(u); }
+      } catch (_) { out.push(u); }
+    }
+    return out.length ? out : seeds;
+  };
+  const baseScrape = [...SCRAPE_POOL];
+  const baseEnrich = [...ENRICH_POOL];
+  const refresh = () => {
+    expandHeadlessPool(baseScrape).then((p) => { SCRAPE_POOL = p; }).catch(() => {});
+    if (baseEnrich.length) expandHeadlessPool(baseEnrich).then((p) => { ENRICH_POOL = p; }).catch(() => {});
+  };
+  refresh();
+  setInterval(refresh, 30000).unref?.();
+}
+
+function pickFromPool(pool, excludeKey = '') {
+  if (!pool.length) return null;
+  if (pool.length === 1) return pool[0];
+  let best = null;
+  let bestLoad = Infinity;
+  const start = rrCursor % pool.length;
+  rrCursor += 1;
+  for (let i = 0; i < pool.length; i += 1) {
+    const node = pool[(start + i) % pool.length];
+    const key = node.origin;
+    if (excludeKey && key === excludeKey && pool.length > 1) continue;
+    const load = nodeInFlight.get(key) || 0;
+    if (load < bestLoad) {
+      bestLoad = load;
+      best = node;
+    }
+  }
+  return best || pool[0];
+}
+
+function pickTargetNode(pathName, excludeKey = '') {
+  const cleanPath = String(pathName || '').split('?')[0];
+  if (ENRICH_POOL.length && ENRICH_PATHS.has(cleanPath) && !excludeKey) {
+    return pickFromPool(ENRICH_POOL, '');
+  }
+  return pickFromPool(SCRAPE_POOL, excludeKey) || SCRAPE_POOL[0];
+}
+
+function getPoolUrls() {
+  return SCRAPE_POOL.map((u) => u.origin);
+}
+
 const MAX_ATTEMPTS = Math.max(1, Math.min(6, Number(process.env.SIDECAR_POST_ATTEMPTS) || 4));
-const BACKOFF_MS = [80, 220, 500, 900];
+const BACKOFF_MS = [60, 180, 400, 800];
 
 const stats = {
   requests: 0,
@@ -27,7 +108,8 @@ const stats = {
   busyRetries: 0,
   busyExhausted: 0,
   timeouts: 0,
-  errors: 0
+  errors: 0,
+  failovers: 0
 };
 const errorStatuses = {};
 
@@ -51,14 +133,20 @@ function isBusyPayload(statusCode, body) {
   return err.includes('busy') || err.includes('retry shortly') || err.includes('rate limit');
 }
 
-function postOnce(pathName, payload, timeoutMs, signal) {
+function postOnce(targetNode, pathName, payload, timeoutMs, signal) {
+  const nodeKey = targetNode.origin;
+  nodeInFlight.set(nodeKey, (nodeInFlight.get(nodeKey) || 0) + 1);
   return new Promise((resolve) => {
-    if (signal?.aborted) return resolve({ aborted: true });
+    if (signal?.aborted) {
+      nodeInFlight.set(nodeKey, Math.max(0, (nodeInFlight.get(nodeKey) || 1) - 1));
+      return resolve({ aborted: true });
+    }
     let settled = false;
     let req = null;
     const finish = (val) => {
       if (settled) return;
       settled = true;
+      nodeInFlight.set(nodeKey, Math.max(0, (nodeInFlight.get(nodeKey) || 1) - 1));
       try { signal?.removeEventListener?.('abort', onAbort); } catch (_) {}
       resolve(val);
     };
@@ -69,8 +157,8 @@ function postOnce(pathName, payload, timeoutMs, signal) {
     try {
       const body = JSON.stringify(payload || {});
       req = http.request({
-        hostname: SIDECAR_URL.hostname,
-        port: Number(SIDECAR_URL.port) || 5003,
+        hostname: targetNode.hostname,
+        port: Number(targetNode.port) || 5003,
         path: pathName,
         method: 'POST',
         agent: localHttpAgent,
@@ -100,14 +188,18 @@ function postOnce(pathName, payload, timeoutMs, signal) {
 }
 
 /**
- * POST JSON to the sidecar, retrying while it reports saturation.
- * Resolves the parsed body, or null when the call could not be served.
+ * POST JSON to the least-busy healthy sidecar in the pool, failing over automatically
+ * across sibling processes when one reports saturation or transport error.
  */
 async function postSidecarJson(pathName, payload, timeoutMs = 15000, signal = null) {
+  let lastNodeKey = '';
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     if (signal?.aborted) return null;
+    const node = pickTargetNode(pathName, attempt > 0 ? lastNodeKey : '');
+    if (attempt > 0 && node.origin !== lastNodeKey) stats.failovers += 1;
+    lastNodeKey = node.origin;
     stats.requests += 1;
-    const res = await postOnce(pathName, payload, timeoutMs, signal);
+    const res = await postOnce(node, pathName, payload, timeoutMs, signal);
     if (res?.aborted) return null;
     if (res?.timedOut) {
       stats.timeouts += 1;
@@ -133,7 +225,6 @@ async function postSidecarJson(pathName, payload, timeoutMs = 15000, signal = nu
     }
     const status = Number(res?.statusCode) || 0;
     if (status >= 400) {
-      // Real endpoint/parse failure: surface it as "no data" without retrying.
       stats.errors += 1;
       errorStatuses[status] = (errorStatuses[status] || 0) + 1;
       return null;
@@ -145,7 +236,14 @@ async function postSidecarJson(pathName, payload, timeoutMs = 15000, signal = nu
 }
 
 function getSidecarPostStats() {
-  return { ...stats, errorStatuses: { ...errorStatuses } };
+  return {
+    ...stats,
+    poolSize: SCRAPE_POOL.length,
+    poolUrls: getPoolUrls(),
+    enrichNode: ENRICH_NODE ? ENRICH_NODE.origin : null,
+    inFlight: Object.fromEntries(nodeInFlight.entries()),
+    errorStatuses: { ...errorStatuses }
+  };
 }
 
 function resetSidecarPostStats() {
@@ -157,6 +255,8 @@ module.exports = {
   postSidecarJson,
   getSidecarPostStats,
   resetSidecarPostStats,
+  getPoolUrls,
+  pickTargetNode,
   isBusyPayload,
   BACKOFF_MS
 };

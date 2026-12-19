@@ -91,7 +91,7 @@ const CANONICAL_CATEGORIES = [
   'hospitals', 'clinics', 'doctors', 'dental', 'dentists', 'dental implants', 'dental clinic', 'orthopedic', 'eye hospital', 'computer', 'computers', 'electronics', 'furniture', 'medical', 'hardware',
   'maternity', 'pediatric', 'cardiology', 'oncology', 'neurology', 'ent', 'gastroenterology', 'urology',
   'educational institutions', 'schools', 'preschools', 'playschools', 'colleges', 'universities', 'engineering', 'intermediate', 'degree', 'junior colleges', 'intermediate colleges', 'pu colleges', 'inter colleges', 'higher secondary schools', 'degree colleges', 'engineering colleges', 'medical colleges', 'polytechnic', 'iti colleges', 'b.ed colleges', 'kendriya vidyalaya', 'navodaya', 'sainik school', 'special education schools', 'contractors', 'builders', 'plumbers', 'electricians', 'carpenters', 'painters', 'welders', 'mechanics', 'handyman', 'roofing', 'ac repair', 'appliance repair', 'electronics repair', 'electrical stores', 'plumbing stores',
-  'lawyers', 'attorneys', 'solicitors', 'advocates', 'restaurants', 'hotels', 'automotive', 'salons', 'real estate', 'realtors', 'accountants',
+  'lawyers', 'attorneys', 'solicitors', 'advocates', 'restaurants', 'bars', 'pubs', 'bar and restaurant', 'restobars', 'breweries', 'nightclubs', 'hotels', 'automotive', 'salons', 'real estate', 'realtors', 'accountants',
   'manufacturing', 'manufacturers', 'wholesale', 'wholesalers', 'pharmacies', 'chemists', 'diagnostics', 'pathology',
   'retail', 'supermarkets', 'electronics', 'jewellery', 'furniture', 'clothing',
   'software', 'digital marketing', 'logistics', 'packers and movers', 'warehousing',

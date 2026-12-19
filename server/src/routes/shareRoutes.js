@@ -95,6 +95,7 @@ function registerShareRoutes(app, { requireAuth } = {}) {
         maxDownloads: b.maxDownloads,
         passcode: b.passcode,
         recipientEmails: b.recipientEmails,
+        accessMode: b.accessMode,
         fallbackOrigin: requestOrigin(req),
         store,
         folderStore
@@ -188,17 +189,17 @@ function registerShareRoutes(app, { requireAuth } = {}) {
     });
   };
 
-  app.get('/api/public/shares/:token', requireAuth, (req, res) => {
+  app.get('/api/public/shares/:token', (req, res) => {
     const pass = String(req.get('x-share-passcode') || '').trim();
     return sendSharePayload(req, res, pass);
   });
 
-  app.post('/api/public/shares/:token/unlock', requireAuth, (req, res) => {
+  app.post('/api/public/shares/:token/unlock', (req, res) => {
     const pass = String(req.body?.passcode || req.get('x-share-passcode') || '').trim();
     return sendSharePayload(req, res, pass);
   });
 
-  app.get('/api/public/shares/:token/export', requireAuth, (req, res) => {
+  app.get('/api/public/shares/:token/export', (req, res) => {
     const exportToken = String(req.query?.et || '').trim();
     const pass = String(req.get('x-share-passcode') || '').trim();
     const format = String(req.query?.format || 'csv').toLowerCase();
@@ -242,7 +243,7 @@ function registerShareRoutes(app, { requireAuth } = {}) {
     }
     const csv = shareStore.safeCsvExport(store.buildCsvForLeads(resolved.leads));
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${slug}.csv"`);
+    res.setHeader('Content-Disposition', `attachment; filename="Scraper_${slug}.csv"`);
     return res.send('\ufeff' + csv);
   });
 }

@@ -28,11 +28,11 @@ function isPureHospitalsQuery(category = '') {
 
 function shouldRunSocialDorks(category = '', specificity = {}) {
   const text = `${String(category || '')} ${String(specificity?.label || '')} ${String(specificity?.key || '')}`;
-  if (NOISY_SOCIAL_DORK_SECTOR_RE.test(text) && !DOCTOR_CLINIC_RE.test(category)) {
+  if (/\b(petrol|gas\s*stations?|ration|blood\s*banks?)\b/i.test(text)) {
     return false;
   }
   const intent = String(specificity?.intentType || '').toLowerCase();
-  return intent !== 'venue' || /\b(banquet|event|hotel|resort|fitness|gym|studio|salon)\b/i.test(text);
+  return intent !== 'venue' || /\b(banquet|event|hotel|resort|fitness|gym|studio|salon|bar|pub|restaurant|clinic|hospital|school|college)\b/i.test(text);
 }
 
 function shouldRunTwoGis(countryCode) {
@@ -77,7 +77,9 @@ const HIGH_RECALL_SYNONYMS = [
   { re: /\bhospitals?\b/i, extra: ['hospital', 'multispeciality hospital', 'nursing home', 'clinic'] },
   { re: /\belectrician/i, extra: ['electrician', 'electrical contractor', 'electrical repair'] },
   { re: /\bplumber|plumbing/i, extra: ['plumber', 'plumbing service'] },
-  { re: /\bphotographer/i, extra: ['photographer', 'photo studio', 'wedding photographer'] }
+  { re: /\bphotographer/i, extra: ['photographer', 'photo studio', 'wedding photographer'] },
+  { re: /\brestaurant/i, extra: ['restaurant', 'family restaurant', 'bar and restaurant', 'multi cuisine restaurant', 'biryani restaurant', 'cafe', 'bistro'] },
+  { re: /\b(?:bars?|pubs?|resto[\s-]*bars?|gastropubs?|nightclubs?|breweries)\b/i, extra: ['bar', 'bar and restaurant', 'resto bar', 'pub', 'cocktail bar', 'sports bar', 'brewery', 'lounge bar'] }
 ];
 
 function decomposeDisplaySubcategoriesToSearchTerms(queries = [], baseQuery = '') {
@@ -150,8 +152,8 @@ function splitGmapZoneQueries(queries = [], zoneIndex = 0, opts = {}) {
     };
   }
 
-  const maxBulk = compactServer ? 7 : (isInnerCoreZone ? 12 : (isUltraHardware ? 11 : 9));
-  const maxDirect = compactServer ? 6 : (isInnerCoreZone ? 11 : (isUltraHardware ? 10 : 8));
+  const maxBulk = compactServer ? 8 : (isInnerCoreZone ? 14 : (isUltraHardware ? 13 : 11));
+  const maxDirect = compactServer ? 7 : (isInnerCoreZone ? 12 : (isUltraHardware ? 11 : 9));
   // Partition tail ~50/50 when tail fits within combined capacity so unpickedTail is never empty
   const halfTail = Math.ceil(tail.length / 2);
   const bulkTailCount = Math.min(Math.max(1, maxBulk - 1), tail.length <= (maxBulk + maxDirect - 2) ? halfTail : (maxBulk - 1));

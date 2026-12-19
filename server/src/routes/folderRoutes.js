@@ -223,10 +223,10 @@ function registerFolderRoutes(app, orchestrator) {
       targetState,
       bounds: detail.folder.bounds || null
     });
-    const parts = [detail.folder.query, detail.folder.city, subcat, subloc, segment].filter(Boolean);
+    const parts = [detail.folder.query, detail.folder.city, detail.folder.country, subcat, subloc, segment].filter(Boolean);
     const slug = safeContentDispositionFilename(parts.map((p) => folderStore.slugKey(p)).filter(Boolean).join('_') || 'leads', 'leads');
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${slug}_leads.csv"`);
+    res.setHeader('Content-Disposition', `attachment; filename="Scraper_${slug}_leads.csv"`);
     res.send('\ufeff' + csv);
   });
 

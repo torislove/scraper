@@ -293,10 +293,16 @@ const MASTER_ENTRIES = [
   },
 
   // ══ FOOD & HOSPITALITY ════════════════════════════════════════════════════
-  { key: 'restaurants', sector: 'food_dining', intentType: 'service',
+  { key: 'restaurants', sector: 'food_dining', intentType: 'venue',
     label: 'Restaurants & Dining',
-    aliases: ['restaurant','restaurants','dining','eatery','eateries','biryani house','biryani','dhaba','hotel restaurant','south indian restaurant','north indian','chinese restaurant','pizza','fast food','cafe','coffee shop','bakery'],
-    subvectors: { IN: ['Family Multi-Cuisine Restaurants','Hyderabadi Dum Biryani & Mandi Houses','Pure Vegetarian & Thali Dining','South Indian Tiffin & Breakfast Centers','Bakeries & Confectioneries','Fine Dining & Rooftop Restaurants'], default: ['Family & Casual Dining','Fine Dining & Bistros','Cafes & Coffee Houses','Fast Food & Takeaway','Specialty Cuisine Restaurants'] }
+    aliases: ['restaurant','restaurants','dining','eatery','eateries','biryani house','biryani','dhaba','hotel restaurant','south indian restaurant','north indian','chinese restaurant','pizza','fast food','cafe','coffee shop','bakery','bar and restaurant','bar & restaurant','family bar and restaurant'],
+    subvectors: secExp.RESTAURANTS_SUBS_BY_COUNTRY
+  },
+
+  { key: 'bars_pubs_nightlife', sector: 'food_dining', intentType: 'venue',
+    label: 'Bars, Pubs, Resto-Bars & Nightlife',
+    aliases: ['bar','bars','pub','pubs','resto bar','restobar','restobars','gastropub','gastropubs','cocktail bar','cocktail bars','wine bar','wine bars','sports bar','sports bars','brewery','breweries','microbrewery','microbreweries','brewpub','taproom','taprooms','lounge','lounges','lounge bar','nightclub','nightclubs','tavern','speakeasy'],
+    subvectors: secExp.BARS_PUBS_SUBS_BY_COUNTRY
   },
 
   { key: 'tiffin_mess', sector: 'food_dining', intentType: 'service',

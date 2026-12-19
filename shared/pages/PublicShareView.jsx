@@ -161,7 +161,7 @@ export default function PublicShareView() {
       const blob = await res.blob();
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
-      link.download = `${share?.title || 'contacts'}.${format === 'vcf' ? 'vcf' : 'csv'}`;
+      link.download = `Scraper_${String(share?.title || 'contacts').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')}_leads.${format === 'vcf' ? 'vcf' : 'csv'}`;
       link.click();
       URL.revokeObjectURL(link.href);
     } catch (err) { setError(err.message || 'Export failed.'); }
@@ -392,6 +392,13 @@ export default function PublicShareView() {
                           <Globe size={12} /> Web
                         </a>
                       )}
+                      {[['instagram', 'IG'], ['facebook', 'FB'], ['linkedin', 'LI'], ['youtube', 'YT'], ['twitter', 'X']].map(([k, tag]) => (
+                        l[k] ? (
+                          <a key={k} href={l[k]} target="_blank" rel="noreferrer" style={{ minHeight: 34, padding: '0 9px', borderRadius: 8, background: '#0b1220', border: '1px solid rgba(255,255,255,0.14)', color: '#e2e8f0', fontSize: 11, fontWeight: 750, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>
+                            {tag}
+                          </a>
+                        ) : null
+                      ))}
                     </div>
                   </article>
                 ))}

@@ -297,14 +297,13 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
       totalZones: data.totalZones || (data.zones?.length || 1),
       status: 'running'
     });
-    const [allowLocal, quota] = [shouldAllowLocalProbe(), await probeBrowserStorageQuota().catch(() => ({ quotaGb: 2.0 }))];
-    latestHardware = {
-      ...resolveUserHardwareProfile({
-        localEngineAvailable: false,
-        policyMaxLanes: data.policy?.maxLanes || 4
-      }),
-      storageQuotaGb: quota.quotaGb || 2.0
-    };
+    const allowLocal = shouldAllowLocalProbe();
+    let localUp = false;
+    if (allowLocal) {
+      try { localUp = (await fetch('http://127.0.0.1:5055/health', { signal: AbortSignal.timeout(350) })).ok; } catch (_) {}
+    }
+    const quota = await probeBrowserStorageQuota().catch(() => ({ quotaGb: 2.0 }));
+    latestHardware = { ...resolveUserHardwareProfile({ localEngineAvailable: localUp, policyMaxLanes: data.policy?.maxLanes || 4, isMaster: Boolean(data.isMaster) }), storageQuotaGb: quota.quotaGb || 2.0 };
 
     ensureWorker().postMessage({
       type: 'START',
@@ -325,6 +324,7 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
         country: data.country,
         scope: data.scope,
         isMaster: Boolean(data.isMaster),
+        progressiveHydrating: Boolean(data.progressiveHydrating),
         zones: data.zones || [],
         completedZoneIndices: data.completedZoneIndices || [],
         policy: data.policy || {},
@@ -378,14 +378,12 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
     activeSessionId = data.sessionId || '';
     pendingWalByKey.clear();
     const allowLocal = shouldAllowLocalProbe();
+    let localUp = false;
+    if (allowLocal) {
+      try { localUp = (await fetch('http://127.0.0.1:5055/health', { signal: AbortSignal.timeout(350) })).ok; } catch (_) {}
+    }
     const quota = await probeBrowserStorageQuota().catch(() => ({ quotaGb: 2.0 }));
-    latestHardware = {
-      ...resolveUserHardwareProfile({
-        localEngineAvailable: false,
-        policyMaxLanes: data.policy?.maxLanes || 6
-      }),
-      storageQuotaGb: quota.quotaGb || 2.0
-    };
+    latestHardware = { ...resolveUserHardwareProfile({ localEngineAvailable: localUp, policyMaxLanes: data.policy?.maxLanes || 6, isMaster: Boolean(data.isMaster) }), storageQuotaGb: quota.quotaGb || 2.0 };
 
     const candidateSids = Array.from(new Set([activeSessionId, ...(Array.isArray(preCp?.sessionIds) ? preCp.sessionIds : []), preCp?.sessionId].filter(Boolean)));
     const walLists = await Promise.all(candidateSids.map((sid) => readUnsyncedWal(sid).catch(() => [])));

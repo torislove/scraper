@@ -96,8 +96,9 @@ async function runOrchestration(cfg) {
   const extraHeaders = cfg.deviceHeaders && typeof cfg.deviceHeaders === 'object' ? cfg.deviceHeaders : {};
   const headers = { 'Content-Type': 'application/json', ...extraHeaders, ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) };
   const zones = Array.isArray(cfg.zones) ? [...cfg.zones] : [];
-  const dynamicSubdivCap = 16;
+  const dynamicSubdivCap = cfg.isMaster ? Math.max(80, Math.min(360, Math.ceil(zones.length * 0.5))) : Math.max(48, Math.min(240, Math.ceil(zones.length * 0.75)));
   let dynamicSubdivAdded = 0;
+  const retriedZones = new Set();
   const knownZoneNames = new Set(zones.map((z) => String(z?.name || '').toLowerCase().trim()).filter(Boolean));
   const doneSet = new Set((Array.isArray(cfg.completedZoneIndices) ? cfg.completedZoneIndices : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0));
   const pendingIndices = [];
@@ -110,12 +111,12 @@ async function runOrchestration(cfg) {
   const hwCap = Number(hw.lanes || cfg.maxLanes || 6);
   const policyCap = Number(cfg.policy?.maxLanes) || hwCap;
   const serverFetchCap = Number(cfg.policy?.serverFetchLanes) || policyCap;
-  const localTarget = hw.isMobile ? 4 : Math.max(12, Math.min(24, Number(hw.cpuCores || 16)));
-  const liveDesktopCap = hw.isMobile ? (hw.tier === 'mobile_low' ? 3 : 6) : 16;
+  const localTarget = hw.isMobile ? 4 : Math.max(12, Math.min(cfg.isMaster ? 24 : 22, Number(hw.cpuCores || 16)));
+  const liveDesktopCap = hw.isMobile ? (hw.tier === 'mobile_low' ? 3 : 6) : (cfg.isMaster ? 22 : 16);
   const maxLanes = localAvailable ? localTarget : Math.max(2, Math.min(liveDesktopCap, Math.min(serverFetchCap, policyCap, hwCap)));
   const initialLanes = Math.min(
     Math.max(1, pendingIndices.length),
-    localAvailable ? Math.min(16, maxLanes) : (hw.isMobile ? Math.min(4, maxLanes) : Math.min(12, maxLanes))
+    localAvailable ? Math.min(18, maxLanes) : (hw.isMobile ? Math.min(4, maxLanes) : Math.min(cfg.isMaster ? 16 : 12, maxLanes))
   );
   const targetLeads = Math.max(0, Number(cfg.targetLeads || 0));
   const etaTracker = createWorkerEtaTracker({
@@ -242,21 +243,21 @@ async function runOrchestration(cfg) {
         if (!fetched.res.ok && (fetched.res.status === 502 || fetched.res.status === 504)) {
           healthyStreak = 0;
           consecutiveFailures += 1;
-          aimdDelayMs = Math.min(2400, 600 * consecutiveFailures);
-          await sleep(Math.min(2800, 750 * consecutiveFailures + Math.round(Math.random() * 250)));
+          if (consecutiveFailures >= 3) aimdDelayMs = Math.min(900, 220 * (consecutiveFailures - 1));
+          await sleep(Math.min(1200, 280 * consecutiveFailures + Math.round(Math.random() * 140)));
           fetched = await fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, headers, payload: fetchPayload, signal });
           if (fetched.res.ok) {
             consecutiveFailures = 0;
-            aimdDelayMs = Math.max(0, aimdDelayMs - 200);
+            aimdDelayMs = 0;
           }
         } else if (!fetched.res.ok && (fetched.res.status === 429 || fetched.res.status === 503 || fetched.res.status >= 500)) {
           healthyStreak = 0;
-          aimdDelayMs = Math.min(600, (aimdDelayMs || 100) + 120);
-          await sleep(120 + Math.round(Math.random() * 120));
+          await sleep(220 + Math.round(Math.random() * 180));
           fetched = await fetchSingleZoneWithFallback({ localAvailable, localUrl, apiBase, headers, payload: fetchPayload, signal });
+          if (fetched.res.ok) aimdDelayMs = 0;
         } else if (fetched.res.ok) {
           consecutiveFailures = 0;
-          aimdDelayMs = Math.max(0, aimdDelayMs - 40);
+          aimdDelayMs = 0;
         }
 
         if (fetched.res.status === 409) {
@@ -386,6 +387,10 @@ async function runOrchestration(cfg) {
         }
         activeWorkersMap.delete(workerId);
         if (!stopped && !signal.aborted) {
+          if (!retriedZones.has(zIdx)) {
+            retriedZones.add(zIdx);
+            pendingIndices.push(zIdx);
+          }
           self.postMessage({
             type: 'ZONE_ERROR',
             sessionId: cfg.sessionId,
@@ -404,10 +409,32 @@ async function runOrchestration(cfg) {
     spawnedLanes += 1;
     lanePromises.push(workerLoop(spawnedLanes));
   }
+  let stopHydratePoll = false;
+  if (cfg.isMaster && cfg.progressiveHydrating && cfg.stateName && apiBase) {
+    (async () => {
+      for (let t = 0; t < 15 && !stopHydratePoll && !stopped && !signal.aborted; t += 1) {
+        await sleep(2500);
+        if (stopHydratePoll || stopped || signal.aborted) break;
+        const r = await fetchJsonWithRetry(`${apiBase}/api/scrape/master-hydrated?sessionId=${encodeURIComponent(cfg.sessionId)}&stateName=${encodeURIComponent(cfg.stateName)}&country=${encodeURIComponent(cfg.country || 'IN')}&offset=${zones.length}`, { headers }, signal, 1).catch(() => null);
+        const hData = r?.ok ? await r.json().catch(() => null) : null;
+        if (hData && Array.isArray(hData.zones)) {
+          for (const hz of hData.zones) {
+            const k = String(hz?.name || '').toLowerCase().trim();
+            if (!k || knownZoneNames.has(k)) continue;
+            knownZoneNames.add(k);
+            pendingIndices.push(zones.length);
+            zones.push(hz);
+          }
+          if (!hData.progressiveHydrating) break;
+        }
+      }
+    })();
+  }
   while (lanePromises.length > 0) {
     const batch = lanePromises.splice(0, lanePromises.length);
     await Promise.allSettled(batch);
   }
+  stopHydratePoll = true;
   await uploader.drain().catch(() => {});
 
   const finalStatus = targetReached ? 'target_reached' : (stopped || signal.aborted ? 'stopped' : (doneSet.size >= zones.length ? 'complete' : 'stopped'));

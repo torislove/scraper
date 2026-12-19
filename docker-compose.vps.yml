@@ -28,7 +28,7 @@ services:
       scraper-api:
         condition: service_healthy
     mem_limit: 512m
-    cpus: 1.0
+    cpus: 0.5
 
   redis:
     image: redis:7-alpine
@@ -52,8 +52,8 @@ services:
       - "60"
     volumes:
       - redis_data:/data
-    mem_limit: 6144m
-    cpus: 1.0
+    mem_limit: 5120m
+    cpus: 0.75
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -76,10 +76,88 @@ services:
       - TLS_SIDECAR_PORT=5003
       - MALLOC_ARENA_MAX=2
       - PYTHONDONTWRITEBYTECODE=1
-      - TLS_POST_SLOTS=${TLS_POST_SLOTS:-96}
-      - TLS_BATCH_WORKERS=${TLS_BATCH_WORKERS:-16}
-    mem_limit: ${SIDECAR_MEM_LIMIT:-2048m}
-    cpus: ${SIDECAR_CPUS:-1.5}
+      - TLS_POST_SLOTS=${TLS_POST_SLOTS:-48}
+      - TLS_BATCH_WORKERS=${TLS_BATCH_WORKERS:-6}
+    mem_limit: ${SIDECAR_MEM_LIMIT:-1536m}
+    cpus: ${SIDECAR_CPUS:-1.25}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5003/health"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+
+  tls-scrape-2:
+    build:
+      context: .
+      dockerfile: Dockerfile.sidecar
+    restart: unless-stopped
+    stop_grace_period: 15s
+    networks:
+      - scraper_internal
+    expose:
+      - "5003"
+    environment:
+      - TLS_SIDECAR_HOST=0.0.0.0
+      - TLS_SIDECAR_PORT=5003
+      - MALLOC_ARENA_MAX=2
+      - PYTHONDONTWRITEBYTECODE=1
+      - TLS_POST_SLOTS=${TLS_POST_SLOTS:-48}
+      - TLS_BATCH_WORKERS=${TLS_BATCH_WORKERS:-6}
+    mem_limit: ${SIDECAR_MEM_LIMIT:-1536m}
+    cpus: ${SIDECAR_CPUS:-1.25}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5003/health"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+
+  tls-scrape-3:
+    build:
+      context: .
+      dockerfile: Dockerfile.sidecar
+    restart: unless-stopped
+    stop_grace_period: 15s
+    networks:
+      - scraper_internal
+    expose:
+      - "5003"
+    environment:
+      - TLS_SIDECAR_HOST=0.0.0.0
+      - TLS_SIDECAR_PORT=5003
+      - MALLOC_ARENA_MAX=2
+      - PYTHONDONTWRITEBYTECODE=1
+      - TLS_POST_SLOTS=${TLS_POST_SLOTS:-48}
+      - TLS_BATCH_WORKERS=${TLS_BATCH_WORKERS:-6}
+    mem_limit: ${SIDECAR_MEM_LIMIT:-1536m}
+    cpus: ${SIDECAR_CPUS:-1.25}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5003/health"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 10s
+
+  tls-enrich:
+    build:
+      context: .
+      dockerfile: Dockerfile.sidecar
+    restart: unless-stopped
+    stop_grace_period: 15s
+    networks:
+      - scraper_internal
+    expose:
+      - "5003"
+    environment:
+      - TLS_SIDECAR_HOST=0.0.0.0
+      - TLS_SIDECAR_PORT=5003
+      - MALLOC_ARENA_MAX=2
+      - PYTHONDONTWRITEBYTECODE=1
+      - TLS_POST_SLOTS=48
+      - TLS_BATCH_WORKERS=8
+    mem_limit: 1536m
+    cpus: 1.0
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5003/health"]
       interval: 15s
@@ -111,17 +189,19 @@ services:
       - REDIS_CACHE_DB=0
       - REDIS_QUEUE_DB=1
       - TLS_SIDECAR_URL=http://tls-sidecar:5003
+      - TLS_SIDECAR_URLS=http://tls-sidecar:5003,http://tls-scrape-2:5003,http://tls-scrape-3:5003
+      - TLS_ENRICH_SIDECAR_URL=http://tls-enrich:5003
       - NO_AUTOSPAWN_SIDECAR=1
-      - TLS_PRIMP_FALLBACK=0
+      - TLS_PRIMP_FALLBACK=1
       - STORAGE_ROOT=/storage
       - SANDBOX_USER_ID=default
-      - MEMORY_LIMIT_MB=12288
-      - NODE_OPTIONS=--max-old-space-size=6144
+      - MEMORY_LIMIT_MB=8192
+      - NODE_OPTIONS=--max-old-space-size=4096
       - STORE_MAX_HOT_LEADS=15000
-      - MAX_CONCURRENT_CLOUD_SWEEPS=28
-      - GLOBAL_ZONE_SLOTS=28
-      - GLOBAL_ENRICH_SLOTS=48
-      - PER_USER_ZONE_BASE=8
+      - MAX_CONCURRENT_CLOUD_SWEEPS=36
+      - GLOBAL_ZONE_SLOTS=36
+      - GLOBAL_ENRICH_SLOTS=64
+      - PER_USER_ZONE_BASE=6
       - PER_USER_ZONE_BURST=16
       - ZONE_CACHE_TTL_SEC=172800
       - MALLOC_ARENA_MAX=2
@@ -135,8 +215,14 @@ services:
         condition: service_healthy
       tls-sidecar:
         condition: service_healthy
-    mem_limit: ${WORKER_MEM_LIMIT:-12288m}
-    cpus: ${WORKER_CPUS:-4.0}
+      tls-scrape-2:
+        condition: service_healthy
+      tls-scrape-3:
+        condition: service_healthy
+      tls-enrich:
+        condition: service_healthy
+    mem_limit: ${WORKER_MEM_LIMIT:-8192m}
+    cpus: ${WORKER_CPUS:-2.25}
     volumes:
       - scraper_storage:/storage
     healthcheck:
@@ -170,12 +256,14 @@ services:
       - REDIS_QUEUE_DB=1
       - WORKER_INTERNAL_URL=http://scraper-worker:5004
       - TLS_SIDECAR_URL=http://tls-sidecar:5003
+      - TLS_SIDECAR_URLS=http://tls-sidecar:5003,http://tls-scrape-2:5003,http://tls-scrape-3:5003
+      - TLS_ENRICH_SIDECAR_URL=http://tls-enrich:5003
       - NO_AUTOSPAWN_SIDECAR=1
-      - TLS_PRIMP_FALLBACK=0
+      - TLS_PRIMP_FALLBACK=1
       - STORAGE_ROOT=/storage
       - SANDBOX_USER_ID=default
-      - MEMORY_LIMIT_MB=4096
-      - NODE_OPTIONS=--max-old-space-size=2048
+      - MEMORY_LIMIT_MB=2560
+      - NODE_OPTIONS=--max-old-space-size=1536
       - STORE_MAX_HOT_LEADS=250
       - MALLOC_ARENA_MAX=2
       - DISABLE_BACKGROUND_ENRICHER=1
@@ -190,8 +278,8 @@ services:
         condition: service_healthy
       scraper-worker:
         condition: service_healthy
-    mem_limit: ${API_MEM_LIMIT:-4096m}
-    cpus: ${API_CPUS:-2.0}
+    mem_limit: ${API_MEM_LIMIT:-2560m}
+    cpus: ${API_CPUS:-0.75}
     volumes:
       - scraper_storage:/storage
     healthcheck:

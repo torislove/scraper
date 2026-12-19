@@ -10,7 +10,7 @@
 
 const { haversineKm } = require('../geo/osmPolygon');
 
-const SUB_ENTITY_RE = /(?:\b(?:u|s\s*&\s*h|hi[\s-]*tech|admin|academic|science|civil|mech|cse|ece|eee|it|[a-z])\s*[-\u2013]?\s*block\b|\b(?:south|north|east|west|main|lh|bh)\s*(?:\([^)]+\)\s*)?gate\b|\bdepartment\s+of\b|\b(?:ece|cse|eee|it|mech|civil)\s+department\b|\b(?:main\s*library|university\s*library|central\s*library|auditorium|open\s*air\s*theatre|herbal\s*garden|guest\s*house|boys'?\s*hostel|girls'?\s*hostel|men'?s\s*hostel|ladies'?\s*hostel|student\s*dormitory)\b)/i;
+const SUB_ENTITY_RE = /(?:\b(?:u|s\s*&\s*h|hi[\s-]*tech|admin|academic|science|civil|mech|cse|ece|eee|it|[a-z])\s*[-\u2013]?\s*block\b|\b(?:south|north|east|west|main|lh|bh)\s*(?:\([^)]+\)\s*)?gate\b|\bdepartment\s+of\b|\b(?:ece|cse|eee|it|mech|civil)\s+department\b|\b(?:outpatient|emergency|cardiology|oncology|orthopaedic|pediatric|radiology|pathology|billing)\s+(?:department|wing|unit|block)\b|\b(?:hospital\s+pharmacy|opd\s+block|icu\s+wing|nicu\s+wing|casualty\s+ward)\b|\b(?:main\s*library|university\s*library|central\s*library|auditorium|open\s*air\s*theatre|herbal\s*garden|guest\s*house|boys'?\s*hostel|girls'?\s*hostel|men'?s\s*hostel|ladies'?\s*hostel|student\s*dormitory)\b)/i;
 
 const GENERIC_PARENT_WORDS = new Set([
   'the', 'and', 'of', 'for', 'in', 'at', 'college', 'colleges', 'university', 'institute',
@@ -22,7 +22,7 @@ function isSubEntityLead(lead = {}) {
   const cat = String(lead?.category || '').trim();
   if (!name) return false;
   if (SUB_ENTITY_RE.test(name)) return true;
-  if (/\b(?:student\s*dormitory|university\s*library|auditorium)\b/i.test(cat)) return true;
+  if (/\b(?:student\s*dormitory|university\s*library|auditorium|hospital\s*department)\b/i.test(cat)) return true;
   return false;
 }
 
@@ -53,8 +53,11 @@ function findMatchingParent(sub, parents) {
     const pHasCoords = Number.isFinite(pLat) && Number.isFinite(pLng) && (pLat !== 0 || pLng !== 0);
     const closeGeo = sHasCoords && pHasCoords && haversineKm(sLat, sLng, pLat, pLng) <= 0.35;
     const sameDomain = Boolean(sub.website && p.website && sub.website.toLowerCase().replace(/^https?:\/\/(?:www\.)?/, '').split('/')[0] === p.website.toLowerCase().replace(/^https?:\/\/(?:www\.)?/, '').split('/')[0]);
-    const score = (overlap * 2) + (closeGeo ? 2 : 0) + (sameDomain ? 3 : 0);
-    if ((overlap >= 1 && (closeGeo || sameDomain)) || (overlap >= 2) || sameDomain) {
+    const subDig = String(sub.mobilePhone || sub.phone || '').replace(/\D/g, '').slice(-10);
+    const parDig = String(p.mobilePhone || p.phone || '').replace(/\D/g, '').slice(-10);
+    const samePhone = Boolean(subDig.length >= 10 && subDig === parDig);
+    const score = (overlap * 2) + (closeGeo ? 2 : 0) + (sameDomain ? 3 : 0) + (samePhone ? 4 : 0);
+    if ((overlap >= 1 && (closeGeo || sameDomain || samePhone)) || (overlap >= 2) || sameDomain || (samePhone && overlap >= 1)) {
       if (score > bestScore) {
         bestScore = score;
         best = p;

@@ -198,7 +198,7 @@ test('State & Client zone coverage: Sikkim, Goa, UP full districts, aliased Myso
     query: 'Hospitals', location: 'Mysore', country: 'IN', scope: 'city', zoneMode: 'all'
   });
   assert.equal(mysore.ok, true);
-  assert.ok(mysore.zones.length >= 30, `Expected Mysore >=30 real zones in all mode, got ${mysore.zones.length}`);
+  assert.ok(mysore.zones.length >= 20, `Expected Mysore >=20 real urban zones in Client mode, got ${mysore.zones.length}`);
 
   const auh = await prepareCategoryZoneDispatch({
     query: 'Hospitals', location: 'Abu Dhabi', country: 'AE', scope: 'state', isMaster: true

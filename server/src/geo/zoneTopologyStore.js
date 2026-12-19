@@ -83,11 +83,11 @@ function getDb() {
   `);
   try {
     const ver = Number(db.pragma('user_version', { simple: true }) || 0);
-    if (ver < 6) {
+    if (ver < 11) {
       db.exec(`
-        DELETE FROM territory_zones WHERE territory_key IN (SELECT cache_key FROM resolved_territories WHERE source != 'bundled_atlas');
-        DELETE FROM resolved_territories WHERE source != 'bundled_atlas';
-        PRAGMA user_version = 6;
+        DELETE FROM territory_zones;
+        DELETE FROM resolved_territories;
+        PRAGMA user_version = 11;
       `);
     }
   } catch (_) {}

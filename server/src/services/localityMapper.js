@@ -59,9 +59,33 @@ function isDirtyZoneLabel(val = '') {
   return false;
 }
 
+const STREET_PREFIX_RE = /^(?:[a-z.'-]+\s+){0,2}(?:road|rd|street|st|lane|ln|marg|avenue|ave|bazaar|bazar)\s+/i;
+const REPEATED_WORD_RE = /\b([a-z]{2,})\s+\1\b/gi;
+
+function stripZoneStreetAndRepeatNoise(val = '') {
+  let s = String(val || '').trim();
+  if (!s) return '';
+  s = s.replace(REPEATED_WORD_RE, '$1').replace(/\s{2,}/g, ' ').trim();
+  if (STREET_PREFIX_RE.test(s)) {
+    const rest = s.replace(STREET_PREFIX_RE, '').trim();
+    if (rest.length >= 4 && !/^(?:road|rd|street|st|lane|ln)$/i.test(rest)) s = rest;
+  }
+  s = s.replace(REPEATED_WORD_RE, '$1').replace(/\s{2,}/g, ' ').trim();
+  if (/^ganganammapeta$/i.test(s)) s = 'Ganganamma Peta';
+  return s;
+}
+
+const KNOWN_NEIGHBOR_CITIES_BY_CITY = {
+  tenali: new Set(['guntur', 'vijayawada', 'mangalagiri', 'bapatla', 'ponnur', 'repalle']),
+  guntur: new Set(['vijayawada', 'tenali', 'narasaraopet', 'chilakaluripet', 'bapatla']),
+  vijayawada: new Set(['guntur', 'tenali', 'eluru', 'gudivada', 'machilipatnam'])
+};
+
 function resolveCleanClientZone(lead = {}, { cityName = '', countryCode = 'IN', includeOutskirts = false } = {}) {
   const cc = String(countryCode || lead.country || 'IN').toUpperCase();
   const city = String(cityName || lead.city || '').trim();
+  const cityLow = city.toLowerCase();
+  const neighbors = KNOWN_NEIGHBOR_CITIES_BY_CITY[cityLow] || null;
   const lat = Number(lead.lat ?? lead.latitude);
   const lng = Number(lead.lng ?? lead.longitude);
   const hasPt = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
@@ -69,14 +93,23 @@ function resolveCleanClientZone(lead = {}, { cityName = '', countryCode = 'IN', 
   if (hasPt) {
     const hub = nearestCuratedHub(lat, lng, city, cc);
     if (hub?.name) {
-      return { zone: hub.name, corridor: hub.corridor || '' };
+      return { zone: stripZoneStreetAndRepeatNoise(hub.name), corridor: hub.corridor || '' };
     }
   }
 
+  // If raw address contains a specific sub-locality right before a neighboring city leak (e.g. "Muttemsetti Palem, Sambasiva Pet, Guntur, Tenali")
+  const addrParts = String(lead.address || '')
+    .split(',')
+    .map((p) => stripZoneStreetAndRepeatNoise(p.replace(PLUS_CODE_RE, '').replace(/\d{6}/g, '').trim()))
+    .filter((p) => p && p.length >= 4 && !/^\d/.test(p) && !isDirtyZoneLabel(p) && p.toLowerCase() !== cityLow && !(neighbors && neighbors.has(p.toLowerCase())) && !/andhra pradesh|telangana|karnataka|tamil nadu|maharashtra/i.test(p));
+
   for (const candRaw of [lead.locality, lead.zone, lead.area, lead.searchZone, lead.zoneName]) {
-    const rawCand = String(candRaw || '').trim();
+    const rawCand = stripZoneStreetAndRepeatNoise(String(candRaw || '').trim());
     if (!rawCand || isDirtyZoneLabel(rawCand)) continue;
-    const cleaned = cleanZoneLocalityName(rawCand.replace(PLUS_CODE_RE, '').replace(/\s{2,}/g, ' ').trim(), cc, city);
+    if (neighbors && neighbors.has(rawCand.toLowerCase())) continue;
+    if (cityLow && cityLow !== 'guntur' && rawCand.toLowerCase() === 'guntur' && lead.city) continue;
+    const cleaned = stripZoneStreetAndRepeatNoise(cleanZoneLocalityName(rawCand.replace(PLUS_CODE_RE, '').replace(/\s{2,}/g, ' ').trim(), cc, city));
+    if (neighbors && neighbors.has(cleaned.toLowerCase())) continue;
     const badSynthetic = isSyntheticBanlistedLabel(rawCand, cc, city);
     const badRural = isExcludedRuralPlace(cleaned || rawCand, cc, city, includeOutskirts);
     if (cleaned && !isDirtyZoneLabel(cleaned) && !badSynthetic && !badRural) {
@@ -84,13 +117,21 @@ function resolveCleanClientZone(lead = {}, { cityName = '', countryCode = 'IN', 
     }
   }
 
+  if (addrParts.length > 0) {
+    return { zone: addrParts[0], corridor: lead.corridor || '' };
+  }
+  const leadCity = stripZoneStreetAndRepeatNoise(String(lead.city || '').trim());
+  if (leadCity && cityLow && leadCity.toLowerCase() !== cityLow && !isDirtyZoneLabel(leadCity)) {
+    return { zone: leadCity, corridor: lead.corridor || '' };
+  }
+
   return { zone: city ? `${city} Urban Area` : 'City Center', corridor: '' };
 }
 
 function sanitizeLeadPostal(rawPostal = '', countryCode = 'IN') {
-  const s = String(rawPostal || '').trim();
+  const s = String(rawPostal || '').trim().replace(/\.0+$/, '');
   if (!s || PO_BOX_RE.test(s)) return '';
-  return normalizePostalForCountry(s, countryCode);
+  return normalizePostalForCountry(s, countryCode).replace(/\.0+$/, '');
 }
 
 function computeQualityScore(lead = {}) {
@@ -260,5 +301,6 @@ module.exports = {
   computeQualityScore,
   isDirtyZoneLabel,
   snapLeadsToCleanZonesBatch,
-  requestH3SubdivisionZones
+  requestH3SubdivisionZones,
+  stripZoneStreetAndRepeatNoise
 };

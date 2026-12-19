@@ -48,7 +48,7 @@ export default function CommandCenter() {
   const [country, setCountry] = useState(initialCountry);
   const [targetLeads, setTargetLeads] = useState(0);
   const [activeTab, setActiveTab] = useState('leads');
-  const [showLeadMetrics, setShowLeadMetrics] = useState(true);
+  const [showLeadMetrics, setShowLeadMetrics] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
   const [enrichingVendor, setEnrichingVendor] = useState(false);
   const [hasExecutedSearch, setHasExecutedSearch] = useState(!IS_DESKTOP || Boolean(initialQuery && initialCity));
   const [selectedVendor, setSelectedVendor] = useState(null);
@@ -321,11 +321,14 @@ export default function CommandCenter() {
   }, [searchParams, setSearchParams, scrapedFolders, handleResetFilters, vault, stream]);
 
   const handleExportCsv = useCallback(async () => {
-    const fId = activeFolderIdRef.current || scrapedFolders.activeSelection?.folderId || '';
-    const ok = fId && scrapedFolders.exportFolderCsv ? await scrapedFolders.exportFolderCsv(fId, { liveLeads: vault.vendors }) : '';
-    if (ok) { toast.success('Enriched 30-column CSV downloaded.'); return; }
-    const dl = await vault.exportCsv(`${query || 'master'}_${city || country}_leads.csv`, { query, country, city });
-    if (dl) toast.success('CSV downloaded.'); else toast.error('No visible leads to export.');
+    try {
+      const slug = (v) => String(v || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+      const cleanName = `Scraper_${[slug(query || 'master'), slug(city), slug(country)].filter(Boolean).join('_')}_leads.csv`;
+      const fId = activeFolderIdRef.current || scrapedFolders.activeSelection?.folderId || '';
+      const ok = fId && scrapedFolders.exportFolderCsv ? await scrapedFolders.exportFolderCsv(fId, { query, city, country, liveLeads: vault.vendors }) : '';
+      if (ok) { toast.success('Enriched 30-column CSV downloaded.'); return; }
+      if (await vault.exportCsv(cleanName, { query, country, city })) toast.success('CSV downloaded.'); else toast.error('No visible leads to export.');
+    } catch (err) { toast.error(err?.message || 'CSV export failed.'); }
   }, [vault, scrapedFolders, query, city, country]);
 
   const canResumeNow = canResumeFolderState(stream.sweepProgress, activeFolderIdRef.current || scrapedFolders.activeSelection?.folderId || '', stream.scanning);
@@ -364,7 +367,7 @@ export default function CommandCenter() {
 
             {activeTab === 'leads' ? (
               <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                <div className="lp-glass-subtle" data-guide-target="lead-results" style={{ padding: 12, flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                <div className="lp-glass-subtle cc-leads-surface" data-guide-target="lead-results">
                   <LeadsTableView
                     filters={filterState} updateFilter={handleFilterChange} onResetFilters={handleResetFilters}
                     filteredVendors={vault.filteredVendors} pageRows={vault.pageRows} syncNonce={vault.syncNonce}

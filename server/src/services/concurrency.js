@@ -56,30 +56,35 @@ const serpSemaphore = createSemaphore(6);
 const tlsSemaphore = createSemaphore(8);
 const osmSemaphore = createSemaphore(3);
 
+function getSidecarPoolCount() {
+  const raw = String(process.env.TLS_SIDECAR_URLS || '').trim();
+  if (!raw) return 1;
+  return Math.max(1, Math.min(16, raw.split(',').map((s) => s.trim()).filter(Boolean).length));
+}
+
 function applyResourceProfile(profile = {}) {
   const effectiveGb = Number(profile.totalGb) || 1;
   const isCompact512 = effectiveGb <= 0.8;
   const isCompact = effectiveGb <= 1.2 || Boolean(profile.isThrottled);
   const isLocal10Gb = profile.tier === 'local_10gb_ultraturbo';
   const isLocalTurbo = isLocal10Gb || profile.tier === 'local_6gb_ultraturbo';
-  const envMax = Number(process.env.MAX_CONCURRENT_CLOUD_SWEEPS || 0);
-  const isVpsBig = effectiveGb >= 8;
+  const poolCount = getSidecarPoolCount();
+  const isVpsMultiSidecar = poolCount >= 2 || effectiveGb >= 4;
+  // Scale gmapBulk cleanly to the ACTUAL number of independent Python GIL processes
+  // (3 sidecars * 3 = 9 parallel streams — zero GIL meltdown, zero 2-slot starvation!).
   const gmapCap = isCompact512 || profile.isThrottled
     ? Math.max(1, Math.min(2, Number(profile.gmapDirectConcurrency) || 2))
-    : (isLocal10Gb ? 16 : (isLocalTurbo ? 12 : (isVpsBig ? Math.max(12, envMax || 12) : Math.max(4, Number(profile.gmapDirectConcurrency) || 4))));
+    : (isLocal10Gb ? 12 : (isLocalTurbo ? 10 : (isVpsMultiSidecar ? Math.max(6, poolCount * 4) : Math.max(4, Number(profile.gmapDirectConcurrency) || 4))));
   gmapRpcSemaphore.setLimit(gmapCap);
-  // Bulk zone engine: strict 1 on 512MB cloud to stay within container RAM headroom,
-  // 2 on 1GB compact, 4 on 2-4GB cloud, 10 on 6-8GB local/VPS turbo, 16 on 10GB+ ultra.
   const bulkLimit = isCompact512 || profile.isThrottled
     ? 1
-    : (isLocal10Gb ? 16 : (isLocalTurbo || effectiveGb >= 10 ? 12 : (isCompact ? 2 : (isVpsBig ? 8 : 4))));
+    : (isLocal10Gb ? Math.max(6, poolCount * 4) : (isLocalTurbo ? Math.max(4, poolCount * 3) : (isCompact ? 2 : (isVpsMultiSidecar ? Math.max(4, poolCount * 3) : 4))));
   gmapBulkSemaphore.setLimit(bulkLimit);
-  rescueRpcSemaphore.setLimit(isCompact512 || profile.isThrottled ? 1 : (isVpsBig ? 12 : Math.max(2, Number(profile.huntWorkers) || 4)));
-  // Respect compact512 / throttled cgroup ceilings while giving VPS 12GB worker & desktop tiers full parallel lanes
-  justdialSemaphore.setLimit(isCompact512 || profile.isThrottled ? 4 : (isCompact ? 10 : (isLocal10Gb || effectiveGb >= 10 ? 28 : (isLocalTurbo || isVpsBig ? 18 : Math.max(12, Math.min(24, (Number(profile.directoryConcurrency) || 4) * 3))))));
-  serpSemaphore.setLimit(isCompact512 || profile.isThrottled ? 4 : (isCompact ? 10 : (isLocal10Gb || effectiveGb >= 10 ? 28 : (isLocalTurbo || isVpsBig ? 18 : Math.max(12, Math.min(24, (Number(profile.directoryConcurrency) || 4) * 3))))));
-  tlsSemaphore.setLimit(isCompact512 || profile.isThrottled ? 6 : (isCompact ? 14 : (isLocal10Gb || effectiveGb >= 10 ? 48 : (isLocalTurbo || isVpsBig ? 32 : Math.max(16, Math.min(32, (Number(profile.directoryConcurrency) || 4) * 4))))));
-  osmSemaphore.setLimit(isCompact512 || profile.isThrottled ? 2 : (isCompact ? 4 : (isLocal10Gb || effectiveGb >= 10 ? 16 : (isLocalTurbo || isVpsBig ? 12 : Math.max(6, Math.min(10, Number(profile.directoryConcurrency) || 6))))));
+  rescueRpcSemaphore.setLimit(isCompact512 || profile.isThrottled ? 1 : (isVpsMultiSidecar ? Math.max(6, poolCount * 4) : Math.max(2, Number(profile.huntWorkers) || 4)));
+  justdialSemaphore.setLimit(isCompact512 || profile.isThrottled ? 4 : (isCompact ? 10 : (isLocal10Gb || poolCount >= 3 ? 28 : (isLocalTurbo || isVpsMultiSidecar ? 18 : Math.max(12, Math.min(24, (Number(profile.directoryConcurrency) || 4) * 3))))));
+  serpSemaphore.setLimit(isCompact512 || profile.isThrottled ? 4 : (isCompact ? 10 : (isLocal10Gb || poolCount >= 3 ? 28 : (isLocalTurbo || isVpsMultiSidecar ? 18 : Math.max(12, Math.min(24, (Number(profile.directoryConcurrency) || 4) * 3))))));
+  tlsSemaphore.setLimit(isCompact512 || profile.isThrottled ? 6 : (isCompact ? 14 : (isLocal10Gb || poolCount >= 3 ? 48 : (isLocalTurbo || isVpsMultiSidecar ? 32 : Math.max(16, Math.min(32, (Number(profile.directoryConcurrency) || 4) * 4))))));
+  osmSemaphore.setLimit(isCompact512 || profile.isThrottled ? 2 : (isCompact ? 4 : (isLocal10Gb || poolCount >= 3 ? 16 : (isLocalTurbo || isVpsMultiSidecar ? 12 : Math.max(6, Math.min(10, Number(profile.directoryConcurrency) || 6))))));
 }
 
 const localHttpAgent = new http.Agent({ keepAlive: true, maxSockets: 96, maxFreeSockets: 48 });

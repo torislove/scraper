@@ -140,8 +140,9 @@ function ZonesSidePanelInner({
   const total = Math.max(items.length, Number(sweepProgress?.totalMandalsAcrossAll ?? activePoint?.totalZones ?? sweepProgress?.total ?? 0));
   const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
   const uplinkOnline = sseStatus === 'open';
-  const hw = useMemo(() => sweepProgress?.hardwareProfile || resolveUserHardwareProfile({ localEngineAvailable: false }), [sweepProgress?.hardwareProfile]);
+  const hw = useMemo(() => sweepProgress?.hardwareProfile || resolveUserHardwareProfile({ localEngineAvailable: false, isMaster }), [sweepProgress?.hardwareProfile, isMaster]);
   const activeLanes = scanning && activeItems.length > 0 ? activeItems.length : (hw?.lanes || 4);
+  const ramPct = hw?.ramBudgetPercent || (isMaster ? 35 : 25);
   const gpuTag = hw?.gpu?.tier === 'high_discrete' ? 'GPU Turbo' : (hw?.gpu?.tier === 'low_software' ? 'CPU Safe' : 'GPU Boost');
 
   const emptyDoneCount = useMemo(
@@ -356,8 +357,8 @@ function ZonesSidePanelInner({
           </div>
         </div>
         <div className="zsp-foot">
-          <span className="zsp-foot__hw" title={`${hw?.cpuCores || 4} CPU cores · ${hw?.ramGb || 8}GB RAM · ${hw?.gpu?.renderer || gpuTag}`}>
-            <Cpu size={12} color="#38bdf8" /> {activeLanes} lanes · {hw?.ramGb || 8}GB · {gpuTag}
+          <span className="zsp-foot__hw" title={`${hw?.cpuCores || 4} CPU cores · ${hw?.ramGb || 8}GB RAM (${ramPct}% User-RAM) · ${hw?.gpu?.renderer || gpuTag}`}>
+            <Cpu size={12} color="#38bdf8" /> {activeLanes} lanes · {ramPct}% RAM · {gpuTag}
           </span>
           <span className="zsp-foot__safe">
             <ShieldCheck size={12} /> Auto-Save

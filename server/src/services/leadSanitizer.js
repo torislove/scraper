@@ -1,11 +1,13 @@
 'use strict';
 
 const crypto = require('crypto');
+const { isNonLocalAggregatorIvrPhone, formatInMobileConsistent } = require('../engines/phoneUtils');
 const {
   resolveCleanClientZone,
   sanitizeLeadPostal,
   computeQualityScore,
-  isDirtyZoneLabel
+  isDirtyZoneLabel,
+  stripZoneStreetAndRepeatNoise
 } = require('./localityMapper');
 const {
   cleanZoneLocalityName,
@@ -25,6 +27,36 @@ const {
 const INTERNAL_SOURCE_HOST_RE = /(?:^|[/.])(?:practo\.com|justdial\.com|lybrate\.com|sulekha\.com|indiamart\.com|tradeindia\.com|poweredindia\.com|2findlocal\.com|cghshospitals\.com|dial4trade\.com|asklaila\.com|yelp\.[a-z.]+|yellowpages\.[a-z.]+|openstreetmap\.org|overpass-api\.de|qlever\.cs\.uni-freiburg\.de|google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|business\.google\.com\/edit|npiregistry\.cms\.hhs\.gov)/i;
 const VALID_GMAPS_URL_RE = /^https?:\/\/(?:www\.)?(?:google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)\//i;
 const ISO_COUNTRY_CITY_RE = /^(?:IN|US|GB|UK|AU|AE|UAE|CA|DE|FR)$/i;
+const ESTABLISHMENT_NOUN_RE = /\b(?:hospitals?|clinics?|nursing\s*homes?|cent(?:er|re)s?|polyclinics?|diagnostics?|labs?|laborator(?:y|ies)|pharmac(?:y|ies)|scans?|imaging|maternity|fertility|eye\s*care|dental\s*care|foundation|institutes?|colleges?|schools?|universit(?:y|ies)|trust|medicity|infirmary|dispensary)\b/i;
+const CATEGORY_TITLE_EXCEPTIONS = new Set(['and', 'of', 'the', 'in', 'for', 'or', 'at', 'by', 'to', 'with', '&']);
+const CATEGORY_UPPER_ACRO = new Set(['ivf', 'ent', 'icu', 'iti', 'itc', 'it', 'seo', 'b2b', 'ai', 'ac', 'hvac', 'ev', 'ca', 'cpa', 'pg', 'bds', 'mds', 'mbbs', 'mba', 'llb', 'ib', 'cbse', 'icse', 'igcse']);
+
+function normalizeCategoryTitleCase(rawCat = '') {
+  const s = String(rawCat || '').replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  if (/^hospitals$/i.test(s)) return 'Hospital';
+  if (/^clinics$/i.test(s)) return 'Clinic';
+  return s.split(' ').map((word, idx) => {
+    const low = word.toLowerCase();
+    if (CATEGORY_UPPER_ACRO.has(low)) return low.toUpperCase();
+    if (idx > 0 && CATEGORY_TITLE_EXCEPTIONS.has(low)) return low;
+    return word.charAt(0).toUpperCase() + word.slice(1);
+  }).join(' ');
+}
+const DOCTOR_PREFIX_RE = /^(?:dr\.?\s+[a-z])/i;
+
+function resolveCanonicalEntityType(lead = {}) {
+  const rawType = String(lead.entityType || '').trim().toLowerCase();
+  const rawKind = String(lead.kind || '').trim().toLowerCase();
+  if (rawType === 'doctor' || rawType === 'individual' || rawType === 'practitioner' || rawKind === 'doctor') {
+    return 'doctor';
+  }
+  const name = String(lead.name || lead.title || '').trim();
+  if (DOCTOR_PREFIX_RE.test(name) && !ESTABLISHMENT_NOUN_RE.test(name)) {
+    return 'doctor';
+  }
+  return 'establishment';
+}
 const INTERNAL_FIELDS = [
   'practoUrl',
   'practiceId',
@@ -116,13 +148,36 @@ function sanitizePublicLead(raw) {
   if (clean.city && ISO_COUNTRY_CITY_RE.test(String(clean.city).trim())) {
     clean.city = '';
   }
+  if (cc === 'IN') {
+    for (const mf of ['mobilePhone', 'phone']) {
+      if (clean[mf] && /^\+?91[\s-]?\d{10}$|^\+91\d{10}$|^[6-9]\d{9}$/.test(String(clean[mf]).replace(/[\s()-]/g, ''))) {
+        clean[mf] = formatInMobileConsistent(clean[mf]);
+      }
+    }
+    if (clean.landlinePhone && isNonLocalAggregatorIvrPhone(clean.landlinePhone, clean.city || '', cc)) {
+      clean.landlinePhone = '';
+    }
+    if (clean.phone && isNonLocalAggregatorIvrPhone(clean.phone, clean.city || '', cc)) {
+      clean.phone = clean.mobilePhone || clean.landlinePhone || '';
+    }
+    if (Array.isArray(clean.phones)) {
+      clean.phones = clean.phones
+        .filter((p) => !isNonLocalAggregatorIvrPhone(p, clean.city || '', cc))
+        .map((p) => (/^\+?91\d{10}$|^[6-9]\d{9}$/.test(String(p).replace(/[\s()-]/g, '')) ? formatInMobileConsistent(p) : p));
+    }
+  }
   const cleanZoneVal = (val) => {
-    const s = String(val || '').trim();
+    const s = stripZoneStreetAndRepeatNoise(String(val || '').trim());
     if (!s) return '';
     if (isDirtyZoneLabel(s) || isSyntheticBanlistedLabel(s, cc, clean.city || '') || /\b(?:HO|TS|SO|BO|AV|RS)\b/.test(s)) {
       return resolveCleanClientZone(clean, { cityName: clean.city || '', countryCode: cc }).zone;
     }
-    return cleanZoneLocalityName(s, cc, clean.city || '') || s;
+    const cityLow = String(clean.city || '').toLowerCase();
+    if ((cityLow === 'tenali' && /^(?:guntur|vijayawada|mangalagiri|bapatla)$/i.test(s))
+      || (cityLow === 'guntur' && /^(?:vijayawada|tenali)$/i.test(s))) {
+      return resolveCleanClientZone(clean, { cityName: clean.city || '', countryCode: cc }).zone;
+    }
+    return stripZoneStreetAndRepeatNoise(cleanZoneLocalityName(s, cc, clean.city || '') || s);
   };
   for (const zf of ['zone', 'locality', 'area', 'searchZone', 'zoneName']) {
     if (clean[zf]) clean[zf] = cleanZoneVal(clean[zf]);
@@ -131,8 +186,11 @@ function sanitizePublicLead(raw) {
     const mapped = resolveCleanClientZone(clean, { cityName: clean.city || '', countryCode: cc });
     if (mapped.corridor) clean.corridor = mapped.corridor;
   }
+  if (clean.category) clean.category = normalizeCategoryTitleCase(clean.category);
+  if (clean.primary_type) clean.primary_type = normalizeCategoryTitleCase(clean.primary_type);
   if (clean.pincode || clean.postalCode) {
-    const normP = sanitizeLeadPostal(clean.postalCode || clean.pincode, cc);
+    const rawPin = String(clean.postalCode || clean.pincode || '').trim().replace(/\.0+$/, '');
+    const normP = sanitizeLeadPostal(rawPin, cc).replace(/\.0+$/, '');
     if ('pincode' in clean) clean.pincode = normP;
     if ('postalCode' in clean) clean.postalCode = normP;
   }
@@ -155,6 +213,7 @@ function sanitizePublicLead(raw) {
   if (Array.isArray(clean.sources)) {
     clean.sources = ['Scraper Verified'];
   }
+  clean.entityType = resolveCanonicalEntityType(raw);
   clean.source = 'Scraper Verified';
   return clean;
 }

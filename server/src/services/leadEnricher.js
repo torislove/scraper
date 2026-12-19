@@ -27,6 +27,60 @@ const { searchSerpCards, unwrapSerpUrl, NON_OFFICIAL_WEBSITE_HOSTS_RE } = requir
 const SOCIAL_SITE_RE = /(?:instagram\.com|facebook\.com|linkedin\.com|youtube\.com|twitter\.com|x\.com|tiktok\.com|wikipedia\.org|wikidata\.org|reddit\.com|quora\.com)/i;
 const JUNK_SERP_HOST_RE = /(?:apollo\.io|zoominfo\.com|business\.facebook\.com|l\.facebook\.com|dnb\.com|rocketreach\.co|lusha\.com|signalhire\.com)/i;
 
+const SOCIAL_NOISE_TERM_RE = /\b(?:music|musicby|singer|song|lyrics|actor|actress|comedian|politician|congress|senator|president|news|cricket|movie|film|films|bollywood|tollywood|kollywood|bts|kpop|cartoon|netflix|nickelodeon|wikipedia|imdb|biography|net\s*worth|motivational\s*speaker|filmography)\b/i;
+const BRAND_GENERIC_TOKENS = new Set([
+  'the', 'and', 'for', 'with', 'sri', 'sree', 'sai', 'new', 'best', 'top', 'super',
+  'multi', 'multispeciality', 'multispecialty', 'speciality', 'specialty',
+  'care', 'centre', 'center', 'clinic', 'clinics', 'hospital', 'hospitals', 'dental', 'dentist',
+  'doctors', 'doctor', 'dr', 'implant', 'implants', 'skin', 'hair', 'eye', 'ortho', 'ent',
+  'services', 'service', 'india', 'private', 'limited', 'ltd', 'llc', 'inc', 'works',
+  'enterprises', 'solutions', 'associates', 'traders', 'store', 'stores', 'shop', 'shops',
+  'group', 'trust', 'foundation', 'studio', 'studios', 'salon', 'academy', 'college', 'school'
+]);
+
+function extractDistinctiveBrandTokens(name = '', city = '') {
+  const cityLow = String(city || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return String(name || '')
+    .toLowerCase()
+    .replace(/['’]s\b/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 3 && !BRAND_GENERIC_TOKENS.has(t) && t !== cityLow);
+}
+
+function serpSocialUrlMatchesBrand(socialUrl = '', lead = {}, snippetContext = '') {
+  if (!socialUrl) return false;
+  const slug = String(socialUrl).toLowerCase().replace(/^https?:\/\/(?:www\.|[a-z]{2,3}\.)?(?:instagram|facebook|fb|linkedin|youtube|twitter|x|tiktok|threads)\.(?:com|net)\/(?:@|company\/|in\/|channel\/|c\/|user\/)?/i, '').split(/[/?#]/)[0] || '';
+  const slugCompact = slug.replace(/[^a-z0-9]/g, '');
+  if (!slugCompact || slugCompact.length < 4 || SOCIAL_NOISE_TERM_RE.test(slug)) return false;
+  const ctxLower = String(snippetContext || '').toLowerCase();
+  const leadPhoneDigits = String(lead.mobilePhone || lead.phone || '').replace(/\D/g, '').slice(-10);
+  const phoneInCtx = Boolean(leadPhoneDigits.length >= 8 && ctxLower.replace(/\D/g, '').includes(leadPhoneDigits));
+  let domainMatch = false;
+  let hostStem = '';
+  if (lead.website) {
+    try {
+      hostStem = new URL(/^https?:\/\//i.test(lead.website) ? lead.website : `https://${lead.website}`).hostname.replace(/^www\./, '').split('.')[0].replace(/[^a-z0-9]/g, '');
+      if (hostStem.length >= 5 && (slugCompact.includes(hostStem) || hostStem.includes(slugCompact))) domainMatch = true;
+    } catch (_) {}
+  }
+  const domainInCtx = Boolean(hostStem.length >= 5 && ctxLower.includes(hostStem));
+  if (domainMatch || phoneInCtx) return true;
+  const tokens = extractDistinctiveBrandTokens(lead.name || '', lead.city || '');
+  if (tokens.length === 0) return false;
+  const matchedBrand = tokens.filter((t) => slugCompact.includes(t));
+  const acronym = tokens.length >= 2 ? tokens.map((t) => t[0]).join('') : '';
+  const acronymMatch = Boolean(acronym.length >= 3 && slugCompact.includes(acronym));
+  if (matchedBrand.length === 0 && !acronymMatch) return false;
+  const cityCompact = String(lead.city || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const hasCatInSlug = /(?:dental|dentist|hospital|clinic|care|ortho|skin|hair|college|school|studio|store|shop|hotel|cafe|restaurant|law|ca|tax|pharma|lab|physio|bar|pub|salon|auto|tech|realty)/i.test(slugCompact);
+  const hasCityInSlug = Boolean(cityCompact && cityCompact.length >= 4 && slugCompact.includes(cityCompact));
+  if (matchedBrand.length >= 1 && domainInCtx) return true;
+  if (tokens.length >= 2 && matchedBrand.length >= 2) return true;
+  if ((matchedBrand.length >= 1 || acronymMatch) && (hasCatInSlug || hasCityInSlug)) return true;
+  return false;
+}
+
 function parseSerpCardsForLead(cards = [], lead = {}, country = 'IN') {
   const cc = String(country || lead.country || 'IN').toUpperCase();
   const out = { phones: [], emails: [] };
@@ -39,6 +93,7 @@ function parseSerpCardsForLead(cards = [], lead = {}, country = 'IN') {
     const snippet = String(card?.snippet || '').trim();
     const combined = `${title} ${snippet} ${url}`;
     if (url && JUNK_SERP_HOST_RE.test(url)) continue;
+    if (SOCIAL_NOISE_TERM_RE.test(combined)) continue;
     if (!bingMatchesLeadIdentity(combined, lead)) continue;
 
     if (!out.website && /^https?:\/\//i.test(url)) {
@@ -51,35 +106,44 @@ function parseSerpCardsForLead(cards = [], lead = {}, country = 'IN') {
     }
 
     const socialHay = `${url}\n${snippet}`;
+    const acceptSoc = (cand, platform) => {
+      const clean = sanitizeSocialUrl(cand, platform, { isSerpDiscovered: true }) || '';
+      if (!clean) return '';
+      return serpSocialUrlMatchesBrand(clean, lead, combined) ? clean : '';
+    };
     if (!out.instagram) {
       const ig = socialHay.match(/https?:\/\/(?:www\.)?instagram\.com\/([a-zA-Z0-9_.-]+)/i);
       if (ig && !/^(?:popular|explore|hashtag|tags|p|reel|reels|stories|about|legal|accounts)$/i.test(ig[1])) {
-        out.instagram = sanitizeSocialUrl(`https://instagram.com/${ig[1]}`, 'instagram') || '';
+        out.instagram = acceptSoc(`https://instagram.com/${ig[1]}`, 'instagram');
       }
     }
     if (!out.facebook) {
       const fb = socialHay.match(/https?:\/\/(?:www\.|m\.|mbasic\.)?(?:facebook|fb)\.com\/([a-zA-Z0-9_.-]+)/i);
       if (fb && !/^(?:popular|explore|hashtag|tags|groups|events|pages|sharer|share|login|watch|marketplace|directory|search|home\.php|l\.php|profile\.php|business|meta)$/i.test(fb[1])) {
-        out.facebook = sanitizeSocialUrl(`https://facebook.com/${fb[1]}`, 'facebook') || '';
+        out.facebook = acceptSoc(`https://facebook.com/${fb[1]}`, 'facebook');
       }
     }
     if (!out.linkedin) {
       const li = socialHay.match(/https?:\/\/(?:[a-z]{2,3}\.)?linkedin\.com\/((?:company|in)\/[a-zA-Z0-9_.-]+)/i);
-      if (li) out.linkedin = sanitizeSocialUrl(`https://www.linkedin.com/${li[1]}`, 'linkedin') || '';
+      if (li) out.linkedin = acceptSoc(`https://www.linkedin.com/${li[1]}`, 'linkedin');
     }
     if (!out.youtube) {
       const yt = socialHay.match(/https?:\/\/(?:www\.)?youtube\.com\/((?:@[a-zA-Z0-9_.-]+|(?:channel|c|user)\/[a-zA-Z0-9_.-]+))/i);
-      if (yt) out.youtube = sanitizeSocialUrl(`https://youtube.com/${yt[1]}`, 'youtube') || '';
+      if (yt) out.youtube = acceptSoc(`https://youtube.com/${yt[1]}`, 'youtube');
     }
     if (!out.twitter) {
       const tw = socialHay.match(/https?:\/\/(?:www\.)?(?:twitter|x)\.com\/([a-zA-Z0-9_]{2,})/i);
       if (tw && !/^(?:intent|share|home|search|explore|hashtag|i)$/i.test(tw[1])) {
-        out.twitter = sanitizeSocialUrl(`https://x.com/${tw[1]}`, 'twitter') || '';
+        out.twitter = acceptSoc(`https://x.com/${tw[1]}`, 'twitter');
       }
     }
     if (!out.tiktok) {
       const tt = socialHay.match(/https?:\/\/(?:www\.)?tiktok\.com\/(@[a-zA-Z0-9_.-]+)/i);
-      if (tt) out.tiktok = sanitizeSocialUrl(`https://www.tiktok.com/${tt[1]}`, 'tiktok') || '';
+      if (tt) out.tiktok = acceptSoc(`https://www.tiktok.com/${tt[1]}`, 'tiktok');
+    }
+    if (!out.threads) {
+      const th = socialHay.match(/https?:\/\/(?:www\.)?threads\.(?:net|com)\/(@[a-zA-Z0-9_.-]+)/i);
+      if (th) out.threads = acceptSoc(`https://www.threads.net/${th[1]}`, 'threads');
     }
 
     const emailMatches = `${title} ${snippet}`.match(/[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z]{2,15}/g) || [];
@@ -119,7 +183,13 @@ async function rescueEmailAndWebsiteViaSerp(lead, country = 'IN') {
   const cc = String(country || lead.country || 'IN').toUpperCase();
   const city = String(lead.city || lead.locality || '').trim();
   const qSocial = `"${lead.name}" ${city ? `"${city}"` : ''} (site:instagram.com OR site:facebook.com OR site:linkedin.com OR site:youtube.com OR site:x.com OR site:tiktok.com)`.replace(/\s+/g, ' ').trim();
-  const qContact = `"${lead.name}" ${city ? `"${city}"` : ''} (contact OR email OR official website)`.replace(/\s+/g, ' ').trim();
+  let domainHost = '';
+  if (lead.website && !isSharedDirectoryHost(lead.website)) {
+    try { domainHost = new URL(/^https?:\/\//i.test(lead.website) ? lead.website : `https://${lead.website}`).hostname.replace(/^www\./, ''); } catch (_) {}
+  }
+  const qContact = (domainHost && !lead.email)
+    ? `site:${domainHost} (email OR contact OR "@${domainHost}")`
+    : `"${lead.name}" ${city ? `"${city}"` : ''} (contact OR email OR official website)`.replace(/\s+/g, ' ').trim();
   const [socialCards, contactCards] = await Promise.all([
     searchSerpCards(qSocial, 0).catch(() => []),
     (!lead.website || !lead.email) ? searchSerpCards(qContact, 0).catch(() => []) : Promise.resolve([])
@@ -169,7 +239,14 @@ function postJson(url, payload, timeoutMs = 5500) {
   });
 }
 
-function httpsGetText(url, timeoutMs = 4000) {
+async function httpsGetText(url, timeoutMs = 4000) {
+  try {
+    if (await isTlsSidecarHealthy().catch(() => false)) {
+      const { postSidecarJson } = require('../engines/sidecarPost');
+      const data = await postSidecarJson('/fetch', { url, timeout: Math.max(2, Math.ceil(timeoutMs / 1000)), unwrap: true }, timeoutMs + 1000);
+      if (data && data.status_code >= 200 && data.status_code < 400 && data.text) return String(data.text);
+    }
+  } catch (_) {}
   return new Promise((resolve) => {
     try {
       const req = https.get(url, {
@@ -206,7 +283,7 @@ function unwrapBingHtml(html) {
   });
 }
 
-function parseDossierHtml(rawHtml, country = 'IN') {
+function parseDossierHtml(rawHtml, country = 'IN', lead = {}) {
   if (!rawHtml) return {};
   const html = unwrapBingHtml(rawHtml);
   const cleanText = html
@@ -236,23 +313,23 @@ function parseDossierHtml(rawHtml, country = 'IN') {
 
   const ig = html.match(/https?:\/\/(?:www\.)?instagram\.com\/([a-zA-Z0-9_.-]+)/i);
   if (ig) {
-    const cleanIg = sanitizeSocialUrl(`https://instagram.com/${ig[1]}`, 'instagram');
-    if (cleanIg) result.instagram = cleanIg;
+    const cleanIg = sanitizeSocialUrl(`https://instagram.com/${ig[1]}`, 'instagram', { isSerpDiscovered: true });
+    if (cleanIg && serpSocialUrlMatchesBrand(cleanIg, lead)) result.instagram = cleanIg;
   }
   const fb = html.match(/https?:\/\/(?:www\.)?facebook\.com\/([a-zA-Z0-9_.-]+)/i);
   if (fb) {
-    const cleanFb = sanitizeSocialUrl(`https://facebook.com/${fb[1]}`, 'facebook');
-    if (cleanFb) result.facebook = cleanFb;
+    const cleanFb = sanitizeSocialUrl(`https://facebook.com/${fb[1]}`, 'facebook', { isSerpDiscovered: true });
+    if (cleanFb && serpSocialUrlMatchesBrand(cleanFb, lead)) result.facebook = cleanFb;
   }
   const li = html.match(/https?:\/\/(?:www\.)?linkedin\.com\/(?:company|in)\/([a-zA-Z0-9_.-]+)/i);
   if (li) {
-    const cleanLi = sanitizeSocialUrl(`https://linkedin.com/${li[0].includes('/in/') ? 'in' : 'company'}/${li[1]}`, 'linkedin');
-    if (cleanLi) result.linkedin = cleanLi;
+    const cleanLi = sanitizeSocialUrl(`https://linkedin.com/${li[0].includes('/in/') ? 'in' : 'company'}/${li[1]}`, 'linkedin', { isSerpDiscovered: true });
+    if (cleanLi && serpSocialUrlMatchesBrand(cleanLi, lead)) result.linkedin = cleanLi;
   }
   const yt = html.match(/https?:\/\/(?:www\.)?youtube\.com\/(?:@|channel\/|c\/)([a-zA-Z0-9_.-]+)/i);
   if (yt) {
-    const cleanYt = sanitizeSocialUrl(`https://youtube.com/@${yt[1]}`, 'youtube');
-    if (cleanYt) result.youtube = cleanYt;
+    const cleanYt = sanitizeSocialUrl(`https://youtube.com/@${yt[1]}`, 'youtube', { isSerpDiscovered: true });
+    if (cleanYt && serpSocialUrlMatchesBrand(cleanYt, lead)) result.youtube = cleanYt;
   }
   return result;
 }
@@ -370,7 +447,7 @@ async function rescuePhoneAndBasics(lead, country = 'IN') {
   }
   const bingHtml = await httpsGetText(`https://www.bing.com/search?adlt=strict&q=${encodeURIComponent(qPhone)}`, 3800);
   if (bingHtml && !/lowyat\.net|answers\.microsoft\.com/i.test(bingHtml) && bingMatchesLeadIdentity(bingHtml, lead)) {
-    const parsed = parseDossierHtml(bingHtml, cc);
+    const parsed = parseDossierHtml(bingHtml, cc, { ...leadContext, name, city, country: cc });
     const mergedPhones = Array.from(new Set([...(res.phones || []), ...(parsed.phones || [])]));
     const phone = res.mobilePhone || res.landlinePhone || res.phone || parsed.mobilePhone || parsed.phone || mergedPhones[0] || '';
     return {
@@ -479,7 +556,7 @@ async function huntOnlineDossier(name, locality, city, country = 'IN', website =
   const queryStr = `"${name}" ${city} (instagram OR facebook OR linkedin OR phone)`;
   const bingHtml = await httpsGetText(`https://www.bing.com/search?adlt=strict&q=${encodeURIComponent(queryStr)}`, 3800);
   if (bingHtml && !/lowyat\.net|answers\.microsoft\.com/i.test(bingHtml) && bingMatchesLeadIdentity(bingHtml, { ...leadContext, name, city, country: cc, phone: res.phone || leadContext.phone })) {
-    const parsed = parseDossierHtml(bingHtml, cc);
+    const parsed = parseDossierHtml(bingHtml, cc, { ...leadContext, name, city, country: cc });
     const allMergedPhones = Array.from(new Set([...mergedPhones, ...(parsed.phones || [])]));
     const bestPhone = phone || parsed.mobilePhone || parsed.phone || allMergedPhones[0] || '';
     return {
@@ -568,8 +645,11 @@ function applyHuntedToLead(lead, hunted) {
     lead.emails = Array.from(new Set([...(lead.emails || []).filter(isValidBusinessEmail), lead.email]));
     changed = true;
   }
-  for (const k of ['instagram', 'facebook', 'linkedin', 'twitter', 'youtube', 'tiktok', 'mapsLink']) {
+  for (const k of ['instagram', 'facebook', 'linkedin', 'twitter', 'youtube', 'tiktok', 'threads', 'mapsLink']) {
     if (hunted[k] && !lead[k]) { lead[k] = hunted[k]; changed = true; }
+  }
+  for (const mk of ['description', 'openingHours', 'registrationId', 'postalCode']) {
+    if (hunted[mk] && !lead[mk]) { lead[mk] = hunted[mk]; changed = true; }
   }
   if (hunted.decisionMaker && !lead.decisionMaker) { lead.decisionMaker = hunted.decisionMaker; changed = true; }
   if (hunted.mapsLink && !lead.googleMapsUrl) { lead.googleMapsUrl = hunted.mapsLink; changed = true; }
@@ -589,7 +669,7 @@ function applyHuntedToLead(lead, hunted) {
 
 const _lastEnrichEmit = new Map();
 function finalizeEnrichedLead(lead, sessionId) {
-  const socials = [lead.instagram, lead.facebook, lead.linkedin, lead.twitter, lead.youtube, lead.tiktok].filter(Boolean);
+  const socials = [lead.instagram, lead.facebook, lead.linkedin, lead.twitter, lead.youtube, lead.tiktok, lead.threads].filter(Boolean);
   lead.socialMediaCount = socials.length;
   lead._socialCount = socials.length;
   store.saveVendor(lead, sessionId);
@@ -728,7 +808,7 @@ function handlePostWebItem(item) {
   const { lead } = item;
   const limits = getQueueLimits();
   if (!lead.mobilePhone) enqueuePhoneRescue(item, lead);
-  if ((!lead.email || !lead.instagram || !lead.facebook || !lead.linkedin || !lead.youtube) && socialEnrichQueue.length < limits.maxSocial) {
+  if ((!lead.email || !lead.instagram || !lead.facebook || !lead.linkedin || !lead.youtube || !lead.twitter) && socialEnrichQueue.length < limits.maxSocial) {
     socialEnrichQueue.push(item);
     pumpSocialQueue();
   }
@@ -798,10 +878,11 @@ function pumpPhoneRescueQueue() {
         }
         if (!stoppedSessions.has(sessionId)) {
           const limits = getQueueLimits();
-          if (lead.website && !isSharedDirectoryHost(lead.website) && (!lead.email || !lead.instagram || !lead.facebook) && websiteQueue.length < limits.maxWeb) {
+          const missingAnySocialOrEmail = !lead.email || !lead.instagram || !lead.facebook || !lead.linkedin || !lead.youtube || !lead.twitter;
+          if (lead.website && !isSharedDirectoryHost(lead.website) && missingAnySocialOrEmail && websiteQueue.length < limits.maxWeb) {
             websiteQueue.push(item);
             pumpWebsiteQueue();
-          } else if ((!lead.email || !lead.instagram || !lead.facebook) && socialEnrichQueue.length < limits.maxSocial) {
+          } else if (missingAnySocialOrEmail && socialEnrichQueue.length < limits.maxSocial) {
             socialEnrichQueue.push(item);
             pumpSocialQueue();
           }
@@ -830,7 +911,7 @@ function pumpSocialQueue() {
     (async () => {
       try {
         const { lead, sessionId, country } = item;
-        const missingSocialOrEmail = !lead.email || !lead.website || !lead.instagram || !lead.facebook;
+        const missingSocialOrEmail = !lead.email || !lead.website || !lead.instagram || !lead.facebook || !lead.linkedin || !lead.youtube || !lead.twitter;
         if (missingSocialOrEmail && !stoppedSessions.has(sessionId)) {
           const hadWebsite = Boolean(lead.website);
           const serpHunted = await rescueEmailAndWebsiteViaSerp(lead, country).catch(() => null);
@@ -838,7 +919,7 @@ function pumpSocialQueue() {
           if (!hadWebsite && lead.website && !stoppedSessions.has(sessionId)) {
             if (await extractDeepBusinessContacts(lead, country).catch(() => false)) updated = true;
           }
-          if ((!lead.email || !lead.instagram || !lead.facebook) && !stoppedSessions.has(sessionId) && (await isTlsSidecarHealthy())) {
+          if ((!lead.email || !lead.instagram || !lead.facebook || !lead.linkedin || !lead.youtube) && !stoppedSessions.has(sessionId) && (await isTlsSidecarHealthy())) {
             const safeSite = lead.website && !isSharedDirectoryHost(lead.website) ? lead.website : '';
             const hunted = await postJson(`${(process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '')}/enrich/lead`, {
               name: lead.name, locality: lead.locality, city: lead.city, country, website: safeSite
@@ -862,7 +943,8 @@ function queueLeadEnrichment(lead, sessionId, country = 'IN') {
   const limits = getQueueLimits();
   const hasAnyPhone = Boolean(lead.phone || lead.mobilePhone || lead.landlinePhone);
   const hasOfficialWebsite = Boolean(lead.website && !isSharedDirectoryHost(lead.website));
-  const needsWeb = hasOfficialWebsite && (!lead.email || !lead.mobilePhone || !lead.instagram || !lead.facebook || !lead.linkedin || !lead.whatsappLink);
+  const missingAnySocialOrEmail = !lead.email || !lead.instagram || !lead.facebook || !lead.linkedin || !lead.youtube || !lead.twitter;
+  const needsWeb = hasOfficialWebsite && (!lead.mobilePhone || !lead.whatsappLink || missingAnySocialOrEmail);
   if (needsWeb && websiteQueue.length < limits.maxWeb) {
     websiteQueue.push({ lead, sessionId, country });
     pumpWebsiteQueue();
@@ -872,7 +954,7 @@ function queueLeadEnrichment(lead, sessionId, country = 'IN') {
     enqueuePhoneRescue({ lead, sessionId, country }, lead);
     return;
   }
-  if ((!lead.email || !lead.instagram || !lead.facebook) && socialEnrichQueue.length < limits.maxSocial) {
+  if (missingAnySocialOrEmail && socialEnrichQueue.length < limits.maxSocial) {
     socialEnrichQueue.push({ lead, sessionId, country });
     pumpSocialQueue();
   }
@@ -971,6 +1053,7 @@ module.exports = {
   rescuePhoneAndBasics,
   rescueEmailAndWebsiteViaSerp,
   parseSerpCardsForLead,
+  serpSocialUrlMatchesBrand,
   queueLeadEnrichment,
   drainPhoneRescue,
   drainSessionEnrichment,

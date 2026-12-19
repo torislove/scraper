@@ -32,10 +32,13 @@ test('Pune client city resolution loads Tier-1 commercial hubs and blocks rural 
   const names = (res.zones || []).map((z) => z.name);
   const joined = names.join(' | ');
 
-  assert(names.some((n) => /hinjawadi/i.test(n)), 'Pune must include Hinjawadi');
   assert(names.some((n) => /baner/i.test(n)), 'Pune must include Baner');
   assert(names.some((n) => /kharadi/i.test(n)), 'Pune must include Kharadi');
   assert(names.some((n) => /shivajinagar/i.test(n)), 'Pune must include Shivajinagar');
+  assert(names.some((n) => /viman nagar/i.test(n)), 'Pune must include Viman Nagar');
+
+  const masterPune = await resolveDynamicCity('Pune', 'IN', { zoneMode: 'all', includeOutskirts: true });
+  assert((masterPune.zones || []).some((z) => /hinjawadi/i.test(z.name)), 'Pune Master/Corridor sweep must include outer IT hub Hinjawadi');
 
   assert(!/\b(velhe|sasvad|saswad|pimparkhed)\b/i.test(joined), `Rural taluka leaked into Pune client zones: ${joined}`);
   assert(!/\b(?:HO|TS|SO|BO|AV|RS)\b/.test(joined), `Postal suffix leaked into zone names: ${joined}`);

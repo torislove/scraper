@@ -135,7 +135,7 @@ async function run() {
   const csv = store.buildCsvForLeads([...stnmRows, leakRow, validPhoneRow], { country: 'IN', scope: 'state', targetState: 'Sikkim', bounds: sikkimBounds });
   const lines = csv.trim().split('\n');
   assert.strictEqual(lines.length, 3, `Expected header + 2 rows (1 STNM + 1 Central Referral), got ${lines.length - 1}`);
-  assert(csv.includes('"+91 9832098765"'), 'Verified E.164 phone must NOT have leading apostrophe');
+  assert(csv.includes('"+91 98320 98765"') || csv.includes('"+91 9832098765"'), 'Verified E.164 phone must NOT have leading apostrophe');
   assert(!csv.includes("'+91"), 'No leading apostrophe allowed on +91 phone');
   assert(!csv.includes('Siliguri'), 'Siliguri leak must be stripped at CSV export');
 

@@ -258,6 +258,7 @@ function registerUserRamRoutes(app) {
         country: plan.country || reqCc,
         scope: plan.scope || (isMaster ? 'district' : 'city'),
         isMaster: Boolean(isMaster || plan.scope === 'district' || plan.scope === 'state'),
+        progressiveHydrating: Boolean(plan.progressiveHydrating),
         totalZones: plan.totalZones,
         completedZoneIndices: [],
         queriesToRun: plan.queriesToRun || [plan.query || rawQuery],
@@ -284,7 +285,7 @@ function registerUserRamRoutes(app) {
 
 async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerProxy = false } = {}) {
     const reqCtrl = new AbortController();
-    const hardTimeoutMs = Math.min(35000, Math.max(250, Number(process.env.ZONE_FETCH_TIMEOUT_MS || 35000)));
+    const hardTimeoutMs = Math.min(42000, Math.max(250, Number(process.env.ZONE_FETCH_TIMEOUT_MS || 38000)));
     let timedOut = false;
     let leaseSid = '';
     let leaseIdx = -1;
@@ -321,7 +322,10 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       const zoneIndex = Math.max(0, Number(b.zoneIndex) || 0);
       leaseSid = zoneSid;
       leaseIdx = zoneIndex;
-      const zone = b.zone && typeof b.zone === 'object' ? b.zone : { name: claims.city };
+      const folderRow = zoneSid && folderStore.resolveFolder ? folderStore.resolveFolder(zoneSid) : null;
+      const snapZone = (folderRow && Array.isArray(folderRow.zonesSnapshot)) ? folderRow.zonesSnapshot[zoneIndex] : null;
+      const rawZone = b.zone && typeof b.zone === 'object' ? b.zone : { name: claims.city };
+      const zone = snapZone ? { ...snapZone, ...rawZone } : rawZone;
       zoneMeta = zone;
       const cc = assertCountryEnabled(b.country || claims.cc || 'IN');
       const city = String(b.city || claims.city || '').trim();
@@ -379,7 +383,10 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       untrackCtrl = trackZoneController(zoneSid, reqCtrl);
 
       // Acquire weighted fair multi-user zone slot (28 global, 8/user under load, 16 burst when idle)
-      fairSlot = await redisScheduler.acquireFairSlot('zone', authCheck.uid, { signal: reqCtrl.signal, maxWaitMs: 12000 });
+      fairSlot = await redisScheduler.acquireFairSlot('zone', authCheck.uid, { signal: reqCtrl.signal, maxWaitMs: 14000 });
+      if (!fairSlot?.acquired) {
+        return res.status(429).json({ ok: false, error: 'scheduler_busy', retryable: true });
+      }
 
       const specificity = classifyQuery(claims.q || queries[0], cc);
       const collected = [];
@@ -445,12 +452,14 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
         emitAccepted(norm, engineKey);
       };
 
-      const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(Math.min(22000, hardTimeoutMs))]);
-      const radiusM = Math.max(1400, Math.min(12000, Math.round((Number(zone.radiusKm) || 2.2) * 1000)));
+      const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(Math.min(26000, hardTimeoutMs))]);
+      const stageLow = String(zone.stage || targetScope || '').toLowerCase();
+      const stageMinRadius = stageLow === 'mandals' || stageLow === 'villages' ? 5500 : (stageLow === 'towns' ? 4200 : 2200);
+      const radiusM = Math.max(stageMinRadius, Math.min(12000, Math.round((Number(zone.radiusKm) || 2.5) * 1000)));
       const hardwareTier = String(b.hardwareTier || '');
       const compactServer = isCompactServerRuntime();
       const isUltraHardware = !compactServer && hardwareTier === 'desktop_ultra';
-      const isInnerCoreZone = zoneIndex < 16 || (Number.isFinite(Number(zone.radiusKm)) && Number(zone.radiusKm) <= 1.8);
+      const isInnerCoreZone = zoneIndex < 16 || stageLow === 'hq_wards' || (Number.isFinite(Number(zone.radiusKm)) && Number(zone.radiusKm) <= 1.8);
       const dispatchPlan = planZoneEngineDispatch({
         category: claims.q || queries[0],
         queries,
@@ -469,9 +478,9 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
           baseCity: city,
           countryCode: cc,
           radius: radiusM,
-          depth: compactServer ? 6 : (isUltraHardware ? 8 : 7),
-          concurrency: compactServer ? 3 : (isUltraHardware ? 8 : 5),
-          timeoutMs: 18000,
+          depth: compactServer ? 5 : (isUltraHardware ? 7 : 6),
+          concurrency: compactServer ? 3 : (isUltraHardware ? 8 : 6),
+          timeoutMs: 22000,
           signal: zSignal,
           onLead: (r) => accept(r, 'gmapBulk')
         }).catch(() => []),
@@ -481,13 +490,13 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
           baseCity: city,
           countryCode: cc,
           radius: radiusM,
-          maxPages: compactServer ? 3 : 4,
-          secondaryMaxPages: 2,
-          concurrency: compactServer ? 2 : (isUltraHardware ? 6 : 4),
+          maxPages: compactServer ? 3 : 5,
+          secondaryMaxPages: compactServer ? 2 : 3,
+          concurrency: compactServer ? 3 : (isUltraHardware ? 6 : 5),
           signal: zSignal,
           onLead: (r) => accept(r, 'gmapDirect')
         }).catch(() => []),
-        runBoundedSecondary(zoneSid, 'directories', zSignal, 10000, (sig, hit) =>
+        runBoundedSecondary(zoneSid, 'directories', zSignal, 8500, (sig, hit) =>
           scrapeSovereignSingleZone({
             country: cc,
             ownerUserId: authCheck.uid,
@@ -503,7 +512,7 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
           })
         ),
         ...(dispatchPlan.runSocialDorks ? [
-          runBoundedSecondary(zoneSid, 'socialDorks', zSignal, 6500, (sig, hit) =>
+          runBoundedSecondary(zoneSid, 'socialDorks', zSignal, 5500, (sig, hit) =>
             scrapeSocialDorks({
               category: queries[zoneIndex % queries.length],
               location: (!zone.name || zone.placeTag === 'sector' || zone.source === 'polygon_grid' || /·|\bsector\b/i.test(zone.name))
@@ -523,7 +532,7 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       const isRegHubTrigger = zoneIndex === 0 || Boolean(b.isFirstBatchZone) || claimUniqueHubForSession(zoneSid, 'regHubs', zoneHubCity, 25);
       if (isJdZoneTrigger && cc === 'IN') {
         tasks.push(
-          runBoundedSecondary(zoneSid, 'justdialTurbo', zSignal, 18000, (sig, hit) =>
+          runBoundedSecondary(zoneSid, 'justdialTurbo', zSignal, 12000, (sig, hit) =>
             scrapeJustdialTurbo({
               category: claims.q || queries[0],
               subcategories: queries,
@@ -541,7 +550,7 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       }
       if (isRegHubTrigger) {
         tasks.push(
-          runBoundedSecondary(zoneSid, 'directoriesFull', zSignal, 12000, (sig, hit) =>
+          runBoundedSecondary(zoneSid, 'directoriesFull', zSignal, 9000, (sig, hit) =>
             scrapeSovereignDirectory({
               country: cc,
               ownerUserId: authCheck.uid,
@@ -556,7 +565,7 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
               onLead: (r) => { hit(); accept(r, 'directories'); }
             })
           ),
-          runBoundedSecondary(zoneSid, 'registries', zSignal, 20000, (sig, hit) =>
+          runBoundedSecondary(zoneSid, 'registries', zSignal, 12000, (sig, hit) =>
             scrapeSovereignRegistries({
               category: claims.q || queries[0],
               subcategories: queries,
@@ -748,6 +757,37 @@ function registerUserRamTailRoutes(app) {
     }
   });
 
+  // 3b. Progressive Master State Hydration Poll (appends newly hydrated districts/towns/mandals)
+  app.get('/api/scrape/master-hydrated', (req, res) => {
+    try {
+      const authCheck = requireUserAccount(req);
+      if (!authCheck.ok) return res.status(authCheck.statusCode).json({ ok: false, error: authCheck.error });
+      const sid = String(req.query.sessionId || '').trim();
+      const offset = Math.max(0, Number(req.query.offset) || 0);
+      const cc = assertCountryEnabled(req.query.country || 'IN');
+      const stateName = String(req.query.stateName || '').trim();
+      const zoneTopologyStore = require('../geo/zoneTopologyStore');
+      const stored = stateName ? zoneTopologyStore.getTerritory({ scope: 'state', country: cc, name: stateName }) : null;
+      const fullZones = Array.isArray(stored?.allZones) ? stored.allZones : [];
+      const stillHydrating = stored ? stored.source === 'wave0_instant' : true;
+      if (sid && fullZones.length > 0 && folderStore.resolveFolder) {
+        const folder = folderStore.resolveFolder(sid);
+        if (folder && (!Array.isArray(folder.zonesSnapshot) || fullZones.length > folder.zonesSnapshot.length)) {
+          folder.zonesSnapshot = fullZones;
+          folder.totalZones = fullZones.length;
+        }
+      }
+      res.json({
+        ok: true,
+        progressiveHydrating: stillHydrating,
+        totalZones: fullZones.length,
+        zones: sanitizePublicZones(fullZones.slice(offset, offset + 1200))
+      });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err.message });
+    }
+  });
+
   // 4. User-RAM Client Ingest: strictly <=100 leads/batch (413 on overflow), instant SQLite + FolderStore + SSE.
   app.post('/api/scrape/client-ingest', async (req, res) => {
     try {
@@ -840,13 +880,14 @@ function registerUserRamTailRoutes(app) {
         }
         if (process.env.DISABLE_BACKGROUND_ENRICHER !== '1') {
           setImmediate(() => {
-            for (const lead of foldedReady) {
+            const ordered = [...foldedReady].sort((a, b) => ((a.website ? 0 : (a.phone || a.mobilePhone ? 2 : 1)) - (b.website ? 0 : (b.phone || b.mobilePhone ? 2 : 1))));
+            for (const lead of ordered) {
               const storedLead = lead.id ? (store.getVendorById?.(lead.id) || store.vendors?.get?.(lead.id)) : null;
               queueLeadEnrichment(storedLead || lead, sid, cc);
             }
           });
         } else {
-          // ROLE=api: enqueue ALL leads missing mobile, email, or socials to scraper-worker via Redis
+          // ROLE=api: enqueue ALL leads missing mobile, email, or ANY social to scraper-worker via Redis
           // Prioritize: (1) has website, (2) missing phone/mobile, (3) missing email/socials
           setImmediate(() => {
             const ordered = [...foldedReady].sort((a, b) => {
@@ -856,7 +897,7 @@ function registerUserRamTailRoutes(app) {
             });
             for (const lead of ordered) {
               const hasMobile = Boolean(lead.mobilePhone || (lead.isMobile && lead.phone));
-              const hasFullSocials = Boolean(lead.email && lead.instagram && lead.facebook && lead.linkedin);
+              const hasFullSocials = Boolean(lead.email && lead.instagram && lead.facebook && lead.linkedin && lead.youtube);
               if (hasMobile && hasFullSocials) continue;
               turboLeaseCoordinator.enqueueEnrichTask({
                 sessionId: sid,

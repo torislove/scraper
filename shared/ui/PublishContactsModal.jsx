@@ -46,6 +46,7 @@ export default function PublishContactsModal() {
   const [expiresInHours, setExpiresInHours] = useState(0);
   const [allowCsv, setAllowCsv] = useState(true);
   const [allowVcf, setAllowVcf] = useState(true);
+  const [accessMode, setAccessMode] = useState('link'); // 'link' | 'pin' | 'invited'
   const [recipientEmails, setRecipientEmails] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -81,7 +82,8 @@ export default function PublishContactsModal() {
   const handlePublish = async (e) => {
     e.preventDefault();
     const invites = [...new Set(recipientEmails.split(/[;,\n]+/).map((email) => email.trim().toLowerCase()).filter(Boolean))];
-    if (!invites.length) return toast.error('Add at least one invited account email.');
+    if (accessMode === 'invited' && !invites.length) return toast.error('Add at least one invited account email.');
+    if (accessMode === 'pin' && !passcode.trim()) return toast.error('Enter a passcode to lock this shared link.');
     setSaving(true);
     try {
       const res = await workspaceRequest('/shares', {
@@ -97,10 +99,11 @@ export default function PublishContactsModal() {
           leadIds: payload.leadIds || [],
           leads: Array.isArray(payload.leads) ? payload.leads : [],
           publishToDirectory: false,
-          recipientEmails: invites,
+          accessMode,
+          recipientEmails: accessMode === 'invited' ? invites : [],
           publisherName,
           publisherNote,
-          passcode: passcode.trim(),
+          passcode: accessMode === 'link' ? '' : passcode.trim(),
           expiresInHours: Number(expiresInHours) || 0,
           allowCsv,
           allowVcf
@@ -271,10 +274,37 @@ export default function PublishContactsModal() {
             </div>
 
             <div>
-              <label htmlFor="pub-invite-emails" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--sc-ink-2)', marginBottom: 4 }}>Invited Scraper account emails</label>
-              <textarea id="pub-invite-emails" required value={recipientEmails} onChange={(e) => setRecipientEmails(e.target.value)} placeholder="person@example.com, teammate@company.com" rows={2} style={{ width: '100%', padding: '9px 10px', borderRadius: 9, border: '1px solid var(--sc-border-strong)', fontSize: 12.5, boxSizing: 'border-box', resize: 'vertical' }} />
-              <div style={{ marginTop: 4, fontSize: 11, lineHeight: 1.4, color: 'var(--sc-ink-muted)' }}>Only the owner and these signed-in email addresses can view or export this page. Send the link after publishing; recipients must sign in with an invited address.</div>
+              <span style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--sc-ink-2)', marginBottom: 5 }}>Who can open this shared page?</span>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+                {[
+                  ['link', 'Anyone with Link'],
+                  ['pin', 'PIN Protected'],
+                  ['invited', 'Invited Accounts']
+                ].map(([mode, lbl]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setAccessMode(mode)}
+                    style={{
+                      height: 34, borderRadius: 9, fontSize: 11.5, fontWeight: 750, cursor: 'pointer',
+                      border: accessMode === mode ? '1px solid #fbbf24' : '1px solid var(--sc-border-strong)',
+                      background: accessMode === mode ? 'rgba(245,158,11,0.18)' : 'var(--sc-surface-2)',
+                      color: accessMode === mode ? '#fde68a' : 'var(--sc-ink-2)'
+                    }}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {accessMode === 'invited' && (
+              <div>
+                <label htmlFor="pub-invite-emails" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--sc-ink-2)', marginBottom: 4 }}>Invited Scraper account emails</label>
+                <textarea id="pub-invite-emails" required value={recipientEmails} onChange={(e) => setRecipientEmails(e.target.value)} placeholder="person@example.com, teammate@company.com" rows={2} style={{ width: '100%', padding: '9px 10px', borderRadius: 9, border: '1px solid var(--sc-border-strong)', fontSize: 12.5, boxSizing: 'border-box', resize: 'vertical' }} />
+                <div style={{ marginTop: 4, fontSize: 11, lineHeight: 1.4, color: 'var(--sc-ink-muted)' }}>Only the owner and these signed-in email addresses can view or export this page.</div>
+              </div>
+            )}
 
             <button
               type="submit"
@@ -294,7 +324,7 @@ export default function PublishContactsModal() {
                 gap: 7
               }}
             >
-              <Share2 size={14} /> {saving ? 'Publishing Webpage…' : 'Publish for invited users'}
+              <Share2 size={14} /> {saving ? 'Publishing Webpage…' : (accessMode === 'invited' ? 'Publish for invited users' : 'Publish Shareable Contacts Page')}
             </button>
           </form>
         ) : (
@@ -304,7 +334,9 @@ export default function PublishContactsModal() {
               <span>Published <strong>{published.leadCount}</strong> contacts for invited accounts.</span>
             </div>
             <div style={{ padding: '8px 10px', borderRadius: 9, background: 'rgba(6,182,212,0.14)', border: '1px solid rgba(56,189,248,0.32)', color: '#bae6fd', fontSize: 11.5, lineHeight: 1.45 }}>
-              <strong>Invited:</strong> {(published.recipientEmails || []).join(', ') || 'No invited addresses returned'} · recipients must sign in with one of these emails.
+              {(published.recipientEmails || []).length > 0
+                ? <><strong>Invited:</strong> {published.recipientEmails.join(', ')} · recipients must sign in with one of these emails.</>
+                : <><strong>Shareable Link Active:</strong> {published.hasPasscode ? 'PIN-protected — anyone with link + PIN can open.' : 'Anyone with this link can view, call, WhatsApp, and export.'}</>}
             </div>
 
             <div style={{ padding: 12, borderRadius: 12, background: 'var(--sc-surface-2)', border: '1px solid var(--sc-border)', display: 'flex', flexDirection: 'column', gap: 8 }}>

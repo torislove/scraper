@@ -116,56 +116,12 @@ function startNode(name, cwd, args, autoRestart = true, portToEnsure = null, ext
   return launch();
 }
 
-let sidecarChild = null;
-let sidecarGen = 0;
-let sidecarRestartTimer = null;
-let sidecarRecycling = false;
+const sidecarChildren = new Map();
+const sidecarGens = new Map();
+let chosenPython = null;
 
-function startPythonTlsSidecar() {
-  const scriptPath = path.join(root, 'server', 'python', 'tls_engine.py');
-  if (!fs.existsSync(scriptPath)) return;
-  if (sidecarRestartTimer) {
-    clearTimeout(sidecarRestartTimer);
-    sidecarRestartTimer = null;
-  }
-  const myGen = ++sidecarGen;
-  const trySpawn = (cmd, baseArgs, fallbackCmd = null) => {
-    if (shuttingDown || myGen !== sidecarGen) return;
-    if (sidecarChild && sidecarChild.exitCode === null && !sidecarChild.killed) return;
-    const hostRamGb = os.totalmem() / (1024 * 1024 * 1024);
-    const sidecarWorkers = hostRamGb >= 12 ? '8' : (hostRamGb >= 7.5 ? '5' : '2');
-    const sidecarSlots = hostRamGb >= 12 ? '32' : (hostRamGb >= 7.5 ? '20' : '12');
-    const child = spawn(cmd, [...baseArgs, scriptPath, '5003'], {
-      cwd: root,
-      stdio: 'inherit',
-      shell: false,
-      windowsHide: true,
-      env: { ...process.env, RUST_LOG: 'error,h2=off', TLS_BATCH_WORKERS: sidecarWorkers, TLS_POST_SLOTS: sidecarSlots }
-    });
-    sidecarChild = child;
-    child.on('error', () => {
-      if (sidecarChild === child) sidecarChild = null;
-      if (myGen !== sidecarGen) return;
-      if (fallbackCmd && !shuttingDown) {
-        trySpawn(fallbackCmd.cmd, fallbackCmd.args, null);
-      } else {
-        console.warn('[dev.js] Python TLS Sidecar not started (python executable not found). Using Node HTTP fallback.');
-      }
-    });
-    child.on('exit', (code) => {
-      if (sidecarChild === child) sidecarChild = null;
-      if (shuttingDown || code === 0 || myGen !== sidecarGen || sidecarRecycling) return;
-      console.log(`[tls-sidecar] exited with code ${code}; restarting in 2s...`);
-      if (sidecarRestartTimer) clearTimeout(sidecarRestartTimer);
-      sidecarRestartTimer = setTimeout(() => {
-        sidecarRestartTimer = null;
-        if (!shuttingDown && myGen === sidecarGen && !sidecarChild) {
-          trySpawn(cmd, baseArgs, null);
-        }
-      }, 2000);
-    });
-    children.push(child);
-  };
+function resolvePythonExecutable() {
+  if (chosenPython) return chosenPython;
   const pyCandidates = process.platform === 'win32'
     ? [
         { cmd: path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Python', 'Python311', 'python.exe'), args: [] },
@@ -184,7 +140,56 @@ function startPythonTlsSidecar() {
       break;
     } catch (_) {}
   }
-  console.log(`[dev.js] Starting Python TLS Sidecar via ${chosen.cmd} ${chosen.args.join(' ')}`);
+  chosenPython = chosen;
+  return chosen;
+}
+
+function startPythonTlsSidecar(port = 5003, roleLabel = 'scrape') {
+  const scriptPath = path.join(root, 'server', 'python', 'tls_engine.py');
+  if (!fs.existsSync(scriptPath)) return;
+  const myGen = (sidecarGens.get(port) || 0) + 1;
+  sidecarGens.set(port, myGen);
+  const chosen = resolvePythonExecutable();
+
+  const trySpawn = (cmd, baseArgs, fallbackCmd = null) => {
+    if (shuttingDown || myGen !== sidecarGens.get(port)) return;
+    const prev = sidecarChildren.get(port);
+    if (prev && prev.exitCode === null && !prev.killed) return;
+    const hostRamGb = os.totalmem() / (1024 * 1024 * 1024);
+    const sidecarWorkers = roleLabel === 'enrich'
+      ? (hostRamGb >= 12 ? '8' : '4')
+      : (hostRamGb >= 12 ? '8' : (hostRamGb >= 7.5 ? '6' : '3'));
+    const sidecarSlots = hostRamGb >= 12 ? '64' : (hostRamGb >= 7.5 ? '32' : '16');
+    const child = spawn(cmd, [...baseArgs, scriptPath, String(port)], {
+      cwd: root,
+      stdio: 'inherit',
+      shell: false,
+      windowsHide: true,
+      env: { ...process.env, RUST_LOG: 'error,h2=off', TLS_BATCH_WORKERS: sidecarWorkers, TLS_POST_SLOTS: sidecarSlots }
+    });
+    sidecarChildren.set(port, child);
+    child.on('error', () => {
+      if (sidecarChildren.get(port) === child) sidecarChildren.delete(port);
+      if (myGen !== sidecarGens.get(port)) return;
+      if (fallbackCmd && !shuttingDown) {
+        trySpawn(fallbackCmd.cmd, fallbackCmd.args, null);
+      } else {
+        console.warn(`[dev.js] Python TLS Sidecar :${port} not started.`);
+      }
+    });
+    child.on('exit', (code) => {
+      if (sidecarChildren.get(port) === child) sidecarChildren.delete(port);
+      if (shuttingDown || code === 0 || myGen !== sidecarGens.get(port)) return;
+      console.log(`[tls-sidecar:${port}] exited (${code}); restarting in 2s...`);
+      setTimeout(() => {
+        if (!shuttingDown && myGen === sidecarGens.get(port) && !sidecarChildren.has(port)) {
+          trySpawn(cmd, baseArgs, null);
+        }
+      }, 2000).unref?.();
+    });
+    children.push(child);
+  };
+  console.log(`[dev.js] Starting Python TLS Sidecar (${roleLabel}) :${port} via ${chosen.cmd} ${chosen.args.join(' ')}`);
   trySpawn(chosen.cmd, chosen.args, { cmd: 'python', args: [] });
 }
 
@@ -227,18 +232,25 @@ if (process.platform === 'win32') {
 async function main() {
   const skipMaster = process.argv.includes('--no-master') || process.argv.includes('--client-only');
   const skipAdmin = process.argv.includes('--no-admin');
-  const ports = [5002, 5003, 5173];
+  const totalRamGb = os.totalmem() / (1024 * 1024 * 1024);
+  const freeRamGb = os.freemem() / (1024 * 1024 * 1024);
+  const scrapeSidecarPorts = totalRamGb >= 12 ? [5003, 5005, 5007] : (totalRamGb >= 7.5 ? [5003, 5005] : [5003]);
+  const enrichSidecarPort = totalRamGb >= 7.5 ? 5006 : null;
+  const ports = [5002, ...scrapeSidecarPorts, ...(enrichSidecarPort ? [enrichSidecarPort] : []), 5055, 5173];
   if (!skipMaster) ports.push(5174);
   if (!skipAdmin) ports.push(5175);
 
   await freePorts(ports);
   if (shuttingDown) return;
 
-  console.log('[dev.js] Starting Python TLS Sidecar on http://127.0.0.1:5003 ...');
-  startPythonTlsSidecar();
+  for (const sp of scrapeSidecarPorts) startPythonTlsSidecar(sp, 'scrape');
+  if (enrichSidecarPort) startPythonTlsSidecar(enrichSidecarPort, 'enrich');
+  const sidecarPoolEnv = {
+    TLS_SIDECAR_URL: `http://127.0.0.1:${scrapeSidecarPorts[0]}`,
+    TLS_SIDECAR_URLS: scrapeSidecarPorts.map((p) => `http://127.0.0.1:${p}`).join(','),
+    ...(enrichSidecarPort ? { TLS_ENRICH_SIDECAR_URL: `http://127.0.0.1:${enrichSidecarPort}` } : {})
+  };
 
-  const totalRamGb = os.totalmem() / (1024 * 1024 * 1024);
-  const freeRamGb = os.freemem() / (1024 * 1024 * 1024);
   const safeHeapMb = totalRamGb <= 4.5
     ? 1024
     : (totalRamGb >= 24 && freeRamGb >= 4.0
@@ -249,14 +261,14 @@ async function main() {
   const localTurboEnv = totalRamGb >= 7.5
     ? { LOCAL_TURBO_RAM: '1', LOCAL_TURBO_HEAP_MB: String(safeHeapMb) }
     : {};
-  const serverHeapMb = 320;
-  console.log(`[dev.js] Starting Backend Engine on http://localhost:5002 (V8 Heap Cap: ${serverHeapMb}MB) ...`);
-  startNode('server', path.join(root, 'server'), ['--expose-gc', `--max-old-space-size=${serverHeapMb}`, 'index.js'], true, 5002, { NO_AUTOSPAWN_SIDECAR: '1', MEMORY_LIMIT_MB: '300' });
+  const serverHeapMb = totalRamGb >= 14 ? Math.min(8192, Math.max(2048, Math.round(freeRamGb * 1024 * 0.25))) : (totalRamGb >= 7.5 ? 2048 : 512);
+  console.log(`[dev.js] Starting Backend Engine on http://localhost:5002 (V8 Heap Cap: ${serverHeapMb}MB, 25% Free-RAM Adaptive, Sidecars: ${scrapeSidecarPorts.length} scrape${enrichSidecarPort ? ' + 1 enrich' : ''}) ...`);
+  startNode('server', path.join(root, 'server'), ['--expose-gc', `--max-old-space-size=${serverHeapMb}`, 'index.js'], true, 5002, { NO_AUTOSPAWN_SIDECAR: '1', MEMORY_LIMIT_MB: String(serverHeapMb), LOCAL_TURBO_RAM: totalRamGb >= 7.5 ? '1' : '0', LOCAL_TURBO_HEAP_MB: String(serverHeapMb), ...sidecarPoolEnv });
 
   const localEngineEntry = path.join(root, 'local-engine', 'index.js');
   if (fs.existsSync(localEngineEntry) && !process.argv.includes('--no-local-engine')) {
     console.log(`[dev.js] Starting Isolated System-RAM Engine on http://127.0.0.1:5055 (${(safeHeapMb / 1024).toFixed(0)}GB Heap) ...`);
-    startNode('local-engine', root, ['--expose-gc', `--max-old-space-size=${safeHeapMb}`, localEngineEntry], true, 5055, { ...localTurboEnv, LOCAL_ENGINE_PORT: '5055', LOCAL_ENGINE_HEAP_MB: String(safeHeapMb) });
+    startNode('local-engine', root, ['--expose-gc', `--max-old-space-size=${safeHeapMb}`, localEngineEntry], true, 5055, { ...localTurboEnv, ...sidecarPoolEnv, LOCAL_ENGINE_PORT: '5055', LOCAL_ENGINE_HEAP_MB: String(safeHeapMb) });
   }
 
   const backendUp = await waitForHealth(35000);
@@ -298,32 +310,30 @@ async function main() {
     }
   }
 
-  // Watchdog: keep Python TLS Sidecar (:5003) alive if it ever freezes under heavy concurrency
-  let sidecarMisses = 0;
+  // Watchdog: keep all Python TLS Sidecars alive
+  const sidecarMisses = new Map();
   setInterval(async () => {
     if (shuttingDown) return;
-    const healthy = await checkHealth('http://127.0.0.1:5003/health', 2500);
-    if (healthy) {
-      sidecarMisses = 0;
-      return;
-    }
-    sidecarMisses += 1;
-    if (sidecarMisses >= 2 && !sidecarRecycling) {
-      sidecarMisses = 0;
-      sidecarRecycling = true;
-      sidecarGen += 1;
-      if (sidecarRestartTimer) {
-        clearTimeout(sidecarRestartTimer);
-        sidecarRestartTimer = null;
+    const allSidecars = [
+      ...scrapeSidecarPorts.map((p) => ({ port: p, role: 'scrape' })),
+      ...(enrichSidecarPort ? [{ port: enrichSidecarPort, role: 'enrich' }] : [])
+    ];
+    for (const sc of allSidecars) {
+      const healthy = await checkHealth(`http://127.0.0.1:${sc.port}/health`, 2500);
+      if (healthy) {
+        sidecarMisses.set(sc.port, 0);
+        continue;
       }
-      console.warn('[dev.js] TLS Sidecar :5003 unresponsive; cleanly recycling single process...');
-      if (sidecarChild) {
-        killChildTree(sidecarChild);
-        sidecarChild = null;
+      const m = (sidecarMisses.get(sc.port) || 0) + 1;
+      sidecarMisses.set(sc.port, m);
+      if (m >= 2) {
+        sidecarMisses.set(sc.port, 0);
+        console.warn(`[dev.js] TLS Sidecar :${sc.port} (${sc.role}) unresponsive; recycling...`);
+        const ch = sidecarChildren.get(sc.port);
+        if (ch) { killChildTree(ch); sidecarChildren.delete(sc.port); }
+        try { await freePorts([sc.port]); } catch (_) {}
+        if (!shuttingDown) startPythonTlsSidecar(sc.port, sc.role);
       }
-      try { await freePorts([5003]); } catch (_) {}
-      sidecarRecycling = false;
-      if (!shuttingDown) startPythonTlsSidecar();
     }
   }, 15000).unref();
 

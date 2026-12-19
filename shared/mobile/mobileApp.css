@@ -139,12 +139,40 @@
     text-overflow: ellipsis;
   }
 
-  /* Leads container edge-to-edge precision */
-  .lp-cockpit-left .lp-glass-subtle {
-    padding: 10px !important;
-    border-radius: 16px !important;
-    min-height: 52dvh !important;
+  /* Leads container edge-to-edge native scroll (zero nested swipe trap) */
+  .lp-cockpit-left,
+  .lp-cockpit-left .lp-glass-subtle,
+  .cc-leads-surface,
+  .cc-leads-inner {
+    padding: 9px !important;
+    border-radius: 14px !important;
+    height: auto !important;
+    min-height: 0 !important;
     overflow: visible !important;
+    touch-action: pan-y !important;
+  }
+
+  .cc-mission-bar {
+    padding: 6px 8px !important;
+    border-radius: 11px !important;
+  }
+
+  .cc-mission-pill {
+    font-size: 11.5px !important;
+    padding: 4px 9px !important;
+  }
+
+  .lp-mission-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .cc-table-search {
+    height: 36px !important;
+  }
+
+  .sc-promo-bar {
+    padding: 4px 8px !important;
+    font-size: 10.5px !important;
   }
 
   .v2-filter-bar {

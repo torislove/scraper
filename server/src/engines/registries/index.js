@@ -111,7 +111,9 @@ async function scrapeSovereignRegistries({
         })));
       }
     } else if (['GB', 'AU', 'AE', 'CA', 'DE', 'FR', 'IE', 'NZ', 'SG'].includes(cc)) {
-      tasks.push(runSafe(`intl_${cc}`, scrapeIntlPractitioners({ city, category, countryCode: cc, maxResults, onLead, signal })));
+      if (!isPureHospitalsOnly) {
+        tasks.push(runSafe(`intl_${cc}`, scrapeIntlPractitioners({ city, category, countryCode: cc, maxResults, onLead, signal })));
+      }
     }
   }
 

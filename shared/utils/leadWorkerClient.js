@@ -38,7 +38,13 @@ function ensurePool() {
         entry.resolve(ok ? result : null);
       };
       worker.onerror = () => {
-        // Retire broken worker cleanly on next call
+        for (const [reqId, entry] of pending.entries()) {
+          if (entry.worker === worker) {
+            pending.delete(reqId);
+            clearTimeout(entry.timer);
+            entry.resolve(null);
+          }
+        }
         const idx = pool.indexOf(worker);
         if (idx >= 0) pool.splice(idx, 1);
         try { worker.terminate(); } catch (_) {}
@@ -51,7 +57,7 @@ function ensurePool() {
   return pool;
 }
 
-export function runLeadWorkerTask(action, leads = [], options = {}, timeoutMs = 15000) {
+export function runLeadWorkerTask(action, leads = [], options = {}, timeoutMs = 12000) {
   const workers = ensurePool();
   if (!workers.length) return Promise.resolve(null);
   const worker = workers[rrIndex % workers.length];
@@ -64,7 +70,7 @@ export function runLeadWorkerTask(action, leads = [], options = {}, timeoutMs = 
       pending.delete(id);
       resolve(null);
     }, timeoutMs);
-    pending.set(id, { resolve, timer });
+    pending.set(id, { resolve, timer, worker });
     try {
       worker.postMessage({ id, action, leads, options });
     } catch (_) {
@@ -91,6 +97,10 @@ export function filterAndSortInWorker(leads = [], options = {}) {
  */
 export async function buildStreamingCsvBlob(leads = [], folderMeta = null, chunkSize = 500) {
   if (!Array.isArray(leads) || leads.length === 0) return null;
+  if (leads.length <= 750) {
+    const syncCsv = buildCsv30Sync(leads, folderMeta);
+    return syncCsv ? new Blob(['\ufeff', syncCsv], { type: 'text/csv;charset=utf-8;' }) : null;
+  }
   const parts = ['\ufeff'];
   for (let i = 0; i < leads.length; i += chunkSize) {
     const slice = leads.slice(i, i + chunkSize);

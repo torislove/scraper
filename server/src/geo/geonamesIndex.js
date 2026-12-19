@@ -36,10 +36,12 @@ function loadCachedCountry(cc) {
   const fp = getCachePath(code);
   if (!fs.existsSync(fp)) return null;
   try {
-    if (fs.statSync(fp).size > 8 * 1024 * 1024) return null;
+    const fileSize = fs.statSync(fp).size;
+    if (fileSize > 64 * 1024 * 1024) return null;
     const parsed = JSON.parse(fs.readFileSync(fp, 'utf8'));
     if (Array.isArray(parsed)) {
-      if (ramCache.size >= 2) ramCache.delete(ramCache.keys().next().value);
+      const maxEntries = fileSize > 12 * 1024 * 1024 ? 1 : 2;
+      while (ramCache.size >= maxEntries) ramCache.delete(ramCache.keys().next().value);
       ramCache.set(code, parsed);
       return parsed;
     }

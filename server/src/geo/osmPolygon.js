@@ -102,6 +102,41 @@ function isPointInGeoJson(lat, lng, geojson) {
   return true;
 }
 
+function pointToSegmentDistKm(lat, lng, aLng, aLat, bLng, bLat) {
+  const cosLat = Math.max(0.25, Math.cos((lat * Math.PI) / 180));
+  const px = (lng - aLng) * 111.0 * cosLat;
+  const py = (lat - aLat) * 111.0;
+  const dx = (bLng - aLng) * 111.0 * cosLat;
+  const dy = (bLat - aLat) * 111.0;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 1e-9) return Math.hypot(px, py);
+  const t = Math.max(0, Math.min(1, (px * dx + py * dy) / lenSq));
+  return Math.hypot(px - t * dx, py - t * dy);
+}
+
+function minDistanceToGeoJsonKm(lat, lng, geojson) {
+  if (!geojson || !Number.isFinite(lat) || !Number.isFinite(lng)) return Infinity;
+  if (isPointInGeoJson(lat, lng, geojson)) return 0;
+  const rings = geojson.type === 'Polygon'
+    ? [geojson.coordinates?.[0]]
+    : geojson.type === 'MultiPolygon'
+      ? (geojson.coordinates || []).map((p) => p?.[0])
+      : [];
+  let minKm = Infinity;
+  for (const ring of rings) {
+    if (!Array.isArray(ring) || ring.length < 2) continue;
+    const step = ring.length > 240 ? Math.ceil(ring.length / 180) : 1;
+    for (let i = 0; i < ring.length; i += step) {
+      const a = ring[i];
+      const b = ring[(i + step) % ring.length];
+      if (!Array.isArray(a) || !Array.isArray(b)) continue;
+      const d = pointToSegmentDistKm(lat, lng, Number(a[0]), Number(a[1]), Number(b[0]), Number(b[1]));
+      if (d < minKm) minKm = d;
+    }
+  }
+  return minKm;
+}
+
 const BOUNDARY_CACHE = new Map();
 const BOUNDARY_TTL_MS = 15 * 60 * 1000;
 
@@ -166,5 +201,6 @@ module.exports = {
   bboxMetrics,
   classifyCityTierLabel,
   isPointInGeoJson,
+  minDistanceToGeoJsonKm,
   resolveCityBoundary
 };

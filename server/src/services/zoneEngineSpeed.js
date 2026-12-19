@@ -47,8 +47,10 @@ function recordEngineYield(sid, engineKey, count = 0) {
     eng.skipRemaining = 0;
   } else {
     eng.emptyStreak += 1;
-    if (eng.emptyStreak >= 3) {
-      eng.skipRemaining = 8; // Pause 8 zones before probing again
+    // Require 4 truly completed zero-lead responses before briefly resting 3 zones
+    // (never permanently mute secondary engines/subcategories during transient timeouts).
+    if (eng.emptyStreak >= 4) {
+      eng.skipRemaining = 3;
       eng.emptyStreak = 0;
     }
   }
@@ -77,12 +79,16 @@ async function runBoundedSecondary(sid, engineKey, parentSignal, timeoutMs, fn) 
   if (parentSignal?.aborted || !shouldRunEngine(sid, engineKey)) return 0;
   const localSig = AbortSignal.any([parentSignal, AbortSignal.timeout(timeoutMs)]);
   let yielded = 0;
+  let timedOutOrAborted = false;
   try {
     const res = await fn(localSig, () => { yielded += 1; });
     if (Array.isArray(res) && yielded === 0) yielded = res.length;
     else if (res && Number.isFinite(res.count) && yielded === 0) yielded = res.count;
-  } catch (_) {}
-  if (!parentSignal?.aborted) recordEngineYield(sid, engineKey, yielded);
+  } catch (err) {
+    if (localSig.aborted || err?.name === 'AbortError' || err?.name === 'TimeoutError') timedOutOrAborted = true;
+  }
+  if (localSig.aborted) timedOutOrAborted = true;
+  if (!parentSignal?.aborted && !timedOutOrAborted) recordEngineYield(sid, engineKey, yielded);
   return yielded;
 }
 

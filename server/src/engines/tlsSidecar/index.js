@@ -109,16 +109,8 @@ async function crawlWebsiteContactsTls(url, timeoutSec = 8, signal) {
   if (signal?.aborted || !(await isTlsSidecarHealthy())) return null;
   return tlsSemaphore.run(async () => {
     try {
-      const res = await fetch(`${TLS_URL}/crawl/website`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, timeout: timeoutSec }),
-        signal: combinedSignal((timeoutSec + 3) * 1000, signal)
-      });
-
-      if (!res.ok) return null;
-      const data = await res.json();
-      return data.contacts || null;
+      const data = await postTlsSidecar('/crawl/website', { url, timeout: timeoutSec }, (timeoutSec + 3) * 1000, signal);
+      return data?.contacts || null;
     } catch (_) {
       return null;
     }

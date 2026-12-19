@@ -280,27 +280,37 @@ function resolveLeadsForShareInput({ folderId, sessionId, leadIds, leads, store,
 }
 
 function sanitizeSharedLead(l) {
+  const emails = Array.isArray(l.emails) ? l.emails.filter(Boolean).slice(0, 6) : [];
   return {
     id: l.id || '',
     name: l.name || l.title || 'Business',
     category: l.category || '',
     subcategory: l.matchedSubcategory || l.subcategory || '',
+    entityType: l.entityType || 'establishment',
     zone: l.zone || l.searchZone || '',
     locality: l.locality || l.area || '',
     district: l.district || '',
     city: l.city || '',
     state: l.state || '',
-    pincode: l.pincode || l.postalCode || '',
+    pincode: String(l.pincode || l.postalCode || '').trim().replace(/\.0+$/, ''),
     country: l.country || 'IN',
     phone: l.phone || l.mobilePhone || l.landlinePhone || '',
     mobilePhone: l.mobilePhone || '',
     landlinePhone: l.landlinePhone || '',
     whatsappLink: l.whatsappLink || '',
-    email: l.email || (Array.isArray(l.emails) && l.emails[0]) || '',
+    email: l.email || emails[0] || '',
+    emails: emails.length ? emails : ([l.email].filter(Boolean)),
     website: l.website || '',
+    instagram: l.instagram || '',
+    facebook: l.facebook || '',
+    linkedin: l.linkedin || '',
+    youtube: l.youtube || '',
+    twitter: l.twitter || '',
+    tiktok: l.tiktok || '',
     address: l.address || '',
     rating: l.rating ?? null,
     reviewsCount: l.reviewsCount ?? null,
+    quality_score: l.quality_score ?? l.qualityScore ?? null,
     mapsLink: l.mapsLink || l.googleMapsUrl || ''
   };
 }
@@ -350,6 +360,7 @@ function createShare({
   maxDownloads = 0,
   passcode = '',
   recipientEmails = [],
+  accessMode = '',
   fallbackOrigin = '',
   store,
   folderStore
@@ -360,7 +371,8 @@ function createShare({
   }
   const invites = [...new Set((Array.isArray(recipientEmails) ? recipientEmails : [])
     .map((email) => String(email || '').trim().toLowerCase()).filter(Boolean))];
-  if (!invites.length || invites.length > 100 || invites.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+  const wantInvitedOnly = accessMode === 'invited' || invites.length > 0;
+  if (wantInvitedOnly && (!invites.length || invites.length > 100 || invites.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))) {
     throw new Error('Enter 1 to 100 valid invited account email addresses.');
   }
   const cleanDomain = customDomain ? normalizeOriginUrl(customDomain) : getShareDomain(ownerUserId);
@@ -463,9 +475,10 @@ function resolvePublicShare(tokenOrSlug, { passcode = '', exportToken = '', clie
   const viewerId = String(viewerUserId || '');
   const ownerAccess = viewerId && (isAdmin || viewerId === String(record.ownerUserId || ''));
   const email = String(viewerEmail || '').trim().toLowerCase();
-  const invitedAccess = email && Array.isArray(record.recipientEmails)
+  const hasInviteRestriction = Array.isArray(record.recipientEmails) && record.recipientEmails.length > 0;
+  const invitedAccess = email && hasInviteRestriction
     && record.recipientEmails.some((item) => String(item).trim().toLowerCase() === email);
-  if (!ownerAccess && !invitedAccess) {
+  if (hasInviteRestriction && !ownerAccess && !invitedAccess) {
     return { ok: false, statusCode: viewerId ? 403 : 401, error: viewerId
       ? 'This page is available only to the owner and invited account emails.'
       : 'Sign in with an invited Scraper account to view this page.' };

@@ -151,6 +151,14 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
   }
 
   // Explicit Cross-Sector Veto for Healthcare & Medical searches: reject financial & trade noise
+  if (specificity?.categoryFamily === 'dental' || specificity?.key === 'dental' || specificity?.key === 'dental_niche' || specificity?.key === 'dental_implants_strict') {
+    const isCrossSpecNonDental = /\b(?:ent\s+(?:clinic|hospital|care|cent(?:er|re))|eye\s+(?:clinic|hospital|care)|ortho(?:paedic|pedic)?\s+(?:clinic|hospital|care)|cardio(?:logy)?\s+(?:clinic|hospital)|skin\s+(?:clinic|hospital))\b/i.test(nameWithoutLandmark);
+    const hasDentalIdentity = /\b(?:dental|dentist|tooth|teeth|oral|orthodont|endodont|prosthodont|periodont|implant)\b/i.test(nameWithoutLandmark);
+    if (isCrossSpecNonDental && !hasDentalIdentity) {
+      return false;
+    }
+  }
+
   if (specificity?.sector === 'medical' || specificity?.categoryFamily === 'healthcare' || specificity?.categoryFamily === 'dental' || specificity?.key === 'hospitals') {
     const isFinancialOrTradeMismatch = /\b(stock\s*broker|financial\s*consultant|mutual\s*fund|venture\s*capital|wealth\s*management|bank|atm)\b/i.test(`${rawCat} ${nameWithoutLandmark}`);
     if (isFinancialOrTradeMismatch) {
@@ -233,15 +241,23 @@ function passesUniversalPurityGate(leadOrName, specificityOrCategory, ...rest) {
     return false;
   }
 
-  // Strict Hospital-vs-Store/Doctor-Only Guard: block retail stores & standalone single-specialty clinics/doctors
+  // Strict Hospital-vs-Store/Doctor-Only Guard: block retail stores, pharmacies, labs & standalone solo clinics/doctors
   if (specificity?.key === 'hospitals') {
-    if (/\b(?:ayurved\w*|herbal|medical|medicine)\s*(?:store|shop)\b|\bopticals?\b/i.test(nameWithoutLandmark)) {
+    const RETAIL_MED_BLEED_RE = /\b(?:medicals?|medical\s*(?:&|and)\s*general\s*stores?|general\s*stores?|chemist\w*|druggist\w*|pharmac(?:y|ies)|opticals?|lenskart|titan\s*eye|specsmakers|diagnost(?:ic|ics)|pathology|blood\s*bank|x[\s-]*ray|ultrasound|mri\s*scan|ct\s*scan|ct\/mri|imaging\s*cent(?:er|re)|sonography|medical\s*hall|medical\s*agency|surgical\s*store|medicine\s*(?:corner|point|shop|store)|hospital\s*department|stockist|distributor|wholesal\w*)\b/i;
+    const EXPLICIT_HOSP_NOUN_RE = /\b(?:hospitals?|nursing\s*homes?|medicit(?:y|ies)|medical\s*colleges?|infirmar(?:y|ies)|sanatoriums?|netralayam?s?|maternity\s*(?:home|cent(?:er|re))|heart\s*institutes?|cancer\s*institutes?)\b/i;
+    if (RETAIL_MED_BLEED_RE.test(rawCat) || (RETAIL_MED_BLEED_RE.test(nameWithoutLandmark) && (!EXPLICIT_HOSP_NOUN_RE.test(nameWithoutLandmark) || /\b(?:medicals?|medical\s*(?:&|and)\s*general\s*stores?|general\s*stores?|pharmac(?:y|ies)|opticals?|lenskart)\b/i.test(nameWithoutLandmark)))) {
       return false;
     }
     const INPATIENT_HOSP_RE = /\b(?:hospitals?|nursing\s*homes?|medicit(?:y|ies)|medical\s*cent(?:er|re)s?|surgery\s*cent(?:er|re)s?|health\s*cent(?:er|re)s?|health\s*systems?|infirmar(?:y|ies)|sanatoriums?|medical\s*colleges?|day\s*surger(?:y|ies)|netralayam?s?|(?:heart|cardiac|cancer|oncology|eye|ophthalmic|orthop[ae]dic|neuro\w*|maternity|ivf|fertility|pediatric|children'?s?|ent|gastro\w*|urology|kidney|dialysis|pulmonology|dermatology|psychiatr\w*|bariatric|vascular|endocrine|rheumatology|geriatric|hospice|rehab\w*|ayurveda|homeopathy)\s*(?:hospitals?|institutes?|cent(?:er|re)s?|care)|emergency\s*care|cliniques?|klinik(?:en|um)?|krankenh(?:aus|äuser)|h[oô]pit(?:al|aux))\b/i;
-    const isDoctorOrNarrowClinic = /^(?:dr\.?\s+)|\b(?:dental|ortho\w*|skin|derma\w*|cosmetic|hair|sexolog\w*|physio\w*)\s*clinics?\b/i.test(nameWithoutLandmark);
-    const isStructuredContainerMedical = isStructuredSourceLead(lead) && CONTAINER_CATEGORY_RE.test(rawCat) && !isDoctorOrNarrowClinic;
-    const hasInpatientIdentity = INPATIENT_HOSP_RE.test(nameWithoutLandmark) || INPATIENT_HOSP_RE.test(rawCat) || isStructuredContainerMedical;
+    const isDoctorOrSoloClinic = /^(?:dr\.?\s+)/i.test(nameWithoutLandmark) || /\bclinics?\b/i.test(nameWithoutLandmark) || /^(?:doctors?|medical\s*clinic|clinic|polyclinic)$/i.test(rawCat);
+    const hasStrictHospitalTitle = EXPLICIT_HOSP_NOUN_RE.test(nameWithoutLandmark)
+      || /\b(?:super\s*special\w*|multi[\s-]*special\w*)\b/i.test(nameWithoutLandmark)
+      || /^(?:hospital|hospitals|private\s*hospital|general\s*hospital|government\s*hospital|children'?s\s*hospital|eye\s*care\s*center|maternity\s*centre|cancer\s*hospital|orthopedic\s*hospital|psychiatric\s*hospital)$/i.test(rawCat);
+    const isStructuredHospital = isStructuredSourceLead(lead) && /\b(?:hospital|nursing\s*home|medicity)\b/i.test(rawCat) && !/^(?:dr\.?\s+)/i.test(nameWithoutLandmark);
+    if (isDoctorOrSoloClinic && !EXPLICIT_HOSP_NOUN_RE.test(nameWithoutLandmark)) {
+      return false;
+    }
+    const hasInpatientIdentity = hasStrictHospitalTitle || isStructuredHospital || (INPATIENT_HOSP_RE.test(nameWithoutLandmark) && !/\bclinic\b/i.test(nameWithoutLandmark));
     if (!hasInpatientIdentity) {
       return false;
     }

@@ -16,8 +16,13 @@ const HardwareSafetyEngine = require('./hardwareSafety');
 const zoneTopologyStore = require('../geo/zoneTopologyStore');
 const { assertCountryEnabled } = require('../countryRegistry');
 const { detectScopeKeyword } = require('../master/scopeKeywords');
-const { buildCityZonePlan } = require('../geo/coveragePlanner');
+const { buildCityZonePlan, filterZonesToClientUrbanRadius } = require('../geo/coveragePlanner');
+const { findPlaceCoords5 } = require('../geo/places5Index');
 const { US_STATE_NAMES, AU_STATE_NAMES, IN_CITY_STATE_MAP } = require('./addressParser');
+
+const CITY_STATE_HOMONYMS = new Set([
+  'new york', 'delhi', 'new delhi', 'dubai', 'abu dhabi', 'sharjah', 'ajman', 'washington', 'singapore'
+]);
 const redisScheduler = require('./redisScheduler');
 
 // Names that are a state/province first and a city second (or never a city).
@@ -140,20 +145,33 @@ function isFakeSyntheticZone(z) {
   if (z.isInternalGrid === true || z.source === 'polygon_grid' || z.stage === 'grid_fill') return true;
   const n = String(z.name || '');
   const d = String(z.displayName || '');
-  return /\b(?:Grid\s+Sector|Commercial\s+Zone|Urban\s+Zone|\d+\s*km\s+Sector)\b/i.test(n)
+  return /·\s*(?:north|south|east|west|central).*sector/i.test(n)
+    || /\b(?:Grid\s+Sector|Commercial\s+Zone|Urban\s+Zone|\d+\s*km\s+Sector)\b/i.test(n)
+    || /\((?:Sector|HQ)\)$/i.test(n)
     || /\b(?:Commercial\s+Zone|Urban\s+Zone)\b/i.test(d);
 }
 
 function withCoverageGuarantee(rawTarget) {
   const target = sanitizeTerritoryTarget(rawTarget);
   const rawZones = Array.isArray(target.zones) ? target.zones : [];
+  const isCityClient = target.scope === 'city' && !target.includeOutskirts;
 
-  // 100% REAL NAMED LOCALITIES ONLY: strip every fake Grid Sector / Commercial Zone / Urban Zone stub
-  // and deduplicate strictly by normalized real name so duplicate zone cards can NEVER appear.
+  // 100% REAL NAMED LOCALITIES ONLY: strip every fake Sector / Commercial Zone / Urban Zone stub,
+  // reject >100km corrupt coordinates (e.g. 13,000km stale cross-hemisphere pins), and clip Client city radius.
   const seenNames = new Set();
   const realZones = [];
+  const cLat = Number(target.center?.lat);
+  const cLng = Number(target.center?.lng);
+  const hasCenter = Number.isFinite(cLat) && Number.isFinite(cLng);
   for (const z of rawZones) {
     if (!z || !z.name || isFakeSyntheticZone(z)) continue;
+    const zLat = Number(z.lat);
+    const zLng = Number(z.lng);
+    if (hasCenter && Number.isFinite(zLat) && Number.isFinite(zLng)) {
+      const dist = haversineKm(cLat, cLng, zLat, zLng);
+      const outlierCapKm = target.scope === 'state' ? 1200 : (target.scope === 'district' ? 220 : 80);
+      if (dist > outlierCapKm) continue;
+    }
     const normKey = String(z.name).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     if (!normKey || seenNames.has(normKey)) continue;
     seenNames.add(normKey);
@@ -161,6 +179,20 @@ function withCoverageGuarantee(rawTarget) {
   }
 
   if (realZones.length > 0) {
+    if (isCityClient && hasCenter) {
+      const p5 = findPlaceCoords5(target.locationName || target.hqCity || '', target.country || 'IN');
+      const clipped = filterZonesToClientUrbanRadius(realZones, target.center, {
+        population: Number(p5?.pop || target.population || 0),
+        includeOutskirts: false,
+        bounds: target.bounds
+      });
+      return {
+        ...target,
+        bounds: clipped.bounds || target.bounds,
+        zones: clipped.zones,
+        counts: { ...(target.counts || {}), total: clipped.zones.length }
+      };
+    }
     return {
       ...target,
       zones: realZones,
@@ -242,28 +274,48 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
     const masterQuery = normalizedScope === 'district' ? qualifiedLoc : cleanLoc;
     const master = await resolveMasterTerritoryAsync(masterQuery, cc, { instantStateFast: true });
     if (master?.ok) {
-      let masterZones = Array.isArray(master.zones) ? master.zones : [];
+      let masterZones = (Array.isArray(master.zones) ? master.zones : []).filter((z) => !isFakeSyntheticZone(z));
+      let mCenter = master.center;
+      let mBounds = master.bounds;
+      if (master.scope === 'state' && masterZones.length < 60 && cc === 'AE' && /abu\s*dhabi/i.test(String(master.locationName || ''))) {
+        for (const [subScope, subName] of [['city', 'abudhabi'], ['city', 'alaincityabudhabi'], ['district', 'abudhabimunicipality'], ['district', 'alainmunicipality']]) {
+          const hit = zoneTopologyStore.getTerritory({ scope: subScope, country: 'AE', name: subName });
+          if (hit?.allZones?.length) masterZones = [...masterZones, ...hit.allZones.filter((z) => !isFakeSyntheticZone(z))];
+        }
+      }
       if (master.scope === 'district' && masterZones.length < 4) {
         const cleanBase = String(master.hqCity || master.locationName || cleanLoc)
           .replace(/^(?:city|shire|town|municipality|borough|county|district)\s+of\s+/i, '')
           .replace(/\s+(?:district|county|borough|lga|shire|municipality|metro(?:politan)?)$/i, '')
           .trim();
         if (cleanBase) {
-          const citySub = await geo.resolveZonesAsync(cleanBase, cc, { zoneMode: 'all', lockCountry: true, includeOutskirts: true }).catch(() => null);
-          if (citySub?.zones?.length > masterZones.length) {
-            masterZones = [...masterZones, ...citySub.zones];
+          const altDistrict = zoneTopologyStore.getTerritory({ scope: 'district', country: cc, name: cleanBase });
+          const altDistZones = (altDistrict?.allZones || []).filter((z) => !isFakeSyntheticZone(z));
+          if (altDistZones.length > masterZones.length) {
+            masterZones = [...masterZones, ...altDistZones];
+            if (altDistrict.center?.lat) mCenter = altDistrict.center;
+            if (altDistrict.bounds) mBounds = altDistrict.bounds;
+          } else {
+            const citySub = await geo.resolveZonesAsync(cleanBase, cc, { zoneMode: 'all', lockCountry: true, includeOutskirts: true }).catch(() => null);
+            const cleanCitySub = (citySub?.zones || []).filter((z) => !isFakeSyntheticZone(z));
+            if (cleanCitySub.length > masterZones.length) {
+              masterZones = [...masterZones, ...cleanCitySub];
+              if (citySub.center?.lat) mCenter = citySub.center;
+              if (citySub.bounds) mBounds = citySub.bounds;
+            }
           }
         }
       }
       return withCoverageGuarantee({
         scope: master.scope || normalizedScope,
+        includeOutskirts: true,
         country: cc,
         locationName: master.locationName || cleanLoc,
         stateName: master.stateName || '',
         districtName: master.scope === 'district' ? (master.locationName || cleanLoc) : '',
         hqCity: master.hqCity || '',
-        center: master.center,
-        bounds: master.bounds,
+        center: mCenter,
+        bounds: mBounds,
         counts: master.counts || {},
         zones: masterZones,
         cached: Boolean(master.cached),
@@ -295,19 +347,28 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
   }
 
   if (normalizedScope === 'auto') {
-    // City first: an emirate like Dubai is also a city, and users searching
-    // "Dubai" want Dubai zones, not the whole emirate. A name that only exists
-    // as a state/district (Andhra Pradesh, Harris County) still resolves below.
+    const cleanLow = String(cleanLoc || '').toLowerCase().trim();
+    const isCityStateHomonym = CITY_STATE_HOMONYMS.has(cleanLow);
     const rawCityHit = zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: qualifiedLoc })
       || zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: cleanLoc });
     const cityHit = territoryMatchesMeta(rawCityHit, locationMeta) ? rawCityHit : null;
-    const isAdminArea = ADMIN_AREA_NAMES.has(String(cleanLoc || '').toLowerCase().trim());
+    const isAdminArea = !isCityStateHomonym && ADMIN_AREA_NAMES.has(cleanLow);
     const hasCuratedHub = Boolean(require('../geo/countryPolicyRegistry').loadCuratedCityHub(cleanLoc, cc));
+    const curatedPack = geo.findCuratedCityPack(cleanLoc, cc);
     const hasHubTier = Array.isArray(cityHit?.allZones) && cityHit.allZones.some((z) => Number(z?.hubTier) === 1);
     const hasPolluted = Array.isArray(cityHit?.allZones) && cityHit.allZones.some((z) => /\b(?:HO|TS|SO|BO|AV|RS)\b/.test(String(z?.name || '')));
     if (!isAdminArea && cityHit?.allZones?.length > 0 && (!hasCuratedHub || hasHubTier) && !hasPolluted) {
+      let mergedZones = cityHit.allZones;
+      if (curatedPack?.zones?.length) {
+        const seenZ = new Set(mergedZones.map((z) => String(z?.name || '').toLowerCase().trim()));
+        mergedZones = [
+          ...curatedPack.zones.map((cz) => ({ ...cz, source: 'curated', hubTier: cz.hubTier || 1 })),
+          ...mergedZones.filter((z) => !seenZ.has(String(z?.name || '').toLowerCase().trim()) || true)
+        ];
+      }
       return withCoverageGuarantee({
         scope: 'city',
+        includeOutskirts: Boolean(isMaster),
         country: cc,
         locationName: cityHit.locationName || cleanLoc,
         stateName: cityHit.stateName || '',
@@ -316,29 +377,34 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
         center: cityHit.center,
         bounds: cityHit.bounds,
         counts: cityHit.counts || {},
-        zones: cityHit.allZones,
+        zones: mergedZones,
         cached: true,
         progressiveHydrating: false
       }, zoneMode);
     }
-    const stateHit = zoneTopologyStore.getTerritory({ scope: 'state', country: cc, name: cleanLoc });
-    if (stateHit && stateHit.allZones?.length > 0) {
-      return withCoverageGuarantee({
-        scope: 'state',
-        country: cc,
-        locationName: stateHit.locationName,
-        stateName: stateHit.stateName,
-        districtName: '',
-        hqCity: stateHit.hqCity,
-        center: stateHit.center,
-        bounds: stateHit.bounds,
-        counts: stateHit.counts,
-        zones: stateHit.allZones,
-        cached: true,
-        progressiveHydrating: stateHit.source === 'wave0_instant'
-      }, zoneMode);
+    if (!isCityStateHomonym && (isMaster || !hasCuratedHub)) {
+      const stateHit = zoneTopologyStore.getTerritory({ scope: 'state', country: cc, name: cleanLoc });
+      if (stateHit && stateHit.allZones?.length > 0) {
+        return withCoverageGuarantee({
+          scope: 'state',
+          includeOutskirts: true,
+          country: cc,
+          locationName: stateHit.locationName,
+          stateName: stateHit.stateName,
+          districtName: '',
+          hqCity: stateHit.hqCity,
+          center: stateHit.center,
+          bounds: stateHit.bounds,
+          counts: stateHit.counts,
+          zones: stateHit.allZones,
+          cached: true,
+          progressiveHydrating: stateHit.source === 'wave0_instant'
+        }, zoneMode);
+      }
     }
-    const masterCheck = await resolveMasterTerritoryAsync(cleanLoc, cc, { instantStateFast: true }).catch(() => null);
+    const masterCheck = !isCityStateHomonym
+      ? await resolveMasterTerritoryAsync(cleanLoc, cc, { instantStateFast: true }).catch(() => null)
+      : null;
     // Zone-plan Step 2: country-aware level-2 keyword gate (district/mandal/tehsil/
     // taluk/county/parish/borough/lga/shire/emirate/freezone...) instead of a
     // narrow 4-word regex, so every country's naming resolves as master territory.
@@ -369,6 +435,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
   });
   return withCoverageGuarantee({
     scope: 'city',
+    includeOutskirts: Boolean(isMaster),
     country: cc,
     locationName: cityRes.cityName || cleanLoc,
     stateName: cityRes.state || '',
@@ -404,7 +471,7 @@ async function prepareCategoryZoneDispatch({
   const cleanLoc = norm.location || String(location || '').trim();
   const cleanCatInput = norm.query || String(query || '').trim();
 
-  const zonePlanKey = `geo:zones:v2:${cc.toLowerCase()}:${cleanLoc.toLowerCase().replace(/[^a-z0-9]+/g, '-')}:${String(scope || 'auto').toLowerCase()}:${String(zoneMode || 'all').toLowerCase()}:${explicitMaster ? 'm' : 'c'}`;
+  const zonePlanKey = `geo:zones:v3:${cc.toLowerCase()}:${cleanLoc.toLowerCase().replace(/[^a-z0-9]+/g, '-')}:${String(scope || 'auto').toLowerCase()}:${String(zoneMode || 'all').toLowerCase()}:${explicitMaster ? 'm' : 'c'}`;
   let target = await redisScheduler.getCachedZonePlan(zonePlanKey);
   if (!target) {
     target = await resolveTargetZones({ location: cleanLoc, country: cc, scope, zoneMode, isMaster: Boolean(explicitMaster), locationMeta });
@@ -495,9 +562,49 @@ async function prepareCategoryZoneDispatch({
   };
 }
 
+const TOP_PREWARM_TARGETS = [
+  { location: 'Tenali', country: 'IN', isMaster: false },
+  { location: 'Guntur', country: 'IN', isMaster: false },
+  { location: 'Hyderabad', country: 'IN', isMaster: false },
+  { location: 'Guntur District', country: 'IN', isMaster: true },
+  { location: 'Bengaluru', country: 'IN', isMaster: false },
+  { location: 'Mumbai', country: 'IN', isMaster: false },
+  { location: 'Delhi', country: 'IN', isMaster: false },
+  { location: 'Austin', country: 'US', isMaster: false },
+  { location: 'New York', country: 'US', isMaster: false },
+  { location: 'Manchester', country: 'GB', isMaster: false },
+  { location: 'London', country: 'GB', isMaster: false },
+  { location: 'Sydney', country: 'AU', isMaster: false },
+  { location: 'Melbourne', country: 'AU', isMaster: false },
+  { location: 'Dubai', country: 'AE', isMaster: false },
+  { location: 'Abu Dhabi', country: 'AE', isMaster: false }
+];
+
+async function prewarmTopZonePlans({ targets = TOP_PREWARM_TARGETS, concurrency = 2 } = {}) {
+  let warmed = 0;
+  for (let i = 0; i < targets.length; i += concurrency) {
+    const slice = targets.slice(i, i + concurrency);
+    await Promise.all(slice.map(async (t) => {
+      try {
+        const res = await prepareCategoryZoneDispatch({
+          query: 'hospitals',
+          location: t.location,
+          country: t.country,
+          scope: t.isMaster ? 'district' : 'city',
+          isMaster: Boolean(t.isMaster)
+        });
+        if (res?.ok && res.totalZones > 0) warmed += 1;
+      } catch (_) {}
+    }));
+  }
+  return { warmed, total: targets.length };
+}
+
 module.exports = {
   buildCategoryPlan,
   resolveTargetZones,
   prepareCategoryZoneDispatch,
-  detectScopeKeyword
+  detectScopeKeyword,
+  prewarmTopZonePlans,
+  TOP_PREWARM_TARGETS
 };

@@ -35,6 +35,7 @@ const {
   COLLEGES_SUBS_BY_COUNTRY,
   ITI_VOCATIONAL_SUBS_BY_COUNTRY,
   RESTAURANTS_SUBS_BY_COUNTRY,
+  BARS_PUBS_SUBS_BY_COUNTRY,
   CONTRACTORS_SUBS_BY_COUNTRY,
   LAWYERS_SUBS_BY_COUNTRY,
   FINANCIAL_SUBS_BY_COUNTRY,
@@ -248,10 +249,18 @@ const UMBRELLA_REGISTRY = [
   {
     key: 'restaurants',
     label: 'Restaurants & Dining (All Cuisines)',
-    matchRe: /^(?:restaurants?|dining|food\s+and\s+dining|eateries)$/i,
-    strictFilterRe: /(restaurant|dining|bistro|brasserie|cafe|coffee|biryani|grill|barbecue|bbq|steakhouse|pizzeria|thali|tiffin|darshini|dhaba|kitchen|eatery|gastropub|shawarma|mandi|chai|meals|diners?|brunch|breakfast|fish\s*(?:&|and)\s*chip|chippies|pie\s*house|asian\s*fusion|ramen|sweet\s*(?:house|shop)|mithai|sweets)/i,
+    matchRe: /^(?:restaurants?|dining|food\s+and\s+dining|eateries|bar\s*(?:and|&)\s*restaurants?|resto[\s-]*bars?)$/i,
+    strictFilterRe: /(restaurant|dining|bistro|brasserie|cafe|coffee|biryani|grill|barbecue|bbq|steakhouse|pizzeria|thali|tiffin|darshini|dhaba|kitchen|eatery|gastropub|resto[\s-]*bar|wine\s*bar|cocktail\s*bar|sports\s*bar|lounge|brewery|taproom|pub|tavern|shawarma|mandi|chai|meals|diners?|brunch|breakfast|fish\s*(?:&|and)\s*chip|chippies|pie\s*house|asian\s*fusion|ramen|sweet\s*(?:house|shop)|mithai|sweets)/i,
     rejectRe: /(kitchen\s*equipment|utensil\s*wholesaler|grocery\s*supermarket|fertilizer|commercial\s*catering\s*equipment|restaurant\s*supply\s*store)/i,
     subcategoriesByCountry: RESTAURANTS_SUBS_BY_COUNTRY
+  },
+  {
+    key: 'bars_pubs_nightlife',
+    label: 'Bars, Pubs, Resto-Bars & Nightlife',
+    matchRe: /^(?:bars?|pubs?|resto[\s-]*bars?|gastropubs?|lounges?|lounge\s*bars?|cocktail\s*bars?|wine\s*bars?|sports\s*bars?|nightclubs?|microbrewer(?:y|ies)|brewer(?:y|ies)|taprooms?|taverns?|izakayas?)$/i,
+    strictFilterRe: /(bar\b|bars\b|pub\b|pubs\b|gastropub|resto[\s-]*bar|lounge|cocktail|wine\s*bar|sports\s*bar|brewery|brewpub|taproom|microbrewery|tavern|night\s*club|club\b|izakaya|speakeasy|permit\s*room|wine\s*(?:and|&)\s*dine|bistro|grill)/i,
+    rejectRe: /(nail\s*bar|nail\s*salon|steel\s*bar|tmt\s*bar|chocolate\s*bar|soap\s*bar|hardware\s*store|hospital|clinic|dental)/i,
+    subcategoriesByCountry: BARS_PUBS_SUBS_BY_COUNTRY
   },
   {
     key: 'hotels',

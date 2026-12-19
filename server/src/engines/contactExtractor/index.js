@@ -126,7 +126,7 @@ function discoverContactSubpages(homeHtml, baseUrl) {
 
   return [...candidates.entries()]
     .sort((a, b) => a[1] - b[1])
-    .slice(0, 8)
+    .slice(0, 10)
     .map(([url]) => url);
 }
 
@@ -292,10 +292,14 @@ function parseContactDataFromHtml(html, countryCode = 'IN') {
   const twMatch = socialSource.match(/(?:twitter|x)\.com\/([a-zA-Z0-9_]{2,})/i);
   const ytMatch = socialSource.match(/youtube\.com\/((?:@[a-zA-Z0-9_.-]+|(?:channel|c|user)\/[a-zA-Z0-9_.-]+))/i);
   const ttMatch = socialSource.match(/tiktok\.com\/(@[a-zA-Z0-9_.-]+)/i);
+  const thMatch = socialSource.match(/threads\.(?:net|com)\/(@[a-zA-Z0-9_.-]+)/i);
 
   const ogM = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
     || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
   const ogImage = ogM ? ogM[1].trim() : '';
+  const descM = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)
+    || html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i);
+  const description = descM ? descM[1].trim().slice(0, 300) : '';
 
   const photoCandidate = ldSignals.photos[0] || ogImage || '';
   const logoCandidate = ldSignals.logos[0] || '';
@@ -306,6 +310,7 @@ function parseContactDataFromHtml(html, countryCode = 'IN') {
     landlinePhone,
     whatsappLink,
     decisionMaker,
+    description,
     photo: photoCandidate,
     logo: logoCandidate,
     instagram: igHandle ? sanitizeSocialUrl(`https://instagram.com/${igHandle}`, 'instagram') || null : null,
@@ -313,7 +318,8 @@ function parseContactDataFromHtml(html, countryCode = 'IN') {
     linkedin: liMatch ? sanitizeSocialUrl(`https://linkedin.com/${liMatch[1]}`, 'linkedin') || null : null,
     twitter: twMatch && !['intent', 'share', 'home'].includes(twMatch[1].toLowerCase()) ? sanitizeSocialUrl(`https://x.com/${twMatch[1]}`, 'twitter') || null : null,
     youtube: ytMatch ? sanitizeSocialUrl(`https://youtube.com/${ytMatch[1]}`, 'youtube') || null : null,
-    tiktok: ttMatch ? sanitizeSocialUrl(`https://www.tiktok.com/${ttMatch[1]}`, 'tiktok') || null : null
+    tiktok: ttMatch ? sanitizeSocialUrl(`https://www.tiktok.com/${ttMatch[1]}`, 'tiktok') || null : null,
+    threads: thMatch ? sanitizeSocialUrl(`https://www.threads.net/${thMatch[1]}`, 'threads') || null : null
   };
 }
 
@@ -373,6 +379,12 @@ async function mergeParsedContacts(lead, parsed, countryCode) {
     lead.decisionMaker = parsed.decisionMaker;
     changed = true;
   }
+  for (const metaField of ['description', 'openingHours', 'registrationId', 'postalCode']) {
+    if (parsed[metaField] && !lead[metaField]) {
+      lead[metaField] = parsed[metaField];
+      changed = true;
+    }
+  }
   if (parsed.photo && !lead.photo) {
     lead.photo = parsed.photo;
     changed = true;
@@ -381,7 +393,7 @@ async function mergeParsedContacts(lead, parsed, countryCode) {
     lead.logo = parsed.logo;
     changed = true;
   }
-  for (const field of ['instagram', 'facebook', 'linkedin', 'twitter', 'youtube']) {
+  for (const field of ['instagram', 'facebook', 'linkedin', 'twitter', 'youtube', 'tiktok', 'threads']) {
     if (parsed[field] && !lead[field]) {
       lead[field] = parsed[field];
       changed = true;
@@ -407,11 +419,17 @@ function adaptTlsContacts(tlsRes, countryCode) {
     landlinePhone: phoneInfo.landlinePhone || null,
     whatsappLink: tlsRes.whatsapp || phoneInfo.whatsappLink || null,
     decisionMaker: tlsRes.decisionMaker || null,
+    description: tlsRes.description || '',
+    openingHours: tlsRes.openingHours || '',
+    registrationId: tlsRes.registrationId || '',
+    postalCode: tlsRes.postalCode || '',
     instagram: tlsRes.socials?.instagram || null,
     facebook: tlsRes.socials?.facebook || null,
     linkedin: tlsRes.socials?.linkedin || null,
     twitter: tlsRes.socials?.twitter || null,
-    youtube: tlsRes.socials?.youtube || null
+    youtube: tlsRes.socials?.youtube || null,
+    tiktok: tlsRes.socials?.tiktok || null,
+    threads: tlsRes.socials?.threads || null
   };
 }
 
@@ -446,7 +464,7 @@ async function extractBatchBusinessContacts(leads = [], countryCode = 'IN') {
         const normUrl = normalizeUrl(lead.website).replace(/\/$/, '');
         const tlsRes = map[normUrl] || map[lead.website] || map[`${normUrl}/`] || byCanon.get(canonicalSiteKey(normUrl));
         const adapted = adaptTlsContacts(tlsRes, lead.country || countryCode);
-        const hasSignal = Boolean(adapted && (adapted.emails?.length || adapted.mobilePhone || adapted.landlinePhone || adapted.instagram || adapted.facebook || adapted.linkedin || adapted.youtube));
+        const hasSignal = Boolean(adapted && (adapted.emails?.length || adapted.mobilePhone || adapted.landlinePhone || adapted.instagram || adapted.facebook || adapted.linkedin || adapted.youtube || adapted.twitter || adapted.tiktok || adapted.threads || adapted.decisionMaker || adapted.openingHours || adapted.registrationId || adapted.description));
         if (hasSignal && await mergeParsedContacts(lead, adapted, lead.country || countryCode)) {
           const dom = getRegistrableDomain(normUrl);
           if (dom && lead.email) setDomainEmailCache(dom, { emails: lead.emails?.slice(0, 6) || [lead.email], expiresAt: Date.now() + DOMAIN_EMAIL_TTL_MS });
@@ -471,7 +489,7 @@ async function extractBatchBusinessContacts(leads = [], countryCode = 'IN') {
           const baseUrl = normalizeUrl(lead.website).replace(/\/$/, '');
           const homeHtml = await fetchText(baseUrl, 4000);
           if (!homeHtml) continue;
-          const subPages = discoverContactSubpages(homeHtml, baseUrl).slice(0, 2);
+          const subPages = discoverContactSubpages(homeHtml, baseUrl).slice(0, 4);
           const subHtmls = await Promise.all(subPages.map((u) => fetchText(u, 3000).catch(() => '')));
           const parsed = parseContactDataFromHtml([homeHtml, ...subHtmls].filter(Boolean).join('\n'), lead.country || countryCode);
           if (parsed && await mergeParsedContacts(lead, parsed, lead.country || countryCode)) {
@@ -551,7 +569,7 @@ async function extractDeepBusinessContacts(lead, countryCode = 'IN', opts = {}) 
     }
   } catch (_) { }
 
-  if (!lead.email || !lead.mobilePhone || !lead.instagram || !lead.facebook) {
+  if (!lead.email || !lead.mobilePhone || !lead.instagram || !lead.facebook || !lead.linkedin || !lead.youtube) {
     try {
       const tlsRes = await crawlWebsiteContactsTls(baseUrl, 3);
       if (tlsRes) {

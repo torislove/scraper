@@ -20,7 +20,7 @@ function wasSeen() {
 }
 
 export default function CockpitGuide() {
-  const [open, setOpen] = useState(() => !wasSeen());
+  const [open, setOpen] = useState(() => !wasSeen() && (typeof window === 'undefined' || window.innerWidth >= 768));
   const [step, setStep] = useState(0);
   const current = GUIDE_STEPS[step];
 

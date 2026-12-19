@@ -66,6 +66,7 @@ export default function LeadsTableView({
   const originLng = Array.isArray(mapCenter) ? mapCenter[1] : mapCenter?.lng || null;
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [activeSubcat, setActiveSubcat] = useState('');
+  const [activeEntityFilter, setActiveEntityFilter] = useState('all');
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(560);
   const scrollWrapRef = useRef(null);
@@ -99,11 +100,32 @@ export default function LeadsTableView({
 
   useEffect(() => {
     setActiveSubcat('');
+    setActiveEntityFilter('all');
   }, [query, activeSelection?.folderId, syncNonce]);
+
+  const entityCounts = useMemo(() => {
+    let doctors = 0;
+    let establishments = 0;
+    for (const v of filteredVendors) {
+      const et = String(v?.entityType || '').toLowerCase();
+      if (et === 'doctor' || et === 'individual' || et === 'practitioner' || v?.kind === 'doctor') doctors += 1;
+      else establishments += 1;
+    }
+    return { total: filteredVendors.length, doctors, establishments };
+  }, [filteredVendors]);
+
+  const entityScopedVendors = useMemo(() => {
+    if (activeEntityFilter === 'all' || entityCounts.doctors === 0) return filteredVendors;
+    return filteredVendors.filter((v) => {
+      const et = String(v?.entityType || '').toLowerCase();
+      const isDoc = et === 'doctor' || et === 'individual' || et === 'practitioner' || v?.kind === 'doctor';
+      return activeEntityFilter === 'doctor' ? isDoc : !isDoc;
+    });
+  }, [activeEntityFilter, entityCounts.doctors, filteredVendors]);
 
   const subcatBuckets = useMemo(() => {
     const map = new Map();
-    for (const v of filteredVendors) {
+    for (const v of entityScopedVendors) {
       const sub = getCachedSubcatLabel(v, query, country);
       if (!sub) continue;
       map.set(sub, (map.get(sub) || 0) + 1);
@@ -111,19 +133,21 @@ export default function LeadsTableView({
     return Array.from(map.entries())
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  }, [filteredVendors, query, country]);
+  }, [entityScopedVendors, query, country]);
 
   const activeRows = useMemo(() => {
-    if (!activeSubcat) return pageRows;
-    return filteredVendors
-      .filter((v) => getCachedSubcatLabel(v, query, country) === activeSubcat)
-      .slice(0, pageSize);
-  }, [activeSubcat, pageRows, filteredVendors, query, country, pageSize]);
+    if (!activeSubcat && activeEntityFilter === 'all') return pageRows;
+    const base = activeSubcat
+      ? entityScopedVendors.filter((v) => getCachedSubcatLabel(v, query, country) === activeSubcat)
+      : entityScopedVendors;
+    const start = (Math.max(1, currentPage) - 1) * pageSize;
+    return base.slice(start, start + pageSize);
+  }, [activeSubcat, activeEntityFilter, pageRows, entityScopedVendors, query, country, currentPage, pageSize]);
 
   const scopedSubcatTotal = useMemo(() => {
-    if (!activeSubcat) return filteredVendors.length;
+    if (!activeSubcat) return entityScopedVendors.length;
     return subcatBuckets.find((b) => b.name === activeSubcat)?.count || 0;
-  }, [activeSubcat, filteredVendors.length, subcatBuckets]);
+  }, [activeSubcat, entityScopedVendors.length, subcatBuckets]);
 
   useEffect(() => {
     const maxTop = Math.max(0, activeRows.length * ROW_HEIGHT - viewportHeight + 48);
@@ -216,7 +240,7 @@ export default function LeadsTableView({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, gap: 8 }}>
+    <div className="cc-leads-inner">
       {/* One live search bar for everything scraped + live scrape ETA */}
       <div className="lp-leads-toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, minWidth: 0 }}>
         <div className="cc-table-search">
@@ -246,6 +270,27 @@ export default function LeadsTableView({
         </span>
       </div>
 
+      {entityCounts.doctors > 0 && (
+        <div className="no-scrollbar cc-subcat-rail" role="tablist" aria-label="Filter by entity type">
+          {[
+            ['all', `All (${entityCounts.total.toLocaleString()})`],
+            ['establishment', `Establishments (${entityCounts.establishments.toLocaleString()})`],
+            ['doctor', `Doctors (${entityCounts.doctors.toLocaleString()})`]
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={activeEntityFilter === key}
+              onClick={() => { setActiveEntityFilter(key); setActiveSubcat(''); }}
+              className={`cc-subcat-pill${activeEntityFilter === key ? (key === 'all' ? ' is-all-active' : ' is-active') : ''}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {subcatBuckets.length > 1 && (
         <div className="no-scrollbar cc-subcat-rail">
           <button
@@ -253,7 +298,7 @@ export default function LeadsTableView({
             onClick={() => setActiveSubcat('')}
             className={`cc-subcat-pill${!activeSubcat ? ' is-all-active' : ''}`}
           >
-            All Categories ({filteredVendors.length.toLocaleString()})
+            All Categories ({entityScopedVendors.length.toLocaleString()})
           </button>
           {subcatBuckets.slice(0, 24).map((b) => {
             const active = activeSubcat === b.name;
@@ -272,8 +317,8 @@ export default function LeadsTableView({
             <button
               type="button"
               onClick={() => {
-                const scoped = filteredVendors.filter((v) => String(getLeadDisplayTaxonomy(v, query, country).subcategory || '').trim() === activeSubcat);
-                downloadLeadCsv(scoped, `${activeSubcat.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_leads.csv`, { query: activeSubcat, country });
+                const scoped = entityScopedVendors.filter((v) => String(getLeadDisplayTaxonomy(v, query, country).subcategory || '').trim() === activeSubcat);
+                downloadLeadCsv(scoped, `Scraper_${activeSubcat.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_leads.csv`, { query: activeSubcat, country });
               }}
               className="cc-subcat-pill is-export"
             >

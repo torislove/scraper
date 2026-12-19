@@ -29,17 +29,14 @@ from socketserver import ThreadingMixIn
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-primp = None
-if os.environ.get('TLS_PRIMP_FALLBACK', '0') == '1':
-    try:
-        import primp
-    except ImportError:
-        pass
-
-try:
-    from curl_cffi import requests as curl_requests
-except ImportError:
-    curl_requests = None
+from tls_handshake import (
+    primp,
+    curl_requests,
+    get_curl_session as _get_curl_session,
+    get_primp_client as _get_primp_client,
+    close_thread_clients as _close_thread_clients,
+    tls_fetch_response as _handshake_fetch,
+)
 
 from html_parser import extract_clean_text
 
@@ -154,71 +151,13 @@ def _is_public_http_url(raw):
         return False
 
 
-def _get_curl_session(impersonate="chrome"):
-    if curl_requests is None:
-        return None
-    cache = getattr(_HTTP_LOCAL, "curl_sessions", None)
-    if cache is None:
-        cache = {}
-        _HTTP_LOCAL.curl_sessions = cache
-    sess = cache.get(impersonate)
-    if sess is None:
-        sess = curl_requests.Session(impersonate=impersonate)
-        cache[impersonate] = sess
-    return sess
-
-
-def _get_primp_client(impersonate="chrome", impersonate_os="windows"):
-    if primp is None:
-        return None
-    key = f"{impersonate}:{impersonate_os}"
-    cache = getattr(_HTTP_LOCAL, "primp_clients", None)
-    if cache is None:
-        cache = {}
-        _HTTP_LOCAL.primp_clients = cache
-    client = cache.get(key)
-    if client is None:
-        client = primp.Client(impersonate=impersonate, impersonate_os=impersonate_os)
-        cache[key] = client
-    return client
-
-
-def _close_thread_clients():
-    for name in ("curl_sessions", "primp_clients"):
-        clients = getattr(_HTTP_LOCAL, name, None)
-        if not clients:
-            continue
-        for client in clients.values():
-            close = getattr(client, "close", None)
-            if callable(close):
-                try:
-                    close()
-                except Exception:
-                    pass
-        clients.clear()
-
-
-def _tls_fetch_text(url, impersonate="chrome", impersonate_os="windows", timeout=5):
+def _tls_fetch_text(url, impersonate="chrome136", impersonate_os="windows", timeout=5, country="IN"):
     if not _is_public_http_url(url):
         return 0, ""
-    is_justdial = "justdial.com" in url.lower()
-    # Keep valid primp/curl_cffi impersonate profile names ("chrome" avoids invalid "chrome124" BuilderError)
-    for attempt in range(2):
-        imp = "chrome" if attempt == 0 else impersonate
-        try:
-            if curl_requests is not None:
-                sess = _get_curl_session(imp)
-                r = sess.get(url, timeout=timeout)
-                if r.status_code == 200 and not (is_justdial and len(r.text or "") < 500):
-                    return r.status_code, r.text
-            if primp is not None:
-                c = _get_primp_client("chrome", impersonate_os)
-                r = c.get(url, timeout=timeout)
-                if r.status_code == 200 and not (is_justdial and len(r.text or "") < 500):
-                    return r.status_code, r.text
-        except Exception:
-            pass
-    return 0, ""
+    resp = _handshake_fetch(url, timeout=timeout, country=country, impersonate_hint=impersonate)
+    if not resp:
+        return 0, ""
+    return int(resp.get("status_code") or 0), resp.get("text") or ""
 
 
 def unwrap_bing_urls(html):
@@ -276,20 +215,9 @@ def extract_contacts_from_html(html, base_url=""):
 def _tls_get_public(target_u, timeout=5):
     if not _is_public_http_url(target_u):
         return ""
-    if curl_requests:
-        try:
-            sess = _get_curl_session("chrome")
-            r = sess.get(target_u, timeout=timeout)
-            if r.status_code < 400 and r.text:
-                return r.text
-        except Exception:
-            pass
-    if primp:
-        try:
-            c = _get_primp_client("chrome", "windows")
-            return c.get(target_u, timeout=timeout).text
-        except Exception:
-            pass
+    resp = _handshake_fetch(target_u, timeout=timeout, country="IN")
+    if resp and int(resp.get("status_code") or 0) < 400:
+        return resp.get("text") or ""
     return ""
 
 
@@ -619,48 +547,30 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"error": "Missing 'url' parameter"})
                 return
 
-            impersonate = payload.get('impersonate', 'chrome')
-            impersonate_os = payload.get('os', 'windows')
+            impersonate = payload.get('impersonate', 'chrome136')
+            country = payload.get('country', 'IN')
             timeout = payload.get('timeout', 15)
             do_unwrap = bool(payload.get('unwrap'))
             proxy = str(payload.get('proxy') or '').strip()
 
             try:
-                # curl_cffi first: primp receives DuckDuckGo's HTTP 202 challenge
-                # (15 KB shell) where curl_cffi gets the full 200 result page.
-                resp = None
-                is_justdial_target = "justdial.com" in str(url).lower()
-                for jd_attempt in range(2 if is_justdial_target else 1):
-                    imp = "chrome124" if jd_attempt > 0 else impersonate
-                    if curl_requests:
-                        try:
-                            sess = _get_curl_session(imp)
-                            # Optional residential proxy (e.g. Practo India IP):
-                            # curl_cffi applies it per request without breaking the
-                            # cached impersonation session.
-                            proxies = {"http": proxy, "https": proxy} if proxy else None
-                            resp = sess.get(url, timeout=timeout, proxies=proxies)
-                        except Exception:
-                            resp = None
-                    retry_with_primp = resp is None or resp.status_code >= 400 or (resp.status_code == 202 and len(resp.text or "") < 20000) or (is_justdial_target and len(resp.text or "") < 500)
-                    if retry_with_primp and primp and not (is_justdial_target and resp is not None and resp.status_code == 403):
-                        try:
-                            alt = _get_primp_client(imp, impersonate_os)
-                            alt_resp = alt.get(url, timeout=timeout)
-                            if resp is None or (alt_resp.status_code == 200 and len(alt_resp.text or "") > len(resp.text or "")):
-                                resp = alt_resp
-                        except Exception:
-                            pass
-                    if resp is not None and (not is_justdial_target or len(resp.text or "") >= 500):
-                        break
+                resp = _handshake_fetch(
+                    url,
+                    timeout=timeout,
+                    country=country,
+                    impersonate_hint=impersonate,
+                    proxy=proxy,
+                )
                 if resp is None:
-                    self._send_json(500, {"error": "Neither primp nor curl_cffi is available"})
+                    self._send_json(500, {"error": "TLS handshake fetch returned empty response"})
                     return
-                text = unwrap_bing_urls(resp.text) if do_unwrap else resp.text
+                raw_text = resp.get("text") or ""
+                text = unwrap_bing_urls(raw_text) if do_unwrap else raw_text
                 self._send_json(200, {
-                    "status_code": resp.status_code,
+                    "status_code": resp.get("status_code") or 200,
                     "text": text,
-                    "headers": dict(resp.headers)
+                    "headers": resp.get("headers") or {},
+                    "profile": resp.get("profile") or impersonate
                 })
             except Exception as e:
                 self._send_json(502, {"error": str(e)})
@@ -725,7 +635,7 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
             try:
                 all_leads = []
                 seen = set()
-                max_bw = max(1, min(8, int(os.environ.get('TLS_BATCH_WORKERS', '6') or 6)))
+                max_bw = max(1, min(12, int(os.environ.get('TLS_BATCH_WORKERS', '6') or 6)))
                 workers = min(max_bw, len(queries))
                 with ThreadPoolExecutor(max_workers=workers) as pool:
                     for batch in pool.map(_run_gmap_item, list(enumerate(queries))):
@@ -913,7 +823,7 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
             try:
                 merged = []
                 seen = set()
-                max_bw = max(1, min(8, int(os.environ.get('TLS_BATCH_WORKERS', '6') or 6)))
+                max_bw = max(1, min(12, int(os.environ.get('TLS_BATCH_WORKERS', '6') or 6)))
                 with ThreadPoolExecutor(max_workers=min(max_bw, len(jobs))) as pool:
                     for rows in pool.map(_run_dir_job, jobs[:10]):
                         for r in rows or []:

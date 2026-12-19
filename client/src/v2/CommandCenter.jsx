@@ -50,7 +50,7 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [isFoldersModalOpen, setIsFoldersModalOpen] = useState(false);
   const [mobileZonesOpen, setMobileZonesOpen] = useState(false);
-  const [showLeadMetrics, setShowLeadMetrics] = useState(true);
+  const [showLeadMetrics, setShowLeadMetrics] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
   const [upgradeState, setUpgradeState] = useState(null);
   const [confirmDraft, setConfirmDraft] = useState(null);
   const autoStartRef = useRef(false);
@@ -269,12 +269,14 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
 
   const handleExportCsv = useCallback(async () => {
     try {
+      const slug = (v) => String(v || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+      const cleanName = `Scraper_${[slug(query || 'leads'), slug(city), slug(country)].filter(Boolean).join('_')}_leads.csv`;
       const fId = activeFolderIdRef.current || scrapedFolders.activeSelection?.folderId || '';
       if (fId && scrapedFolders.exportFolderCsv) {
-        const res = await scrapedFolders.exportFolderCsv(fId, { liveLeads: vault.vendors });
+        const res = await scrapedFolders.exportFolderCsv(fId, { query, city, country, liveLeads: vault.vendors });
         if (res) { toast.success('Enriched 30-column CSV downloaded.'); return; }
       }
-      const exported = await vault.exportCsv(`${query || 'leads'}_${city || country}.csv`, { query, country, city });
+      const exported = await vault.exportCsv(cleanName, { query, country, city });
       if (exported) toast.success(`CSV downloaded with ${vault.metrics.filtered.toLocaleString()} visible leads.`); else toast.error('No visible leads to export.');
     } catch (err) { toast.error(err?.message || 'CSV export failed.'); }
   }, [vault, scrapedFolders, query, city, country]);
@@ -381,8 +383,8 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
           </div>
 
             {activeTab === 'leads' ? (
-              <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                <div className="lp-glass-subtle" data-guide-target="lead-results" style={{ padding: 12, flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+              <div className="cc-leads-frame">
+                <div className="lp-glass-subtle cc-leads-surface" data-guide-target="lead-results">
                   <LeadsTableView
                     filters={filterState} updateFilter={handleFilterChange} onResetFilters={handleResetFilters}
                     filteredVendors={displayedVendors} pageRows={pageRows} syncNonce={vault.syncNonce}

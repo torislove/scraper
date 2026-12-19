@@ -12,35 +12,40 @@ const os = require('os');
 const MIB = 1024 * 1024;
 const GIB = 1024 * MIB;
 
-function computeFreeRam25Mb(totalBytes = os.totalmem(), freeBytes = os.freemem()) {
+function computeFreeRamPctMb(pct = 0.25, totalBytes = os.totalmem(), freeBytes = os.freemem()) {
   const freeMb = Math.round(freeBytes / MIB);
   const totalMb = Math.round(totalBytes / MIB);
-  const pct25Free = Math.round(freeMb * 0.25);
-  const pct25Total = Math.round(totalMb * 0.25);
-  // Guarantee >= 25% of live free RAM (clamped safely to [2 GB, 10 GB] and never > 60% of free RAM)
-  const floorMb = Math.max(2048, pct25Free);
-  const safeCapMb = Math.max(2048, Math.min(10240, Math.round(freeMb * 0.60)));
-  return Math.min(safeCapMb, Math.max(floorMb, Math.min(pct25Total, safeCapMb)));
+  const pctFree = Math.round(freeMb * pct);
+  const pctTotal = Math.round(totalMb * pct);
+  // Guarantee >= 25% (Client) / 35% (Master) of live free RAM (clamped safely to [2 GB, 12 GB] and never > 60% of free RAM)
+  const floorMb = Math.max(2048, pctFree);
+  const safeCapMb = Math.max(2048, Math.min(pct >= 0.35 ? 12288 : 10240, Math.round(freeMb * 0.60)));
+  return Math.min(safeCapMb, Math.max(floorMb, Math.min(pctTotal, safeCapMb)));
 }
 
-function computeLocalHeapMb(totalBytes = os.totalmem(), freeBytes = os.freemem()) {
+function computeFreeRam25Mb(totalBytes = os.totalmem(), freeBytes = os.freemem()) {
+  return computeFreeRamPctMb(0.25, totalBytes, freeBytes);
+}
+
+function computeLocalHeapMb(totalBytes = os.totalmem(), freeBytes = os.freemem(), { isMaster = false } = {}) {
   const totalGb = totalBytes / GIB;
-  const free25Mb = computeFreeRam25Mb(totalBytes, freeBytes);
-  if (totalGb >= 15) return Math.max(10240, free25Mb); // 10 GB V8 ceiling on 16-32 GB PCs
-  if (totalGb >= 11) return Math.max(8192, free25Mb);  // 8 GB V8 ceiling
-  if (totalGb >= 7.5) return Math.max(6144, free25Mb); // 6 GB V8 ceiling
-  return Math.max(2048, Math.min(6144, Math.max(free25Mb, Math.floor((totalGb * 0.5) * 1024))));
+  const freeTargetMb = computeFreeRamPctMb(isMaster ? 0.35 : 0.25, totalBytes, freeBytes);
+  if (totalGb >= 15) return Math.max(isMaster ? 12288 : 10240, freeTargetMb);
+  if (totalGb >= 11) return Math.max(8192, freeTargetMb);
+  if (totalGb >= 7.5) return Math.max(6144, freeTargetMb);
+  return Math.max(2048, Math.min(6144, Math.max(freeTargetMb, Math.floor((totalGb * 0.5) * 1024))));
 }
 
-function getLocalSystemRamProfile() {
+function getLocalSystemRamProfile({ isMaster = false } = {}) {
   const totalBytes = os.totalmem();
   const freeBytes = os.freemem();
   const totalGb = totalBytes / GIB;
   const freeGb = freeBytes / GIB;
   const cores = Math.max(2, os.cpus()?.length || 4);
   const rssMb = Math.round(process.memoryUsage().rss / MIB);
-  const freeRam25Mb = computeFreeRam25Mb(totalBytes, freeBytes);
-  const heapTargetMb = Number(process.env.LOCAL_ENGINE_HEAP_MB || computeLocalHeapMb(totalBytes, freeBytes));
+  const allocatedRamPct = isMaster ? 35 : 25;
+  const freeRam25Mb = computeFreeRamPctMb(allocatedRamPct / 100, totalBytes, freeBytes);
+  const heapTargetMb = Number(process.env.LOCAL_ENGINE_HEAP_MB || computeLocalHeapMb(totalBytes, freeBytes, { isMaster }));
 
   const is10Gb = heapTargetMb >= 9216;
   const is8Gb = heapTargetMb >= 7680;
@@ -48,17 +53,17 @@ function getLocalSystemRamProfile() {
     ? 'system_ram_10gb_ultra'
     : (is8Gb ? 'system_ram_8gb_ultra' : 'system_ram_6gb_ultra');
 
-  // Scale active parallel zones to genuinely utilize multi-core PCs & 25% free RAM
+  // Scale active parallel zones to genuinely utilize multi-core PCs & 25% (Client) / 35% (Master) free RAM
   const zoneConcurrency = is10Gb
-    ? Math.min(32, Math.max(20, Math.round(cores * 1.5)))
-    : (is8Gb ? Math.min(22, Math.max(14, Math.round(cores * 1.25))) : Math.min(16, Math.max(10, cores)));
+    ? Math.min(isMaster ? 36 : 32, Math.max(20, Math.round(cores * 1.5)))
+    : (is8Gb ? Math.min(isMaster ? 26 : 22, Math.max(14, Math.round(cores * 1.25))) : Math.min(16, Math.max(10, cores)));
 
   return {
     mode: 'local_system_ram',
     tier,
     heapTargetMb,
     freeRam25Mb,
-    allocatedRamPct: 25,
+    allocatedRamPct,
     rssMb,
     osTotalGb: Number(totalGb.toFixed(1)),
     osFreeGb: Number(freeGb.toFixed(1)),
@@ -76,6 +81,7 @@ function getLocalSystemRamProfile() {
 }
 
 module.exports = {
+  computeFreeRamPctMb,
   computeFreeRam25Mb,
   computeLocalHeapMb,
   getLocalSystemRamProfile

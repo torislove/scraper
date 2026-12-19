@@ -63,7 +63,7 @@ function cleanEmailCell(val) {
 
 function cleanSocialCell(val, kind = '') {
   const s = String(val || '').trim();
-  if (!s || /bing\.com\/ck\/a|xnxx|xvideos|xhamster|pornhub|eporner|rat\.xxx|rsrc\.php|wixstatic\.com|wixsite\.com|wedmegood\.com|linktr\.ee/i.test(s)) return '';
+  if (!s || /bing\.com\/ck\/a|drive\.google\.com|docs\.google\.com|forms\.gle|dropbox\.com|xnxx|xvideos|xhamster|pornhub|eporner|rat\.xxx|rsrc\.php|wixstatic\.com|wixsite\.com|wedmegood\.com|linktr\.ee/i.test(s)) return '';
   if (kind === 'fb') {
     const m = s.match(/facebook\.com\/([^/?#]+)/i);
     const h = m ? m[1] : '';
@@ -150,7 +150,7 @@ export function buildLeadCsv(leads, { city = '', query = '', country = '', folde
     const cityVal = /\blondon\s+colony\b/i.test(safeRawCity) ? 'London' : safeRawCity;
     const addr = String(lead.address || '').replace(/^(?:'[-–—,\s]+|[-–—,\s]+)/, '').trim();
     const cc = String(lead.country || country || '').toUpperCase();
-    let pinVal = String(lead.postalCode || lead.pincode || '').trim();
+    let pinVal = String(lead.postalCode || lead.pincode || '').trim().replace(/\.0+$/, '');
     if (/^(?:0{4,}|9{5}|n\/?a|none|null)$/i.test(pinVal) || /\b(?:p\.?\s*o\.?\s*box|post\s*box)\b/i.test(pinVal)) {
       pinVal = '';
     }

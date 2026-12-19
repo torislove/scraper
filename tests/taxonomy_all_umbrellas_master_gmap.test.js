@@ -71,14 +71,25 @@ test('rotateZoneQueries & buildZoneExecutionPlan cover subcategories 10+ across 
 });
 
 test('user_ram_worker structured Google Maps container lead survives client-ingest purity gate', () => {
-  const spec = classifyQuery('hospitals', 'IN');
-  const kept = passesUniversalPurityGate({
+  const hospSpec = classifyQuery('hospitals', 'IN');
+  const keptHosp = passesUniversalPurityGate({
+    name: 'Shanti Multi Speciality Hospital',
+    category: 'Hospital',
+    country: 'IN',
+    city: 'Agra',
+    source: 'user_ram_worker',
+    placeId: 'ChIJ1234567890'
+  }, hospSpec);
+  assert.strictEqual(keptHosp, true, 'Structured Google Maps hospital container lead from user_ram_worker must survive client-ingest');
+
+  const clinicSpec = classifyQuery('clinics', 'IN');
+  const keptClinic = passesUniversalPurityGate({
     name: 'Shanti Medical Clinic',
     category: 'Medical Clinic',
     country: 'IN',
     city: 'Agra',
     source: 'user_ram_worker',
     placeId: 'ChIJ1234567890'
-  }, spec);
-  assert.strictEqual(kept, true, 'Structured Google Maps container lead from user_ram_worker must survive client-ingest');
+  }, clinicSpec);
+  assert.strictEqual(keptClinic, true, 'Structured Google Maps clinic container lead from user_ram_worker must survive client-ingest under clinics');
 });

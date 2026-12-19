@@ -268,6 +268,11 @@ jobs:
           node server/scripts/tests/final_hardening_cache_fold_score.test.js
           node tests/strtree_h3_subcategories_no_extension.test.js
           node tests/max_yield_engines_enrichment_csv.test.js
+          node tests/tenali_95_precision_fixes.test.js
+          node tests/multi_sidecar_pool_and_boot_profile.test.js
+          node tests/global_taxonomy_hospitals_vs_doctors_zones.test.js
+          node tests/csv_export_mobile_scroll_enrichment_share_e2e.test.js
+          node tests/client_city_radius_bars_restaurants_all_engines.test.js
 
       - name: Optional Desktop syntax check
         run: |

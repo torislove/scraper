@@ -9,13 +9,43 @@
  * in-memory fair scheduler on localhost dev without Redis.
  */
 
+const fs = require('fs');
+const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
+const Database = require('better-sqlite3');
 const redisClient = require('./redisClient');
 
-const GLOBAL_ZONE_SLOTS = Math.max(4, Number(process.env.GLOBAL_ZONE_SLOTS || 28));
-const GLOBAL_ENRICH_SLOTS = Math.max(8, Number(process.env.GLOBAL_ENRICH_SLOTS || 48));
-const PER_USER_ZONE_BASE = Math.max(2, Number(process.env.PER_USER_ZONE_BASE || 8));
+let _localZoneCacheDb = null;
+function getLocalZoneCacheDb() {
+  if (_localZoneCacheDb) return _localZoneCacheDb;
+  try {
+    const dbDir = process.env.STORAGE_ROOT
+      ? path.resolve(process.env.STORAGE_ROOT, 'db')
+      : path.resolve(__dirname, '../../db');
+    fs.mkdirSync(dbDir, { recursive: true });
+    const db = new Database(path.join(dbDir, 'zone_cache.sqlite'));
+    db.pragma('journal_mode = WAL');
+    db.pragma('synchronous = NORMAL');
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS zone_cache (
+        cache_key TEXT PRIMARY KEY,
+        payload BLOB NOT NULL,
+        expires_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_zone_cache_exp ON zone_cache(expires_at);
+    `);
+    _localZoneCacheDb = db;
+    return db;
+  } catch (_) {
+    return null;
+  }
+}
+
+const GLOBAL_ZONE_SLOTS = Math.max(4, Number(process.env.GLOBAL_ZONE_SLOTS || 36));
+const GLOBAL_ENRICH_SLOTS = Math.max(8, Number(process.env.GLOBAL_ENRICH_SLOTS || 64));
+const PER_USER_ZONE_BASE = Math.max(2, Number(process.env.PER_USER_ZONE_BASE || 6));
 const PER_USER_ZONE_BURST = Math.max(PER_USER_ZONE_BASE, Number(process.env.PER_USER_ZONE_BURST || 16));
 const SLOT_LEASE_SEC = 45;
 const ZONE_CACHE_TTL_SEC = Math.max(3600, Number(process.env.ZONE_CACHE_TTL_SEC || 48 * 3600)); // 48h default (24-72h)
@@ -38,8 +68,10 @@ const ACQUIRE_SLOT_LUA = `
   local gCount = redis.call('ZCARD', globalKey)
   local uCount = redis.call('ZCARD', userKey)
   local userMax = userBase
-  if gCount < (globalMax * 0.6) then
+  if gCount < (globalMax * 0.5) then
     userMax = userBurst
+  elseif gCount >= (globalMax * 0.85) then
+    userMax = math.max(2, math.floor(userBase / 2))
   end
 
   if gCount >= globalMax or uCount >= userMax then
@@ -82,9 +114,21 @@ function buildZoneCacheKey({ country = 'IN', city = '', category = '', zone = ''
 }
 
 async function getCachedZoneLeads(cacheKey) {
-  if (!cacheKey || !redisClient.isConfigured()) return null;
+  if (!cacheKey) return null;
+  if (!redisClient.isConfigured() || !redisClient.isCacheReady()) {
+    try {
+      const db = getLocalZoneCacheDb();
+      if (!db) return null;
+      const row = db.prepare('SELECT payload, expires_at FROM zone_cache WHERE cache_key = ?').get(cacheKey);
+      if (!row || row.expires_at <= Date.now()) return null;
+      const parsed = JSON.parse(zlib.gunzipSync(row.payload).toString('utf8'));
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
   const c = redisClient.getCacheClient();
-  if (!c || !redisClient.isCacheReady()) return null;
+  if (!c) return null;
   try {
     const buf = await c.getBuffer(cacheKey);
     if (!buf || buf.length === 0) return null;
@@ -97,9 +141,26 @@ async function getCachedZoneLeads(cacheKey) {
 }
 
 async function setCachedZoneLeads(cacheKey, leads, ttlSec = ZONE_CACHE_TTL_SEC) {
-  if (!cacheKey || !Array.isArray(leads) || leads.length === 0 || !redisClient.isConfigured()) return false;
+  if (!cacheKey || !Array.isArray(leads) || leads.length === 0) return false;
+  if (!redisClient.isConfigured() || !redisClient.isCacheReady()) {
+    try {
+      const db = getLocalZoneCacheDb();
+      if (!db) return false;
+      const gz = zlib.gzipSync(Buffer.from(JSON.stringify(leads), 'utf8'));
+      const now = Date.now();
+      const exp = now + Math.max(300, Number(ttlSec) || ZONE_CACHE_TTL_SEC) * 1000;
+      db.prepare('INSERT OR REPLACE INTO zone_cache (cache_key, payload, expires_at, updated_at) VALUES (?, ?, ?, ?)').run(cacheKey, gz, exp, now);
+      if (Math.random() < 0.05) {
+        db.prepare('DELETE FROM zone_cache WHERE expires_at < ?').run(now);
+        db.prepare('DELETE FROM zone_cache WHERE cache_key IN (SELECT cache_key FROM zone_cache ORDER BY updated_at DESC LIMIT -1 OFFSET 4000)').run();
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
   const c = redisClient.getCacheClient();
-  if (!c || !redisClient.isCacheReady()) return false;
+  if (!c) return false;
   try {
     const gz = zlib.gzipSync(Buffer.from(JSON.stringify(leads), 'utf8'));
     await c.set(cacheKey, gz, 'EX', Math.max(300, Number(ttlSec) || ZONE_CACHE_TTL_SEC));
@@ -180,7 +241,9 @@ function tryAcquireMem(kind, uid, globalMax, userBase, userBurst) {
   const gCount = memGlobalActive[kind] || 0;
   const uMap = memUserActive[kind];
   const uCount = uMap.get(uid) || 0;
-  const userMax = gCount < (globalMax * 0.6) ? userBurst : userBase;
+  let userMax = userBase;
+  if (gCount < (globalMax * 0.5)) userMax = userBurst;
+  else if (gCount >= (globalMax * 0.85)) userMax = Math.max(2, Math.floor(userBase / 2));
   if (gCount >= globalMax || uCount >= userMax) return false;
   memGlobalActive[kind] = gCount + 1;
   uMap.set(uid, uCount + 1);
