@@ -7,6 +7,7 @@
 
 import { resolveUserHardwareProfile } from './hardwareProfile.js';
 import { LEAD_COMPUTE_WORKER_SCRIPT, buildCsv30Sync } from './leadComputeWorker.js';
+import { sortLeadsBestFirst } from './leadRanking.js';
 
 let workerBlobUrl = '';
 let pool = [];
@@ -97,19 +98,20 @@ export function filterAndSortInWorker(leads = [], options = {}) {
  */
 export async function buildStreamingCsvBlob(leads = [], folderMeta = null, chunkSize = 500) {
   if (!Array.isArray(leads) || leads.length === 0) return null;
+  const rankedLeads = sortLeadsBestFirst(leads);
   if (leads.length <= 750) {
-    const syncCsv = buildCsv30Sync(leads, folderMeta);
+    const syncCsv = buildCsv30Sync(rankedLeads, folderMeta);
     return syncCsv ? new Blob(['\ufeff', syncCsv], { type: 'text/csv;charset=utf-8;' }) : null;
   }
   const parts = ['\ufeff'];
-  for (let i = 0; i < leads.length; i += chunkSize) {
-    const slice = leads.slice(i, i + chunkSize);
+  for (let i = 0; i < rankedLeads.length; i += chunkSize) {
+    const slice = rankedLeads.slice(i, i + chunkSize);
     const csvChunk = await runLeadWorkerTask('BUILD_CSV_30COL', slice, {
       folderMeta,
       noHeader: i > 0
     }, 20000);
     if (!csvChunk) {
-      const syncCsv = buildCsv30Sync(leads, folderMeta);
+      const syncCsv = buildCsv30Sync(rankedLeads, folderMeta);
       return syncCsv ? new Blob(['\ufeff', syncCsv], { type: 'text/csv;charset=utf-8;' }) : null;
     }
     parts.push(i === 0 ? csvChunk : `\r\n${csvChunk}`);

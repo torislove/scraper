@@ -6,6 +6,7 @@ import {
   getFolderExportUrl,
   resumeScrapedFolder,
   deleteScrapedFolder,
+  deleteAllScrapedFolders,
   getLocalClientHeaders
 } from '../utils/foldersGeoApi';
 import { API_URL, getAuthToken } from '../utils/apiConfig';
@@ -14,6 +15,9 @@ import {
   mergeJobCheckpoint,
   readVaultLeads,
   spillLeadsToVault,
+  clearVaultFolder,
+  deleteJobCheckpoint,
+  clearAllVaultData,
   readFolderMeta,
   saveFolderMeta
 } from '../utils/idbLeadVault';
@@ -130,15 +134,21 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
       }));
     };
     if (typeof window !== 'undefined') {
+      const onEpochChanged = () => {
+        void clearAllVaultData();
+        setFolders([]);
+        setActiveSelection(null);
+      };
       window.addEventListener('scraper:folders-refresh', onRefresh);
       window.addEventListener('scraper:folder-counts', onCounts);
-    }
-    return () => {
-      if (typeof window !== 'undefined') {
+      window.addEventListener('scraper:vault-epoch-changed', onEpochChanged);
+      return () => {
         window.removeEventListener('scraper:folders-refresh', onRefresh);
         window.removeEventListener('scraper:folder-counts', onCounts);
-      }
-    };
+        window.removeEventListener('scraper:vault-epoch-changed', onEpochChanged);
+      };
+    }
+    return undefined;
   }, [refreshFolders]);
 
   useEffect(() => {
@@ -360,6 +370,8 @@ function triggerBlobDownload(blob, filename) {
     async (folderId, cockpitCtx = {}) => {
       const target = folders.find((f) => f.id === folderId);
       const res = await deleteScrapedFolder(folderId);
+      void clearVaultFolder(folderId);
+      void deleteJobCheckpoint(folderId);
       setFolders((prev) => prev.filter((f) => f.id !== folderId));
       const { activeSessionId = '', query = '', city = '' } = cockpitCtx || {};
       const qLow = String(query || '').trim().toLowerCase();
@@ -382,6 +394,14 @@ function triggerBlobDownload(blob, filename) {
     [folders, activeSelection]
   );
 
+  const deleteAllFolders = useCallback(async () => {
+    const res = await deleteAllScrapedFolders();
+    await clearAllVaultData();
+    setFolders([]);
+    setActiveSelection(null);
+    return res;
+  }, []);
+
   return useMemo(() => ({
     folders,
     loading,
@@ -392,10 +412,11 @@ function triggerBlobDownload(blob, filename) {
     clearFolderSelection,
     exportFolderCsv,
     resumeFolder,
-    deleteFolder
+    deleteFolder,
+    deleteAllFolders
   }), [
     folders, loading, loadError, activeSelection,
     refreshFolders, loadFolderScope, clearFolderSelection,
-    exportFolderCsv, resumeFolder, deleteFolder
+    exportFolderCsv, resumeFolder, deleteFolder, deleteAllFolders
   ]);
 }

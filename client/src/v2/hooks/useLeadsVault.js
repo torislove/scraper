@@ -9,6 +9,7 @@ import { getMobileRamProfile } from '@shared/utils/deviceDetect';
 import { spillLeadsToVault, readVaultLeads, clearVaultFolder } from '@shared/utils/idbLeadVault';
 import { createBrowserRamPool } from '@shared/utils/browserRamWorker';
 import { filterAndSortInWorker } from '@shared/utils/leadWorkerClient';
+import { compareBestLeads } from '@shared/utils/leadRanking';
 import { getAutoOpenGoogleSheets } from '@shared/utils/googleSheetsLauncher';
 
 const GENERIC_NAMES = new Set([
@@ -94,7 +95,7 @@ export function useLeadsVault({ country = 'IN' } = {}) {
   const [emailOnly, setEmailOnly] = useState(false);
   const [deepOnly, setDeepOnly] = useState(false);
   const [minRating, setMinRating] = useState(0);
-  const [sortOrder, setSortOrder] = useState('newest');
+  const [sortOrder, setSortOrder] = useState('quality');
   const [workerMatchedIds, setWorkerMatchedIds] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(() => {
@@ -355,17 +356,6 @@ export function useLeadsVault({ country = 'IN' } = {}) {
         const orderRank = new Map(workerOrderedIds.map((id, idx) => [id, idx]));
         list = [...list].sort((a, b) => (orderRank.get(safeLeadId(a)) ?? 1e9) - (orderRank.get(safeLeadId(b)) ?? 1e9));
       } else {
-        const scoreLead = (v) => {
-          let s = 0;
-          if (v.mobilePhone || v.isMobile) s += 30;
-          else if (v.phone) s += 18;
-          if (v.whatsappLink || v.whatsappAvailable) s += 15;
-          if (v.email || v.emails?.length) s += 20;
-          if (v.website || v.url) s += 15;
-          if (v.instagram || v.facebook || v.linkedin) s += 10;
-          if (Number(v.rating || 0) > 0) s += 5;
-          return s;
-        };
         list = [...list].sort((a, b) => {
           if (sortOrder === 'rating') {
             return (Number(b.rating || b.totalScore || 0) - Number(a.rating || a.totalScore || 0)) ||
@@ -374,11 +364,7 @@ export function useLeadsVault({ country = 'IN' } = {}) {
           if (sortOrder === 'reviews') {
             return (Number(b.reviewsCount || b.reviews || b.user_ratings_total || 0) - Number(a.reviewsCount || a.reviews || a.user_ratings_total || 0));
           }
-          if (sortOrder === 'quality') {
-            const qa = Number(a.qualityScore || 0) || scoreLead(a);
-            const qb = Number(b.qualityScore || 0) || scoreLead(b);
-            return (qb - qa) || (Number(b.rating || 0) - Number(a.rating || 0));
-          }
+          if (sortOrder === 'quality') return compareBestLeads(a, b);
           if (sortOrder === 'area') {
             return safeStr(a.zone || a.locality || a.address).toLowerCase().localeCompare(safeStr(b.zone || b.locality || b.address).toLowerCase());
           }
@@ -434,7 +420,7 @@ export function useLeadsVault({ country = 'IN' } = {}) {
       try {
         const extra = await readVaultLeads(activeVaultKeyRef.current);
         if (Array.isArray(extra) && extra.length > 0) {
-          const full = dedupeLeadArray([...filteredVendors, ...extra]);
+          const full = dedupeLeadArray([...filteredVendors, ...extra]).sort(compareBestLeads);
           const downloaded = downloadLeadCsv(full, filename, options);
           if (!downloaded) options.targetWindow?.close?.();
           return downloaded;

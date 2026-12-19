@@ -312,7 +312,7 @@ function createColdStore(dbDir) {
         FROM lead_sessions ls
         JOIN cold_leads c ON c.id = ls.lead_id
         WHERE ls.session_id IN (${placeholders})
-        ORDER BY ls.updated_at DESC
+        ORDER BY c.quality_score DESC, c.has_phone DESC, c.has_email DESC, ls.updated_at DESC
       `).all(...list);
       for (const r of rows) {
         if (!r?.id || seen.has(r.id)) continue;
@@ -368,7 +368,7 @@ function createColdStore(dbDir) {
             JOIN cold_leads c ON c.id = ls.lead_id
             WHERE ls.session_id IN (${placeholders}) AND ls.updated_at > ?
             GROUP BY c.id
-            ORDER BY MAX(ls.updated_at) DESC
+            ORDER BY c.quality_score DESC, c.has_phone DESC, c.has_email DESC, MAX(ls.updated_at) DESC
             LIMIT ? OFFSET ?
           `).all(...list, after, lim, off)
         : handle.prepare(`
@@ -377,7 +377,7 @@ function createColdStore(dbDir) {
             JOIN cold_leads c ON c.id = ls.lead_id
             WHERE ls.session_id IN (${placeholders})
             GROUP BY c.id
-            ORDER BY MAX(ls.updated_at) DESC
+            ORDER BY c.quality_score DESC, c.has_phone DESC, c.has_email DESC, MAX(ls.updated_at) DESC
             LIMIT ? OFFSET ?
           `).all(...list, lim, off);
       const rows = [];

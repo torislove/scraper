@@ -115,7 +115,8 @@ export async function launchCsvInGoogleSheets({
   try {
     const headers = { 'Content-Type': 'application/json' };
     if (authToken) headers.Authorization = `Bearer ${authToken}`;
-    const res = await fetch(`${API_URL}/api/google-sheets/create`, {
+    const apiBase = String(API_URL || '/api').replace(/\/+$/, '');
+    const res = await fetch(`${apiBase}/google-sheets/create`, {
       method: 'POST',
       headers,
       credentials: 'include',

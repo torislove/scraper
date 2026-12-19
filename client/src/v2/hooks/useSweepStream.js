@@ -5,6 +5,7 @@ import { getToken } from '../auth';
 import { createWorkerStreamBridge, isUserRamWorkerSupported, stopSessionWorkerDirect } from '@shared/utils/userRamStreamBridge';
 import { reconcileFolderOrSessionLeads } from '@shared/folders/resumeHelper';
 import { createPollBackoff } from '@shared/utils/pollBackoff';
+import { syncSweepPermissionsOnStart, notifySweepTerminal } from '@shared/utils/pwaPermissions';
 import { streamUrl, fallbackStreamUrl, getHealth, getScrapeJobs, getScrapeJobStatus, getVendors, startAuto, stopAllScrapes, setActiveStreamSessionId, getActiveStreamSessionId } from '../api';
 
 /**
@@ -68,6 +69,7 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
     const sid = payload?.sessionId || activeSessionIdRef.current;
     const fid = payload?.folderId || activeFolderIdRef.current;
     if (payload?.folderId) activeFolderIdRef.current = String(payload.folderId);
+    notifySweepTerminal(payload, st, Boolean(isMaster));
     if (sid || fid) void reconcileSessionLeads(sid, fid);
     callbacksRef.current.onSweepFinished?.(payload);
   }, [reconcileSessionLeads]);
@@ -117,6 +119,8 @@ export function useSweepStream({ onVendorReceived, onActivePoint, onSweepFinishe
       if (mountedRef.current) setHealth(null);
     }
   }, [isMaster, finalizeIfTerminal]);
+
+  useEffect(() => syncSweepPermissionsOnStart(scanning), [scanning]);
 
   // Mount SSE stream strictly once on hook initialization
   useEffect(() => {

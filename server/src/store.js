@@ -1567,6 +1567,10 @@ function dedupeLeadsForExport(leads = [], opts = {}) {
 
 function buildCsvForLeads(leads = [], opts = {}) {
   const dedupedLeads = dedupeLeadsForExport(leads, opts);
+  try {
+    const { compareBestLeads } = require('./services/goldenMerger');
+    dedupedLeads.sort(compareBestLeads);
+  } catch (_) {}
   const headers = [
     'Business Name', 'Search Group', 'Business Subcategory', 'Business Category', 'Primary Mobile', 'Mobile Verified',
     'WhatsApp Link', 'Secondary / STD Phone', 'Email', 'All Emails', 'Website', 'Instagram', 'Facebook', 'LinkedIn', 'YouTube',
@@ -1719,6 +1723,8 @@ function resetLeads({ forcePermanentDelete = false } = {}) {
   if (!forcePermanentDelete && process.env.NODE_ENV === 'production') {
     return false;
   }
+  if (sqliteFlushTimer) { clearTimeout(sqliteFlushTimer); sqliteFlushTimer = null; }
+  sqliteWriteBuffer.clear();
   leadsById.clear();
   dedupeIndex.clear();
   geoBuckets.clear();

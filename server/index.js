@@ -167,6 +167,9 @@ if (ROLE === 'worker') {
       app.ensureSidecarRunning();
     }
   });
+  server.requestTimeout = 0;
+  server.keepAliveTimeout = 65000;
+  server.headersTimeout = 66000;
 
   try {
     const { attachTurboWsServer } = require('./src/services/turboWsServer');

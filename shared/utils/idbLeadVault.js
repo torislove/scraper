@@ -384,3 +384,36 @@ export async function listJobCheckpoints() {
     return [];
   }
 }
+
+export async function deleteJobCheckpoint(folderId) {
+  if (!folderId) return;
+  try {
+    const db = await openVaultDb();
+    await new Promise((resolve) => {
+      const tx = db.transaction(CHECKPOINT_STORE, 'readwrite');
+      tx.objectStore(CHECKPOINT_STORE).delete(String(folderId));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+    db.close();
+  } catch (_) {}
+}
+
+export async function clearAllVaultData() {
+  try {
+    const db = await openVaultDb();
+    await new Promise((resolve) => {
+      const tx = db.transaction([STORE_NAME, WAL_STORE, CHECKPOINT_STORE, META_STORE], 'readwrite');
+      tx.objectStore(STORE_NAME).clear();
+      tx.objectStore(WAL_STORE).clear();
+      tx.objectStore(CHECKPOINT_STORE).clear();
+      tx.objectStore(META_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+    db.close();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}

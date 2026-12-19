@@ -1902,7 +1902,7 @@ app.get('/api/admin/data/leads', (req, res) => {
   });
 });
 
-app.post('/api/admin/data/reset-leads', (req, res) => {
+app.post('/api/admin/data/reset-leads', async (req, res) => {
   if (req.body?.confirmReset !== 'CONFIRM_RESET') {
     return res.status(400).json({
       ok: false,
@@ -1910,9 +1910,26 @@ app.post('/api/admin/data/reset-leads', (req, res) => {
       message: 'Explicit confirmReset: "CONFIRM_RESET" confirmation required to purge the permanent vault.'
     });
   }
+  try {
+    for (const sid of Array.from(orchestrator.activeSessions.keys())) {
+      try { orchestrator.stopSweep(sid, { isAdmin: true }); } catch (_) {}
+      orchestrator.activeSessions.delete(sid);
+    }
+  } catch (_) {}
   store.resetLeads({ forcePermanentDelete: true });
   folderStore.resetAllFolders({ forcePermanentDelete: true });
-  res.json({ ok: true, success: true, message: 'Leads database and folders reset successfully' });
+  if (req.body?.purgeShares !== false) {
+    try { require('./src/services/shareStore').resetAllShares?.({ forcePermanentDelete: true }); } catch (_) {}
+  }
+  try { await require('./src/services/workerBridge').resetAllOnWorker?.(); } catch (_) {}
+  let cacheRes = { vaultEpoch: String(Date.now()) };
+  try { cacheRes = await require('./src/services/redisScheduler').flushAllScrapeCaches({ flushZoneCache: true }); } catch (_) {}
+  res.json({
+    ok: true,
+    success: true,
+    vaultEpoch: cacheRes?.vaultEpoch || String(Date.now()),
+    message: 'All server leads, folders, shares, and worker caches wiped clean for a fresh start.'
+  });
 });
 
 app.post('/api/admin/vault/ingest', (req, res) => {

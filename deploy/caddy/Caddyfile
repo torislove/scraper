@@ -2,44 +2,78 @@
 	email ops@scraper.co.in
 }
 
-:80 {
-	encode zstd gzip
+(cors_edge) {
+	@cors_origin header_regexp origin Origin ^https?://(?:(?:www|contacts|master|admin)\.)?scraper\.co\.in$|^https://scraper-37c72(?:-(?:contacts|master|admin))?\.(?:web\.app|firebaseapp\.com)$|^https?://(?:localhost|127\.0\.0\.1)(?::\d+)?$
 
-	reverse_proxy scraper-api:5002 {
-		flush_interval -1
-		transport http {
-			dial_timeout 5s
-			response_header_timeout 120s
-			read_timeout 600s
+	@cors_preflight {
+		method OPTIONS
+		header_regexp origin Origin ^https?://(?:(?:www|contacts|master|admin)\.)?scraper\.co\.in$|^https://scraper-37c72(?:-(?:contacts|master|admin))?\.(?:web\.app|firebaseapp\.com)$|^https?://(?:localhost|127\.0\.0\.1)(?::\d+)?$
+	}
+	handle @cors_preflight {
+		header {
+			Access-Control-Allow-Origin {re.origin.0}
+			Access-Control-Allow-Credentials true
+			Access-Control-Allow-Methods "GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS"
+			Access-Control-Allow-Headers "Content-Type, Authorization, Idempotency-Key, Cache-Control, x-user-id, x-workspace-scope, x-scraper-edition, x-scraper-source, x-api-key, x-master-key, x-device-id, x-system-sig"
+			Access-Control-Max-Age 86400
+			Vary Origin
 		}
-		header_up X-Real-IP {remote_host}
+		respond "" 204
+	}
+
+	@sse_stream path /api/public/live-events /api/scrape/stream*
+	handle @sse_stream {
+		reverse_proxy scraper-api:5002 {
+			flush_interval -1
+			lb_retries 2
+			lb_try_duration 3s
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 30s
+				read_timeout 600s
+			}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy scraper-api:5002 {
+			flush_interval -1
+			lb_retries 2
+			lb_try_duration 3s
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 120s
+				read_timeout 600s
+			}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle_errors {
+		@err_cors header_regexp err_origin Origin ^https?://(?:(?:www|contacts|master|admin)\.)?scraper\.co\.in$|^https://scraper-37c72(?:-(?:contacts|master|admin))?\.(?:web\.app|firebaseapp\.com)$|^https?://(?:localhost|127\.0\.0\.1)(?::\d+)?$
+		header @err_cors {
+			Access-Control-Allow-Origin {re.err_origin.0}
+			Access-Control-Allow-Credentials true
+			Access-Control-Allow-Methods "GET, HEAD, PUT, PATCH, POST, DELETE, OPTIONS"
+			Access-Control-Allow-Headers "Content-Type, Authorization, Idempotency-Key, Cache-Control, x-user-id, x-workspace-scope, x-scraper-edition, x-scraper-source, x-api-key, x-master-key, x-device-id, x-system-sig"
+			Vary Origin
+		}
+		header Content-Type application/json
+		respond `{"ok":false,"backendOffline":true,"error":"Upstream service restarting, retrying automatically."}` {err.status_code}
 	}
 }
 
-144-79-192-109.sslip.io {
-	encode zstd gzip
+:80 {
+	import cors_edge
+}
 
-	reverse_proxy scraper-api:5002 {
-		flush_interval -1
-		transport http {
-			dial_timeout 5s
-			response_header_timeout 120s
-			read_timeout 600s
-		}
-		header_up X-Real-IP {remote_host}
-	}
+144-79-192-109.sslip.io {
+	import cors_edge
 }
 
 # Re-enable once Cloudflare DNS A record `api` -> 144.79.192.109 (DNS only):
 # api.scraper.co.in {
-# 	encode zstd gzip
-# 	reverse_proxy scraper-api:5002 {
-# 		flush_interval -1
-# 		transport http {
-# 			dial_timeout 5s
-# 			response_header_timeout 120s
-# 			read_timeout 600s
-# 		}
-# 		header_up X-Real-IP {remote_host}
-# 	}
+# 	import cors_edge
 # }

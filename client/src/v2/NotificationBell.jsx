@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bell, CheckCheck, Megaphone, ShieldAlert, Sparkles } from 'lucide-react';
+import { Bell, BellRing, CheckCheck, Megaphone, ShieldAlert, Sparkles } from 'lucide-react';
 import { getNotifications, markNotificationRead, getWorkspaceStatus } from './api';
+import { getNotificationPermission, requestDesktopNotifications } from '@shared/utils/pwaPermissions';
 
 function timeAgo(value) {
   const then = new Date(value).getTime();
@@ -23,6 +24,7 @@ export default function NotificationBell() {
   const [unread, setUnread] = useState(0);
   const [client, setClient] = useState(null);
   const [anchor, setAnchor] = useState(null);
+  const [notifPerm, setNotifPerm] = useState(() => getNotificationPermission());
   const wrapRef = useRef(null);
   const panelRef = useRef(null);
 
@@ -145,6 +147,22 @@ export default function NotificationBell() {
               </button>
             ) : null}
           </div>
+
+          {notifPerm === 'default' && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 12px', background: 'rgba(16,185,129,0.1)', borderBottom: '1px solid rgba(52,211,153,0.2)', fontSize: 11.5 }}>
+              <span style={{ color: '#a7f3d0', fontWeight: 600 }}>Get desktop alerts when sweeps finish</span>
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await requestDesktopNotifications();
+                  setNotifPerm(res.permission);
+                }}
+                style={{ padding: '4px 9px', borderRadius: 7, border: '1px solid rgba(52,211,153,0.45)', background: '#059669', color: '#fff', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0 }}
+              >
+                <BellRing size={11} /> Enable Alerts
+              </button>
+            </div>
+          )}
 
           {suspended ? (
             <div className="v2-notif-suspended">

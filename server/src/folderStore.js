@@ -761,7 +761,7 @@ function getFilteredFolderLeads(folder) {
       }
     } catch (_) {}
   }
-  return raw.filter((l) => {
+  const filtered = raw.filter((l) => {
     if (!l || (!l.name && !l.title)) return false;
     if (crossSectorRejectRe) {
       const hay = `${l.name || l.title || ''} ${l.category || ''} ${l.matchedSubcategory || ''}`;
@@ -769,6 +769,11 @@ function getFilteredFolderLeads(folder) {
     }
     return true;
   });
+  try {
+    const { compareBestLeads } = require('./services/goldenMerger');
+    filtered.sort(compareBestLeads);
+  } catch (_) {}
+  return filtered;
 }
 
 function summarizeFolder(folder) {
@@ -1073,6 +1078,31 @@ function deleteFolder(idOrSession) {
   return meta;
 }
 
+function deleteAllFoldersForOwner(ownerUserId = null, isAdmin = false) {
+  const deletedFolderIds = [];
+  const deletedSessions = [];
+  for (const folder of foldersMap.values()) {
+    if (!folder || folder.userArchived) continue;
+    if (!canAccessFolder(folder, ownerUserId, isAdmin)) continue;
+    folder.userArchived = true;
+    folder.archivedAt = Date.now();
+    folder.status = 'archived';
+    deletedFolderIds.push(folder.id);
+    for (const sid of (folder.sessionIds || [])) {
+      store.deleteSession(sid);
+      deletedSessions.push(sid);
+    }
+    summaryCache.delete(folder.id);
+    try {
+      const db = ensureFolderDb();
+      if (db) db.prepare('DELETE FROM folder_zones WHERE folder_id = ?').run(String(folder.id));
+    } catch (_) {}
+  }
+  if (deletedFolderIds.length > 0) scheduleSave(true);
+  try { require('./services/redisScheduler').invalidateFolderListCache?.(isAdmin ? '' : String(ownerUserId || '')).catch(() => {}); } catch (_) {}
+  return { deletedCount: deletedFolderIds.length, deletedFolderIds, sessionIds: deletedSessions };
+}
+
 function purgeFoldersByQuery(rawQuery, { forcePermanentDelete = false } = {}) {
   if (!forcePermanentDelete && process.env.ALLOW_DESTRUCTIVE_PURGE !== '1') return 0;
   const qTarget = String(rawQuery || '').trim().toLowerCase();
@@ -1093,10 +1123,19 @@ function purgeFoldersByQuery(rawQuery, { forcePermanentDelete = false } = {}) {
 
 function resetAllFolders({ forcePermanentDelete = false } = {}) {
   if (!forcePermanentDelete && process.env.NODE_ENV === 'production') return;
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
   foldersMap.clear();
   sessionToFolder.clear();
   summaryCache.clear();
+  lastDiskStamp = '';
   try { if (fs.existsSync(FOLDERS_FILE)) fs.unlinkSync(FOLDERS_FILE); } catch (_) { }
+  try {
+    const db = ensureFolderDb();
+    if (db) {
+      db.exec('DELETE FROM folders_state; DELETE FROM folder_zones;');
+      try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch (_) {}
+    }
+  } catch (_) {}
 }
 
 function listRestartInterruptedFolders() {
@@ -1251,6 +1290,7 @@ module.exports = {
   canAccessFolderById,
   getFolderDetail,
   deleteFolder,
+  deleteAllFoldersForOwner,
   purgeFoldersByQuery,
   resetAllFolders,
   makeCanonicalFolderId,

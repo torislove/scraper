@@ -53,6 +53,8 @@ export default function AdminDataVault() {
   const [COUNTRIES, setCountries] = useState(BASE_COUNTRIES);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [confirmPurge, setConfirmPurge] = useState(false);
+  const [purging, setPurging] = useState(false);
 
   useEffect(() => {
     adminFetch('/api/admin/metrics/countries')
@@ -77,7 +79,7 @@ export default function AdminDataVault() {
   const [hasPhoneOnly, setHasPhoneOnly] = useState(false);
   const [hasWhatsAppOnly, setHasWhatsAppOnly] = useState(false);
   const [hasWebsiteOnly, setHasWebsiteOnly] = useState(false);
-  const [sort, setSort] = useState('newest');
+  const [sort, setSort] = useState('quality');
   const [page, setPage] = useState(1);
 
   const fetchLeads = async () => {
@@ -191,22 +193,37 @@ export default function AdminDataVault() {
   };
 
   const handleResetLeads = async () => {
-    const typed = window.prompt('WARNING: This permanently purges ALL leads and folders from the Sovereign Vault.\nType RESET to confirm:');
-    if (typed !== 'RESET') return;
+    if (!confirmPurge) {
+      setConfirmPurge(true);
+      setTimeout(() => setConfirmPurge(false), 5000);
+      return;
+    }
+    setPurging(true);
     try {
       const res = await adminFetch('/api/admin/data/reset-leads', {
         method: 'POST',
-        body: JSON.stringify({ confirmReset: 'CONFIRM_RESET' })
+        body: JSON.stringify({ confirmReset: 'CONFIRM_RESET', purgeShares: true })
       });
       const json = await res.json();
-      if (json.success) {
-        alert('All previous leads wiped clean! You have a 100% fresh start.');
-        fetchLeads();
+      if (json.success || json.ok) {
+        setConfirmPurge(false);
+        setLeads([]);
+        setTotal(0);
+        try {
+          if (json.vaultEpoch && typeof localStorage !== 'undefined') {
+            localStorage.setItem('scraper.vaultEpoch.v1', String(json.vaultEpoch));
+          }
+          window.dispatchEvent(new CustomEvent('scraper:vault-epoch-changed', { detail: { epoch: json.vaultEpoch || Date.now() } }));
+        } catch (_) {}
+        await fetchLeads();
       } else {
         alert(json.message || 'Reset blocked');
       }
     } catch (e) {
       alert('Failed to reset leads: ' + e.message);
+    } finally {
+      setPurging(false);
+      setConfirmPurge(false);
     }
   };
 
@@ -230,23 +247,24 @@ export default function AdminDataVault() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button
             type="button"
+            disabled={purging}
             onClick={handleResetLeads}
             style={{
               padding: '8px 12px',
               borderRadius: 10,
-              background: '#fef2f2',
-              border: '1px solid #fecaca',
-              color: '#b91c1c',
+              background: confirmPurge ? '#dc2626' : '#fef2f2',
+              border: confirmPurge ? '1px solid #991b1b' : '1px solid #fecaca',
+              color: confirmPurge ? '#ffffff' : '#b91c1c',
               fontSize: 12,
               fontWeight: 750,
-              cursor: 'pointer',
+              cursor: purging ? 'wait' : 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 5
             }}
-            title="Archive and delete older leads to start fresh"
+            title="Permanently wipe all server leads, folders, shares, and worker caches to start fresh"
           >
-            <span>Start Fresh</span>
+            <span>{purging ? 'Wiping Vault...' : (confirmPurge ? 'Confirm Purge Everything' : 'Start Fresh')}</span>
           </button>
 
           <button

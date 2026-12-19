@@ -543,6 +543,13 @@ function revokeShare(token, ownerUserId = 'default', isAdmin = false) {
   return { ok: true, token: cleanTok, revoked: true };
 }
 
+function resetAllShares({ forcePermanentDelete = false } = {}) {
+  if (!forcePermanentDelete && process.env.NODE_ENV === 'production') return false;
+  sharesMap.clear();
+  try { if (fs.existsSync(SHARES_FILE)) fs.unlinkSync(SHARES_FILE); } catch (_) {}
+  return true;
+}
+
 module.exports = {
   PUBLIC_CONTACTS_ORIGIN,
   getShareDomain,
@@ -553,6 +560,7 @@ module.exports = {
   resolvePublicShare,
   recordShareHit,
   revokeShare,
+  resetAllShares,
   createExportToken,
   verifyExportToken,
   neutralizeCsvFormula,

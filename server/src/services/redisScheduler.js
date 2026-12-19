@@ -348,6 +348,60 @@ async function releaseJobLease(sessionId) {
   } catch (_) {}
 }
 
+let localVaultEpoch = String(Date.now());
+
+async function getVaultEpoch() {
+  if (!redisClient.isConfigured()) return localVaultEpoch;
+  const c = redisClient.getCacheClient();
+  if (!c || !redisClient.isCacheReady()) return localVaultEpoch;
+  try {
+    const val = await c.get('vault:epoch');
+    if (val) {
+      localVaultEpoch = String(val);
+      return localVaultEpoch;
+    }
+    await c.set('vault:epoch', localVaultEpoch);
+  } catch (_) {}
+  return localVaultEpoch;
+}
+
+async function bumpVaultEpoch() {
+  localVaultEpoch = String(Date.now());
+  if (!redisClient.isConfigured()) return localVaultEpoch;
+  const c = redisClient.getCacheClient();
+  if (!c || !redisClient.isCacheReady()) return localVaultEpoch;
+  try {
+    await c.set('vault:epoch', localVaultEpoch);
+  } catch (_) {}
+  return localVaultEpoch;
+}
+
+async function flushAllScrapeCaches({ flushZoneCache = true } = {}) {
+  try {
+    if (flushZoneCache) db.exec('DELETE FROM zone_cache;');
+  } catch (_) {}
+  const nextEpoch = await bumpVaultEpoch();
+  if (redisClient.isConfigured()) {
+    const c = redisClient.getCacheClient();
+    const q = redisClient.getQueueClient();
+    for (const pattern of (flushZoneCache ? ['folders:list:v2:*', 'zone_cache:*', 'zone_plan:*'] : ['folders:list:v2:*'])) {
+      try {
+        if (c && redisClient.isCacheReady()) {
+          const keys = await c.keys(pattern);
+          if (keys.length > 0) await c.del(...keys);
+        }
+      } catch (_) {}
+    }
+    try {
+      if (q && redisClient.isQueueReady()) {
+        const leaseKeys = await q.keys('jobs:active:*');
+        if (leaseKeys.length > 0) await q.del(...leaseKeys);
+      }
+    } catch (_) {}
+  }
+  return { ok: true, vaultEpoch: nextEpoch };
+}
+
 async function listActiveJobLeases() {
   if (!redisClient.isConfigured()) return [];
   const q = redisClient.getQueueClient();
@@ -375,6 +429,9 @@ module.exports = {
   getCachedFolderList,
   setCachedFolderList,
   invalidateFolderListCache,
+  getVaultEpoch,
+  bumpVaultEpoch,
+  flushAllScrapeCaches,
   acquireFairSlot,
   runWithFairSlot,
   touchJobLease,

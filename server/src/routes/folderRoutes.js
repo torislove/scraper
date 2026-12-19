@@ -18,7 +18,15 @@ const { buildWorkerPolicy } = require('./userRamRoutes');
 const { sanitizePublicZones, sanitizePublicLeads, slimWireLeads } = require('../services/leadSanitizer');
 const { getClientHierarchyLabels } = require('../geo/countryPolicyRegistry');
 const redisScheduler = require('../services/redisScheduler');
-const { startSweepRouted, startMasterSweepRouted, stopSweepRouted, drainExportEnrichmentRouted, isApiProxy } = require('../services/workerBridge');
+const {
+  startSweepRouted,
+  startMasterSweepRouted,
+  stopSweepRouted,
+  drainExportEnrichmentRouted,
+  deleteFolderOnWorker,
+  deleteAllFoldersOnWorker,
+  isApiProxy
+} = require('../services/workerBridge');
 const crypto = require('crypto');
 
 function viewerId(req) {
@@ -41,13 +49,16 @@ function registerFolderRoutes(app, orchestrator) {
       folderStore.reloadFromDiskIfChanged?.();
     }
     const cacheKey = isAdmin ? 'admin' : String(uid || 'local');
-    const cached = await redisScheduler.getCachedFolderList(cacheKey);
+    const [cached, vaultEpoch] = await Promise.all([
+      redisScheduler.getCachedFolderList(cacheKey),
+      redisScheduler.getVaultEpoch().catch(() => '')
+    ]);
     const folders = cached || folderStore.listFoldersMeta(uid, isAdmin);
     if (!cached && Array.isArray(folders)) {
       redisScheduler.setCachedFolderList(cacheKey, folders).catch(() => {});
     }
     res.setHeader('Cache-Control', 'private, max-age=5');
-    res.json({ ok: true, folders });
+    res.json({ ok: true, folders, vaultEpoch });
   });
 
   // Get leads with fast pre-fetch ETag/304 (<5ms), SQLite paged reads (<25ms), delta-sync & slim wire
@@ -454,8 +465,29 @@ function registerFolderRoutes(app, orchestrator) {
     }
   });
 
+  // Delete all Root Folders belonging to the current workspace/user (or all if Admin)
+  app.delete('/api/folders', async (req, res) => {
+    const uid = viewerId(req);
+    const isAdmin = req.user?.role === 'admin' || req.user?.role === 'superadmin';
+    const localOpen = process.env.NODE_ENV !== 'production' && process.env.ENFORCE_LOCAL_AUTH !== '1';
+    if (!uid && !isAdmin && !localOpen) {
+      return res.status(401).json({ ok: false, error: 'Authentication required.' });
+    }
+    if (String(process.env.ROLE || 'all').toLowerCase() === 'api') {
+      folderStore.reloadFromDiskIfChanged?.();
+    }
+    const result = folderStore.deleteAllFoldersForOwner(uid, isAdmin);
+    for (const sid of (result.sessionIds || [])) {
+      try { stopSweepRouted(orchestrator, sid, { ownerUserId: uid, isAdmin }); } catch (_) {}
+      orchestrator?.activeSessions?.delete(sid);
+    }
+    await deleteAllFoldersOnWorker(uid, isAdmin).catch(() => {});
+    await redisScheduler.invalidateFolderListCache(isAdmin ? '' : (uid || '')).catch(() => {});
+    res.json({ ok: true, ...result });
+  });
+
   // Delete a Root Folder, abort any active sweep session, and hide its stored leads from Cockpit
-  app.delete('/api/folders/:id', (req, res) => {
+  app.delete('/api/folders/:id', async (req, res) => {
     if (String(process.env.ROLE || 'all').toLowerCase() === 'api') {
       folderStore.reloadFromDiskIfChanged?.();
     }
@@ -463,13 +495,14 @@ function registerFolderRoutes(app, orchestrator) {
     if (!detail) return res.status(404).json({ ok: false, error: 'Folder not found' });
     if (!canAccess(req, detail.folder)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
     const meta = folderStore.deleteFolder(req.params.id);
-    redisScheduler.invalidateFolderListCache(viewerId(req) || '').catch(() => {});
     if (meta && Array.isArray(meta.sessionIds)) {
       for (const sid of meta.sessionIds) {
         try { stopSweepRouted(orchestrator, sid, { ownerUserId: req.user?.id || req.user?.uid, isAdmin: req.user?.role === 'admin' || req.user?.role === 'superadmin' }); } catch (_) {}
         orchestrator?.activeSessions?.delete(sid);
       }
     }
+    await deleteFolderOnWorker(req.params.id).catch(() => {});
+    await redisScheduler.invalidateFolderListCache(viewerId(req) || '').catch(() => {});
     res.json({ ok: true, deleted: Boolean(meta), folder: meta });
   });
 

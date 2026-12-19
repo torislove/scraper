@@ -336,6 +336,46 @@ function applyUniversalFilters(leads = [], filters = {}) {
   return list;
 }
 
+function computeBestLeadRank(lead = {}) {
+  if (!lead || typeof lead !== 'object') return 0;
+  const hasMob = Boolean(lead.mobilePhone || lead.isMobile);
+  const hasPhone = Boolean(hasMob || lead.phone || lead.landlinePhone);
+  const hasWa = Boolean(lead.whatsappLink || lead.whatsappUrl || lead.whatsappAvailable || hasMob);
+  const emailList = Array.isArray(lead.emails) ? lead.emails.filter(Boolean) : [];
+  const hasEmail = Boolean(lead.email || emailList.length > 0);
+  const hasWeb = Boolean(lead.website || lead.url);
+  let socialCount = 0;
+  for (const k of ['instagram', 'facebook', 'linkedin', 'youtube', 'twitter', 'tiktok', 'threads']) {
+    if (lead[k]) socialCount += 1;
+  }
+  const hasDm = Boolean(lead.decisionMaker?.name || lead.proprietor || lead.owner || lead.registrationId);
+  const hasAddr = Boolean(lead.address || lead.pincode || lead.postalCode);
+  const baseQuality = Number(lead.qualityScore ?? lead.quality_score ?? computeQualityScore(lead) ?? 0);
+  const rating = Number(lead.rating ?? lead.totalScore ?? 0);
+  const reviews = Number(lead.reviewsCount ?? lead.reviews ?? lead.reviewCount ?? lead.user_ratings_total ?? 0);
+  return (
+    baseQuality * 2 +
+    (hasMob ? 140 : (hasPhone ? 55 : 0)) +
+    (hasWa ? 35 : 0) +
+    (hasEmail ? 95 + Math.min(30, Math.max(0, emailList.length - 1) * 10) : 0) +
+    (hasWeb ? 65 : 0) +
+    socialCount * 40 +
+    (hasDm ? 45 : 0) +
+    (hasAddr ? 15 : 0) +
+    (rating > 0 ? rating * 12 : 0) +
+    (reviews > 0 ? Math.min(45, Math.log10(reviews + 1) * 15) : 0) +
+    trustRank(lead.source) * 4
+  );
+}
+
+function compareBestLeads(a, b) {
+  const diff = computeBestLeadRank(b) - computeBestLeadRank(a);
+  if (Math.abs(diff) > 0.001) return diff;
+  const rDiff = Number(b?.rating || b?.totalScore || 0) - Number(a?.rating || a?.totalScore || 0);
+  if (Math.abs(rDiff) > 0.001) return rDiff;
+  return Number(b?.reviewsCount || b?.reviews || 0) - Number(a?.reviewsCount || a?.reviews || 0);
+}
+
 module.exports = {
   SOURCE_TRUST_RANK,
   trustRank,
@@ -343,6 +383,8 @@ module.exports = {
   extractBrandCore,
   cleanBusinessNameForDedupe,
   computeQualityScore,
+  computeBestLeadRank,
+  compareBestLeads,
   computeRelevanceScore,
   dedupeByCompanyDomain,
   applyUniversalFilters

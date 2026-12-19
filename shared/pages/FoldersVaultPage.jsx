@@ -10,6 +10,7 @@ import SingleScreenShell from '../ui/SingleScreenShell';
 import LiquidButton from '../ui/LiquidButton';
 import { BRAND_NAME, BRAND_URL, downloadPortableHtmlSheet } from '../utils/googleSheetsLauncher';
 import { openPublishContactsModal } from '../ui/PublishContactsModal';
+import { sortLeadsBestFirst } from '../utils/leadRanking';
 
 export default function FoldersVaultPage() {
   const navigate = useNavigate();
@@ -20,7 +21,8 @@ export default function FoldersVaultPage() {
     refreshFolders,
     loadFolderScope,
     exportFolderCsv,
-    deleteFolder
+    deleteFolder,
+    deleteAllFolders
   } = useScrapedFolders({ watchRuns: true });
 
   const [search, setSearch] = useState('');
@@ -28,6 +30,7 @@ export default function FoldersVaultPage() {
   const [previewLeads, setPreviewLeads] = useState([]);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
 
   const filteredFolders = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -51,7 +54,7 @@ export default function FoldersVaultPage() {
     setPreviewLoading(true);
     try {
       const res = await loadFolderScope(folder.id);
-      setPreviewLeads(res?.leads || []);
+      setPreviewLeads(sortLeadsBestFirst(res?.leads || []));
     } catch (_) {
       setPreviewLeads([]);
     } finally {
@@ -116,6 +119,45 @@ export default function FoldersVaultPage() {
         title="Refresh folders"
         style={{ height: 32, padding: '0 10px', borderRadius: 9 }}
       />
+      {folders.length > 0 && (
+        <button
+          type="button"
+          onClick={async () => {
+            if (!confirmDeleteAll) {
+              setConfirmDeleteAll(true);
+              setTimeout(() => setConfirmDeleteAll(false), 4500);
+              return;
+            }
+            setConfirmDeleteAll(false);
+            try {
+              await deleteAllFolders();
+              setPreviewFolder(null);
+              setPreviewLeads([]);
+              toast.success('All folders & cached leads deleted');
+            } catch (err) {
+              toast.error(err?.response?.data?.error || err?.message || 'Delete all failed');
+            }
+          }}
+          title="Delete all saved folders and cached leads"
+          style={{
+            height: 32,
+            padding: '0 11px',
+            borderRadius: 9,
+            border: confirmDeleteAll ? '1px solid #ef4444' : '1px solid rgba(239,68,68,0.35)',
+            background: confirmDeleteAll ? '#dc2626' : 'rgba(127,29,29,0.28)',
+            color: confirmDeleteAll ? '#ffffff' : '#fca5a5',
+            fontSize: 11.5,
+            fontWeight: 700,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            cursor: 'pointer'
+          }}
+        >
+          <Trash2 size={13} />
+          <span>{confirmDeleteAll ? 'Confirm Wipe All?' : 'Delete All'}</span>
+        </button>
+      )}
     </div>
   );
 

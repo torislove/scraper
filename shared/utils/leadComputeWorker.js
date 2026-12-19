@@ -175,8 +175,23 @@ self.onmessage = function(event) {
         }
         res.push(item);
       }
-      var sortBy = String(opts.sortBy || '');
-      if (sortBy === 'quality') res.sort(function(a, b) { return Number(b.quality_score || b.qualityScore || 0) - Number(a.quality_score || a.qualityScore || 0); });
+      var sortBy = String(opts.sortBy || 'quality');
+      function bestRank(l) {
+        if (!l) return 0;
+        var hasMob = Boolean(l.mobilePhone || l.isMobile);
+        var hasPh = Boolean(hasMob || l.phone || l.landlinePhone);
+        var hasWa = Boolean(l.whatsappLink || l.whatsappUrl || l.whatsappAvailable || hasMob);
+        var emails = Array.isArray(l.emails) ? l.emails.length : 0;
+        var hasEm = Boolean(l.email || emails > 0);
+        var hasWeb = Boolean(l.website || l.url);
+        var soc = (l.instagram ? 1 : 0) + (l.facebook ? 1 : 0) + (l.linkedin ? 1 : 0) + (l.youtube ? 1 : 0) + (l.twitter ? 1 : 0) + (l.tiktok ? 1 : 0) + (l.threads ? 1 : 0);
+        var hasDm = Boolean((l.decisionMaker && l.decisionMaker.name) || l.proprietor || l.owner || l.registrationId);
+        var qBase = Number(l.quality_score != null ? l.quality_score : (l.qualityScore || 0));
+        var rat = Number(l.rating || l.totalScore || 0);
+        var rev = Number(l.reviewsCount || l.reviews || l.reviewCount || 0);
+        return qBase * 2 + (hasMob ? 140 : (hasPh ? 55 : 0)) + (hasWa ? 35 : 0) + (hasEm ? 95 + Math.min(30, Math.max(0, emails - 1) * 10) : 0) + (hasWeb ? 65 : 0) + soc * 40 + (hasDm ? 45 : 0) + (l.address || l.pincode ? 15 : 0) + (rat > 0 ? rat * 12 : 0) + (rev > 0 ? Math.min(45, Math.log(rev + 1) / Math.LN10 * 15) : 0);
+      }
+      if (sortBy === 'quality' || sortBy === 'best') res.sort(function(a, b) { return bestRank(b) - bestRank(a); });
       else if (sortBy === 'rating') res.sort(function(a, b) { return Number(b.rating || 0) - Number(a.rating || 0); });
       else if (sortBy === 'reviews') res.sort(function(a, b) { return Number(b.reviewsCount || b.reviews || b.reviewCount || 0) - Number(a.reviewsCount || a.reviews || a.reviewCount || 0); });
       else if (sortBy === 'area') res.sort(function(a, b) { return String(a.zone || a.locality || a.address || '').localeCompare(String(b.zone || b.locality || b.address || '')); });

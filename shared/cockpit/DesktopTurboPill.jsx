@@ -1,7 +1,9 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
-import { Cpu, Cloud, ShieldCheck, X } from 'lucide-react';
+import { Cpu, Cloud, ShieldCheck, BellRing, Download, X } from 'lucide-react';
 import { resolveUserHardwareProfile } from '../utils/hardwareProfile';
 import { createTurboWsController } from '../utils/turboWsClient';
+import { canPromptPwaInstall, promptPwaInstall, isStandaloneInstalled } from '../utils/pwaRuntime';
+import { getPermissionSnapshot, requestDesktopNotifications, requestPersistentVaultStorage } from '../utils/pwaPermissions';
 
 /**
  * shared/cockpit/DesktopTurboPill.jsx
@@ -12,13 +14,25 @@ export default function DesktopTurboPill({ sessionId = '' }) {
   const hw = useMemo(() => resolveUserHardwareProfile(), []);
   const [wsState, setWsState] = useState({ wsConnected: false });
   const [open, setOpen] = useState(false);
+  const [installReady, setInstallReady] = useState(() => canPromptPwaInstall());
+  const [perms, setPerms] = useState({ notifications: 'default', persistentStorage: false, wakeLockActive: false });
   const wsCtrlRef = useRef(null);
 
   useEffect(() => {
+    window.__scraperInstallButtonMounted = true;
+    const syncPerms = () => { void getPermissionSnapshot().then(setPerms).catch(() => {}); };
+    const syncInstall = () => setInstallReady(canPromptPwaInstall());
+    syncPerms();
+    window.addEventListener('scraper:permissions-updated', syncPerms);
+    window.addEventListener('scraper:pwa-install-ready', syncInstall);
+    window.addEventListener('scraper:pwa-install-consumed', syncInstall);
     wsCtrlRef.current = createTurboWsController({
       onStatus: (patch) => setWsState((prev) => ({ ...prev, ...patch }))
     });
     return () => {
+      window.removeEventListener('scraper:permissions-updated', syncPerms);
+      window.removeEventListener('scraper:pwa-install-ready', syncInstall);
+      window.removeEventListener('scraper:pwa-install-consumed', syncInstall);
       wsCtrlRef.current?.close();
     };
   }, []);
@@ -112,6 +126,49 @@ export default function DesktopTurboPill({ sessionId = '' }) {
               <div style={{ color: '#94a3b8', fontSize: 10 }}>IDB Batch</div>
               <div style={{ fontWeight: 700, color: '#f8fafc' }}>{hw?.idbBatchSize || 500} rows</div>
             </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, background: 'rgba(255,255,255,0.04)', borderRadius: 8, padding: '7px 9px', fontSize: 11 }}>
+              <span style={{ color: '#cbd5e1', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <BellRing size={12} color={perms.notifications === 'granted' ? '#34d399' : '#fbbf24'} />
+                Desktop Alerts
+              </span>
+              {perms.notifications === 'granted' ? (
+                <span style={{ color: '#34d399', fontWeight: 700 }}>Active</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => { void requestDesktopNotifications(); }}
+                  style={{ padding: '2px 8px', borderRadius: 6, border: '1px solid rgba(251,191,36,0.4)', background: 'rgba(245,158,11,0.16)', color: '#fbbf24', fontSize: 10.5, fontWeight: 700, cursor: 'pointer' }}
+                >
+                  {perms.notifications === 'denied' ? 'Blocked' : 'Allow'}
+                </button>
+              )}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, background: 'rgba(255,255,255,0.04)', borderRadius: 8, padding: '7px 9px', fontSize: 11 }}>
+              <span style={{ color: '#cbd5e1' }}>Persistent Offline Vault</span>
+              {perms.persistentStorage ? (
+                <span style={{ color: '#34d399', fontWeight: 700 }}>Locked</span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => { void requestPersistentVaultStorage(); }}
+                  style={{ padding: '2px 8px', borderRadius: 6, border: '1px solid rgba(16,185,129,0.4)', background: 'rgba(16,185,129,0.15)', color: '#34d399', fontSize: 10.5, fontWeight: 700, cursor: 'pointer' }}
+                >
+                  Enable
+                </button>
+              )}
+            </div>
+            {installReady && !isStandaloneInstalled() && (
+              <button
+                type="button"
+                onClick={() => { void promptPwaInstall(); }}
+                style={{ width: '100%', padding: '7px 10px', borderRadius: 8, border: '1px solid rgba(251,191,36,0.45)', background: 'linear-gradient(135deg, rgba(245,158,11,0.25), rgba(217,119,6,0.2))', color: '#fde68a', fontSize: 11.5, fontWeight: 750, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              >
+                <Download size={12} /> Install Desktop WebApp
+              </button>
+            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#34d399', background: 'rgba(16,185,129,0.1)', borderRadius: 8, padding: '7px 9px' }}>

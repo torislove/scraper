@@ -75,6 +75,7 @@ function registerSiteConfigRoutes(app, { requireAdmin } = {}) {
   app.get('/api/public/live-events', (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Content-Encoding', 'identity');
     res.setHeader('X-Accel-Buffering', 'no');
     if (typeof res.flushHeaders === 'function') res.flushHeaders();
     if (typeof res.setTimeout === 'function') res.setTimeout(0);

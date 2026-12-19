@@ -44,9 +44,35 @@ export async function getCountriesOverview() {
   return data?.countries || {};
 }
 
+export async function withTransientRetry(fn, retries = 1, delayMs = 600) {
+  let lastErr;
+  for (let i = 0; i <= retries; i += 1) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      const st = Number(err?.response?.status || 0);
+      const transient = !err?.response || st === 502 || st === 503 || st === 504 || err?.code === 'ECONNABORTED';
+      if (!transient || i >= retries) break;
+      await new Promise((r) => setTimeout(r, delayMs * (i + 1)));
+    }
+  }
+  throw lastErr;
+}
+
 export async function getScrapedFolders() {
-  const { data } = await api.get('/folders', { timeout: 12000 });
-  return Array.isArray(data?.folders) ? data.folders : [];
+  return withTransientRetry(async () => {
+    const { data } = await api.get('/folders', { timeout: 12000 });
+    if (data?.vaultEpoch && typeof localStorage !== 'undefined') {
+      const prevEpoch = localStorage.getItem('scraper.vaultEpoch.v1');
+      const nextEpoch = String(data.vaultEpoch);
+      if (prevEpoch && prevEpoch !== nextEpoch) {
+        window.dispatchEvent(new CustomEvent('scraper:vault-epoch-changed', { detail: { epoch: nextEpoch } }));
+      }
+      localStorage.setItem('scraper.vaultEpoch.v1', nextEpoch);
+    }
+    return Array.isArray(data?.folders) ? data.folders : [];
+  });
 }
 
 import { rehydrateClientLeads } from './idbEviction.js';
@@ -111,5 +137,10 @@ export async function resumeScrapedFolder(folderId) {
 
 export async function deleteScrapedFolder(folderId) {
   const { data } = await api.delete(`/folders/${encodeURIComponent(folderId)}`);
+  return data;
+}
+
+export async function deleteAllScrapedFolders() {
+  const { data } = await api.delete('/folders');
   return data;
 }

@@ -4,10 +4,10 @@
  */
 
 export const LEAD_SORT_OPTIONS = [
-  ['newest', 'Newest first'],
+  ['quality', 'Best leads first'],
   ['rating', 'Highest rating'],
   ['reviews', 'Most reviews'],
-  ['quality', 'Most complete'],
+  ['newest', 'Newest first'],
   ['area', 'Area / Pincode'],
   ['name', 'Name A–Z']
 ];

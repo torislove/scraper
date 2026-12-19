@@ -60,6 +60,21 @@ function stopSweepRouted(orchestrator, sessionId, opts = {}) {
   return orchestrator.stopSweep(sessionId, opts);
 }
 
+async function deleteFolderOnWorker(folderId) {
+  if (!isApiProxy()) return { ok: true, local: true };
+  try { return await callWorker('/internal/folders/delete', 'POST', { folderId }, 8000); } catch (_) { return { ok: false }; }
+}
+
+async function deleteAllFoldersOnWorker(ownerUserId, isAdmin = false) {
+  if (!isApiProxy()) return { ok: true, local: true };
+  try { return await callWorker('/internal/folders/delete-all', 'POST', { ownerUserId, isAdmin }, 10000); } catch (_) { return { ok: false }; }
+}
+
+async function resetAllOnWorker() {
+  if (!isApiProxy()) return { ok: true, local: true };
+  try { return await callWorker('/internal/admin/reset-all', 'POST', { confirmReset: 'CONFIRM_RESET' }, 12000); } catch (_) { return { ok: false }; }
+}
+
 async function drainExportEnrichmentRouted(sessionId, countryCode = 'IN', timeoutMs = 3500) {
   if (isApiProxy()) {
     try {
@@ -214,6 +229,35 @@ function startWorkerControlServer({ orchestrator, startMasterSweep, folderStore,
           folderStore?.reloadFromDisk?.();
           return send(200, { ok: true });
         }
+        if (cleanPath === '/internal/folders/delete' && req.method === 'POST') {
+          const meta = folderStore?.deleteFolder?.(String(body.folderId || ''));
+          if (meta && Array.isArray(meta.sessionIds)) {
+            for (const sid of meta.sessionIds) {
+              try { orchestrator?.stopSweep?.(sid, { isAdmin: true }); } catch (_) {}
+              orchestrator?.activeSessions?.delete(sid);
+            }
+          }
+          return send(200, { ok: true, deleted: Boolean(meta) });
+        }
+        if (cleanPath === '/internal/folders/delete-all' && req.method === 'POST') {
+          const r = folderStore?.deleteAllFoldersForOwner?.(body.ownerUserId || null, Boolean(body.isAdmin));
+          for (const sid of (r?.sessionIds || [])) {
+            try { orchestrator?.stopSweep?.(sid, { isAdmin: true }); } catch (_) {}
+            orchestrator?.activeSessions?.delete(sid);
+          }
+          return send(200, { ok: true, ...(r || {}) });
+        }
+        if (cleanPath === '/internal/admin/reset-all' && req.method === 'POST') {
+          try {
+            for (const sid of Array.from(orchestrator?.activeSessions?.keys?.() || [])) {
+              try { orchestrator.stopSweep(sid, { isAdmin: true }); } catch (_) {}
+              orchestrator.activeSessions.delete(sid);
+            }
+          } catch (_) {}
+          store?.resetLeads?.({ forcePermanentDelete: true });
+          folderStore?.resetAllFolders?.({ forcePermanentDelete: true });
+          return send(200, { ok: true, reset: true });
+        }
         return send(404, { ok: false, error: 'Not found' });
       } catch (err) {
         if (!res.writableEnded) {
@@ -238,6 +282,9 @@ module.exports = {
   startMasterSweepRouted,
   stopSweepRouted,
   drainExportEnrichmentRouted,
+  deleteFolderOnWorker,
+  deleteAllFoldersOnWorker,
+  resetAllOnWorker,
   proxyZoneFetchToWorker,
   startWorkerControlServer
 };

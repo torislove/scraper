@@ -11,6 +11,7 @@ import { getToken } from '../auth';
 import { createWorkerStreamBridge, isUserRamWorkerSupported, stopSessionWorkerDirect } from '@shared/utils/userRamStreamBridge';
 import { reconcileFolderOrSessionLeads } from '@shared/folders/resumeHelper';
 import { createPollBackoff } from '@shared/utils/pollBackoff';
+import { syncSweepPermissionsOnStart, notifySweepTerminal } from '@shared/utils/pwaPermissions';
 import { streamUrl, fallbackStreamUrl, getHealth, getScrapeJobs, getVendors, setActiveStreamSessionId, getActiveStreamSessionId } from '../api';
 import { getMasterJobStatus, startMasterSweepApi, stopMasterSweepApi } from '../apiMaster';
 
@@ -66,9 +67,12 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
     const sid = payload?.sessionId || activeSessionIdRef.current;
     const fid = payload?.folderId || activeFolderIdRef.current;
     if (payload?.folderId) activeFolderIdRef.current = String(payload.folderId);
+    notifySweepTerminal(payload, st, true);
     if (sid || fid) void reconcileSessionLeads(sid, fid);
     callbacksRef.current.onSweepFinished?.(payload);
   }, [reconcileSessionLeads]);
+
+  useEffect(() => syncSweepPermissionsOnStart(scanning), [scanning]);
 
   const healthBackoffRef = useRef(null);
   if (!healthBackoffRef.current) healthBackoffRef.current = createPollBackoff({ baseMs: 15000, maxMs: 90000 });
