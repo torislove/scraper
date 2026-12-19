@@ -18,12 +18,18 @@ import {
 import { adminFetch } from '../apiConfig';
 
 const BASE_COUNTRIES = [
-  { code: 'ALL', name: '🌍 Active Countries (5)' },
+  { code: 'ALL', name: '🌍 Active Countries (11)' },
   { code: 'IN', name: '🇮🇳 India' },
   { code: 'US', name: '🇺🇸 United States' },
   { code: 'GB', name: '🇬🇧 United Kingdom' },
   { code: 'AU', name: '🇦🇺 Australia' },
-  { code: 'AE', name: '🇦🇪 United Arab Emirates' }
+  { code: 'AE', name: '🇦🇪 United Arab Emirates' },
+  { code: 'CA', name: '🇨🇦 Canada' },
+  { code: 'DE', name: '🇩🇪 Germany' },
+  { code: 'FR', name: '🇫🇷 France' },
+  { code: 'IE', name: '🇮🇪 Ireland' },
+  { code: 'NZ', name: '🇳🇿 New Zealand' },
+  { code: 'SG', name: '🇸🇬 Singapore' }
 ];
 
 function sanitizeCsvCell(val) {

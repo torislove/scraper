@@ -50,6 +50,7 @@ export function createTurboWsController({ onStatus = () => {}, onStreamEvent = (
   let ws = null;
   let closed = false;
   let reconnectAttempt = 0;
+  let connectTimer = null;
   let reconnectTimer = null;
   let heartbeatTimer = null;
   let activeSessionId = '';
@@ -68,50 +69,57 @@ export function createTurboWsController({ onStatus = () => {}, onStreamEvent = (
     if (!getAuthToken() && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') return;
     if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
     try {
-      ws = new WebSocket(buildTurboWsUrl(activeSessionId));
+      const sock = new WebSocket(buildTurboWsUrl(activeSessionId));
+      ws = sock;
+      sock.onopen = () => {
+        if (closed || ws !== sock) {
+          try { sock.close(); } catch (_) {}
+          return;
+        }
+        reconnectAttempt = 0;
+        emitState({ wsConnected: true });
+        stopHeartbeat();
+        heartbeatTimer = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            try { ws.send(JSON.stringify({ type: 'ping', ts: Date.now() })); } catch (_) {}
+          }
+        }, 20000);
+        if (activeSessionId) {
+          try { sock.send(JSON.stringify({ type: 'subscribe', sessionId: activeSessionId })); } catch (_) {}
+        }
+      };
+
+      sock.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(String(ev.data || '{}'));
+          if (msg.type === 'connected' || msg.type === 'turbo_status' || msg.type === 'subscribed') {
+            emitState({
+              wsConnected: true,
+              turboActive: Boolean(msg.turboActive),
+              extensionWorkers: Number(msg.extensionWorkers || 0)
+            });
+          } else if (msg.type === 'stream') {
+            onStreamEvent(msg.event, msg.data);
+          }
+        } catch (_) {}
+      };
+
+      sock.onclose = () => {
+        if (ws === sock) ws = null;
+        stopHeartbeat();
+        emitState({ wsConnected: false });
+        scheduleReconnect();
+      };
+
+      sock.onerror = () => {
+        if (sock.readyState === WebSocket.OPEN) {
+          try { sock.close(); } catch (_) {}
+        }
+      };
     } catch (_) {
       scheduleReconnect();
       return;
     }
-
-    ws.onopen = () => {
-      reconnectAttempt = 0;
-      emitState({ wsConnected: true });
-      stopHeartbeat();
-      heartbeatTimer = setInterval(() => {
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          try { ws.send(JSON.stringify({ type: 'ping', ts: Date.now() })); } catch (_) {}
-        }
-      }, 20000);
-      if (activeSessionId) {
-        try { ws.send(JSON.stringify({ type: 'subscribe', sessionId: activeSessionId })); } catch (_) {}
-      }
-    };
-
-    ws.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(String(ev.data || '{}'));
-        if (msg.type === 'connected' || msg.type === 'turbo_status' || msg.type === 'subscribed') {
-          emitState({
-            wsConnected: true,
-            turboActive: Boolean(msg.turboActive),
-            extensionWorkers: Number(msg.extensionWorkers || 0)
-          });
-        } else if (msg.type === 'stream') {
-          onStreamEvent(msg.event, msg.data);
-        }
-      } catch (_) {}
-    };
-
-    ws.onclose = () => {
-      stopHeartbeat();
-      emitState({ wsConnected: false });
-      scheduleReconnect();
-    };
-
-    ws.onerror = () => {
-      try { ws?.close(); } catch (_) {}
-    };
   };
 
   const scheduleReconnect = () => {
@@ -138,13 +146,20 @@ export function createTurboWsController({ onStatus = () => {}, onStreamEvent = (
   const close = () => {
     closed = true;
     stopHeartbeat();
+    if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
     if (releaseLock) { releaseLock(); releaseLock = null; }
-    try { ws?.close(); } catch (_) {}
+    const current = ws;
     ws = null;
+    if (current && current.readyState === WebSocket.OPEN) {
+      try { current.close(); } catch (_) {}
+    }
   };
 
-  connect();
+  connectTimer = setTimeout(() => {
+    connectTimer = null;
+    connect();
+  }, 40);
 
   return { setActiveSession, close };
 }

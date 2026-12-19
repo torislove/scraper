@@ -472,7 +472,7 @@ button.cc-kpi-card { cursor: pointer; }
 
 .cc-rating-val { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 800; color: #fde68a; }
 .cc-rating-cnt { font-size: 10.5px; color: #94a3b8; }
-.cc-rating-none { font-size: 11px; color: #64748b; }
+.cc-rating-none { font-size: 11px; color: #94a3b8; }
 .cc-inspect-btn {
   display: inline-flex; align-items: center; gap: 3px; padding: 4px 11px; border-radius: 999px;
   border: 1px solid rgba(251, 191, 36, 0.42); background: rgba(245, 158, 11, 0.14);
@@ -539,7 +539,10 @@ button.cc-kpi-card { cursor: pointer; }
 .cc-mob-btn.is-call { background: linear-gradient(135deg, #059669, #10b981); border-color: transparent; color: #04070d; }
 .cc-mob-btn.is-wa { background: rgba(16, 185, 129, 0.16); border-color: rgba(52, 211, 153, 0.42); color: #6ee7b7; }
 .cc-mob-btn.is-dossier { background: rgba(245, 158, 11, 0.16); border-color: rgba(251, 191, 36, 0.42); color: #fde68a; }
-.cc-mob-btn.is-disabled { opacity: 0.45; cursor: default; color: #64748b; }
+.cc-mob-btn.is-disabled {
+  opacity: 1; cursor: default; color: #94a3b8;
+  background: rgba(15, 23, 42, 0.55); border-color: rgba(255, 255, 255, 0.12);
+}
 
 /* ── 7. Mobile Bottom Nav & Global Shared Pages Pure Obsidian ─────────────── */
 .mbn-bar {

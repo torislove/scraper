@@ -10,7 +10,7 @@ import { getPermissionSnapshot, requestDesktopNotifications, requestPersistentVa
  * Pure Extension-Free Web-Worker + Direct User-RAM Telemetry Pill.
  * Shows live worker threads, >=25% device RAM budget, Web Lock status, and 20s WSS keepalive.
  */
-export default function DesktopTurboPill({ sessionId = '' }) {
+export default function DesktopTurboPill({ sessionId = '', compact = false }) {
   const hw = useMemo(() => resolveUserHardwareProfile(), []);
   const [wsState, setWsState] = useState({ wsConnected: false });
   const [open, setOpen] = useState(false);
@@ -53,8 +53,8 @@ export default function DesktopTurboPill({ sessionId = '' }) {
         onClick={() => setOpen((v) => !v)}
         title={`Direct User-RAM Web Workers (${workerCount} parallel threads, ${ramLabel} RAM budget — 25% device RAM)`}
         style={{
-          height: 28,
-          padding: '0 9px',
+          height: compact ? 26 : 28,
+          padding: compact ? '0 7px' : '0 9px',
           borderRadius: 999,
           border: lockActive ? '1px solid rgba(16, 185, 129, 0.45)' : '1px solid rgba(255, 255, 255, 0.14)',
           background: lockActive ? 'rgba(16, 185, 129, 0.14)' : 'rgba(15, 23, 42, 0.85)',
@@ -70,7 +70,7 @@ export default function DesktopTurboPill({ sessionId = '' }) {
         }}
       >
         {hw?.isMobile ? <Cloud size={11} /> : <Cpu size={11} />}
-        <span>{`RAM · ${workerCount}W`}</span>
+        <span>{compact ? `${workerCount}W` : `RAM · ${workerCount}W`}</span>
       </button>
 
       {open && (

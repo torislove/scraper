@@ -162,7 +162,7 @@ export default function PricingControlPanel() {
           </label>
           <label style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>
             Banner Headline
-            <input value={offer.headline || ''} onChange={(e) => updateOffer('headline', e.target.value)} placeholder="Save 20% across 5 Countries" style={{ width: '100%', marginTop: 4, padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }} />
+            <input value={offer.headline || ''} onChange={(e) => updateOffer('headline', e.target.value)} placeholder="Save 20% across 11 Countries" style={{ width: '100%', marginTop: 4, padding: '8px 10px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 13 }} />
           </label>
           <label style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>
             Banner Coupon &amp; % Off

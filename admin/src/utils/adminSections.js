@@ -2,7 +2,7 @@ import { LayoutDashboard, Globe2, Users, Database } from 'lucide-react';
 
 export const ADMIN_SECTIONS = [
   { id: 'overview', label: 'Overview', hint: 'Fleet health & live sweeps', icon: LayoutDashboard },
-  { id: 'countries', label: 'Markets', hint: '5 sovereign countries', icon: Globe2 },
+  { id: 'countries', label: 'Markets', hint: '11 sovereign countries', icon: Globe2 },
   { id: 'clients', label: 'Clients', hint: 'Accounts & plans', icon: Users },
   { id: 'vault', label: 'Data Vault', hint: 'Leads & exports', icon: Database }
 ];

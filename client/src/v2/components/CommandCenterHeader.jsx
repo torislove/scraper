@@ -50,13 +50,13 @@ export default function CommandCenterHeader({
     <>
       {isMobile ? (
         <header className="v2-cmd-top lp-cockpit-header-classic">
-          <div style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <div className="v2-cmd-home" aria-label="Scraper cockpit">
+          <div style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', gap: 6, minWidth: 0 }}>
+            <div className="v2-cmd-home" aria-label="Scraper cockpit" style={{ flexShrink: 1, minWidth: 0 }}>
               <HeroBrandLockup compact theme="dark" onClick={goHome} />
             </div>
 
-            <div className="v2-cmd-top-status">
-              <DesktopTurboPill sessionId={activeSessionId} />
+            <div className="v2-cmd-top-status" style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0, whiteSpace: 'nowrap' }}>
+              <DesktopTurboPill sessionId={activeSessionId} compact />
             <StatusPill tone={isEngineReady ? 'lime' : sseStatus === 'connecting' ? 'amber' : 'red'} pulse={isEngineReady}>
                 {isEngineReady ? <Wifi size={11} /> : <WifiOff size={11} />}
               </StatusPill>
@@ -67,8 +67,8 @@ export default function CommandCenterHeader({
                 aria-label="Toggle workspace menu"
                 className="cc-icon-btn"
                 style={{
-                  width: 42,
-                  height: 42,
+                  width: 40,
+                  height: 40,
                   borderRadius: 11,
                   display: 'inline-flex',
                   alignItems: 'center',

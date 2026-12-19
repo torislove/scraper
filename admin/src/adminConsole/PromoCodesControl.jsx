@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { Tag, Plus, Trash2, CheckCircle2 } from 'lucide-react';
 import { adminFetch } from '../apiConfig';
 
-const PROMO_MARKETS = ['ALL', 'IN', 'US', 'GB', 'AU', 'AE'];
+const PROMO_MARKETS = ['ALL', 'IN', 'US', 'GB', 'AU', 'AE', 'CA', 'DE', 'FR', 'IE', 'NZ', 'SG'];
 
 export default function PromoCodesControl({ pricing, setPricing, onReload }) {
   const [form, setForm] = useState({
@@ -91,7 +91,7 @@ export default function PromoCodesControl({ pricing, setPricing, onReload }) {
         <label style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>
           Country
           <select value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} style={{ width: '100%', marginTop: 3, padding: '8px 8px', borderRadius: 8, border: '1px solid #cbd5e1', fontSize: 12.5, background: '#ffffff' }}>
-            {PROMO_MARKETS.map((m) => <option key={m} value={m}>{m === 'ALL' ? 'All 5 Countries' : m}</option>)}
+            {PROMO_MARKETS.map((m) => <option key={m} value={m}>{m === 'ALL' ? 'All 11 Countries' : m}</option>)}
           </select>
         </label>
         <label style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>

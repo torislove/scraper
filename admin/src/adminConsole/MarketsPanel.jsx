@@ -68,8 +68,8 @@ export default function MarketsPanel({ rows, totalLeads, onToggle, busyCode, loa
       <div className="ac-callout">
         <div className="ac-callout-icon"><Power size={16} /></div>
         <div>
-          <strong>Expansion stays locked</strong>
-          <p>Only IN, US, GB, AU and AE are managed here. Additional countries remain gated until a future governed rollout.</p>
+          <strong>All 11 Sovereign Markets Managed</strong>
+          <p>IN, US, GB, AU, AE, CA, DE, FR, IE, NZ and SG can be toggled cleanly below without unlocking unintended regions.</p>
         </div>
         <span className="ac-callout-meta"><PhoneCall size={13} /> {formatNumber(totalLeads)} records retained</span>
         <span className="ac-callout-meta"><Radio size={13} /> {enabled} live</span>

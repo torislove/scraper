@@ -8,10 +8,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Mail, ShieldCheck, Scale, Clock, MapPin, Send, CreditCard, Trash2, Globe2 } from 'lucide-react';
 import SeoHead from '../seo/SeoHead';
 import { OPERATOR_DETAILS, LEGAL_VERSION } from '../data/legal/termsData';
-import { getCountryByCode } from '../data/countries';
+import { COUNTRIES, getCountryByCode } from '../data/countries';
 import { SocialLinksBar } from '../ui/SocialBrandIcons';
 
-const SUPPORTED_COUNTRY_CODES = new Set(['IN', 'US', 'GB', 'AU', 'AE']);
+const SUPPORTED_COUNTRY_CODES = new Set(COUNTRIES.map((c) => c.code));
 
 const DESK_CARDS = [
   {
@@ -91,8 +91,8 @@ export default function ContactPage() {
   return (
     <div className="sc-contact-shell">
       <SeoHead
-        title="Contact Us, Billing Support & Grievance Officer (IN, US, UK, AU, UAE) | Scraper"
-        description="Contact Scraper sales, custom city scrape desk, Razorpay/Stripe billing support, India DPDP & IT Rules Grievance Officer, and 48-hour Opt-Out / DMCA takedown team across India, US, UK, Australia & UAE."
+        title="Contact Us, Billing Support & Grievance Officer (11 Sovereign Markets) | Scraper"
+        description="Contact Scraper sales, custom city scrape desk, Razorpay/Stripe billing support, India Grievance Officer, and 48-hour Opt-Out / DMCA takedown team across 11 countries (IN, US, GB, AU, AE, CA, DE, FR, IE, NZ, SG)."
         path="/contact"
         breadcrumbs={[{ name: 'Scraper', path: '/' }, { name: 'Contact Us', path: '/contact' }]}
         schema={{
@@ -103,7 +103,7 @@ export default function ContactPage() {
             '@type': 'ContactPoint',
             contactType: 'sales and customer service',
             email: OPERATOR_DETAILS.supportEmail,
-            areaServed: ['IN', 'US', 'GB', 'AU', 'AE'],
+            areaServed: COUNTRIES.map((c) => c.code),
             availableLanguage: ['English']
           }
         }}
@@ -230,7 +230,7 @@ export default function ContactPage() {
                 <strong style={{ color: '#f8fafc' }}>Official Channels</strong>
                 <SocialLinksBar compact />
               </div>
-              <div style={{ fontSize: 11, color: '#64748b' }}>
+              <div style={{ fontSize: 11, color: '#94a3b8' }}>
                 Compliance Policy Version {LEGAL_VERSION} · Active Sovereign Markets: {COUNTRIES.map((c) => c.code).join(', ')}.
               </div>
             </div>

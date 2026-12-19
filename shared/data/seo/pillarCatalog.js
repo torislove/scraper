@@ -56,8 +56,8 @@ export const PILLAR_PAGES = [
   {
     slug: 'lead-scraper',
     path: '/lead-scraper',
-    title: 'B2B Lead Scraper & Business Data Extractor Across 5 Countries | Scraper',
-    description: 'Generate targeted B2B lead lists across India, United States, United Kingdom, Australia & UAE. Try 1 Free Lead Scrape, export CSV/vCard, or share branded live portals.',
+    title: 'B2B Lead Scraper & Business Data Extractor Across 11 Countries | Scraper',
+    description: 'Generate targeted B2B lead lists across 11 countries (India, US, UK, Australia, UAE, Canada, Germany, France, Ireland, New Zealand & Singapore). Try 1 Free Lead Scrape, export CSV/vCard, or share branded live portals.',
     headline: 'Precision B2B Lead Scraper & Verified Contact Engine',
     summary: 'Turn any industry keyword and location into a clean, deduplicated prospect list complete with verified business phones, WhatsApp links, websites, and social profiles.',
     highlights: [

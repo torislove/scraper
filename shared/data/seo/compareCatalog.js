@@ -122,7 +122,7 @@ export const COMPARE_PAGES = [
     competitorPain: 'Requires building brittle point-and-click XPath workflows, troubleshooting broken selectors, and paying steep monthly task/cloud-node tiers.',
     scraperWin: 'Zero XPath selectors or template maintenance — built-in multi-engine business extraction, taxonomy expansion, and ward/mandal splitting out of the box.',
     matrixRows: [
-      ['Workflow Maintenance', 'Zero XPath rules — ready on day 1 across 5 countries', 'Manual workflow trees & broken CSS selectors'],
+      ['Workflow Maintenance', 'Zero XPath rules — ready on day 1 across 11 countries', 'Manual workflow trees & broken CSS selectors'],
       ['Runtime Requirements', 'Browser Web Workers (~80 MB RAM, no app install)', 'Heavy Windows/macOS desktop Electron client'],
       ['Taxonomy Intelligence', 'Auto-expands subcategories & regional synonyms', 'Only searches exact literal strings you type'],
       ['Pricing Model', 'Pay-Per-Scrape from ₹299 / $9 + 1 Free Trial', '$89–$249+/mo recurring software subscriptions'],
@@ -130,7 +130,7 @@ export const COMPARE_PAGES = [
       ['Geo Zone Completeness', 'Built-in district, ward, town, ZIP & postcode grids', 'User must supply all coordinate URLs manually']
     ],
     faqs: [
-      { q: 'Do I have to configure XPath or templates like Octoparse?', a: 'Never. Scraper already understands business listings, directory schemas, phones, WhatsApp links, emails, and administrative boundaries across India, US, UK, Australia, and UAE.' },
+      { q: 'Do I have to configure XPath or templates like Octoparse?', a: 'Never. Scraper already understands business listings, directory schemas, phones, WhatsApp links, emails, and administrative boundaries across India, US, UK, Australia, UAE, Canada, Germany, France, Ireland, New Zealand, and Singapore.' },
       { q: 'Can non-technical sales teams use Scraper on mobile?', a: 'Yes — type a business type and location on your phone or laptop and launch immediately without installing desktop software.' },
       { q: 'Is there a free test before paying?', a: 'Yes, every new device starts with 1 Free Client Scrape and 1 Free Master Sample.' }
     ]
