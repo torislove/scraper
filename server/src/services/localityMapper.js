@@ -37,18 +37,25 @@ function nearestCuratedHub(lat, lng, cityName, countryCode) {
 }
 
 const PLUS_CODE_RE = /\b[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\b/gi;
-const LANDMARK_NOISE_RE = /^(?:near|opp\.?|opposite|beside|behind|next\s+to|adjacent\s+to|in\s+front\s+of|above|below)\b/i;
+const LANDMARK_NOISE_RE = /^(?:near|opp\.?|opposite|beside|behind|next\s+to|adjacent\s+to|in\s+front\s+of|above|below|is\s+|d\.?\s*no\.?|door\s*no\.?|plot\s*no\.?|flat\s*no\.?|shop\s*no\.?|h\.?\s*no\.?|ground\s+floor|first\s+floor|second\s+floor|nearest\s+land\s*mark)/i;
+const INLINE_LANDMARK_RE = /\b(?:opp\.?|opposite|beside|nearest\s+land\s*mark|showroom|petrol\s*bunk|tyres?)\b/i;
+const FRAGMENT_ZONE_RE = /^(?:line|lane|road|street|cross|main|ward|block|phase|sector|building|complex|plaza|arcade|mansion|nilayam|towers?|heights?|\d+(?:st|nd|rd|th)\s+(?:line|lane|cross|floor|block))$/i;
+const DOOR_NUM_PREFIX_RE = /^\d+[-/]\d+/;
 const BARE_ROAD_RE = /^(?:unnamed\s+road|main\s+road|ring\s+road|service\s+road|bypass\s+road|[\w\s.'-]+?\b(?:rd|road|highway|hwy|nh[-\s]?\d+|street|st|avenue|ave|lane|ln)\.?)$/i;
 const NON_LATIN_SCRIPT_RE = /[\u0600-\u06FF\u0900-\u097F\u0C00-\u0C7F\u0B80-\u0BFF\u0C80-\u0CFF]/;
 
 function isDirtyZoneLabel(val = '') {
   const s = String(val || '').trim();
-  if (!s || s.length < 2) return true;
+  if (!s || s.length < 2 || s.length > 42) return true;
+  if (s.split(/\s+/).length > 6) return true;
   if (PLUS_CODE_RE.test(s)) { PLUS_CODE_RE.lastIndex = 0; return true; }
   if (LANDMARK_NOISE_RE.test(s)) return true;
+  if (INLINE_LANDMARK_RE.test(s)) return true;
+  if (FRAGMENT_ZONE_RE.test(s)) return true;
+  if (DOOR_NUM_PREFIX_RE.test(s)) return true;
   if (BARE_ROAD_RE.test(s)) return true;
   if (NON_LATIN_SCRIPT_RE.test(s)) return true;
-  if (/^commercial\s+zone$/i.test(s)) return true;
+  if (/^(?:commercial|urban)\s+zone$/i.test(s)) return true;
   return false;
 }
 
@@ -66,7 +73,7 @@ function resolveCleanClientZone(lead = {}, { cityName = '', countryCode = 'IN', 
     }
   }
 
-  for (const candRaw of [lead.locality, lead.zone, lead.area, lead.searchZone]) {
+  for (const candRaw of [lead.locality, lead.zone, lead.area, lead.searchZone, lead.zoneName]) {
     const rawCand = String(candRaw || '').trim();
     if (!rawCand || isDirtyZoneLabel(rawCand)) continue;
     const cleaned = cleanZoneLocalityName(rawCand.replace(PLUS_CODE_RE, '').replace(/\s{2,}/g, ' ').trim(), cc, city);
@@ -106,8 +113,152 @@ function computeQualityScore(lead = {}) {
   return Math.min(100, score);
 }
 
+function nearestKnownZoneJs(lat, lng, zones = [], maxKm = 3.5) {
+  if (!Array.isArray(zones) || !zones.length || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  let best = null;
+  let bestDist = Infinity;
+  for (const z of zones) {
+    if (!z || !z.name || z.isInternalGrid || z.source === 'polygon_grid' || isDirtyZoneLabel(z.name)) continue;
+    const zLat = Number(z.lat);
+    const zLng = Number(z.lng);
+    if (!Number.isFinite(zLat) || !Number.isFinite(zLng)) continue;
+    const d = haversineKm(lat, lng, zLat, zLng);
+    if (d <= maxKm && d < bestDist) {
+      bestDist = d;
+      best = z;
+    }
+  }
+  return best;
+}
+
+/**
+ * Universal Batch Spatial Zone Snapper for EVERY city worldwide:
+ * Uses C-backed Shapely 2.2 STRtree via tls-sidecar (`/geo/map-locality`) with
+ * instant pure-JS nearest-zone haversine fallback when sidecar is busy/offline.
+ */
+async function snapLeadsToCleanZonesBatch(leads = [], { cityName = '', countryCode = 'IN', zones = [] } = {}) {
+  if (!Array.isArray(leads) || leads.length === 0) return leads;
+  const cc = String(countryCode || 'IN').toUpperCase();
+  const city = String(cityName || '').trim();
+  const cleanZones = (Array.isArray(zones) ? zones : [])
+    .filter((z) => z && z.name && Number.isFinite(Number(z.lat)) && Number.isFinite(Number(z.lng)) && !isDirtyZoneLabel(z.name))
+    .slice(0, 400)
+    .map((z) => ({ name: String(z.name), lat: Number(z.lat), lng: Number(z.lng), radiusKm: Number(z.radiusKm || 1.8) }));
+
+  const sidecarUrl = String(process.env.TLS_SIDECAR_URL || '').trim().replace(/\/+$/, '');
+  if (sidecarUrl && cleanZones.length > 0) {
+    try {
+      const compactLeads = leads.map((l, idx) => ({
+        _i: idx,
+        lat: Number(l?.lat ?? l?.latitude),
+        lng: Number(l?.lng ?? l?.longitude),
+        zone: String(l?.zone || l?.locality || l?.area || ''),
+        pincode: String(l?.pincode || l?.postalCode || ''),
+        address: String(l?.address || '').slice(0, 140)
+      }));
+      const res = await fetch(`${sidecarUrl}/geo/map-locality`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ city, country: cc, zones: cleanZones, leads: compactLeads }),
+        signal: AbortSignal.timeout(1500)
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        if (data?.ok && Array.isArray(data.leads) && data.leads.length === leads.length) {
+          for (let i = 0; i < leads.length; i += 1) {
+            const snapped = String(data.leads[i]?.zone || '').trim();
+            if (snapped && !isDirtyZoneLabel(snapped) && !isSyntheticBanlistedLabel(snapped, cc, city)) {
+              leads[i].zone = snapped;
+              if (!leads[i].locality || isDirtyZoneLabel(leads[i].locality)) leads[i].locality = snapped;
+              if (!leads[i].area || isDirtyZoneLabel(leads[i].area)) leads[i].area = snapped;
+            }
+            if (data.leads[i]?.corridor && !leads[i].corridor) leads[i].corridor = data.leads[i].corridor;
+          }
+          return leads;
+        }
+      }
+    } catch (_) {}
+  }
+
+  // Fast pure-JS nearest-zone fallback (0ms external I/O)
+  for (const lead of leads) {
+    if (!lead) continue;
+    const lat = Number(lead.lat ?? lead.latitude);
+    const lng = Number(lead.lng ?? lead.longitude);
+    const hasPt = Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0);
+    if (hasPt && cleanZones.length > 0 && (!lead.zone || isDirtyZoneLabel(lead.zone) || /\bUrban Area$/i.test(lead.zone))) {
+      const hit = nearestKnownZoneJs(lat, lng, cleanZones, 3.5);
+      if (hit?.name) {
+        lead.zone = hit.name;
+        if (!lead.locality || isDirtyZoneLabel(lead.locality)) lead.locality = hit.name;
+        if (!lead.area || isDirtyZoneLabel(lead.area)) lead.area = hit.name;
+      }
+    }
+  }
+  return leads;
+}
+
+/**
+ * Adaptive H3 v4.5 Saturation Subdivider:
+ * Splits a dense commercial zone ONLY when raw hits approach the Maps cap (`tileDepth < 1`),
+ * labeling every child hex uniquely via nearest locality + compass direction (zero duplicates).
+ */
+async function requestH3SubdivisionZones(zone = {}, { cityName = '', countryCode = 'IN', uniqueHits = 0, zones = [], maxChildren = 4 } = {}) {
+  const lat = Number(zone?.lat);
+  const lng = Number(zone?.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Number(zone?.tileDepth || 0) >= 1) return [];
+  const cc = String(countryCode || 'IN').toUpperCase();
+  const city = String(cityName || '').trim();
+  const sidecarUrl = String(process.env.TLS_SIDECAR_URL || '').trim().replace(/\/+$/, '');
+  if (sidecarUrl) {
+    try {
+      const res = await fetch(`${sidecarUrl}/geo/h3-subdivide`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          city,
+          country: cc,
+          uniqueHits,
+          maxChildren,
+          isTier1Hub: true,
+          tile: { name: zone.name || city, lat, lng, resolution: Number(zone.resolution || 8), tile_depth: Number(zone.tileDepth || 0), h3_cell: zone.h3Cell || '' },
+          zones: (Array.isArray(zones) ? zones : []).slice(0, 250).map((z) => ({ name: z?.name, lat: z?.lat, lng: z?.lng }))
+        }),
+        signal: AbortSignal.timeout(1200)
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        if (data?.ok && Array.isArray(data.zones) && data.zones.length > 0) return data.zones;
+      }
+    } catch (_) {}
+  }
+
+  // Pure-JS deterministic 4-quadrant compass fallback (~0.55km offset) with unique names
+  if (uniqueHits < 17) return [];
+  const baseName = String(zone?.name || city || 'Core').trim();
+  const dLat = 0.0048;
+  const dLng = 0.0048 / Math.max(0.3, Math.cos((lat * Math.PI) / 180));
+  const offsets = [
+    { dir: 'North', dl: dLat, dg: 0 },
+    { dir: 'South', dl: -dLat, dg: 0 },
+    { dir: 'East', dl: 0, dg: dLng },
+    { dir: 'West', dl: 0, dg: -dLng }
+  ];
+  return offsets.slice(0, maxChildren).map((o) => ({
+    name: `${baseName} ${o.dir}`,
+    lat: Number((lat + o.dl).toFixed(6)),
+    lng: Number((lng + o.dg).toFixed(6)),
+    radiusKm: 0.75,
+    tileDepth: Number(zone?.tileDepth || 0) + 1,
+    hubTier: 1
+  }));
+}
+
 module.exports = {
   resolveCleanClientZone,
   sanitizeLeadPostal,
-  computeQualityScore
+  computeQualityScore,
+  isDirtyZoneLabel,
+  snapLeadsToCleanZonesBatch,
+  requestH3SubdivisionZones
 };

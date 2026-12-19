@@ -23,7 +23,8 @@ export default function CommandCenterHeader({
   searchCountry = 'IN',
   searchBarSlot = null,
   onOpenFolders,
-  foldersCount = 0
+  foldersCount = 0,
+  activeSessionId = ''
 }) {
   const isMobile = useIsMobileViewport(767);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -55,7 +56,7 @@ export default function CommandCenterHeader({
             </div>
 
             <div className="v2-cmd-top-status">
-              <DesktopTurboPill />
+              <DesktopTurboPill sessionId={activeSessionId} />
             <StatusPill tone={isEngineReady ? 'lime' : sseStatus === 'connecting' ? 'amber' : 'red'} pulse={isEngineReady}>
                 {isEngineReady ? <Wifi size={11} /> : <WifiOff size={11} />}
               </StatusPill>
@@ -208,7 +209,7 @@ export default function CommandCenterHeader({
             >
               <kbd style={{ fontSize: 10, fontFamily: 'monospace' }}>⌘K</kbd>
             </button>
-            <DesktopTurboPill />
+            <DesktopTurboPill sessionId={activeSessionId} />
             <StatusPill tone={isEngineReady ? 'lime' : sseStatus === 'connecting' ? 'amber' : 'red'} pulse={isEngineReady}>
               {isEngineReady ? <Wifi size={11} /> : <WifiOff size={11} />}
               {isEngineReady ? 'LIVE' : sseStatus === 'connecting' ? 'CONNECTING' : 'RECONNECTING'}

@@ -3,7 +3,8 @@
 /**
  * local-engine/hardwareProfile.js
  * Physically separate System-RAM hardware allocator for localhost execution ONLY.
- * Targets 6 GB to 10 GB of device RAM when available and never runs on cloud deploy.
+ * Dynamically reserves AT LEAST 25% of live OS FREE RAM (and 6-10 GB V8 heap ceiling
+ * on 16-32 GB machines) and never runs on cloud deploy.
  */
 
 const os = require('os');
@@ -11,13 +12,24 @@ const os = require('os');
 const MIB = 1024 * 1024;
 const GIB = 1024 * MIB;
 
+function computeFreeRam25Mb(totalBytes = os.totalmem(), freeBytes = os.freemem()) {
+  const freeMb = Math.round(freeBytes / MIB);
+  const totalMb = Math.round(totalBytes / MIB);
+  const pct25Free = Math.round(freeMb * 0.25);
+  const pct25Total = Math.round(totalMb * 0.25);
+  // Guarantee >= 25% of live free RAM (clamped safely to [2 GB, 10 GB] and never > 60% of free RAM)
+  const floorMb = Math.max(2048, pct25Free);
+  const safeCapMb = Math.max(2048, Math.min(10240, Math.round(freeMb * 0.60)));
+  return Math.min(safeCapMb, Math.max(floorMb, Math.min(pct25Total, safeCapMb)));
+}
+
 function computeLocalHeapMb(totalBytes = os.totalmem(), freeBytes = os.freemem()) {
   const totalGb = totalBytes / GIB;
-  const freeGb = freeBytes / GIB;
-  if (totalGb >= 15) return 10240; // 10 GB heap (big-RAM machines; worker streams JSONL)
-  if (totalGb >= 11) return 8192;  // 8 GB heap
-  if (totalGb >= 7.5) return 6144; // 6 GB heap
-  return Math.max(2048, Math.min(6144, Math.floor((totalGb * 0.5) * 1024)));
+  const free25Mb = computeFreeRam25Mb(totalBytes, freeBytes);
+  if (totalGb >= 15) return Math.max(10240, free25Mb); // 10 GB V8 ceiling on 16-32 GB PCs
+  if (totalGb >= 11) return Math.max(8192, free25Mb);  // 8 GB V8 ceiling
+  if (totalGb >= 7.5) return Math.max(6144, free25Mb); // 6 GB V8 ceiling
+  return Math.max(2048, Math.min(6144, Math.max(free25Mb, Math.floor((totalGb * 0.5) * 1024))));
 }
 
 function getLocalSystemRamProfile() {
@@ -27,6 +39,7 @@ function getLocalSystemRamProfile() {
   const freeGb = freeBytes / GIB;
   const cores = Math.max(2, os.cpus()?.length || 4);
   const rssMb = Math.round(process.memoryUsage().rss / MIB);
+  const freeRam25Mb = computeFreeRam25Mb(totalBytes, freeBytes);
   const heapTargetMb = Number(process.env.LOCAL_ENGINE_HEAP_MB || computeLocalHeapMb(totalBytes, freeBytes));
 
   const is10Gb = heapTargetMb >= 9216;
@@ -35,31 +48,35 @@ function getLocalSystemRamProfile() {
     ? 'system_ram_10gb_ultra'
     : (is8Gb ? 'system_ram_8gb_ultra' : 'system_ram_6gb_ultra');
 
+  // Scale active parallel zones to genuinely utilize multi-core PCs & 25% free RAM
   const zoneConcurrency = is10Gb
-    ? Math.min(28, Math.max(16, cores * 2))
-    : (is8Gb ? Math.min(18, Math.max(12, Math.floor(cores * 1.5))) : Math.min(12, Math.max(8, cores)));
+    ? Math.min(32, Math.max(20, Math.round(cores * 1.5)))
+    : (is8Gb ? Math.min(22, Math.max(14, Math.round(cores * 1.25))) : Math.min(16, Math.max(10, cores)));
 
   return {
     mode: 'local_system_ram',
     tier,
     heapTargetMb,
+    freeRam25Mb,
+    allocatedRamPct: 25,
     rssMb,
     osTotalGb: Number(totalGb.toFixed(1)),
     osFreeGb: Number(freeGb.toFixed(1)),
     cpuCores: cores,
     zoneConcurrency,
-    gmapBulkConcurrency: is10Gb ? 14 : (is8Gb ? 10 : 8),
-    gmapDirectConcurrency: is10Gb ? 12 : (is8Gb ? 10 : 8),
-    directoryConcurrency: is10Gb ? 12 : (is8Gb ? 10 : 8),
-    tlsLimit: is10Gb ? 40 : 28,
-    justdialLimit: is10Gb ? 28 : 18,
-    serpLimit: is10Gb ? 28 : 18,
-    osmLimit: is10Gb ? 16 : 10,
-    hotLeadCap: is10Gb ? 30000 : (is8Gb ? 15000 : 8000)
+    gmapBulkConcurrency: is10Gb ? 16 : (is8Gb ? 12 : 10),
+    gmapDirectConcurrency: is10Gb ? 16 : (is8Gb ? 12 : 10),
+    directoryConcurrency: is10Gb ? 16 : (is8Gb ? 12 : 10),
+    tlsLimit: is10Gb ? 64 : 40,
+    justdialLimit: is10Gb ? 36 : 24,
+    serpLimit: is10Gb ? 36 : 24,
+    osmLimit: is10Gb ? 20 : 12,
+    hotLeadCap: is10Gb ? 50000 : (is8Gb ? 25000 : 12000)
   };
 }
 
 module.exports = {
+  computeFreeRam25Mb,
   computeLocalHeapMb,
   getLocalSystemRamProfile
 };

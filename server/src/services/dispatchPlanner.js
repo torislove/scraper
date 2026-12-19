@@ -18,6 +18,7 @@ const { assertCountryEnabled } = require('../countryRegistry');
 const { detectScopeKeyword } = require('../master/scopeKeywords');
 const { buildCityZonePlan } = require('../geo/coveragePlanner');
 const { US_STATE_NAMES, AU_STATE_NAMES, IN_CITY_STATE_MAP } = require('./addressParser');
+const redisScheduler = require('./redisScheduler');
 
 // Names that are a state/province first and a city second (or never a city).
 // "Texas" must resolve as the state, not as a 2,500-zone "city".
@@ -134,86 +135,53 @@ function sanitizeTerritoryTarget(target) {
   return target;
 }
 
-function withCoverageGuarantee(rawTarget, zoneMode = 'smart') {
+function isFakeSyntheticZone(z) {
+  if (!z) return true;
+  if (z.isInternalGrid === true || z.source === 'polygon_grid' || z.stage === 'grid_fill') return true;
+  const n = String(z.name || '');
+  const d = String(z.displayName || '');
+  return /\b(?:Grid\s+Sector|Commercial\s+Zone|Urban\s+Zone|\d+\s*km\s+Sector)\b/i.test(n)
+    || /\b(?:Commercial\s+Zone|Urban\s+Zone)\b/i.test(d);
+}
+
+function withCoverageGuarantee(rawTarget) {
   const target = sanitizeTerritoryTarget(rawTarget);
-  const zones = Array.isArray(target.zones) ? target.zones : [];
-  const isStateScope = target.scope === 'state';
-  const isCityScope = target.scope === 'city';
-  const needsMinimum = zones.length < MIN_MASTER_ZONES;
-  const needsSparseStateFill = isStateScope && zones.length < 96;
-  // Fast O(1) exit for already-populated states/districts or dense cities (>=140 zones)
-  // so O(N^2) medoid clustering never runs on 1,500-zone states.
-  if (!needsMinimum && !needsSparseStateFill && (!isCityScope || zones.length >= 140)) return target;
-  const anchor = clusterAnchor(zones, target.center, target.bounds);
-  if (!anchor) return target;
+  const rawZones = Array.isArray(target.zones) ? target.zones : [];
 
-  // Check if existing zones are already dense for the target's footprint.
-  // Sparse cities (e.g. Mysore, Guwahati, Bhubaneswar, Kolkata, Agra) and compact
-  // states/emirates (e.g. Fujairah, Ras Al Khaimah, Abu Dhabi) get gap-filling sectors
-  // ONLY where no existing zone sits within minGapKm, eliminating blind spots without
-  // duplicating dense cities like Hyderabad (506 zones).
-  const bounds = anchor.bounds || padBounds(null, anchor.center, isStateScope ? 28 : 14);
-  if (!bounds) return target;
-  const diagKm = haversineKm(bounds.minLat, bounds.minLng, bounds.maxLat, bounds.maxLng);
-  const needsCityGapFill = isCityScope && diagKm >= 6 && diagKm <= 120 && zones.length < 140;
-  if (!needsMinimum && !needsCityGapFill && !needsSparseStateFill) return target;
-
-  const { allZones } = buildCityZonePlan({
-    cityName: target.locationName || 'territory',
-    center: anchor.center,
-    bounds,
-    geojson: null,
-    candidates: [],
-    otherTowns: []
-  });
-  const have = new Set(zones.map((z) => String(z.name || '').toLowerCase()));
-  const merged = [...zones];
-  const isAllCity = !isStateScope && String(zoneMode || '').toLowerCase() === 'all';
-  const tightCityFill = isAllCity && zones.length < 75 && diagKm <= 42;
-  const minGapKm = needsMinimum ? 0.5 : (needsSparseStateFill ? 2.6 : (tightCityFill ? 1.55 : 2.1));
-  const maxMerged = needsMinimum ? 64 : (needsSparseStateFill ? 96 : 140);
-  const pushIfUncovered = (z) => {
-    if (merged.length >= maxMerged) return false;
-    if (!Number.isFinite(z.lat) || !Number.isFinite(z.lng)) return false;
-    if (have.has(String(z.name || '').toLowerCase())) return false;
-    const tooClose = merged.some((ex) =>
-      Number.isFinite(ex.lat) && Number.isFinite(ex.lng) &&
-      haversineKm(ex.lat, ex.lng, z.lat, z.lng) < minGapKm
-    );
-    if (tooClose) return false;
-    have.add(String(z.name || '').toLowerCase());
-    merged.push({ ...z, radiusKm: z.radiusKm || 2.4 });
-    return true;
-  };
-  for (const z of allZones) pushIfUncovered(z);
-
-  // Deterministic spatial gap-fill grid across the territory's actual bounding box
-  // so sparse cities & small states/emirates never leave commercial blind spots.
-  if ((needsCityGapFill || needsSparseStateFill) && merged.length < maxMerged) {
-    const stepKm = needsSparseStateFill ? 3.8 : (tightCityFill ? 2.0 : 2.7);
-    const dLat = stepKm / 111.0;
-    const midLat = (bounds.minLat + bounds.maxLat) / 2;
-    const dLng = stepKm / Math.max(25, 111.32 * Math.cos((midLat * Math.PI) / 180));
-    let sectorNum = 1;
-    for (let lat = bounds.minLat + dLat * 0.4; lat <= bounds.maxLat && merged.length < maxMerged; lat += dLat) {
-      for (let lng = bounds.minLng + dLng * 0.4; lng <= bounds.maxLng && merged.length < maxMerged; lng += dLng) {
-        if (pushIfUncovered({
-          name: `${target.locationName || 'Territory'} Grid Sector ${sectorNum}`,
-          displayName: `${target.locationName || 'Territory'} Commercial Zone`,
-          lat: Number(lat.toFixed(5)),
-          lng: Number(lng.toFixed(5)),
-          radiusKm: needsSparseStateFill ? 4.5 : 2.0,
-          stage: 'grid_fill',
-          isInternalGrid: true,
-          internalTileId: `tile_m_${sectorNum}`,
-          tileDepth: 0
-        })) {
-          sectorNum += 1;
-        }
-      }
-    }
+  // 100% REAL NAMED LOCALITIES ONLY: strip every fake Grid Sector / Commercial Zone / Urban Zone stub
+  // and deduplicate strictly by normalized real name so duplicate zone cards can NEVER appear.
+  const seenNames = new Set();
+  const realZones = [];
+  for (const z of rawZones) {
+    if (!z || !z.name || isFakeSyntheticZone(z)) continue;
+    const normKey = String(z.name).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!normKey || seenNames.has(normKey)) continue;
+    seenNames.add(normKey);
+    realZones.push({ ...z, radiusKm: Number(z.radiusKm || 2.2) });
   }
-  return { ...target, zones: merged, counts: { ...(target.counts || {}), total: merged.length } };
+
+  if (realZones.length > 0) {
+    return {
+      ...target,
+      zones: realZones,
+      counts: { ...(target.counts || {}), total: realZones.length }
+    };
+  }
+
+  // Only if a remote settlement has literally ZERO real places in OSM/Atlas, emit 1 clean center zone.
+  const anchor = clusterAnchor(rawZones, target.center, target.bounds);
+  const c = anchor?.center || target.center;
+  if (c && Number.isFinite(c.lat) && Number.isFinite(c.lng)) {
+    const fallbackZone = [{
+      name: String(target.locationName || 'City Center').trim(),
+      lat: Number(c.lat.toFixed(5)),
+      lng: Number(c.lng.toFixed(5)),
+      radiusKm: 2.5,
+      stage: target.scope || 'city'
+    }];
+    return { ...target, zones: fallbackZone, counts: { ...(target.counts || {}), total: 1 } };
+  }
+  return target;
 }
 
 function buildCategoryPlan(rawQuery, country = 'IN', explicitSubcategories = []) {
@@ -274,6 +242,19 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
     const masterQuery = normalizedScope === 'district' ? qualifiedLoc : cleanLoc;
     const master = await resolveMasterTerritoryAsync(masterQuery, cc, { instantStateFast: true });
     if (master?.ok) {
+      let masterZones = Array.isArray(master.zones) ? master.zones : [];
+      if (master.scope === 'district' && masterZones.length < 4) {
+        const cleanBase = String(master.hqCity || master.locationName || cleanLoc)
+          .replace(/^(?:city|shire|town|municipality|borough|county|district)\s+of\s+/i, '')
+          .replace(/\s+(?:district|county|borough|lga|shire|municipality|metro(?:politan)?)$/i, '')
+          .trim();
+        if (cleanBase) {
+          const citySub = await geo.resolveZonesAsync(cleanBase, cc, { zoneMode: 'all', lockCountry: true, includeOutskirts: true }).catch(() => null);
+          if (citySub?.zones?.length > masterZones.length) {
+            masterZones = [...masterZones, ...citySub.zones];
+          }
+        }
+      }
       return withCoverageGuarantee({
         scope: master.scope || normalizedScope,
         country: cc,
@@ -284,7 +265,7 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
         center: master.center,
         bounds: master.bounds,
         counts: master.counts || {},
-        zones: master.zones || [],
+        zones: masterZones,
         cached: Boolean(master.cached),
         progressiveHydrating: Boolean(master.progressiveHydrating)
       }, zoneMode);
@@ -423,7 +404,16 @@ async function prepareCategoryZoneDispatch({
   const cleanLoc = norm.location || String(location || '').trim();
   const cleanCatInput = norm.query || String(query || '').trim();
 
-  const target = await resolveTargetZones({ location: cleanLoc, country: cc, scope, zoneMode, isMaster: Boolean(explicitMaster), locationMeta });
+  const zonePlanKey = `geo:zones:v2:${cc.toLowerCase()}:${cleanLoc.toLowerCase().replace(/[^a-z0-9]+/g, '-')}:${String(scope || 'auto').toLowerCase()}:${String(zoneMode || 'all').toLowerCase()}:${explicitMaster ? 'm' : 'c'}`;
+  let target = await redisScheduler.getCachedZonePlan(zonePlanKey);
+  if (!target) {
+    target = await resolveTargetZones({ location: cleanLoc, country: cc, scope, zoneMode, isMaster: Boolean(explicitMaster), locationMeta });
+    if (target && Array.isArray(target.zones) && target.zones.length > 0 && !target.progressiveHydrating) {
+      redisScheduler.setCachedZonePlan(zonePlanKey, target).catch(() => {});
+    }
+  } else {
+    target = { ...target, cached: true };
+  }
   const baseZones = maxZones > 0 ? target.zones.slice(0, maxZones) : target.zones;
   const selNames = Array.isArray(selectedZones) && selectedZones.length > 0
     ? new Set(selectedZones.map((z) => String(typeof z === 'string' ? z : (z?.name || '')).trim().toLowerCase()).filter(Boolean))
@@ -443,11 +433,11 @@ async function prepareCategoryZoneDispatch({
   const compactContainer = effectiveGb <= 1.2;
   const fullPerZone = !compactContainer || hasExplicit;
   const packets = zones.map((z, idx) => {
-    // On localhost / non-compact RAM profiles, EVERY zone receives 100% of
-    // categories & subcategories so no zone ever misses a subcategory.
-    // On 512 MB cloud containers, rotate an 8-query window for RAM safety.
+    // Tier-1 commercial hubs & inner-core zones ALWAYS receive 100% of subcategories
+    // (zero silent truncation past MAX_QUERIES_PER_ZONE). Only sparse outer zones rotate on compact containers.
+    const isTier1OrInner = idx < 16 || Number(z.hubTier) === 1 || z.source === 'curated';
     let zoneQueries = queries;
-    if (!fullPerZone && queries.length > MAX_QUERIES_PER_ZONE) {
+    if (!fullPerZone && !isTier1OrInner && queries.length > MAX_QUERIES_PER_ZONE) {
       const offset = idx % queries.length;
       zoneQueries = offset === 0
         ? queries.slice(0, MAX_QUERIES_PER_ZONE)

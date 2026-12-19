@@ -15,11 +15,10 @@ const RESULTS_URL = 'https://m.justdial.com/verticals/hotel/searchziva?source=2'
 const JD_SIDECAR = new URL(process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003');
 let _jdMobileBlockedUntil = 0;
 
-// All-area upgrade Step 3: randomized pacing (150-600ms) + exponential backoff
-// (1s/2s/4s, max 3 retries) on 429/5xx for every JustDial request.
+// Fail-fast mobile retries so Tier-2/3 towns jump straight to the 535 KB SSR/translate path in <2s
 const JD_PACING_MIN_MS = 10;
 const JD_PACING_MAX_MS = 35;
-const JD_BACKOFF_MS = [1000, 2000, 4000];
+const JD_BACKOFF_MS = [350];
 
 function jdJitterMs() {
   return JD_PACING_MIN_MS + Math.floor(Math.random() * (JD_PACING_MAX_MS - JD_PACING_MIN_MS + 1));

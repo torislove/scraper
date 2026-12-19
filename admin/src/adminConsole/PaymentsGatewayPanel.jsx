@@ -71,7 +71,7 @@ export default function PaymentsGatewayPanel() {
             </div>
             <div style={{ fontSize: 11.5, color: '#334155', display: 'flex', alignItems: 'center', gap: 6 }}>
               {gw.configured ? <CheckCircle2 size={13} color="#059669" /> : <ShieldAlert size={13} color="#be123c" />}
-              <span>{gw.configured ? `Credentials active${gw.keyIdMasked ? ` (${gw.keyIdMasked})` : ''}` : `Set Railway env: ${envHint}`}</span>
+              <span>{gw.configured ? `Credentials active${gw.keyIdMasked ? ` (${gw.keyIdMasked})` : ''}` : `Set SkyRainCloud VPS env: ${envHint}`}</span>
             </div>
             <div style={{ fontSize: 11.5, color: '#334155', display: 'flex', alignItems: 'center', gap: 6 }}>
               {gw.webhookSecretConfigured ? <ShieldCheck size={13} color="#059669" /> : <ShieldAlert size={13} color="#d97706" />}

@@ -8,6 +8,7 @@ import { safeStr, safeLeadId } from '../utils/safeTypes';
 import { getMobileRamProfile } from '@shared/utils/deviceDetect';
 import { spillLeadsToVault, readVaultLeads, clearVaultFolder } from '@shared/utils/idbLeadVault';
 import { createBrowserRamPool } from '@shared/utils/browserRamWorker';
+import { filterAndSortInWorker } from '@shared/utils/leadWorkerClient';
 import { getAutoOpenGoogleSheets } from '@shared/utils/googleSheetsLauncher';
 
 const GENERIC_NAMES = new Set([
@@ -271,21 +272,26 @@ export function useLeadsVault({ country = 'IN' } = {}) {
     } catch (_) { /* ignore */ }
   }, []);
 
+  const [workerOrderedIds, setWorkerOrderedIds] = useState(null);
   useEffect(() => {
     const q = safeStr(searchQuery).trim();
-    if (!q || vendors.length < 600 || !ramPoolRef.current?.active) {
+    const needsSort = Boolean(sortOrder && sortOrder !== 'newest');
+    if ((!q && !needsSort) || vendors.length < 600) {
       setWorkerMatchedIds(null);
+      setWorkerOrderedIds(null);
       return undefined;
     }
     let alive = true;
     const t = setTimeout(() => {
-      void ramPoolRef.current?.filterSort(vendors, q).then((matched) => {
+      void filterAndSortInWorker(vendors, { search: q, sortBy: needsSort ? sortOrder : '' }).then((matched) => {
         if (!alive || !Array.isArray(matched)) return;
-        setWorkerMatchedIds(new Set(matched.map((item) => safeLeadId(item))));
-      });
-    }, 60);
+        const ids = matched.map((item) => safeLeadId(item));
+        setWorkerMatchedIds(q ? new Set(ids) : null);
+        setWorkerOrderedIds(needsSort ? ids : null);
+      }).catch(() => {});
+    }, 50);
     return () => { alive = false; clearTimeout(t); };
-  }, [vendors, searchQuery]);
+  }, [vendors, searchQuery, sortOrder]);
 
   const filteredVendors = useMemo(() => {
     let list = vendors;
@@ -345,43 +351,44 @@ export function useLeadsVault({ country = 'IN' } = {}) {
       list = list.filter((v) => Number(v.rating || v.totalScore || 0) >= minRating);
     }
     if (sortOrder && sortOrder !== 'newest') {
-      const scoreLead = (v) => {
-        let s = 0;
-        if (v.mobilePhone || v.isMobile) s += 30;
-        else if (v.phone) s += 18;
-        if (v.whatsappLink || v.whatsappAvailable) s += 15;
-        if (v.email || v.emails?.length) s += 20;
-        if (v.website || v.url) s += 15;
-        if (v.instagram || v.facebook || v.linkedin) s += 10;
-        if (Number(v.rating || 0) > 0) s += 5;
-        return s;
-      };
-      list = [...list].sort((a, b) => {
-        if (sortOrder === 'rating') {
-          return (Number(b.rating || b.totalScore || 0) - Number(a.rating || a.totalScore || 0)) ||
-            (Number(b.reviewsCount || b.reviews || 0) - Number(a.reviewsCount || a.reviews || 0));
-        }
-        if (sortOrder === 'reviews') {
-          return (Number(b.reviewsCount || b.reviews || b.user_ratings_total || 0) - Number(a.reviewsCount || a.reviews || a.user_ratings_total || 0));
-        }
-        if (sortOrder === 'quality') {
-          const qa = Number(a.qualityScore || 0) || scoreLead(a);
-          const qb = Number(b.qualityScore || 0) || scoreLead(b);
-          return (qb - qa) || (Number(b.rating || 0) - Number(a.rating || 0));
-        }
-        if (sortOrder === 'area') {
-          const az = safeStr(a.zone || a.locality || a.address).toLowerCase();
-          const bz = safeStr(b.zone || b.locality || b.address).toLowerCase();
-          return az.localeCompare(bz);
-        }
-        if (sortOrder === 'name') {
-          return safeStr(a.title || a.name).localeCompare(safeStr(b.title || b.name));
-        }
-        return 0;
-      });
+      if (workerOrderedIds && vendors.length >= 600) {
+        const orderRank = new Map(workerOrderedIds.map((id, idx) => [id, idx]));
+        list = [...list].sort((a, b) => (orderRank.get(safeLeadId(a)) ?? 1e9) - (orderRank.get(safeLeadId(b)) ?? 1e9));
+      } else {
+        const scoreLead = (v) => {
+          let s = 0;
+          if (v.mobilePhone || v.isMobile) s += 30;
+          else if (v.phone) s += 18;
+          if (v.whatsappLink || v.whatsappAvailable) s += 15;
+          if (v.email || v.emails?.length) s += 20;
+          if (v.website || v.url) s += 15;
+          if (v.instagram || v.facebook || v.linkedin) s += 10;
+          if (Number(v.rating || 0) > 0) s += 5;
+          return s;
+        };
+        list = [...list].sort((a, b) => {
+          if (sortOrder === 'rating') {
+            return (Number(b.rating || b.totalScore || 0) - Number(a.rating || a.totalScore || 0)) ||
+              (Number(b.reviewsCount || b.reviews || 0) - Number(a.reviewsCount || a.reviews || 0));
+          }
+          if (sortOrder === 'reviews') {
+            return (Number(b.reviewsCount || b.reviews || b.user_ratings_total || 0) - Number(a.reviewsCount || a.reviews || a.user_ratings_total || 0));
+          }
+          if (sortOrder === 'quality') {
+            const qa = Number(a.qualityScore || 0) || scoreLead(a);
+            const qb = Number(b.qualityScore || 0) || scoreLead(b);
+            return (qb - qa) || (Number(b.rating || 0) - Number(a.rating || 0));
+          }
+          if (sortOrder === 'area') {
+            return safeStr(a.zone || a.locality || a.address).toLowerCase().localeCompare(safeStr(b.zone || b.locality || b.address).toLowerCase());
+          }
+          if (sortOrder === 'name') return safeStr(a.title || a.name).localeCompare(safeStr(b.title || b.name));
+          return 0;
+        });
+      }
     }
     return list;
-  }, [vendors, searchQuery, workerMatchedIds, mobileOnly, landlineOnly, whatsappOnly, decisionMakerOnly, websiteOnly, noWebsiteOnly, emailOnly, deepOnly, minRating, sortOrder, country]);
+  }, [vendors, searchQuery, workerMatchedIds, workerOrderedIds, mobileOnly, landlineOnly, whatsappOnly, decisionMakerOnly, websiteOnly, noWebsiteOnly, emailOnly, deepOnly, minRating, sortOrder, country]);
 
   const pageCount = Math.max(1, Math.ceil(filteredVendors.length / pageSize));
   const safePage = Math.min(currentPage, pageCount);

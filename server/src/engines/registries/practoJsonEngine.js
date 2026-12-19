@@ -69,20 +69,21 @@ function withQuery(url, params) {
   return u.toString();
 }
 
-/** GET JSON with direct → sidecar fallback. Never throws. */
-async function getJson(url, { lane = 'practo:json', interval = 260, signal } = {}) {
+/** GET JSON with sidecar-preferred fallback for Practo v2 JSON. Never throws. */
+async function getJson(url, { lane = 'practo:json', interval = 200, signal } = {}) {
   if (signal?.aborted) return null;
-  let res = await direct(url, {
-    laneName: lane,
-    interval,
+  // Practo v2 JSON blocks/empties plain datacenter Node TLS frequently on Tier-2/3 cities.
+  let res = await sidecar(url, {
+    laneName: `${lane}:sidecar`,
     headers: { Accept: 'application/json, text/plain, */*', Referer: 'https://www.practo.com/', Origin: 'https://www.practo.com' }
   });
   if ((!res.ok || !res.body) && !signal?.aborted) {
-    const sided = await sidecar(url, {
-      laneName: `${lane}:sidecar`,
-      headers: { Accept: 'application/json', Referer: 'https://www.practo.com/' }
+    const dir = await direct(url, {
+      laneName: lane,
+      interval,
+      headers: { Accept: 'application/json, text/plain, */*', Referer: 'https://www.practo.com/', Origin: 'https://www.practo.com' }
     });
-    if (sided.ok && sided.body) res = sided; else stats.laneFailures += 1;
+    if (dir.ok && dir.body) res = dir; else stats.laneFailures += 1;
   }
   if (!res.ok || !res.body) return null;
   try { return JSON.parse(res.body); } catch (_) { return null; }
@@ -114,14 +115,24 @@ function relationKey(r) {
   return r.relationId || `${r.doctorId}:${r.practiceId}`;
 }
 
-/** Fetch one listing page (10 relations), optionally filtered by specialty word. */
+/** Fetch one listing page (10 relations), using Practo's exact v2 q=[...] schema. */
 async function fetchDoctorPage(city, page, { sortBy = '', word = 'doctor', category = 'doctor', signal } = {}) {
+  const cleanWord = String(word || 'doctor').trim();
+  const qSpec = JSON.stringify([{
+    word: cleanWord,
+    autocompleted: true,
+    category: category === 'doctor' ? 'subspeciality' : category
+  }]);
   const url = withQuery(API_BASE, {
-    word, category, city: citySlug(city), page, sort_by: sortBy
+    city: citySlug(city),
+    results_type: 'doctor',
+    q: qSpec,
+    page,
+    sort_by: sortBy
   });
   const payload = await getJson(url, { signal });
   if (!payload) return { relations: [], total: null, empty: false, failed: true };
-  const parsed = parseDoctorSearchPayload(payload, { city, category: word !== 'doctor' ? word : undefined });
+  const parsed = parseDoctorSearchPayload(payload, { city, category: cleanWord !== 'doctor' ? cleanWord : undefined });
   stats.doctorPages += 1;
   return { ...parsed, empty: parsed.rawCount === 0, failed: false };
 }
@@ -131,70 +142,78 @@ async function fetchDoctorPage(city, page, { sortBy = '', word = 'doctor', categ
  * Passes: default order, then experience/fee orders to prove coverage,
  * plus optional specialty word queries so niche specialists never hide.
  */
-async function enumerateCityDoctors(city, { maxPages = 0, deep = true, doctorSlugs = [], signal, onRelations } = {}) {
+async function enumerateCityDoctors(city, { maxPages = 0, deep = true, doctorSlugs = [], isBroad = false, signal, onRelations } = {}) {
   const seen = new Set();
   const collected = [];
-  const passes = deep ? ['', 'experience', 'fee'] : [''];
-  for (const sortBy of passes) {
-    if (signal?.aborted) break;
-    let emptyStreak = 0;
-    let added = 0;
-    for (let page = 1; ; page += 1) {
-      if (signal?.aborted) break;
-      if (maxPages > 0 && page > maxPages) break;
-      const { relations, empty, failed } = await fetchDoctorPage(city, page, { sortBy, signal });
-      if (failed) { emptyStreak += 1; if (emptyStreak >= 2) break; continue; }
-      if (empty) break;
-      for (const r of relations) {
-        const key = relationKey(r);
-        if (!key || seen.has(key)) continue;
-        seen.add(key);
-        collected.push(r);
-        added += 1;
-      }
-      if (typeof onRelations === 'function' && relations.length) onRelations(relations);
-    }
-    // Two complete passes that add nothing new means the city is saturated.
-    if (sortBy !== '' && added === 0) break;
-  }
 
-  // Specialty-targeted JSON passes: catches specialists ranked beyond generic page caps.
+  // Specialty-targeted JSON passes: run FIRST and exclusively when a specific specialty
+  // (e.g., "dental hospitals" -> ['dentist', 'orthodontist', ...]) was requested so we
+  // never pollute specialty sweeps with unrelated neurologists/pulmonologists.
   const specWords = [...new Set(
     (Array.isArray(doctorSlugs) ? doctorSlugs : [])
       .map((s) => String(s || '').replace(/-/g, ' ').trim().toLowerCase())
       .filter((s) => s && s !== 'doctors' && s !== 'doctor')
   )];
-  const specMaxPages = maxPages > 0 ? Math.min(maxPages, 15) : (deep ? 25 : 4);
-  for (const word of specWords) {
-    if (signal?.aborted) break;
-    let failedStreak = 0;
-    let noNewStreak = 0;
-    for (let page = 1; page <= specMaxPages; page += 1) {
+  const runTargetedOnly = specWords.length > 0 && !isBroad;
+
+  if (specWords.length > 0) {
+    const specMaxPages = maxPages > 0 ? Math.min(maxPages, runTargetedOnly ? 10 : 15) : (deep ? 25 : 5);
+    for (const word of specWords.slice(0, runTargetedOnly ? 6 : 12)) {
       if (signal?.aborted) break;
-      const { relations, empty, failed } = await fetchDoctorPage(city, page, { word, category: 'subspeciality', signal });
-      if (failed) {
-        failedStreak += 1;
-        if (failedStreak >= 2) break;
-        continue;
+      let failedStreak = 0;
+      let noNewStreak = 0;
+      for (let page = 1; page <= specMaxPages; page += 1) {
+        if (signal?.aborted) break;
+        const { relations, empty, failed } = await fetchDoctorPage(city, page, { word, category: 'subspeciality', signal });
+        if (failed) {
+          failedStreak += 1;
+          if (failedStreak >= 2) break;
+          continue;
+        }
+        failedStreak = 0;
+        if (empty) break;
+        let pageNew = 0;
+        for (const r of relations) {
+          const key = relationKey(r);
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          r.matchedSubcategory = r.matchedSubcategory || word;
+          collected.push(r);
+          pageNew += 1;
+        }
+        if (typeof onRelations === 'function' && relations.length) onRelations(relations);
+        if (pageNew === 0) {
+          noNewStreak += 1;
+          if (noNewStreak >= 2) break;
+        } else {
+          noNewStreak = 0;
+        }
       }
-      failedStreak = 0;
-      if (empty) break;
-      let pageNew = 0;
-      for (const r of relations) {
-        const key = relationKey(r);
-        if (!key || seen.has(key)) continue;
-        seen.add(key);
-        r.matchedSubcategory = r.matchedSubcategory || word;
-        collected.push(r);
-        pageNew += 1;
+    }
+  }
+
+  if (!runTargetedOnly) {
+    const passes = deep ? ['', 'experience', 'fee'] : [''];
+    for (const sortBy of passes) {
+      if (signal?.aborted) break;
+      let emptyStreak = 0;
+      let added = 0;
+      for (let page = 1; ; page += 1) {
+        if (signal?.aborted) break;
+        if (maxPages > 0 && page > maxPages) break;
+        const { relations, empty, failed } = await fetchDoctorPage(city, page, { sortBy, signal });
+        if (failed) { emptyStreak += 1; if (emptyStreak >= 2) break; continue; }
+        if (empty) break;
+        for (const r of relations) {
+          const key = relationKey(r);
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          collected.push(r);
+          added += 1;
+        }
+        if (typeof onRelations === 'function' && relations.length) onRelations(relations);
       }
-      if (typeof onRelations === 'function' && relations.length) onRelations(relations);
-      if (pageNew === 0) {
-        noNewStreak += 1;
-        if (noNewStreak >= 3) break;
-      } else {
-        noNewStreak = 0;
-      }
+      if (sortBy !== '' && added === 0) break;
     }
   }
 
@@ -283,18 +302,18 @@ function buildPractoLead(raw) {
  * Primary doctors lane. Returns normalized leads (also streamed via onLead).
  */
 async function scrapePractoJsonDoctors({
-  city = 'Hyderabad', category = 'doctors', doctorSlugs = [], maxPages = 0, deep = true,
+  city = 'Hyderabad', category = 'doctors', doctorSlugs = [], isBroad = false, maxPages = 0, deep = true,
   concurrency = 8, lanes = 4, interval = 220, onLead, signal
 } = {}) {
   const collected = [];
   const seen = new Set();
-  const relations = await enumerateCityDoctors(city, { maxPages, deep, doctorSlugs, signal });
+  const relations = await enumerateCityDoctors(city, { maxPages, deep, doctorSlugs, isBroad, signal });
   await enrichPhones(relations, { concurrency, lanes, interval, signal });
+  const targeted = !isBroad && Array.isArray(doctorSlugs) && doctorSlugs.some((s) => s && s !== 'doctors' && s !== 'doctor');
+  const purityCategory = targeted ? category : 'doctors';
   for (const raw of relations) {
     if (signal?.aborted) break;
-    // The directory endpoint is city-wide: keep every specialty, not just the
-    // one that happened to be in the query.
-    emit(raw, { city, category, entityType: 'individual', purityCategory: 'doctors' }, onLead, collected, seen);
+    emit(raw, { city, category, entityType: 'individual', purityCategory }, onLead, collected, seen);
   }
   return collected;
 }

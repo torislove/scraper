@@ -129,6 +129,7 @@ services:
       - ADMIN_EMAIL=${ADMIN_EMAIL:-manojkadiyala8@gmail.com}
       - GEO_COUNTRIES=${GEO_COUNTRIES:-IN,US,GB,AU,AE}
       - GEO_CONTACT_EMAIL=${GEO_CONTACT_EMAIL:-ops@scraper.co.in}
+      - NOMINATIM_URL=${NOMINATIM_URL:-off}
     depends_on:
       redis:
         condition: service_healthy
@@ -183,6 +184,7 @@ services:
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://scraper.co.in,https://www.scraper.co.in,https://master.scraper.co.in,https://admin.scraper.co.in}
       - GEO_COUNTRIES=${GEO_COUNTRIES:-IN,US,GB,AU,AE}
       - GEO_CONTACT_EMAIL=${GEO_CONTACT_EMAIL:-ops@scraper.co.in}
+      - NOMINATIM_URL=${NOMINATIM_URL:-off}
     depends_on:
       redis:
         condition: service_healthy

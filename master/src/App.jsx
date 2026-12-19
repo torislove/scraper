@@ -155,19 +155,21 @@ function RequireAuth({ children }) {
   const [authRequired, setAuthRequired] = useState(
     () => Boolean(AUTH_REQUIRED || getCachedAuthConfig().authRequired)
   );
-  const [configReady, setConfigReady] = useState(() => IS_DESKTOP);
+  const [configReady, setConfigReady] = useState(() => Boolean(IS_DESKTOP || session?.token));
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     setNowMs(Date.now());
+    if (session?.token) setConfigReady(true);
   }, [session?.token, session?.user?.trialExpiresAt]);
 
   useEffect(() => {
-    if (IS_DESKTOP) {
+    if (IS_DESKTOP || session?.token) {
       setConfigReady(true);
       return undefined;
     }
     let alive = true;
+    const guard = setTimeout(() => { if (alive) setConfigReady(true); }, 2500);
     fetchAuthConfig()
       .then(cfg => {
         if (alive) {
@@ -175,12 +177,13 @@ function RequireAuth({ children }) {
           setConfigReady(true);
         }
       })
-      .catch(() => { if (alive) setConfigReady(true); });
-    return () => { alive = false; };
-  }, []);
+      .catch(() => { if (alive) setConfigReady(true); })
+      .finally(() => clearTimeout(guard));
+    return () => { alive = false; clearTimeout(guard); };
+  }, [session?.token]);
 
   if (IS_DESKTOP || (import.meta.env.DEV && isLocalDev())) return children;
-  if (!authReady || !configReady) return <PageLoader />;
+  if (!session?.token && (!authReady || !configReady)) return <PageLoader />;
   if (!authRequired) return children;
   if (session?.token) {
     const u = session.user;
@@ -192,11 +195,11 @@ function RequireAuth({ children }) {
   }
   const next = encodeURIComponent(safeReturnPath(`${location.pathname}${location.search}`));
   return (
-    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: '#f8fafc', color: '#0f172a' }}>
-      <div style={{ maxWidth: 420, width: '100%', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 16, padding: 24, textAlign: 'center', boxShadow: '0 18px 40px -18px rgba(15,23,42,0.25)' }}>
-        <h1 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 800 }}>Sign in required</h1>
-        <p style={{ margin: '0 0 18px', color: '#475569', lineHeight: 1.5 }}>Your session is not active. Sign in to continue to this workspace.</p>
-        <a href={`/login?next=${next}`} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 42, padding: '0 16px', borderRadius: 10, background: '#0f172a', color: '#ffffff', fontWeight: 700, textDecoration: 'none' }}>
+    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, background: '#070b14', color: '#f8fafc' }}>
+      <div style={{ maxWidth: 420, width: '100%', background: '#0b1220', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 16, padding: 24, textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.65)' }}>
+        <h1 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 800, color: '#f8fafc' }}>Sign in required</h1>
+        <p style={{ margin: '0 0 18px', color: '#94a3b8', lineHeight: 1.5 }}>Your session is not active. Sign in to continue to this workspace.</p>
+        <a href={`/login?next=${next}`} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: 42, padding: '0 18px', borderRadius: 10, background: 'linear-gradient(135deg,#f59e0b,#d97706)', color: '#070b14', fontWeight: 800, textDecoration: 'none' }}>
           Sign in
         </a>
       </div>

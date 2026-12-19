@@ -32,7 +32,8 @@ function waUrl(lead) {
 }
 
 function mapsUrl(lead) {
-  if (lead.mapsUrl || lead.googleMapsUrl) return lead.mapsUrl || lead.googleMapsUrl;
+  var raw = String(lead.mapsUrl || lead.googleMapsUrl || lead.mapsLink || '').trim();
+  if (raw && /^https?:\\/\\/(?:www\\.)?(?:google\\.[a-z.]+\\/maps|maps\\.google\\.[a-z.]+)\\//i.test(raw)) return raw;
   var q = encodeURIComponent([lead.name || '', lead.address || lead.city || ''].filter(Boolean).join(', '));
   return 'https://www.google.com/maps/search/?api=1&query=' + q;
 }
@@ -69,7 +70,7 @@ function rowToCsv30(l, folderMeta) {
     l.pincode || l.postalCode || '',
     l.country || (folderMeta && folderMeta.country) || 'IN',
     l.rating != null ? l.rating : '',
-    l.reviews != null ? l.reviews : (l.reviewCount != null ? l.reviewCount : ''),
+    l.reviewsCount != null ? l.reviewsCount : (l.reviews != null ? l.reviews : (l.reviewCount != null ? l.reviewCount : '')),
     score,
     mapsUrl(l),
     (folderMeta && folderMeta.title) || '',
@@ -141,7 +142,8 @@ self.onmessage = function(event) {
       var sortBy = String(opts.sortBy || '');
       if (sortBy === 'quality') res.sort(function(a, b) { return Number(b.quality_score || b.qualityScore || 0) - Number(a.quality_score || a.qualityScore || 0); });
       else if (sortBy === 'rating') res.sort(function(a, b) { return Number(b.rating || 0) - Number(a.rating || 0); });
-      else if (sortBy === 'reviews') res.sort(function(a, b) { return Number(b.reviews || b.reviewCount || 0) - Number(a.reviews || a.reviewCount || 0); });
+      else if (sortBy === 'reviews') res.sort(function(a, b) { return Number(b.reviewsCount || b.reviews || b.reviewCount || 0) - Number(a.reviewsCount || a.reviews || a.reviewCount || 0); });
+      else if (sortBy === 'area') res.sort(function(a, b) { return String(a.zone || a.locality || a.address || '').localeCompare(String(b.zone || b.locality || b.address || '')); });
       else if (sortBy === 'name') res.sort(function(a, b) { return String(a.name || '').localeCompare(String(b.name || '')); });
       self.postMessage({ id: id, ok: true, result: res });
       return;
@@ -194,3 +196,55 @@ self.onmessage = function(event) {
   }
 };
 `;
+
+const CSV_30_HEADERS_FALLBACK = [
+  'Business Name', 'Search Group', 'Business Subcategory', 'Business Category',
+  'Primary Mobile', 'Mobile Verified', 'WhatsApp Link', 'Secondary / STD Phone',
+  'Email', 'All Emails', 'Website', 'Instagram', 'Facebook', 'LinkedIn', 'YouTube', 'X / Twitter',
+  'Zone / Ward', 'Area', 'Address', 'City', 'State', 'Pincode', 'Country',
+  'Rating', 'Reviews', 'Quality Score', 'Google Maps Link', 'Search Folder', 'CRM Stage', 'Source Platform'
+];
+
+function cleanCellFallback(val) {
+  let s = String(val == null ? '' : val);
+  const trimmed = s.trimStart();
+  if (trimmed && /^\+\d/.test(trimmed)) {
+    const parts = trimmed.split(/\s*[,;]\s*/).filter(Boolean);
+    if (parts.length && parts.every((p) => /^\+?\d[\d\s\-()]{6,22}$/.test(p))) return `"${s.replace(/"/g, '""')}"`;
+  }
+  if (/^[=+\-@\t\r]/.test(trimmed)) s = `'${s}`;
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+export function buildCsv30Sync(leads = [], folderMeta = null) {
+  if (!Array.isArray(leads) || leads.length === 0) return '';
+  const lines = [CSV_30_HEADERS_FALLBACK.map(cleanCellFallback).join(',')];
+  for (const l of leads) {
+    if (!l) continue;
+    const mob = l.mobilePhone || (l.isMobile ? (l.phone || '') : '');
+    const std = l.landlinePhone || (!l.isMobile && l.phone && l.phone !== mob ? l.phone : (l.secondaryPhone || ''));
+    const d = String(mob || '').replace(/\D/g, '');
+    const wa = l.whatsappLink || l.whatsappUrl || (d.length >= 10 ? `https://wa.me/${d}` : '');
+    const rawMaps = String(l.mapsUrl || l.googleMapsUrl || l.mapsLink || '').trim();
+    const maps = (rawMaps && /^https?:\/\/(?:www\.)?(?:google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)\//i.test(rawMaps))
+      ? rawMaps
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([l.name || '', l.address || l.city || ''].filter(Boolean).join(', '))}`;
+    const zone = l.zone || l.zoneName || l.locality || l.area || '';
+    const emails = Array.isArray(l.emails) ? l.emails.join('; ') : (l.email || '');
+    const score = l.quality_score != null ? l.quality_score : (l.qualityScore != null ? l.qualityScore : '');
+    lines.push([
+      l.name || l.title || '', (folderMeta && folderMeta.query) || l.query || '',
+      l.matchedSubcategory || l.subcategory || '', l.category || '',
+      mob, mob ? 'Yes' : 'No', wa, std,
+      l.email || (Array.isArray(l.emails) ? (l.emails[0] || '') : ''), emails,
+      l.website || '', l.instagram || '', l.facebook || '', l.linkedin || '', l.youtube || '', l.twitter || '',
+      zone, l.area || l.locality || zone, l.address || '',
+      l.city || (folderMeta && folderMeta.city) || '', l.state || (folderMeta && folderMeta.stateName) || '',
+      l.pincode || l.postalCode || '', l.country || (folderMeta && folderMeta.country) || 'IN',
+      l.rating != null ? l.rating : '',
+      l.reviewsCount != null ? l.reviewsCount : (l.reviews != null ? l.reviews : (l.reviewCount != null ? l.reviewCount : '')),
+      score, maps, (folderMeta && folderMeta.title) || '', l.crmStage || 'new', 'Scraper'
+    ].map(cleanCellFallback).join(','));
+  }
+  return lines.join('\r\n');
+}

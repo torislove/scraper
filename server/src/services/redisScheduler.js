@@ -19,6 +19,7 @@ const PER_USER_ZONE_BASE = Math.max(2, Number(process.env.PER_USER_ZONE_BASE || 
 const PER_USER_ZONE_BURST = Math.max(PER_USER_ZONE_BASE, Number(process.env.PER_USER_ZONE_BURST || 16));
 const SLOT_LEASE_SEC = 45;
 const ZONE_CACHE_TTL_SEC = Math.max(3600, Number(process.env.ZONE_CACHE_TTL_SEC || 48 * 3600)); // 48h default (24-72h)
+const ZONE_PLAN_TTL_SEC = 7 * 24 * 3600; // 7-day city/district zone split cache (<10ms instant zones)
 const FOLDER_LIST_TTL_SEC = Math.max(15, Number(process.env.FOLDER_LIST_CACHE_TTL_SEC || 60));
 
 const ACQUIRE_SLOT_LUA = `
@@ -102,6 +103,33 @@ async function setCachedZoneLeads(cacheKey, leads, ttlSec = ZONE_CACHE_TTL_SEC) 
   try {
     const gz = zlib.gzipSync(Buffer.from(JSON.stringify(leads), 'utf8'));
     await c.set(cacheKey, gz, 'EX', Math.max(300, Number(ttlSec) || ZONE_CACHE_TTL_SEC));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function getCachedZonePlan(planKey) {
+  if (!planKey || !redisClient.isConfigured()) return null;
+  const c = redisClient.getCacheClient();
+  if (!c || !redisClient.isCacheReady()) return null;
+  try {
+    const buf = await c.getBuffer(planKey);
+    if (!buf || buf.length === 0) return null;
+    const parsed = JSON.parse(zlib.gunzipSync(buf).toString('utf8'));
+    return parsed && Array.isArray(parsed.zones) && parsed.zones.length > 0 ? parsed : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function setCachedZonePlan(planKey, planObj) {
+  if (!planKey || !planObj || !Array.isArray(planObj.zones) || planObj.zones.length === 0 || !redisClient.isConfigured()) return false;
+  const c = redisClient.getCacheClient();
+  if (!c || !redisClient.isCacheReady()) return false;
+  try {
+    const gz = zlib.gzipSync(Buffer.from(JSON.stringify(planObj), 'utf8'));
+    await c.set(planKey, gz, 'EX', ZONE_PLAN_TTL_SEC);
     return true;
   } catch (_) {
     return false;
@@ -279,6 +307,8 @@ module.exports = {
   buildZoneCacheKey,
   getCachedZoneLeads,
   setCachedZoneLeads,
+  getCachedZonePlan,
+  setCachedZonePlan,
   getCachedFolderList,
   setCachedFolderList,
   invalidateFolderListCache,

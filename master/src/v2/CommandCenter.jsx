@@ -320,6 +320,14 @@ export default function CommandCenter() {
       .catch(() => toast.error('Could not open this saved folder. Return to Folders to try again.'));
   }, [searchParams, setSearchParams, scrapedFolders, handleResetFilters, vault, stream]);
 
+  const handleExportCsv = useCallback(async () => {
+    const fId = activeFolderIdRef.current || scrapedFolders.activeSelection?.folderId || '';
+    const ok = fId && scrapedFolders.exportFolderCsv ? await scrapedFolders.exportFolderCsv(fId, { liveLeads: vault.vendors }) : '';
+    if (ok) { toast.success('Enriched 30-column CSV downloaded.'); return; }
+    const dl = await vault.exportCsv(`${query || 'master'}_${city || country}_leads.csv`, { query, country, city });
+    if (dl) toast.success('CSV downloaded.'); else toast.error('No visible leads to export.');
+  }, [vault, scrapedFolders, query, city, country]);
+
   const canResumeNow = canResumeFolderState(stream.sweepProgress, activeFolderIdRef.current || scrapedFolders.activeSelection?.folderId || '', stream.scanning);
 
   return (
@@ -331,6 +339,7 @@ export default function CommandCenter() {
         isMaster={true} searchCountry={country} isHeroMode={false}
         onResetToHero={() => navigate('/')}
         onOpenFolders={() => setIsFoldersModalOpen(true)} foldersCount={scrapedFolders.folders.length}
+        activeSessionId={stream.scanning ? (stream.currentRun?.sessionId || '') : ''}
       />
 
       {upgradeMessage && <PlanExhaustedBanner message={upgradeMessage.message} reason={upgradeMessage.reason} onDismiss={() => setUpgradeMessage(null)} isMaster />}
@@ -346,7 +355,7 @@ export default function CommandCenter() {
               canResume={canResumeNow}
               targetLeads={targetLeads} onChangeTargetLeads={setTargetLeads}
               onNewSearch={() => navigate('/')} onStopSweep={handleStopSweep} onResumeSweep={handleResumeSweep}
-              onExportCsv={() => vault.exportCsv(`${query}_${city}_leads.csv`)} isMaster
+              onExportCsv={handleExportCsv} isMaster
               onPublishPage={() => openPublishContactsModal({ query, city, country, sessionId: activeSessionIdRef.current, leads: vault.filteredVendors })}
             />
 
@@ -469,15 +478,11 @@ export default function CommandCenter() {
       />
 
       <MissionCompleteDrawer
-        isOpen={Boolean(missionCompleteRun)}
-        leadsCount={vault.metrics.total}
-        mobilesCount={vault.metrics.mobiles}
-        whatsappCount={vault.metrics.whatsapps}
+        isOpen={Boolean(missionCompleteRun)} leadsCount={vault.metrics.total}
+        mobilesCount={vault.metrics.mobiles} whatsappCount={vault.metrics.whatsapps}
         quotaInfo={missionCompleteRun?.quotaInfo || null}
         onUpgradePlan={() => { setMissionCompleteRun(null); navigate('/pricing?upgrade=1'); }}
-        onExportCsv={() => vault.exportCsv(`${query || 'master'}_${city || 'territory'}_leads.csv`)}
-        onOpenFolder={() => setIsFoldersModalOpen(true)}
-        onClose={() => setMissionCompleteRun(null)}
+        onExportCsv={handleExportCsv} onOpenFolder={() => setIsFoldersModalOpen(true)} onClose={() => setMissionCompleteRun(null)}
       />
       <MobileBottomNav mode="cockpit" tone="pearl" activeTab={activeTab} leadsCount={vault.metrics.total} zonesCount={masterZones?.zones?.length || 0} onSelectTab={setActiveTab} onOpenZones={() => setMobileZonesOpen(true)} onOpenFolders={() => setIsFoldersModalOpen(true)} onFocusSearch={() => navigate('/')} />
       <ScrapeConfirmModal

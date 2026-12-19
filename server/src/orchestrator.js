@@ -179,7 +179,7 @@ class PolyglotOrchestrator {
     const lookupKey = String(resumeFolderId || safeResumeSid || '').trim();
     let existingDetail = lookupKey ? folderStore.getFolderDetail(lookupKey) : null;
     let existingFolder = existingDetail?.folder || null;
-    if (!existingFolder && !lookupKey && !process.env.RAILWAY_ENVIRONMENT && process.env.NODE_ENV !== 'production') {
+    if (!existingFolder && !lookupKey && process.env.NODE_ENV !== 'production') {
       const autoInterrupted = folderStore.findInterruptedMatchingFolder({
         query: cleanQuery,
         city: cleanLocation,
@@ -647,25 +647,7 @@ class PolyglotOrchestrator {
           maxLeads: session.maxLeads, phonesFound, mobilesFound, landlinesFound, emailsFound,
           activeWorkers: Object.values(session.activeWorkers)
         }, sessionId, sseAudience);
-        if (targetLead.website && !(targetLead.email && targetLead.instagram && targetLead.linkedin)) {
-          turboLeaseCoordinator.hasActiveExtension(cleanOwnerId).then((extOn) => {
-            if (extOn) {
-              turboLeaseCoordinator.enqueueEnrichTask({
-                sessionId,
-                ownerUserId: cleanOwnerId,
-                leadId: targetLead.id,
-                website: targetLead.website,
-                name: targetLead.name,
-                city: targetLead.city || resolvedCity,
-                country: cc
-              }).catch(() => {});
-            } else {
-              queueLeadEnrichment(targetLead, sessionId, cc);
-            }
-          }).catch(() => queueLeadEnrichment(targetLead, sessionId, cc));
-        } else {
-          queueLeadEnrichment(targetLead, sessionId, cc);
-        }
+        queueLeadEnrichment(targetLead, sessionId, cc);
         return true;
       }
       if (saveResult && !saveResult.isNewForSession && saveResult.enriched && passesUniversalPurityGate(saveResult.lead, specificity)) {

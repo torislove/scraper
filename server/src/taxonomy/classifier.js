@@ -306,13 +306,22 @@ const PARTICULAR_NICHE_REGISTRY = [
     strictFilterRe: /(dental|dentist|orthodont|endodont|teeth|tooth|dental\s*implant|periodont|prosthodont|oral\s*care|oral\s*surgery|dento|zahn|chirurgien\s*dentiste|cabinet\s*dentaire)/i,
     rejectRe: /(eye\s*clinic|eye\s*hospital|optician|lenskart|optical|netralaya|ophthalmolog|vision\s*care|lasik|ayurved|homeo|pediatric\s*hospital|ent\s*clinic|maternity|fertility|gynec|orthopedic|ortho\s*care|spine|psychiatry|general\s*hospital|hair\s*implant|breast\s*implant|cochlear)/i,
     synonyms: {
-      IN: ['Dental Clinics & Dental Care', 'Multispeciality Dental Hospitals', 'Dental Implants & Root Canal Centers'],
-      GB: ['Dental Practice', 'Dental Surgery', 'Dental Implants & Orthodontics'],
-      US: ['Family Dentistry', 'Dental Practice', 'Dental Implants & Orthodontics'],
-      AU: ['Dental Surgery', 'Dental Clinic & Implants', 'Orthodontics'],
+      IN: [
+        'Dental Clinics & Dental Care',
+        'Multispeciality Dental Hospitals',
+        'Dentists & Dental Surgeons',
+        'Dental Implants & Root Canal Centers',
+        'Orthodontists & Braces Specialists',
+        'Oral & Maxillofacial Surgeons',
+        'Endodontists & Root Canal Specialists',
+        'Periodontists & Gum Specialists'
+      ],
+      GB: ['Dental Practice', 'Dental Surgery', 'Dentists & Dental Surgeons', 'Dental Implants & Orthodontics', 'Endodontists & Periodontists'],
+      US: ['Family Dentistry', 'Dental Practice', 'Dentists & Dental Surgeons', 'Dental Implants & Orthodontics', 'Oral & Maxillofacial Surgeons'],
+      AU: ['Dental Surgery', 'Dental Clinic & Implants', 'Dentists & Dental Surgeons', 'Orthodontics', 'Endodontists & Oral Surgeons'],
       DE: ['Zahnarztpraxis', 'Zahnklinik', 'Zahnimplantate & Kieferorthopädie'],
       FR: ['Cabinet Dentaire', 'Chirurgien-Dentiste', 'Implants Dentaires'],
-      default: ['Dental Clinics', 'Dental Hospitals', 'Dental Implants & Orthodontics']
+      default: ['Dental Clinics', 'Dental Hospitals', 'Dentists & Dental Surgeons', 'Dental Implants & Orthodontics', 'Endodontists & Root Canal Specialists']
     }
   },
   // ── 2. Eye & Vision Care ──

@@ -328,7 +328,7 @@ export default function PublishContactsModal() {
               </div>
               {currentOrigin.includes('localhost') && (
                 <div style={{ fontSize: 11, color: 'var(--sc-ink-muted)', lineHeight: 1.45 }}>
-                  Note: Test right now via the Local URL above (`{currentOrigin}/contacts` showcases the public homepage). For external people to open live on internet directly from this PC, deploy to Firebase/Railway or bind a Cloudflare/ngrok domain in <a href="/share" style={{ color: '#0369a1' }}>Share Hub</a>.
+                  Note: Test right now via the Local URL above (`{currentOrigin}/contacts` showcases the public homepage). For external people to open live on internet directly from this PC, deploy to Firebase Hosting + SkyRainCloud VPS or configure your custom domain in <a href="/share" style={{ color: '#0369a1' }}>Share Hub</a>.
                 </div>
               )}
             </div>

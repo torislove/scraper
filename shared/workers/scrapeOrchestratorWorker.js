@@ -20,26 +20,49 @@ let abortController = null;
 const seenKeys = new Set();
 const activeReaders = new Set();
 
-function leadKey(l) {
-  if (!l) return '';
-  if (l.fp || l.placeId) return `fp:${l.fp || l.placeId}`;
+function leadAllKeys(l) {
+  if (!l) return [];
+  const keys = [];
+  if (l.fp || l.placeId) keys.push(`fp:${l.fp || l.placeId}`);
   const mob = String(l.mobilePhone || l.phone || '').replace(/\D/g, '').slice(-10);
+  const std = String(l.landlinePhone || '').replace(/\D/g, '').slice(-10);
   const slugName = String(l.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const isDoc = l.entityType === 'doctor' || l.entityType === 'individual' || /^dr\.?\s/i.test(String(l.name || '').trim());
   if (mob.length >= 10) {
-    if (l.entityType === 'doctor' || /^dr\b/i.test(String(l.name || '').trim())) {
-      return `doc:${mob}:${slugName.slice(0, 24)}`;
+    keys.push(isDoc ? `doc:${mob}:${slugName.slice(0, 24)}` : `m:${mob}`);
+  }
+  if (std.length >= 8 && std !== mob && !isDoc) {
+    keys.push(`p:${std}`);
+  }
+  const cityLow = String(l.city || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (slugName.length >= 6 && cityLow) {
+    keys.push(`nc:${slugName.slice(0, 32)}|${cityLow}`);
+  }
+  if (!keys.length) {
+    const lat = Number(l.lat), lng = Number(l.lng);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0) && slugName) {
+      keys.push(`geo:${slugName}|${Math.round(lat * 20)}_${Math.round(lng * 20)}`);
+    } else if (slugName) {
+      keys.push(`n:${slugName}|${String(l.state || l.city || '').toLowerCase().trim()}`);
     }
-    return `m:${mob}`;
   }
-  const lat = Number(l.lat), lng = Number(l.lng);
-  if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0) && slugName) {
-    return `geo:${slugName}|${Math.round(lat * 20)}_${Math.round(lng * 20)}`;
-  }
-  return `n:${slugName}|${String(l.state || l.city || '').toLowerCase().trim()}`;
+  return keys;
 }
 
-function rememberKey(key) {
-  if (!key || seenKeys.has(key)) return false;
+function leadKey(l) {
+  return leadAllKeys(l)[0] || '';
+}
+
+function rememberLead(l) {
+  const keys = leadAllKeys(l);
+  if (!keys.length) return false;
+  for (const k of keys) {
+    if (seenKeys.has(k)) {
+      // Cross-register any newly discovered secondary keys (e.g. Maps placeId + phone) so later duplicates also merge cleanly
+      for (const extra of keys) seenKeys.add(extra);
+      return false;
+    }
+  }
   if (seenKeys.size >= activeSeenMax) {
     let drop = Math.ceil(activeSeenMax / 2);
     for (const k of seenKeys) {
@@ -47,7 +70,7 @@ function rememberKey(key) {
       if (--drop <= 0) break;
     }
   }
-  seenKeys.add(key);
+  for (const k of keys) seenKeys.add(k);
   return true;
 }
 
@@ -59,12 +82,12 @@ async function runOrchestration(cfg) {
   const { signal } = abortController;
 
   const hw = cfg.hardwareProfile || {};
-  activeSeenMax = Math.max(4000, Math.min(600000, Number(hw.seenMax) || SEEN_DEFAULT));
+  activeSeenMax = Math.max(8000, Math.min(1200000, Number(hw.seenMax) || SEEN_DEFAULT));
   const batchSize = Math.max(10, Math.min(INGEST_BATCH_MAX, Number(hw.ingestBatchSize) || INGEST_BATCH_MAX));
   seenKeys.clear();
   if (Array.isArray(cfg.preSeedLeads)) {
     for (const prevLead of cfg.preSeedLeads) {
-      rememberKey(leadKey(prevLead));
+      rememberLead(prevLead);
     }
   }
 
@@ -72,7 +95,10 @@ async function runOrchestration(cfg) {
   const authToken = String(cfg.authToken || '').trim();
   const extraHeaders = cfg.deviceHeaders && typeof cfg.deviceHeaders === 'object' ? cfg.deviceHeaders : {};
   const headers = { 'Content-Type': 'application/json', ...extraHeaders, ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) };
-  const zones = Array.isArray(cfg.zones) ? cfg.zones : [];
+  const zones = Array.isArray(cfg.zones) ? [...cfg.zones] : [];
+  const dynamicSubdivCap = 16;
+  let dynamicSubdivAdded = 0;
+  const knownZoneNames = new Set(zones.map((z) => String(z?.name || '').toLowerCase().trim()).filter(Boolean));
   const doneSet = new Set((Array.isArray(cfg.completedZoneIndices) ? cfg.completedZoneIndices : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0));
   const pendingIndices = [];
   for (let i = 0; i < zones.length; i += 1) {
@@ -84,9 +110,13 @@ async function runOrchestration(cfg) {
   const hwCap = Number(hw.lanes || cfg.maxLanes || 6);
   const policyCap = Number(cfg.policy?.maxLanes) || hwCap;
   const serverFetchCap = Number(cfg.policy?.serverFetchLanes) || policyCap;
-  const localTarget = hw.isMobile ? 4 : Math.max(8, Math.min(20, Number(hw.cpuCores || 12)));
-  const maxLanes = localAvailable ? localTarget : Math.max(2, Math.min(10, Math.min(serverFetchCap, policyCap, hwCap)));
-  const initialLanes = Math.min(Math.max(1, pendingIndices.length), localAvailable ? (maxLanes <= 8 ? maxLanes : 8) : Math.min(6, maxLanes));
+  const localTarget = hw.isMobile ? 4 : Math.max(12, Math.min(24, Number(hw.cpuCores || 16)));
+  const liveDesktopCap = hw.isMobile ? (hw.tier === 'mobile_low' ? 3 : 6) : 16;
+  const maxLanes = localAvailable ? localTarget : Math.max(2, Math.min(liveDesktopCap, Math.min(serverFetchCap, policyCap, hwCap)));
+  const initialLanes = Math.min(
+    Math.max(1, pendingIndices.length),
+    localAvailable ? Math.min(16, maxLanes) : (hw.isMobile ? Math.min(4, maxLanes) : Math.min(12, maxLanes))
+  );
   const targetLeads = Math.max(0, Number(cfg.targetLeads || 0));
   const etaTracker = createWorkerEtaTracker({
     totalZones: zones.length,
@@ -123,7 +153,7 @@ async function runOrchestration(cfg) {
 
   const uploader = createCoalescedUploader({
     batchSize,
-    uploadSlots: hw.isMobile ? 1 : 2,
+    uploadSlots: hw.isMobile ? 1 : 4,
     maxRetries: 3,
     getCumulativeZones: () => Array.from(doneSet).sort((a, b) => a - b),
     sendChunk: (payload) => ingestBatch({
@@ -245,11 +275,24 @@ async function runOrchestration(cfg) {
           signal,
           isStopped: () => stopped,
           activeReaders,
+          onDone: (meta) => {
+            if (!meta?.needsSubdivision || !Array.isArray(meta.subdivisionZones) || dynamicSubdivAdded >= dynamicSubdivCap) return;
+            for (const sub of meta.subdivisionZones) {
+              if (dynamicSubdivAdded >= dynamicSubdivCap || !sub?.name) break;
+              const k = String(sub.name).toLowerCase().trim();
+              if (!k || knownZoneNames.has(k)) continue;
+              knownZoneNames.add(k);
+              const nextIdx = zones.length;
+              zones.push(sub);
+              pendingIndices.push(nextIdx);
+              dynamicSubdivAdded += 1;
+            }
+          },
           onChunk: (chunkLeads) => {
             const accepted = [];
             for (const lead of chunkLeads) {
               if (targetReached) break;
-              if (rememberKey(leadKey(lead))) {
+              if (rememberLead(lead)) {
                 accepted.push(lead);
                 zoneFresh.push(lead);
                 if (targetLeads > 0 && (totalSaved + zoneFresh.length) >= targetLeads) {

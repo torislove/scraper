@@ -14,7 +14,17 @@ import { openPublishContactsModal } from '@shared/ui/PublishContactsModal';
 import { getLeadDisplayTaxonomy } from '@shared/data/leadDisplayTaxonomy';
 
 const ROW_HEIGHT = 104;
-const OVERSCAN = 8;
+const OVERSCAN = 6;
+const subcatLabelCache = new WeakMap();
+
+function getCachedSubcatLabel(v, query, country) {
+  if (!v || typeof v !== 'object') return '';
+  const hit = subcatLabelCache.get(v);
+  if (hit && hit.q === query && hit.c === country) return hit.label;
+  const label = String(getLeadDisplayTaxonomy(v, query, country).subcategory || '').trim();
+  subcatLabelCache.set(v, { q: query, c: country, label });
+  return label;
+}
 
 function formatEta(sec) {
   const total = Math.max(0, Math.round(Number(sec) || 0));
@@ -94,7 +104,7 @@ export default function LeadsTableView({
   const subcatBuckets = useMemo(() => {
     const map = new Map();
     for (const v of filteredVendors) {
-      const sub = String(getLeadDisplayTaxonomy(v, query, country).subcategory || '').trim();
+      const sub = getCachedSubcatLabel(v, query, country);
       if (!sub) continue;
       map.set(sub, (map.get(sub) || 0) + 1);
     }
@@ -106,7 +116,7 @@ export default function LeadsTableView({
   const activeRows = useMemo(() => {
     if (!activeSubcat) return pageRows;
     return filteredVendors
-      .filter((v) => String(getLeadDisplayTaxonomy(v, query, country).subcategory || '').trim() === activeSubcat)
+      .filter((v) => getCachedSubcatLabel(v, query, country) === activeSubcat)
       .slice(0, pageSize);
   }, [activeSubcat, pageRows, filteredVendors, query, country, pageSize]);
 

@@ -60,7 +60,88 @@ function stopSweepRouted(orchestrator, sessionId, opts = {}) {
   return orchestrator.stopSweep(sessionId, opts);
 }
 
-function startWorkerControlServer({ orchestrator, startMasterSweep, folderStore, store, getEnricherStats }) {
+async function drainExportEnrichmentRouted(sessionId, countryCode = 'IN', timeoutMs = 3500) {
+  if (isApiProxy()) {
+    try {
+      return await callWorker('/internal/enrich/drain-export', 'POST', { sessionId, countryCode, timeoutMs }, timeoutMs + 2500);
+    } catch (_) {
+      return { ok: false, skipped: true };
+    }
+  }
+  return { ok: true, local: true };
+}
+
+/**
+ * Zero-buffer streaming NDJSON / JSON proxy for POST /api/scrape/zone-fetch
+ * from scraper-api (ROLE=api) -> scraper-worker (ROLE=worker, 12 GiB / 4 vCPU).
+ */
+function proxyZoneFetchToWorker(req, res, { authUid = '', wantStream = false } = {}) {
+  return new Promise((resolve) => {
+    if (!isApiProxy()) return resolve(false);
+    let target;
+    try {
+      target = new URL('/internal/scrape/zone-fetch', WORKER_URL);
+    } catch (_) {
+      return resolve(false);
+    }
+    const payload = Buffer.from(JSON.stringify(req.body || {}), 'utf8');
+    const upstream = http.request({
+      hostname: target.hostname,
+      port: Number(target.port) || 5004,
+      path: `${target.pathname}${wantStream ? '?stream=1' : ''}`,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': payload.length,
+        'Accept': wantStream ? 'application/x-ndjson' : 'application/json',
+        'x-worker-secret': INTERNAL_SECRET,
+        'x-auth-uid': String(authUid || '')
+      },
+      timeout: 38000
+    }, (upRes) => {
+      if (!res.headersSent) {
+        const ct = upRes.headers['content-type'] || (wantStream ? 'application/x-ndjson; charset=utf-8' : 'application/json; charset=utf-8');
+        res.statusCode = upRes.statusCode || 200;
+        res.setHeader('Content-Type', ct);
+        if (wantStream) {
+          res.setHeader('Cache-Control', 'no-cache');
+          res.setHeader('X-Accel-Buffering', 'no');
+          res.flushHeaders?.();
+        }
+      }
+      upRes.on('data', (chunk) => {
+        if (!res.writableEnded) res.write(chunk);
+      });
+      upRes.on('end', () => {
+        if (!res.writableEnded) res.end();
+        resolve(true);
+      });
+      upRes.on('error', () => {
+        if (!res.writableEnded) res.end();
+        resolve(true);
+      });
+    });
+
+    const onClientClose = () => {
+      if (!res.writableEnded) {
+        try { upstream.destroy(); } catch (_) {}
+      }
+    };
+    res.once('close', onClientClose);
+
+    upstream.on('timeout', () => {
+      try { upstream.destroy(new Error('worker_zone_fetch_timeout')); } catch (_) {}
+    });
+    upstream.on('error', () => {
+      res.removeListener('close', onClientClose);
+      resolve(Boolean(res.headersSent));
+    });
+    upstream.write(payload);
+    upstream.end();
+  });
+}
+
+function startWorkerControlServer({ orchestrator, startMasterSweep, folderStore, store, getEnricherStats, handleZoneFetchInternal, leaseCoordinator }) {
   const port = Number(process.env.WORKER_INTERNAL_PORT || 5004);
   const server = http.createServer((req, res) => {
     const send = (status, obj) => {
@@ -91,23 +172,53 @@ function startWorkerControlServer({ orchestrator, startMasterSweep, folderStore,
     req.on('end', async () => {
       try {
         const body = raw ? JSON.parse(raw) : {};
-        if (req.url === '/internal/sweep/start' && req.method === 'POST') {
+        const cleanPath = String(req.url || '').split('?')[0];
+        if (cleanPath === '/internal/scrape/zone-fetch' && req.method === 'POST' && typeof handleZoneFetchInternal === 'function') {
+          const wantStream = String(req.url || '').includes('stream=1') || String(req.headers.accept || '').includes('application/x-ndjson');
+          const authUid = String(req.headers['x-auth-uid'] || '').trim();
+          const fakeReq = {
+            body,
+            headers: req.headers,
+            query: { stream: wantStream ? '1' : '0' },
+            user: { id: authUid, uid: authUid, role: 'user' }
+          };
+          const wrappedRes = Object.assign(res, {
+            status(code) { res.statusCode = code; return wrappedRes; },
+            json(obj) {
+              if (!res.headersSent) res.setHeader('Content-Type', 'application/json; charset=utf-8');
+              if (!res.writableEnded) res.end(JSON.stringify(obj));
+              return wrappedRes;
+            }
+          });
+          await handleZoneFetchInternal(fakeReq, wrappedRes, { overrideUid: authUid, skipWorkerProxy: true });
+          return;
+        }
+        if (cleanPath === '/internal/enrich/drain-export' && req.method === 'POST') {
+          try {
+            const { drainSessionEnrichment } = require('./leadEnricher');
+            await drainSessionEnrichment(String(body.sessionId || ''), Math.min(4500, Number(body.timeoutMs || 3500)));
+          } catch (_) {}
+          return send(200, { ok: true, drained: true });
+        }
+        if (cleanPath === '/internal/sweep/start' && req.method === 'POST') {
           const result = body.isMaster
             ? await startMasterSweep(body.payload || {})
             : await orchestrator.startSweep(body.payload || {});
           return send(200, result || { ok: true });
         }
-        if (req.url === '/internal/sweep/stop' && req.method === 'POST') {
+        if (cleanPath === '/internal/sweep/stop' && req.method === 'POST') {
           const r = orchestrator.stopSweep(String(body.sessionId || ''), body.opts || {});
           return send(200, r || { ok: true });
         }
-        if (req.url === '/internal/folders/reload' && req.method === 'POST') {
+        if (cleanPath === '/internal/folders/reload' && req.method === 'POST') {
           folderStore?.reloadFromDisk?.();
           return send(200, { ok: true });
         }
         return send(404, { ok: false, error: 'Not found' });
       } catch (err) {
-        return send(Number(err?.statusCode) || 500, { ok: false, error: err?.message || 'Worker error', reason: err?.reason });
+        if (!res.writableEnded) {
+          return send(Number(err?.statusCode) || 500, { ok: false, error: err?.message || 'Worker error', reason: err?.reason });
+        }
       }
     });
   });
@@ -126,5 +237,7 @@ module.exports = {
   startSweepRouted,
   startMasterSweepRouted,
   stopSweepRouted,
+  drainExportEnrichmentRouted,
+  proxyZoneFetchToWorker,
   startWorkerControlServer
 };

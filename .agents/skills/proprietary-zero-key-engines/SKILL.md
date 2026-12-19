@@ -12,17 +12,16 @@ description: Enforces 100% proprietary, zero-external-API-key, zero-Chromium scr
    - **HTML / XML Parsing:** `selectolax` (`LexborHTMLParser`) + `lxml` (`libxml2`) — **NEVER** BeautifulSoup (`bs4`)
    - **Geo / Spatial / Dedup:** `h3>=4.5.0` (v4 API), `shapely>=2.2.0` (`STRtree`), `phonenumbers>=9.0.0` (lazy metadata), `orjson`
    - **Browser Policy:** **ZERO Playwright / Puppeteer / Chromium** in production scraping or Dockerfiles.
-3. **Always Prefer Proven Live Proprietary Engines (Never Dead Fallbacks):**
+3. **Proven Live Proprietary Engines (Never Dead Fallbacks):**
    - **Global Primary (All 5+ Countries):** `gmapBulk` (`tbm=map` viewport RPC), `gmapDirect` (paginated tail subcategories), `gmapPlaceLookup` (detail phone/website rescue)
-   - **Global Enrichment (#1 Email & Socials):** `contactExtractor` → `/crawl/contacts-batch` & unified `/enrich/lead` (homepage + `/contact` + `/about` + `JSON-LD` + `mailto:` + `tel:` + `wa.me` + `data-cfemail` + obfuscation decode + MX check)
-   - **India (`IN`):** `justdialTurbo` (Node mobile JSON API — primary JD path; never rely on legacy Python HTML `/scrape/justdial`), `practoJsonDoctors`, `practoEstablishments`, `lybrateDoctors` (paired with `gmapPlaceLookup` phone rescue), `sulekha` (paired with `gmapPlaceLookup` phone rescue)
-   - **United States (`US`):** `nppesOrgs` + `nppesDoctors` (100% free, zero-key US CMS federal API with exact NUCC taxonomy strings like `Cardiovascular Disease`, `Orthopaedic Surgery`, `Pulmonary Disease`), `bbb` (public JSON-LD)
-   - **United Kingdom (`GB`):** Public `companies_house` HTML search + `gmapBulk`/`gmapDirect` + website enrichment
-   - **Australia (`AU`):** Public `au_abr` search + `gmapBulk`/`gmapDirect` + website enrichment
-   - **UAE (`AE`):** Public `yellowpages-uae.com` HTML cards + `gmapBulk`/`gmapDirect` + website enrichment
-4. **Silent-Empty & Timeout Protection:**
-   - Every optional/open external source MUST be wrapped with `server/src/services/engineHealthRegistry.js` (`isEngineCircuitOpen` / `recordEngineResult`) so any datacenter-blocked or timed-out source circuit-breaks after `3` empty runs (`10 min` cooldown + 1 canary probe) instead of wasting zone latency.
-   - Surface real-time health only to Admin (`GET /api/admin/engines/health` / `EngineHealthCard.jsx`); never leak internal engine names or tile telemetry to Client APIs/UI/CSVs.
-5. **Verification Requirement:**
+   - **Global Enrichment (#1 Email & All 6 Socials):** Stage A `extractDeepBusinessContacts(leadObj, cc, { needSocials: true })` (mutates `leadObj` in place!) + Stage B `huntOnlineDossier` (Yahoo + DDG Lite social/LinkedIn/email hunter for JS-minimal & website-less leads), cached 7 days in L1 Redis + L2 SQLite `domainContactCache`.
+   - **India (`IN`):** `justdialTurbo` (Node mobile JSON API across top 6 commercial hubs), `practoJsonDoctors` (specialty-targeted passes first!), `practoEstablishments`, `lybrateDoctors`, `sulekha`, `socialDorks`.
+   - **United States (`US`):** `nppesOrgs` + `nppesDoctors` (CMS federal zero-key API), `bbb`.
+   - **United Kingdom (`GB`):** Public `companies_house` HTML + `intlPractitioners` + Maps + enrichment.
+   - **Australia (`AU`):** Public `au_abr` + `intlPractitioners` + Maps + enrichment.
+   - **UAE (`AE`):** Public `yellowpages-uae.com` + `intlPractitioners` + Maps + enrichment.
+4. **Universal Quality Pipeline on EVERY Scrape Path (`orchestrator.js` AND `userRamRoutes.js`):**
+   - Every lead MUST pass `geoBoundaryGate` (including city/district 3-digit PIN-prefix validation) → `passesUniversalPurityGate` → `foldCampusSubEntities` (`subEntityFolder`) → `goldenMerger` / multi-key dedup → `sanitizePublicLead` (100% white-label, zero directory URLs in `website`/`mapsUrl`) → Stage A+B enrichment via `turboLeaseCoordinator` / `leadEnricher`.
+5. **Silent-Empty & Timeout Protection:**
+   - Wrap optional external sources with `engineHealthRegistry.js` (`isEngineCircuitOpen` / `recordEngineResult`) and surface health only in Admin.
    - Never claim an engine is healthy based on `HTTP 200` alone — always verify `leads > 0`, `phones %`, `websites %`, `emails %`, and `socials %` on live probes.
-   - Keep `server/` and `local-engine/` strictly isolated (see `localhost-vs-deployment-isolation`).

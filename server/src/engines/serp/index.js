@@ -13,6 +13,7 @@ const { isUnsafeLeadOrUrl, isValidBusinessEmail, SPAM_ARTICLE_TITLE_RE } = requi
 const { classifyQuery, passesUniversalPurityGate } = require('../../taxonomy/classifier');
 
 const SERP_STOP_TOKENS = new Set(['store', 'stores', 'shop', 'shops', 'service', 'services', 'repair', 'repairs', 'center', 'centre', 'centers', 'centres', 'firm', 'firms', 'company', 'companies', 'dealer', 'dealers', 'supplier', 'suppliers', 'club', 'clubs', 'house', 'mart', 'office']);
+const SPAM_QUESTION_TITLE_RE = /^(?:toothache\?|looking\s+for|need\s+a|where\s+to\s+find|how\s+to|top\s+\d+|best\s+\d+|list\s+of)\b/i;
 
 const BLOCKED_SERP_RE = /\b(porn|xnxx|xvideos|xhamster|pornhub|eporner|pornmd|erotictube|fuckedtube|iwank|porzo|rat\.xxx|suhag\s*rat|suhagraat|sex\s*videos?|hot\s*sex|xxx|rotten\s*tomatoes|wikipedia|wikimedia|wikihow|britannica|libretexts|engineering\.com|merriam-webster|dictionary\.com|coursera|udemy|edx|khanacademy|geeksforgeeks|tutorialspoint|w3schools|stackoverflow|github\.com|duckduckgo|youtube\.com|play\.google\.com|support\.google\.com|about\.youtube|cricbuzz|zhihu\.com|baidu\.com|answers\.microsoft|t\.me\/|semrush|quora\.com|reddit\.com|indeed\.|glassdoor\.|naukri\.com)\b/i;
 const ARTICLE_URL_PATH_RE = /\/(?:wiki|what-is|types-of|kinds-of|definition|glossary|blog|article|articles|news|chapter|lesson|tutorial|course-description|meaning)\b/i;
@@ -98,11 +99,13 @@ async function fetchViaTlsSidecar(url, timeoutMs, signal) {
 
 async function fetchWithRetry(url, timeoutMs = 4000, signal = null) {
   if (signal?.aborted) return '';
-  const direct = await directFetchHtml(url, Math.min(3500, timeoutMs), signal);
-  if (hasSerpResults(direct) || signal?.aborted) return direct;
-  const viaTls = await fetchViaTlsSidecar(url, Math.min(4500, timeoutMs + 1000), signal);
-  if (hasSerpResults(viaTls)) return viaTls;
-  return direct || viaTls;
+  // Sidecar-first: on VPS datacenter IPs, tls-sidecar gets real Bing (126 KB in 245ms)
+  // and DDG-HTML (33 KB in 771ms), whereas direct Node fetch hits JS challenge shells.
+  const viaTls = await fetchViaTlsSidecar(url, Math.min(4500, timeoutMs + 600), signal);
+  if (hasSerpResults(viaTls) || signal?.aborted) return viaTls;
+  const direct = await directFetchHtml(url, Math.min(3000, timeoutMs), signal);
+  if (hasSerpResults(direct)) return direct;
+  return viaTls || direct;
 }
 
 async function fetchBingPage(query, page = 0, signal = null) {
@@ -278,7 +281,7 @@ function cardsToLeads(cards, category, city, country) {
       .replace(/^Best\s+/i, '')
       .replace(/^Top\s+\d+\s+/i, '')
       .trim();
-    if (!cleanTitle || cleanTitle.length < 3 || SPAM_ARTICLE_TITLE_RE.test(cleanTitle)) continue;
+    if (SPAM_ARTICLE_TITLE_RE.test(cleanTitle) || SPAM_QUESTION_TITLE_RE.test(cleanTitle)) continue;
     // Reject Bing datacenter decoy titles, directory category-index listicles ("Hospitals in <City>"), or bare domain/single topic words
     if (/^(?:google|google india|bing|microsoft|yahoo|duckduckgo|wikipedia|search results?)$/i.test(cleanTitle)) continue;
     if (/^(?:[a-z&\s/-]{2,45}\s+)?(?:hospitals?|clinics?|doctors?|dentists?|paint\s*(?:stores?|shops?|dealers?)?|stores?|shops?|dealers?|suppliers?|agencies|companies|services|centres?|centers?|hotels?|restaurants?|schools?|colleges?|pharmacies|chemists?|salons?|plumbers?|electricians?|contractors?)\s+(?:in|near)\s+/i.test(cleanTitle)) continue;
@@ -401,21 +404,17 @@ async function scrapeDeepWebSerp({
     queries.map(async (query) => {
       for (let page = 0; page < Math.max(1, maxPages); page++) {
         if (zoneBudgetSig.aborted) break;
-        const [bingHtml, yahooHtml] = await Promise.all([
+        const [bingHtml, ddgHtml] = await Promise.all([
           fetchBingPage(query, page, zoneBudgetSig),
-          fetchYahooPage(query, page, zoneBudgetSig)
+          page === 0 ? fetchDdgSerpPage(query, zoneBudgetSig) : Promise.resolve('')
         ]);
-        let leadsOut = cardsToLeads([...parseBingCards(bingHtml), ...parseYahooCards(yahooHtml)], category, city, country);
+        let leadsOut = cardsToLeads([...parseBingCards(bingHtml), ...parseDdgCards(ddgHtml)], category, city, country);
         if (leadsOut.length === 0 && page === 0 && !zoneBudgetSig.aborted) {
-          const [ddgLiteHtml, spHtml] = await Promise.all([
+          const [ddgLiteHtml, yahooHtml] = await Promise.all([
             fetchDdgLiteSerpPage(query, zoneBudgetSig).catch(() => ''),
-            fetchStartpagePage(query, page, zoneBudgetSig).catch(() => '')
+            fetchYahooPage(query, page, zoneBudgetSig).catch(() => '')
           ]);
-          const fallbackCards = [
-            ...parseDdgLiteCards(ddgLiteHtml),
-            ...parseStartpageCards(spHtml)
-          ];
-          leadsOut = cardsToLeads(fallbackCards, category, city, country);
+          leadsOut = cardsToLeads([...parseDdgLiteCards(ddgLiteHtml), ...parseYahooCards(yahooHtml)], category, city, country);
         }
         if (leadsOut.length === 0) break;
         for (const lead of leadsOut) {
@@ -428,13 +427,20 @@ async function scrapeDeepWebSerp({
 }
 
 async function searchSerpCards(query, page = 0, signal = null) {
-  const yahooHtml = await fetchYahooPage(query, page, signal).catch(() => '');
-  const yahooCards = parseYahooCards(yahooHtml);
-  if (yahooCards.length > 0) {
-    return yahooCards.map((c) => ({ ...c, url: unwrapSerpUrl(c.rawUrl) }));
-  }
+  // Sidecar-first Bing (126 KB / 245ms) + DDG-HTML (33 KB / 771ms), Yahoo fallback.
+  const [bingHtml, ddgHtml] = await Promise.all([
+    fetchBingPage(query, page, signal).catch(() => ''),
+    page === 0 ? fetchDdgSerpPage(query, signal).catch(() => '') : Promise.resolve('')
+  ]);
+  const combined = [...parseBingCards(bingHtml), ...parseDdgCards(ddgHtml)]
+    .map((c) => ({ ...c, url: unwrapSerpUrl(c.rawUrl) }))
+    .filter((c) => c.url && !/meta\.com\/account-recovery|facebook\.com\/%E6|bing\.com\/ck\/a/i.test(c.url));
+  if (combined.length > 0) return combined;
   const ddgLiteHtml = await fetchDdgLiteSerpPage(query, signal).catch(() => '');
-  return parseDdgLiteCards(ddgLiteHtml).map((c) => ({ ...c, url: unwrapSerpUrl(c.rawUrl) }));
+  const lite = parseDdgLiteCards(ddgLiteHtml).map((c) => ({ ...c, url: unwrapSerpUrl(c.rawUrl) }));
+  if (lite.length > 0) return lite;
+  const yahooHtml = await fetchYahooPage(query, page, signal).catch(() => '');
+  return parseYahooCards(yahooHtml).map((c) => ({ ...c, url: unwrapSerpUrl(c.rawUrl) }));
 }
 
 module.exports = {

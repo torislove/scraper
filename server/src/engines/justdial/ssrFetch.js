@@ -75,20 +75,28 @@ async function fetchJustdialDesktopSsrRows({ category, city, zoneName = '', ncat
       if (signal?.aborted) break;
       const fetched = await mobileFetch.tlsSidecarFetch(urlPath, 6);
       const st = Number(fetched.statusCode) || 0;
-      if (st === 0 || (st === 403 && !fetched.text)) {
-        // Sidecar down or blocked: fall back to lanes.fetchChain (Chrome direct + translate edge)
+      const bodyStr = String(fetched.text || '');
+      const hasNextData = bodyStr.includes('__NEXT_DATA__');
+      if (st === 0 || st === 403 || !hasNextData) {
+        // Akamai often returns HTTP 200 with a 14-byte "<HTML></HTML>" stub lacking __NEXT_DATA__.
+        // Fall back to lanes.fetchChain (translate edge -> proven 535 KB __NEXT_DATA__!).
         try {
           const { fetchChain } = require('../lanes');
-          const chainRes = await fetchChain(urlPath, { kind: 'html', timeout: 8500, skipSidecar: true, signal });
-          if (chainRes.ok && chainRes.body) {
+          const chainRes = await fetchChain(urlPath, { kind: 'html', timeout: 10000, skipSidecar: true, signal });
+          if (chainRes.ok && chainRes.body && String(chainRes.body).includes('__NEXT_DATA__')) {
             html = chainRes.body;
             pageOk = true;
             break;
           }
         } catch (_) {}
       }
+      if (hasNextData && st !== 429 && (st === 0 || st < 500)) {
+        html = bodyStr;
+        pageOk = true;
+        break;
+      }
       if (st !== 429 && (st === 0 || st < 500)) {
-        html = fetched.text;
+        html = bodyStr;
         pageOk = true;
         break;
       }

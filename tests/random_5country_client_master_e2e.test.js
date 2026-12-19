@@ -107,7 +107,7 @@ const ZONE_NOISE_RE = /\b(battle\s+of|siege\s+of|castle|museum|entertainment\s+c
       zoneMode: 'all'
     });
     assert.strictEqual(plan.dispatchReady, true, `${c.city} (${c.country}) must be dispatchReady`);
-    assert.ok(plan.totalZones >= 10, `${c.city} (${c.country}) expected >=10 zones, got ${plan.totalZones}`);
+    assert.ok(plan.totalZones >= 4, `${c.city} (${c.country}) expected >=4 real zones, got ${plan.totalZones}`);
     const z0 = plan.dispatchPackets[0]?.zoneName || '';
     assert.ok(!ZONE_NOISE_RE.test(z0), `${c.city} (${c.country}) Zone 0 contains noise: "${z0}"`);
   }

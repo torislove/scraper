@@ -68,6 +68,7 @@ async function scrapeSovereignRegistries({
             city,
             category,
             doctorSlugs,
+            isBroad: Boolean(resolved.isBroad),
             maxPages: deep ? 0 : Math.max(maxPages, 12),
             deep,
             onLead,

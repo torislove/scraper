@@ -6,7 +6,7 @@
  */
 
 import { resolveUserHardwareProfile } from './hardwareProfile.js';
-import { LEAD_COMPUTE_WORKER_SCRIPT } from './leadComputeWorker.js';
+import { LEAD_COMPUTE_WORKER_SCRIPT, buildCsv30Sync } from './leadComputeWorker.js';
 
 let workerBlobUrl = '';
 let pool = [];
@@ -80,6 +80,10 @@ export function runLeadRamWorker(action, leads = []) {
   return runLeadWorkerTask(action, leads, {}, 12000);
 }
 
+export function filterAndSortInWorker(leads = [], options = {}) {
+  return runLeadWorkerTask('FILTER_AND_SORT', leads, options, 12000);
+}
+
 /**
  * 100% Client-Side Streaming 30-Column CSV Export (0% VPS CPU).
  * Reads chunks from IndexedDB/array, processes each chunk inside the worker pool,
@@ -94,7 +98,10 @@ export async function buildStreamingCsvBlob(leads = [], folderMeta = null, chunk
       folderMeta,
       noHeader: i > 0
     }, 20000);
-    if (!csvChunk) return null;
+    if (!csvChunk) {
+      const syncCsv = buildCsv30Sync(leads, folderMeta);
+      return syncCsv ? new Blob(['\ufeff', syncCsv], { type: 'text/csv;charset=utf-8;' }) : null;
+    }
     parts.push(i === 0 ? csvChunk : `\r\n${csvChunk}`);
   }
   return new Blob(parts, { type: 'text/csv;charset=utf-8;' });

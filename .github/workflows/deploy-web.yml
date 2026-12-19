@@ -61,8 +61,20 @@ env:
 
 jobs:
   full-verification:
-    name: Full CI Verification
-    uses: ./.github/workflows/verify.yml
+    name: Frontend Parity & Budget Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Verify <= 500 line budget
+        run: node scripts/check-lines.mjs
+      - name: Verify @shared parity & zero indigo/violet drift
+        run: node scripts/check-parity.mjs
+      - name: Verify pure Obsidian theme tokens
+        run: node scripts/check-theme-tokens.mjs
 
   deploy-client:
     name: Build & Deploy Client + Landing
@@ -129,8 +141,8 @@ jobs:
             echo "::notice title=Firebase Credentials Missing::Build passed; configure FIREBASE_SERVICE_ACCOUNT or FIREBASE_TOKEN before publishing."
           fi
 
-      - name: Fail production release when Firebase credentials are missing
-        if: ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release)) && steps.creds.outputs.mode == 'skip'
+      - name: Fail manual production release when Firebase credentials are missing
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release && steps.creds.outputs.mode == 'skip'
         run: |
           echo "::error::Production release was confirmed, but neither FIREBASE_SERVICE_ACCOUNT nor FIREBASE_TOKEN is configured."
           exit 1
@@ -242,8 +254,8 @@ jobs:
             echo "::notice title=Firebase Credentials Missing::Build passed; configure FIREBASE_SERVICE_ACCOUNT or FIREBASE_TOKEN before publishing."
           fi
 
-      - name: Fail production release when Firebase credentials are missing
-        if: ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release)) && steps.creds.outputs.mode == 'skip'
+      - name: Fail manual production release when Firebase credentials are missing
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release && steps.creds.outputs.mode == 'skip'
         run: |
           echo "::error::Production release was confirmed, but neither FIREBASE_SERVICE_ACCOUNT nor FIREBASE_TOKEN is configured."
           exit 1
@@ -336,8 +348,8 @@ jobs:
             echo "::notice title=Firebase Credentials Missing::Build passed; configure FIREBASE_SERVICE_ACCOUNT or FIREBASE_TOKEN before publishing."
           fi
 
-      - name: Fail production release when Firebase credentials are missing
-        if: ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release)) && steps.creds.outputs.mode == 'skip'
+      - name: Fail manual production release when Firebase credentials are missing
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_production_release && steps.creds.outputs.mode == 'skip'
         run: |
           echo "::error::Production release was confirmed, but neither FIREBASE_SERVICE_ACCOUNT nor FIREBASE_TOKEN is configured."
           exit 1

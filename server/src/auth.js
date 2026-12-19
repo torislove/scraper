@@ -339,7 +339,7 @@ function changePassword(userId, currentPassword, newPassword) {
 
 function isQuotaEnforced() {
   if (process.env.ENFORCE_LOCAL_QUOTA === '0') return false;
-  return Boolean(process.env.NODE_ENV === 'production' || process.env.RAILWAY_ENVIRONMENT || process.env.ENFORCE_LOCAL_QUOTA === '1');
+  return Boolean(process.env.NODE_ENV === 'production' || process.env.ENFORCE_LOCAL_QUOTA === '1');
 }
 
 function enforceDeviceTrialOnUser(user, deviceMeta) {

@@ -36,7 +36,7 @@ let stmtGetZones = null;
 function isCompactServerProfile() {
   const memMb = Number(process.env.MEMORY_LIMIT_MB || 0);
   if (memMb > 0 && memMb <= 1400) return true;
-  if (process.env.RAILWAY_ENVIRONMENT || process.env.COMPACT_FOLDER_RAM === '1') return true;
+  if (process.env.COMPACT_FOLDER_RAM === '1') return true;
   try {
     const gb = Number(require('./services/hardwareSafety').getProfile()?.totalGb || 0);
     if (gb > 0 && gb <= 1.2) return true;
@@ -193,6 +193,7 @@ function flushToDisk() {
     fs.writeFileSync(tmp, JSON.stringify({ version: 2, folders: list }, null, 2), 'utf8');
     fs.renameSync(tmp, FOLDERS_FILE);
     tmp = '';
+    try { require('./services/redisScheduler').invalidateFolderListCache?.().catch(() => {}); } catch (_) {}
     const db = ensureFolderDb();
     const compact = isCompactServerProfile();
     if (db && stmtUpsertFolder) {
@@ -748,19 +749,23 @@ function buildTreeBuckets(folder, leads, { subcategory = '', sublocation = '', s
 function getFilteredFolderLeads(folder) {
   const raw = store.getVendorsBySessionIds(folder?.sessionIds || []);
   if (!raw.length) return raw;
-  let rejectRe = null;
+  let crossSectorRejectRe = null;
   if (folder?.query) {
     try {
       const { classifyQuery } = require('./taxonomy/classifier');
       const spec = classifyQuery(folder.query, folder.country || 'IN');
-      if (spec?.rejectRe instanceof RegExp) rejectRe = spec.rejectRe;
+      // Scrub obvious cross-sector contamination (e.g. Eye Hospital inside Photographers)
+      // without destructively hiding saved same-sector healthcare leads inside Hospitals folders.
+      if (spec?.rejectRe instanceof RegExp && spec.intentType !== 'healthcare') {
+        crossSectorRejectRe = spec.rejectRe;
+      }
     } catch (_) {}
   }
   return raw.filter((l) => {
     if (!l || (!l.name && !l.title)) return false;
-    if (rejectRe) {
+    if (crossSectorRejectRe) {
       const hay = `${l.name || l.title || ''} ${l.category || ''} ${l.matchedSubcategory || ''}`;
-      if (rejectRe.test(hay)) return false;
+      if (crossSectorRejectRe.test(hay)) return false;
     }
     return true;
   });
@@ -933,9 +938,54 @@ function reloadFromDisk() {
   }
 }
 
+let lastDiskStamp = '';
+
+function reloadFromDiskIfChanged() {
+  try {
+    const db = ensureFolderDb();
+    if (!db) return 0;
+    const row = db.prepare('SELECT COALESCE(MAX(updated_at), 0) AS m, COUNT(*) AS c, COALESCE(SUM(lead_count), 0) AS s FROM folders_state').get();
+    const stamp = `${row?.m || 0}:${row?.c || 0}:${row?.s || 0}`;
+    if (stamp === lastDiskStamp && foldersMap.size > 0) return 0;
+    lastDiskStamp = stamp;
+    return reloadFromDisk();
+  } catch (_) {
+    return 0;
+  }
+}
+
+function getFolderFastStamp(idOrSession) {
+  try {
+    const db = ensureFolderDb();
+    const fid = String(idOrSession || '').trim();
+    if (db && fid) {
+      const row = db.prepare('SELECT folder_id, owner_user_id, status, lead_count, updated_at, user_archived FROM folders_state WHERE folder_id = ?').get(fid);
+      if (row) {
+        return {
+          id: row.folder_id,
+          ownerUserId: row.owner_user_id || 'default',
+          status: row.status || 'complete',
+          leadCount: Number(row.lead_count || 0),
+          updatedAt: Number(row.updated_at || 0),
+          userArchived: Boolean(row.user_archived)
+        };
+      }
+    }
+  } catch (_) {}
+  const f = resolveFolder(idOrSession);
+  if (!f) return null;
+  return {
+    id: f.id,
+    ownerUserId: f.ownerUserId || 'default',
+    status: f.status || 'complete',
+    leadCount: Number(f.totalLeads || f.leadCount || 0),
+    updatedAt: Number(f.updatedAt || 0),
+    userArchived: Boolean(f.userArchived)
+  };
+}
+
 function isLocalDevEnv() {
   return process.env.NODE_ENV !== 'production'
-    && !process.env.RAILWAY_ENVIRONMENT
     && process.env.ENFORCE_LOCAL_AUTH !== '1';
 }
 
@@ -1019,6 +1069,7 @@ function deleteFolder(idOrSession) {
   }
   summaryCache.delete(folder.id);
   scheduleSave(true);
+  try { require('./services/redisScheduler').invalidateFolderListCache?.(folder.ownerUserId || '').catch(() => {}); } catch (_) {}
   return meta;
 }
 
@@ -1193,6 +1244,8 @@ module.exports = {
   listFolders,
   listFoldersMeta,
   reloadFromDisk,
+  reloadFromDiskIfChanged,
+  getFolderFastStamp,
   listAllFoldersForAdmin,
   canAccessFolder,
   canAccessFolderById,

@@ -9,7 +9,7 @@
  */
 
 const PURE_HOSPITAL_RE = /\b(hospitals?|nursing\s*homes?|medicity|medical\s*cent(?:er|re)s?)\b/i;
-const DOCTOR_CLINIC_RE = /\b(doctors?|clinics?|polyclinics?|physicians?|dentists?|surgeons?|pediatr\w*|gynecol\w*|cardiolog\w*|dermatol\w*|orthoped\w*|ophthalm\w*|neurolog\w*|oncolog\w*|urolog\w*|psychiatr\w*|gastroenter\w*|nephrolog\w*|pulmonolog\w*|endocrinolog\w*|dietitian\w*|physiotherap\w*)\b/i;
+const DOCTOR_CLINIC_RE = /\b(doctors?|clinics?|polyclinics?|physicians?|dentists?|dental|tooth|teeth|oral|orthodont\w*|endodont\w*|periodont\w*|prosthodont\w*|surgeons?|eye|ophthalm\w*|netralaya|lasik|cataract|skin|dermatol\w*|tricholog\w*|hair\s*transplant|cosmet\w*|plastic\s*surg\w*|ortho\w*|spine|joint|pediatr\w*|paediatr\w*|gynecol\w*|maternity|fertility|ivf|infertility|cardiolog\w*|heart|neurolog\w*|oncolog\w*|cancer|urolog\w*|psychiatr\w*|psycholog\w*|gastro\w*|liver|nephrolog\w*|kidney|pulmonolog\w*|chest|endocrinolog\w*|diabet\w*|dietitian\w*|physiotherap\w*|physio|rehab|ayurved\w*|homeopath\w*|homoeopath\w*|\bent\b|vet(?:erinary)?)\b/i;
 
 const NOISY_SOCIAL_DORK_SECTOR_RE = /\b(hospitals?|schools?|preschools?|colleges?|universit(?:y|ies)|pharmacies|chemists?|diagnostics?|pathology|blood\s*banks?|petrol|gas\s*stations?|supermarkets?|kirana|ration)\b/i;
 
@@ -64,42 +64,107 @@ function rotateSlice(list, offset, count) {
 }
 
 /**
+ * Decomposes verbose UI display subcategory labels (e.g.
+ * "Dental Clinics & Dental Care", "Eye Hospitals, Ophthalmology & Netralayam",
+ * "Engineering & Technology Colleges (B.Tech / M.Tech / IIT / NIT)") into crisp
+ * 1-4 word high-recall search phrases for Google Maps RPC, while preserving
+ * clean single-concept labels untouched.
+ */
+const HIGH_RECALL_SYNONYMS = [
+  { re: /\bdental\b/i, extra: ['dental clinic', 'dentist', 'dental hospital', 'dental care', 'orthodontist', 'dental implants', 'root canal', 'dental surgeon'] },
+  { re: /\beye\s+hospital|ophthalm/i, extra: ['eye hospital', 'eye clinic', 'ophthalmologist', 'optometrist'] },
+  { re: /\bcolleges?\b|\buniversit/i, extra: ['college', 'degree college', 'engineering college', 'junior college', 'polytechnic', 'pg college'] },
+  { re: /\bhospitals?\b/i, extra: ['hospital', 'multispeciality hospital', 'nursing home', 'clinic'] },
+  { re: /\belectrician/i, extra: ['electrician', 'electrical contractor', 'electrical repair'] },
+  { re: /\bplumber|plumbing/i, extra: ['plumber', 'plumbing service'] },
+  { re: /\bphotographer/i, extra: ['photographer', 'photo studio', 'wedding photographer'] }
+];
+
+function decomposeDisplaySubcategoriesToSearchTerms(queries = [], baseQuery = '') {
+  const input = Array.isArray(queries) ? queries : [queries];
+  const out = [];
+  const seen = new Set();
+  const push = (val) => {
+    const t = String(val || '').replace(/\s+/g, ' ').trim();
+    if (!t || t.length < 2) return;
+    const k = t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!k || seen.has(k)) return;
+    seen.add(k);
+    out.push(t);
+  };
+
+  const hasVerboseDisplayLabels = input.some((q) => /[&,/()]/.test(String(q || '')));
+  if (baseQuery) push(baseQuery);
+
+  for (const raw of input) {
+    const s = String(raw || '').trim();
+    if (!s) continue;
+    const noParen = s.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/[&,/]/.test(noParen)) {
+      const parts = noParen.split(/\s*(?:&|,|\/|\band\b)\s*/i).map((p) => p.trim()).filter((p) => p.length >= 3);
+      for (const p of parts) {
+        if (p.split(/\s+/).length <= 5) push(p);
+      }
+    } else {
+      push(noParen);
+    }
+  }
+
+  if (hasVerboseDisplayLabels) {
+    const anchor = String(baseQuery || input[0] || '');
+    for (const rule of HIGH_RECALL_SYNONYMS) {
+      if (rule.re.test(anchor)) {
+        for (const term of rule.extra) push(term);
+        break;
+      }
+    }
+  }
+
+  return out;
+}
+
+/**
  * Splits expanded subcategories between gmapBulk (high-depth viewport scraper)
  * and gmapDirect (multi-page paginated scraper) so both pin the core queries in
  * inner urban zones while covering complementary long-tail subcategories.
  */
 function splitGmapZoneQueries(queries = [], zoneIndex = 0, opts = {}) {
-  const clean = Array.from(new Set((Array.isArray(queries) ? queries : [queries]).map((q) => String(q || '').trim()).filter(Boolean)));
+  const clean = decomposeDisplaySubcategoriesToSearchTerms(queries, opts.baseQuery || '');
   if (clean.length === 0) return { bulkQueries: [], directQueries: [] };
 
   const compactServer = Boolean(opts.compactServer);
   const isUltraHardware = Boolean(opts.isUltraHardware);
   const isInnerCoreZone = Boolean(opts.isInnerCoreZone);
 
-  const bulkCap = compactServer ? 7 : (isUltraHardware ? 14 : 10);
-  const directCap = compactServer ? 6 : (isUltraHardware ? 10 : 8);
-  // Minimize wasted duplicate RPCs: pin core head(s) to gmapBulk and let gmapDirect sweep complementary tail subcategories!
-  const pinnedCount = isInnerCoreZone ? (compactServer ? 1 : 2) : 1;
-  const corePinned = clean.slice(0, pinnedCount);
-  const tail = clean.slice(pinnedCount);
+  // Minimize wasted duplicate RPCs: pin ONLY the single primary anchor to both
+  // engines and partition all remaining tail subcategories disjointly across
+  // gmapBulk (viewport depth) and gmapDirect (multi-page pagination) for 100%
+  // combined coverage with zero redundant overlap.
+  const corePinned = [clean[0]];
+  const tail = clean.slice(1);
 
   if (tail.length === 0) {
     return {
-      bulkQueries: clean.slice(0, bulkCap),
-      directQueries: clean.slice(0, directCap)
+      bulkQueries: clean.slice(0, 1),
+      directQueries: clean.slice(0, 1)
     };
   }
 
-  const bulkRot = rotateSlice(tail, zoneIndex * 3, Math.max(0, bulkCap - corePinned.length));
+  const maxBulk = compactServer ? 7 : (isInnerCoreZone ? 12 : (isUltraHardware ? 11 : 9));
+  const maxDirect = compactServer ? 6 : (isInnerCoreZone ? 11 : (isUltraHardware ? 10 : 8));
+  // Partition tail ~50/50 when tail fits within combined capacity so unpickedTail is never empty
+  const halfTail = Math.ceil(tail.length / 2);
+  const bulkTailCount = Math.min(Math.max(1, maxBulk - 1), tail.length <= (maxBulk + maxDirect - 2) ? halfTail : (maxBulk - 1));
+  const bulkRot = rotateSlice(tail, zoneIndex * 3, bulkTailCount);
   const bulkSet = new Set([...corePinned, ...bulkRot]);
   const unpickedTail = tail.filter((q) => !bulkSet.has(q));
   const directRot = unpickedTail.length > 0
-    ? rotateSlice(unpickedTail, zoneIndex * 2, Math.max(0, directCap - 1))
-    : rotateSlice(tail, (zoneIndex * 3) + Math.max(1, Math.floor(tail.length / 2)), Math.max(0, directCap - 1));
+    ? rotateSlice(unpickedTail, zoneIndex * 2, Math.max(0, maxDirect - 1))
+    : [];
 
   return {
-    bulkQueries: Array.from(new Set([...corePinned, ...bulkRot])).slice(0, bulkCap),
-    directQueries: Array.from(new Set([corePinned[0], ...directRot])).slice(0, directCap)
+    bulkQueries: Array.from(new Set([...corePinned, ...bulkRot])).slice(0, maxBulk),
+    directQueries: Array.from(new Set([corePinned[0], ...directRot])).slice(0, maxDirect)
   };
 }
 
@@ -117,7 +182,8 @@ function planZoneEngineDispatch({
   const { bulkQueries, directQueries } = splitGmapZoneQueries(queries, zoneIndex, {
     compactServer,
     isUltraHardware,
-    isInnerCoreZone
+    isInnerCoreZone,
+    baseQuery: category
   });
   return {
     countryCode: cc,
@@ -137,6 +203,7 @@ module.exports = {
   shouldRunSocialDorks,
   shouldRunTwoGis,
   shouldRunCompanyRegistry,
+  decomposeDisplaySubcategoriesToSearchTerms,
   splitGmapZoneQueries,
   planZoneEngineDispatch
 };

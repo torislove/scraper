@@ -8,17 +8,6 @@ on:
         required: false
         default: true
         type: boolean
-  push:
-    branches: [main]
-    paths:
-      - "Dockerfile.*"
-      - "deploy/**"
-      - "k8s/**"
-      - "server/**"
-      - "client/**"
-      - "master/**"
-      - "admin/**"
-      - "shared/**"
 
 permissions:
   contents: read
@@ -43,15 +32,6 @@ jobs:
           - component: sidecar
             dockerfile: Dockerfile.sidecar
             image: scraper-sidecar
-          - component: client
-            dockerfile: Dockerfile.client
-            image: scraper-client
-          - component: master
-            dockerfile: Dockerfile.master
-            image: scraper-master
-          - component: admin
-            dockerfile: Dockerfile.admin
-            image: scraper-admin
     steps:
       - uses: actions/checkout@v4
 

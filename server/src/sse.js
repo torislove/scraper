@@ -25,6 +25,7 @@ const INSTANCE_ID = `${process.env.ROLE || 'all'}:${process.pid}:${Math.random()
 let pubSubInitialized = false;
 
 const clients = new Set();
+const remoteActiveSessions = new Map(); // sid -> { ownerUserId, isMaster, updatedAt }
 let telemetryTimer = null;
 let telemetryProvider = null;
 let activeSessionResolver = null;
@@ -125,7 +126,6 @@ function addClient(req, res, opts = {}) {
   // ENFORCE_LOCAL_QUOTA=1 (or ENFORCE_LOCAL_AUTH=1) opts a dev box into the
   // strict path, matching the isProdStrict gate used across server/master.
   const localOpen = process.env.NODE_ENV !== 'production'
-    && !process.env.RAILWAY_ENVIRONMENT
     && process.env.ENFORCE_LOCAL_QUOTA !== '1'
     && process.env.ENFORCE_LOCAL_AUTH !== '1';
   const isAdmin = Boolean(devUnlimited || localOpen || user?.role === 'admin' || user?.role === 'superadmin');
@@ -137,7 +137,9 @@ function addClient(req, res, opts = {}) {
   // If a browser sends a stale/foreign sessionId from sessionStorage, downgrade cleanly to unscoped
   // with a `session_expired` event instead of trapping EventSource in an infinite 403 loop.
   if (sessionId && !isAdmin) {
-    const active = typeof activeSessionResolver === 'function' ? activeSessionResolver(sessionId) : null;
+    const remoteEntry = remoteActiveSessions.get(sessionId);
+    const activeRemote = remoteEntry && (Date.now() - remoteEntry.updatedAt < 120000) ? remoteEntry : null;
+    const active = (typeof activeSessionResolver === 'function' ? activeSessionResolver(sessionId) : null) || activeRemote;
     if (active) {
       const activeOwner = String(active.ownerUserId || 'default');
       if (activeOwner !== String(viewerId)) {
@@ -284,6 +286,29 @@ function initPubSubFanout() {
       try {
         const env = JSON.parse(message);
         if (!env || env.origin === INSTANCE_ID) return;
+        const envSid = String(env.audience?.sessionId || env.data?.sessionId || '').trim();
+        if (envSid && (env.eventType === 'vendor' || env.eventType === 'progress' || env.eventType === 'status')) {
+          remoteActiveSessions.set(envSid, {
+            ownerUserId: String(env.audience?.ownerUserId || env.data?.vendor?.ownerUserId || 'default'),
+            isMaster: Boolean(env.audience?.isMaster),
+            updatedAt: Date.now()
+          });
+          if (remoteActiveSessions.size > 500) {
+            const cutoff = Date.now() - 120000;
+            for (const [k, v] of remoteActiveSessions.entries()) {
+              if (v.updatedAt < cutoff) remoteActiveSessions.delete(k);
+            }
+          }
+        }
+        if (env.eventType === 'vendor' && env.data?.vendor?.id) {
+          try { store.mergeHotEnrichmentPatch?.(env.data.vendor); } catch (_) {}
+          if (env.data.sessionId) {
+            try {
+              const f = folderStore.resolveFolder?.(env.data.sessionId);
+              if (f) f.updatedAt = Date.now();
+            } catch (_) {}
+          }
+        }
         deliverLocal(env.eventType, env.data, env.audience || null);
       } catch (_) {}
     });

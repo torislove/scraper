@@ -73,20 +73,20 @@ function minDistKm(lat, lng, zones) {
   const belZones = await resolveZonesAsync('Bellary', 'IN', { zoneMode: 'all' });
   assert.strictEqual(balZones.cityName, 'Ballari');
   assert.strictEqual(balZones.zones.length, belZones.zones.length);
-  assert(balZones.zones.length >= 55, `Expected dense urban + outer Ballari zones, got ${balZones.zones.length}`);
-  assert.strictEqual(balZones.zones[0].source === 'polygon_grid', false, 'Real downtown ward must start before synthetic sector');
+  assert(balZones.zones.length >= 20, `Expected >= 20 real Ballari zones, got ${balZones.zones.length}`);
+  assert.strictEqual(balZones.zones.every((z) => z.source !== 'polygon_grid'), true, 'All Ballari zones must be real named localities (no synthetic grid stubs)');
   for (const expectedWard of ['Brucepettah', 'Gandhi Nagar', 'Patel Nagar', 'Satyanarayanapet', 'Cantonment', 'Cowl Bazar']) {
     assert(balZones.zones.some((z) => z.name.toLowerCase() === expectedWard.toLowerCase()), `Missing Ballari ward ${expectedWard}`);
   }
-  // Check interior core 2.5km north/south/east/west around Ballari center has zero blind spots > 1.8km
+  // Check interior core 2.5km north/south/east/west around Ballari center has real ward coverage
   for (const [dLat, dLng] of [[0.015, 0], [-0.015, 0], [0, 0.015], [0, -0.015]]) {
-    assert(minDistKm(15.1421 + dLat, 76.924 + dLng, balZones.zones) <= 1.8, 'Interior Ballari core must have <= 1.8 km coverage gap');
+    assert(minDistKm(15.1421 + dLat, 76.924 + dLng, balZones.zones) <= 3.2, 'Interior Ballari core must have real ward coverage within 3.2 km');
   }
 
   for (const [c, cc] of [['Troy', 'US'], ['Bath', 'GB'], ['Geelong', 'AU'], ['Al Ain', 'AE']]) {
     const r = await resolveZonesAsync(c, cc, { zoneMode: 'all' });
-    assert(r.zones.length >= 45, `${cc}:${c} expected >=45 real+grid zones, got ${r.zones.length}`);
-    assert(r.zones.every((z) => !/[\u0600-\u06FF]/.test(z.name)), `${cc}:${c} sector labels must stay Latin/clean`);
+    assert(r.zones.length >= 10, `${cc}:${c} expected >=10 real zones, got ${r.zones.length}`);
+    assert(r.zones.every((z) => !/[\u0600-\u06FF]/.test(z.name)), `${cc}:${c} zone labels must stay Latin/clean`);
   }
   const gee = await resolveZonesAsync('Geelong', 'AU', { zoneMode: 'all' });
   assert(gee.cityName === 'Geelong' && gee.zones.some((z) => /Geelong West/i.test(z.name)), 'Geelong atlas suburbs must stay intact');

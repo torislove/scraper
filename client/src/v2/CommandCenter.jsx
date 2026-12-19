@@ -270,7 +270,10 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
   const handleExportCsv = useCallback(async () => {
     try {
       const fId = activeFolderIdRef.current || scrapedFolders.activeSelection?.folderId || '';
-      if (fId && scrapedFolders.exportFolderCsv) return void (await scrapedFolders.exportFolderCsv(fId, 'filtered'), toast.success('Enriched CSV downloaded.'));
+      if (fId && scrapedFolders.exportFolderCsv) {
+        const res = await scrapedFolders.exportFolderCsv(fId, { liveLeads: vault.vendors });
+        if (res) { toast.success('Enriched 30-column CSV downloaded.'); return; }
+      }
       const exported = await vault.exportCsv(`${query || 'leads'}_${city || country}.csv`, { query, country, city });
       if (exported) toast.success(`CSV downloaded with ${vault.metrics.filtered.toLocaleString()} visible leads.`); else toast.error('No visible leads to export.');
     } catch (err) { toast.error(err?.message || 'CSV export failed.'); }
@@ -355,6 +358,7 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
         searchCountry={country}
         onOpenFolders={() => setIsFoldersModalOpen(true)}
         foldersCount={scrapedFolders.folders.length}
+        activeSessionId={stream.scanning ? (stream.currentRun?.sessionId || activeSessionIdRef.current || '') : ''}
       />
 
       <main className="lp-cockpit-main">
@@ -477,20 +481,11 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
         <MissionCompleteDrawer isOpen={Boolean(missionCompleteRun)} completionType={missionCompleteRun.completionType} leadsCount={missionCompleteRun.leadsCount} mobilesCount={missionCompleteRun.mobilesCount} whatsappCount={vault.metrics.whatsapps} quotaInfo={missionCompleteRun.quotaInfo} onUpgradePlan={() => { setMissionCompleteRun(null); navigate('/pricing?upgrade=1'); }} onExportCsv={handleExportCsv} onOpenFolder={() => { setMissionCompleteRun(null); setIsFoldersModalOpen(true); }} onClose={() => setMissionCompleteRun(null)} />
       )}
       <ScrapeConfirmModal
-        draft={confirmDraft}
-        isMaster={Boolean(edition.isMaster)}
-        zonesCount={cityZones?.zones?.length || 0}
-        folders={scrapedFolders.folders}
+        draft={confirmDraft} isMaster={Boolean(edition.isMaster)}
+        zonesCount={cityZones?.zones?.length || 0} folders={scrapedFolders.folders}
         onCancel={() => setConfirmDraft(null)}
-        onConfirm={(d) => {
-          setConfirmDraft(null);
-          void handleStartSweep(d.subcategories, d.explicitZones, { query: d.query, city: d.city, country: d.country, zoneMode: d.zoneMode, locationMeta: d.locationMeta });
-        }}
-        onResumeExisting={async (fId) => {
-          setConfirmDraft(null);
-          const r = await executeFolderResume({ folderId: fId, scrapedFolders, setQuery, setCity, setCountry, resetAllFilters: handleResetFilters, vault, stream, activeSessionIdRef, activeFolderIdRef, setHasExecutedSearch, setActiveTab });
-          if (r?.ok) toast.success(`Resuming existing folder (${r.existingLeadsCount || 0} leads restored, 0 extra credit).`);
-        }}
+        onConfirm={(d) => { setConfirmDraft(null); void handleStartSweep(d.subcategories, d.explicitZones, { query: d.query, city: d.city, country: d.country, zoneMode: d.zoneMode, locationMeta: d.locationMeta }); }}
+        onResumeExisting={async (fId) => { setConfirmDraft(null); const r = await executeFolderResume({ folderId: fId, scrapedFolders, setQuery, setCity, setCountry, resetAllFilters: handleResetFilters, vault, stream, activeSessionIdRef, activeFolderIdRef, setHasExecutedSearch, setActiveTab }); if (r?.ok) toast.success(`Resuming existing folder (${r.existingLeadsCount || 0} leads restored, 0 extra credit).`); }}
       />
       <MobileBottomNav mode="cockpit" tone="pearl" activeTab={activeTab} leadsCount={vault.metrics.total} zonesCount={cityZones?.zones?.length || 0} onSelectTab={setActiveTab} onOpenZones={() => setMobileZonesOpen(true)} onOpenFolders={() => setIsFoldersModalOpen(true)} onFocusSearch={() => navigate('/')} />
       <AdminSitePopupHost isMaster={Boolean(edition.isMaster)} />

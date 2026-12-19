@@ -43,7 +43,7 @@ async function run() {
 
   // 3. Compact 512MB runtime cap
   const userRamSrc = read('server/src/routes/userRamRoutes.js');
-  assert.ok(userRamSrc.includes('serverFetchLanes = compactServer ? Math.min(3, maxLanes)'), 'compact server policy must cap serverFetchLanes to <= 3');
+  assert.ok(userRamSrc.includes('compactServer ? 3 :'), 'compact server policy must cap serverFetchLanes to <= 3');
 
   // 4. ESM tests for createPollBackoff & subscribeLiveEvents
   const { createPollBackoff } = await import(pathToFileURL(path.join(ROOT, 'shared/utils/pollBackoff.js')).href);

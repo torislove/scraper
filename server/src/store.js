@@ -71,8 +71,8 @@ function getMaxHotLeads() {
     if (gb >= 8) return 12000;
     if (gb >= 3.5) return 4000;
   } catch (_) {}
-  if (process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV === 'production') return 500;
-  if (process.env.LOCAL_TURBO_RAM === '1' && !process.env.RAILWAY_ENVIRONMENT && process.env.NODE_ENV !== 'production') {
+  if (process.env.NODE_ENV === 'production') return 500;
+  if (process.env.LOCAL_TURBO_RAM === '1' && process.env.NODE_ENV !== 'production') {
     return Number(process.env.LOCAL_TURBO_HEAP_MB || 6144) >= 8192 ? 30000 : 10000;
   }
   return 1500;
@@ -1425,6 +1425,17 @@ function getVendorsBySessionIds(sessionIds = []) {
   return results;
 }
 
+function getVendorsBySessionIdsPaged(sessionIds = [], opts = {}) {
+  if (!coldStore.isAvailable() || typeof coldStore.getBySessionIdsPaged !== 'function') return null;
+  const paged = coldStore.getBySessionIdsPaged(sessionIds, opts);
+  if (!paged || paged.total === 0) return paged;
+  const firstSid = Array.isArray(sessionIds) && sessionIds[0] ? sessionIds[0] : '';
+  return {
+    total: paged.total,
+    rows: paged.rows.map((l) => projectLeadForSession(l, l.sessionId || firstSid))
+  };
+}
+
 function getVendorById(id) {
   if (!id) return null;
   const idStr = String(id);
@@ -1815,17 +1826,53 @@ function bindLeadsToSession(sessionId, leadIds = [], context = {}) {
   return added;
 }
 
-function persistVendorUpdate(lead, { skipVaultSync = false } = {}) {
+function persistVendorUpdate(lead, { skipVaultSync = false, immediateSqlite = false } = {}) {
   if (!lead) return;
   indexLeadKeys(lead);
   if (leadsById.has(lead.id)) {
     setHotLead(lead);
-    scheduleSqliteUpsert(lead);
+    if (immediateSqlite && coldStore.isAvailable()) {
+      sqliteWriteBuffer.delete(lead.id);
+      try { coldStore.upsertMany([lead], getAllDedupeKeys); } catch (_) {}
+    } else {
+      scheduleSqliteUpsert(lead);
+    }
   } else if (coldStore.isAvailable()) {
     coldStore.upsertMany([lead], getAllDedupeKeys);
   }
   enqueueJournalWrite(lead);
   if (!skipVaultSync) adminVaultSync.enqueue(lead);
+}
+
+function mergeHotEnrichmentPatch(patch) {
+  if (!patch || !patch.id) return false;
+  const hot = leadsById.get(String(patch.id));
+  if (!hot) return false;
+  let changed = false;
+  if (patch.email && !hot.email) { hot.email = patch.email; changed = true; }
+  if (Array.isArray(patch.emails) && patch.emails.length) {
+    const merged = Array.from(new Set([...(hot.emails || []), ...(hot.email ? [hot.email] : []), ...patch.emails])).slice(0, 6);
+    if (merged.length > (hot.emails?.length || 0)) { hot.emails = merged; changed = true; }
+  }
+  if (patch.website && !hot.website) { hot.website = patch.website; changed = true; }
+  if (patch.mobilePhone && !hot.mobilePhone) {
+    hot.mobilePhone = patch.mobilePhone;
+    if (!hot.phone) hot.phone = patch.mobilePhone;
+    hot.isMobile = true;
+    changed = true;
+  }
+  if (patch.landlinePhone && !hot.landlinePhone) { hot.landlinePhone = patch.landlinePhone; changed = true; }
+  if (patch.whatsappLink && !hot.whatsappLink) { hot.whatsappLink = patch.whatsappLink; hot.whatsappAvailable = true; changed = true; }
+  for (const field of ['instagram', 'facebook', 'linkedin', 'youtube', 'twitter', 'tiktok']) {
+    if (patch[field] && !hot[field]) { hot[field] = patch[field]; changed = true; }
+  }
+  if (changed) {
+    hot.enrichedAt = Number(patch.enrichedAt || Date.now());
+    hot.updatedAt = Math.max(Number(hot.updatedAt || 0), Number(patch.updatedAt || Date.now()));
+    hot.qualityScore = computeQualityScore(hot);
+    setHotLead(hot);
+  }
+  return changed;
 }
 
 function getStoreStats() {
@@ -1848,10 +1895,12 @@ module.exports = {
   saveVendorsBulk,
   upsertVendor: saveVendor,
   persistVendorUpdate,
+  mergeHotEnrichmentPatch,
   compactJournal,
   getVendorById,
   getVendorsBySession,
   getVendorsBySessionIds,
+  getVendorsBySessionIdsPaged,
   findExistingLeadsForSearch,
   bindLeadsToSession,
   markSessionActive,
@@ -1884,6 +1933,7 @@ module.exports = {
   registerChangeListener,
   mergeIntoExisting,
   sanitizeStoredLead,
+  flushSqliteWriteBuffer,
   flushSync,
   enqueueAllLeadsToVaultSync: () => adminVaultSync.enqueueExisting(getAllVendors()),
   flushAdminVaultSync: () => adminVaultSync.flush(),

@@ -178,3 +178,24 @@ class CitySpatialIndex:
 @lru_cache(maxsize=64)
 def get_city_spatial_index(country_code: str, city_name: str) -> CitySpatialIndex:
     return CitySpatialIndex(country_code, city_name)
+
+
+_DYNAMIC_INDEX_CACHE: Dict[Tuple[str, str, int], CitySpatialIndex] = {}
+
+
+def get_or_build_city_spatial_index(
+    country_code: str,
+    city_name: str,
+    extra_zones: Optional[List[Dict[str, Any]]] = None,
+) -> CitySpatialIndex:
+    if not extra_zones:
+        return get_city_spatial_index(country_code, city_name)
+    key = (str(country_code or "IN").upper(), str(city_name or "").strip().lower(), len(extra_zones))
+    cached = _DYNAMIC_INDEX_CACHE.get(key)
+    if cached is not None:
+        return cached
+    if len(_DYNAMIC_INDEX_CACHE) >= 64:
+        _DYNAMIC_INDEX_CACHE.pop(next(iter(_DYNAMIC_INDEX_CACHE)))
+    idx = CitySpatialIndex(country_code, city_name, extra_zones=extra_zones)
+    _DYNAMIC_INDEX_CACHE[key] = idx
+    return idx

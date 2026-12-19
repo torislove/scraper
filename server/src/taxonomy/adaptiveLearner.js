@@ -159,9 +159,19 @@ function buildLearnedFilterPatterns(cleanQuery = '') {
     .filter((w) => w.length >= 3 && !/^(?:near|best|top|service|services|center|centre|company|store|stores|shop|shops|farm|unit)$/i.test(w));
   const stems = Array.from(new Set(tokens.map((w) => w.replace(/(?:ing|ers?|ies|ed|s)$/i, '')).filter((w) => w.length >= 3)));
   if (stems.length === 0) return { strictPattern: null, rejectPattern: null };
+  const lowQ = String(cleanQuery || '').toLowerCase();
+  const universalNoiseGuards = [
+    'shopping\\s*mall', 'general\\s*store', 'kirana', 'beauty\\s*salon', 'barber',
+    'atm', 'bank\\s*branch', 'bus\\s*depot', 'bus\\s*stand', 'rto\\s*office',
+    'petrol\\s*pump', 'gas\\s*station', 'post\\s*office', 'two\\s*wheeler\\s*dealer',
+    'housing\\s*development'
+  ].filter((pat) => {
+    const plain = pat.replace(/\\s\*/g, ' ');
+    return !lowQ.includes(plain.split(' ')[0]);
+  });
   return {
     strictPattern: `(?:${stems.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`,
-    rejectPattern: '\\b(shopping\\s*mall|general\\s*store|kirana|beauty\\s*salon|barber)\\b'
+    rejectPattern: universalNoiseGuards.length ? `\\b(${universalNoiseGuards.join('|')})\\b` : null
   };
 }
 

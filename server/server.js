@@ -73,7 +73,7 @@ function triggerFastHealthRefresh() {
 
 // Fast-path lightweight probes MUST run before heavy body parsers / auth middleware (<50ms)
 app.get('/health', (_req, res) => {
-  const commit = String(process.env.COOLIFY_GIT_COMMIT_SHA || process.env.RAILWAY_GIT_COMMIT_SHA || process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || '').trim().slice(0, 10);
+  const commit = String(process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || '').trim().slice(0, 10);
   let redis = null;
   try { redis = require('./src/services/redisClient').getRedisStatus(); } catch (_) {}
   res.json({
@@ -105,7 +105,7 @@ app.get('/api/health', async (req, res) => {
     ]);
   }
   const healthy = engineHealth ? Boolean(engineHealth.healthy) : true;
-  const commit = String(process.env.COOLIFY_GIT_COMMIT_SHA || process.env.RAILWAY_GIT_COMMIT_SHA || process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || '').trim().slice(0, 10);
+  const commit = String(process.env.SOURCE_COMMIT || process.env.GITHUB_SHA || '').trim().slice(0, 10);
   res.json({
     ok: true,
     healthy,
@@ -255,12 +255,9 @@ function hasAdminRole(req) {
 }
 
 // Localhost/dev: every lead & folder is visible to any user (owner scoping is
-// relaxed). Deployment (Railway / production): strict owner-only visibility.
+// relaxed). Deployment (SkyRainCloud production): strict owner-only visibility.
 function isLocalOpenEnv() {
   return process.env.NODE_ENV !== 'production'
-    && !process.env.RAILWAY_ENVIRONMENT
-    && !process.env.COOLIFY_FQDN
-    && !process.env.COOLIFY_URL
     && process.env.ENFORCE_LOCAL_AUTH !== '1';
 }
 
@@ -843,7 +840,7 @@ const handleStartScrape = async (req, res) => {
 
     const usageUserId = requesterId(req);
     const usageUser = req.user || (usageUserId ? auth.ensurePlanState(usageUserId) : null);
-    const isProdStrict = process.env.NODE_ENV === 'production' || Boolean(process.env.RAILWAY_ENVIRONMENT) || process.env.ENFORCE_LOCAL_QUOTA === '1' || process.env.ENFORCE_LOCAL_AUTH === '1';
+    const isProdStrict = process.env.NODE_ENV === 'production' || process.env.ENFORCE_LOCAL_QUOTA === '1' || process.env.ENFORCE_LOCAL_AUTH === '1';
     if (!usageUser || (usageUser.isLocalDev && isProdStrict && searchUsage.isStrictQuotaActive?.())) {
       return res.status(401).json({ ok: false, error: 'Authentication required to start a scrape.', reason: 'unauthenticated' });
     }
@@ -1114,7 +1111,7 @@ app.post('/api/scrape/resume', async (req, res) => {
     }
     const usageUserId = requesterId(req);
     const usageUser = req.user || (usageUserId ? auth.ensurePlanState(usageUserId) : null);
-    const isProdStrict = process.env.NODE_ENV === 'production' || Boolean(process.env.RAILWAY_ENVIRONMENT) || process.env.ENFORCE_LOCAL_QUOTA === '1' || process.env.ENFORCE_LOCAL_AUTH === '1';
+    const isProdStrict = process.env.NODE_ENV === 'production' || process.env.ENFORCE_LOCAL_QUOTA === '1' || process.env.ENFORCE_LOCAL_AUTH === '1';
     if (!usageUser || (usageUser.isLocalDev && isProdStrict && searchUsage.isStrictQuotaActive?.())) {
       return res.status(401).json({ ok: false, error: 'Authentication required to start a scrape.', reason: 'unauthenticated' });
     }
@@ -1328,7 +1325,7 @@ function requireAdmin(req, res, next) {
   if (!user || user.role !== 'admin') {
     return res.status(403).json({ ok: false, success: false, message: 'Forbidden: Admin access required' });
   }
-  if ((process.env.RAILWAY_ENVIRONMENT || process.env.COOLIFY_FQDN || process.env.COOLIFY_URL || process.env.NODE_ENV === 'production') && !auth.isStrictAdminEmail(user.email)) {
+  if (process.env.NODE_ENV === 'production' && !auth.isStrictAdminEmail(user.email)) {
     return res.status(403).json({ ok: false, success: false, message: `Forbidden: Admin access restricted to ${auth.STRICT_ADMIN_EMAIL}` });
   }
   req.adminUser = user;
@@ -2079,7 +2076,7 @@ app.use((err, req, res, next) => {
   return res.status(status).json({ ok: false, success: false, error: err.message || 'Server error' });
 });
 
-// Global graceful shutdown flush (runs on Railway/Docker SIGTERM even when NO_AUTOSPAWN_SIDECAR=1)
+// Global graceful shutdown flush (runs on SkyRainCloud Docker SIGTERM even when NO_AUTOSPAWN_SIDECAR=1)
 let _gracefulFlushDone = false;
 function flushDurableStateSync() {
   if (_gracefulFlushDone) return;
@@ -2109,7 +2106,7 @@ process.once('beforeExit', flushDurableStateSync);
 
 // Auto-resume interrupted active sweeps on localhost restarts so scrapes continue seamlessly
 async function autoResumeInterruptedOnBoot() {
-  if (process.env.AUTO_RESUME_ON_RESTART === '0' || process.env.RAILWAY_ENVIRONMENT || process.env.COOLIFY_FQDN || process.env.COOLIFY_URL || process.env.NODE_ENV === 'production') return;
+  if (process.env.AUTO_RESUME_ON_RESTART === '0' || process.env.NODE_ENV === 'production') return;
   try {
     const candidates = folderStore.listRestartInterruptedFolders();
     if (!candidates || candidates.length === 0) return;

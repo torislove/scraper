@@ -211,11 +211,11 @@ function resolvePractoSlugsForQuery(query = '', subcategories = []) {
     }
   }
 
-  if (/hospital|nursing\s*home|medical\s*cent/i.test(clean)) {
+  if (estSet.size === 0 && /hospital|nursing\s*home|medical\s*cent/i.test(clean)) {
     estSet.add('hospitals');
     estSet.add('multispeciality-hospitals');
   }
-  if (/clinic|polyclinic/i.test(clean)) {
+  if (estSet.size === 0 && /clinic|polyclinic/i.test(clean)) {
     estSet.add('clinics');
   }
   if (estSet.size === 0 && docSet.size === 0) {

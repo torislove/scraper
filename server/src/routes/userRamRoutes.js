@@ -30,6 +30,11 @@ const { runBoundedSecondary, claimUniqueHubForSession } = require('../services/z
 const { recordEngineResult } = require('../services/engineHealthRegistry');
 const { planZoneEngineDispatch } = require('../engines/engineRouter');
 const scrapeSandbox = require('../services/scrapeSandbox');
+const redisScheduler = require('../services/redisScheduler');
+const turboLeaseCoordinator = require('../services/turboLeaseCoordinator');
+const workerBridge = require('../services/workerBridge');
+const { foldCampusSubEntities } = require('../services/subEntityFolder');
+const { snapLeadsToCleanZonesBatch, requestH3SubdivisionZones } = require('../services/localityMapper');
 
 const { runGmapBulkZoneBatch } = require('../engines/gmapBulk');
 const { scrapeDirectGoogleMapsBatch } = require('../engines/gmapDirect');
@@ -61,14 +66,14 @@ function resolvePlanLanes(user) {
 function isCompactServerRuntime() {
   const memMb = Number(process.env.MEMORY_LIMIT_MB || 512);
   const hasSeparateSidecar = Boolean(process.env.TLS_SIDECAR_URL && !/127\.0\.0\.1|localhost/.test(process.env.TLS_SIDECAR_URL));
-  return Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.NODE_ENV === 'production') && memMb <= 768 && !hasSeparateSidecar;
+  return Boolean(process.env.NODE_ENV === 'production') && memMb <= 768 && !hasSeparateSidecar;
 }
 
 function buildWorkerPolicy(req, edition) {
   const maxLanes = resolvePlanLanes(req.user);
   const compactServer = isCompactServerRuntime();
   const memMb = Number(process.env.MEMORY_LIMIT_MB || 512);
-  const targetCloudLanes = compactServer ? 3 : (memMb >= 2048 ? 8 : 4);
+  const targetCloudLanes = compactServer ? 3 : (memMb >= 3800 ? 14 : (memMb >= 2048 ? 10 : 6));
   const serverFetchLanes = Math.min(targetCloudLanes, maxLanes);
   return {
     version: POLICY_VERSION,
@@ -83,7 +88,7 @@ function buildWorkerPolicy(req, edition) {
 
 function requireUserAccount(req) {
   const uid = String(req.user?.id || req.user?.uid || '').trim();
-  const isProdRuntime = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.VERCEL || process.env.NODE_ENV === 'production');
+  const isProdRuntime = Boolean(process.env.NODE_ENV === 'production');
   const allowDev = Boolean(req.user?.isLocalDev && !isProdRuntime && process.env.ENFORCE_LOCAL_QUOTA !== '1');
   if ((!uid || uid === 'default' || req.user?.isLocalDev) && !allowDev) {
     return { ok: false, statusCode: 401, error: 'Authentication required.' };
@@ -272,8 +277,12 @@ function registerUserRamRoutes(app) {
     }
   });
 
-  // 2. Stateless Single-Zone Fetch Gateway (zero job state held in server RAM; hard 35s AbortController cap).
-  app.post('/api/scrape/zone-fetch', async (req, res) => {
+  // 2. Stateless Single-Zone Fetch Gateway (proxies heavy misses to scraper-worker on ROLE=api).
+  app.post('/api/scrape/zone-fetch', (req, res) => handleZoneFetchInternal(req, res, { skipWorkerProxy: false }));
+  registerUserRamTailRoutes(app);
+}
+
+async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerProxy = false } = {}) {
     const reqCtrl = new AbortController();
     const hardTimeoutMs = Math.min(35000, Math.max(250, Number(process.env.ZONE_FETCH_TIMEOUT_MS || 35000)));
     let timedOut = false;
@@ -283,6 +292,7 @@ function registerUserRamRoutes(app) {
     let zoneMeta = {};
     let zoneEmittedCount = 0;
     let zoneRetryCount = 0;
+    let fairSlot = null;
     const hardTimer = setTimeout(() => {
       timedOut = true;
       try { reqCtrl.abort(new Error('zone_fetch_timeout')); } catch (_) {}
@@ -291,7 +301,7 @@ function registerUserRamRoutes(app) {
     const wantStream = req.query?.stream === '1' || String(req.headers?.accept || '').includes('application/x-ndjson');
     let untrackCtrl = () => {};
     try {
-      const authCheck = requireUserAccount(req);
+      const authCheck = overrideUid ? { ok: true, uid: overrideUid } : requireUserAccount(req);
       if (!authCheck.ok) return res.status(authCheck.statusCode).json({ ok: false, error: authCheck.error });
 
       const b = req.body || {};
@@ -308,11 +318,9 @@ function registerUserRamRoutes(app) {
       if (zoneSid && isSessionStopped(zoneSid)) {
         return res.status(409).json({ ok: false, error: 'session_stopped' });
       }
-      untrackCtrl = trackZoneController(zoneSid, reqCtrl);
       const zoneIndex = Math.max(0, Number(b.zoneIndex) || 0);
       leaseSid = zoneSid;
       leaseIdx = zoneIndex;
-      if (zoneSid) folderStore.leaseZone?.(zoneSid, zoneIndex);
       const zone = b.zone && typeof b.zone === 'object' ? b.zone : { name: claims.city };
       zoneMeta = zone;
       const cc = assertCountryEnabled(b.country || claims.cc || 'IN');
@@ -324,8 +332,58 @@ function registerUserRamRoutes(app) {
         ? b.queries.map((q) => String(q || '').trim()).filter(Boolean).slice(0, 30)
         : [claims.q || 'Businesses'];
 
+      // 1ms Cross-User Shared Redis Zone Cache hit (runs right on scraper-api before touching worker!)
+      const zoneCacheKey = redisScheduler.buildZoneCacheKey({
+        country: cc,
+        city: zone.searchLocation || city,
+        category: claims.q || queries[0],
+        zone: zone.name || city
+      });
+      const cachedZone = await redisScheduler.getCachedZoneLeads(zoneCacheKey);
+      if (Array.isArray(cachedZone) && cachedZone.length > 0) {
+        const cleanCached = cachedZone.map((item) => sanitizePublicLead(item?.raw || item)).filter(Boolean);
+        if (wantStream) {
+          res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.setHeader('X-Accel-Buffering', 'no');
+          res.flushHeaders?.();
+          for (const lead of cleanCached) {
+            if (res.writableEnded) break;
+            res.write(`${JSON.stringify({ type: 'lead', lead })}\n`);
+          }
+          if (!res.writableEnded) {
+            res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: cleanCached.length, timedOut: false, cached: true, needsSubdivision: false, engineStats: { cacheHit: cleanCached.length } })}\n`);
+            res.end();
+          }
+        } else {
+          res.json({ ok: true, zoneIndex, count: cleanCached.length, leads: cleanCached, timedOut: false, cached: true, needsSubdivision: false, engineStats: { cacheHit: cleanCached.length } });
+        }
+        settledStatus = 'completed';
+        zoneEmittedCount = cleanCached.length;
+        return;
+      }
+
+      // On ROLE=api, offload heavy zone execution to dedicated 12 GiB scraper-worker over private Docker network!
+      if (!skipWorkerProxy && workerBridge.isApiProxy()) {
+        const proxied = await workerBridge.proxyZoneFetchToWorker(req, res, { authUid: authCheck.uid, wantStream });
+        if (proxied) {
+          settledStatus = 'completed';
+          return;
+        }
+      }
+
+      if (zoneSid) {
+        folderStore.leaseZone?.(zoneSid, zoneIndex);
+        redisScheduler.touchJobLease(zoneSid, { ownerUserId: authCheck.uid, isMaster: Boolean(claims.m) }).catch(() => {});
+      }
+      untrackCtrl = trackZoneController(zoneSid, reqCtrl);
+
+      // Acquire weighted fair multi-user zone slot (28 global, 8/user under load, 16 burst when idle)
+      fairSlot = await redisScheduler.acquireFairSlot('zone', authCheck.uid, { signal: reqCtrl.signal, maxWaitMs: 12000 });
+
       const specificity = classifyQuery(claims.q || queries[0], cc);
       const collected = [];
+      const cacheCollected = [];
       const deferredPhoneless = [];
       let emittedCount = 0;
       const seen = new Set();
@@ -346,6 +404,7 @@ function registerUserRamRoutes(app) {
         const pub = sanitizePublicLead(norm);
         emittedCount += 1;
         zoneEmittedCount = emittedCount;
+        if (cacheCollected.length < 500) cacheCollected.push(pub);
         if (wantStream && !res.writableEnded) {
           res.write(`${JSON.stringify({ type: 'lead', lead: pub })}\n`);
         } else {
@@ -378,8 +437,8 @@ function registerUserRamRoutes(app) {
           norm.matchedSubcategory = resolvedSub;
           norm.subcategory = resolvedSub;
         }
-        const maxPhonelessQueue = isCompactServerRuntime() ? 4 : 8;
-        if (!norm.phone && !norm.mobilePhone && !norm.landlinePhone && deferredPhoneless.length < maxPhonelessQueue && (engineKey === 'directories' || engineKey === 'socialDorks')) {
+        const maxPhonelessQueue = isCompactServerRuntime() ? 4 : 12;
+        if (!norm.phone && !norm.mobilePhone && !norm.landlinePhone && deferredPhoneless.length < maxPhonelessQueue && (engineKey === 'directories' || engineKey === 'socialDorks' || engineKey === 'registries')) {
           deferredPhoneless.push({ norm, engineKey });
           return;
         }
@@ -428,7 +487,7 @@ function registerUserRamRoutes(app) {
           signal: zSignal,
           onLead: (r) => accept(r, 'gmapDirect')
         }).catch(() => []),
-        runBoundedSecondary(zoneSid, 'directories', zSignal, 4500, (sig, hit) =>
+        runBoundedSecondary(zoneSid, 'directories', zSignal, 10000, (sig, hit) =>
           scrapeSovereignSingleZone({
             country: cc,
             ownerUserId: authCheck.uid,
@@ -444,7 +503,7 @@ function registerUserRamRoutes(app) {
           })
         ),
         ...(dispatchPlan.runSocialDorks ? [
-          runBoundedSecondary(zoneSid, 'socialDorks', zSignal, 3500, (sig, hit) =>
+          runBoundedSecondary(zoneSid, 'socialDorks', zSignal, 6500, (sig, hit) =>
             scrapeSocialDorks({
               category: queries[zoneIndex % queries.length],
               location: (!zone.name || zone.placeTag === 'sector' || zone.source === 'polygon_grid' || /·|\bsector\b/i.test(zone.name))
@@ -459,60 +518,59 @@ function registerUserRamRoutes(app) {
         ] : [])
       ];
 
-      const isHubTrigger = zoneIndex === 0 || Boolean(b.isFirstBatchZone) || claimUniqueHubForSession(zoneSid, 'jdHubs', zoneHubCity, 4);
-      if (isHubTrigger) {
-        if (cc === 'IN') {
-          tasks.push(
-            runBoundedSecondary(zoneSid, 'justdialTurbo', zSignal, 9500, (sig, hit) =>
-              scrapeJustdialTurbo({
-                category: claims.q || queries[0],
-                subcategories: queries,
-                city: zoneHubCity,
-                district: zone.districtName || '',
-                stateName: targetState,
-                targetBounds,
-                zones: [zone],
-                maxPages: 2,
-                signal: sig,
-                onLead: (r) => { hit(); accept(r, 'justdialTurbo'); }
-              })
-            )
-          );
-        }
-        const isRegHubTrigger = zoneIndex === 0 || Boolean(b.isFirstBatchZone) || claimUniqueHubForSession(zoneSid, 'regHubs', zoneHubCity, 25);
-        if (isRegHubTrigger) {
-          tasks.push(
-            runBoundedSecondary(zoneSid, 'directoriesFull', zSignal, 7500, (sig, hit) =>
-              scrapeSovereignDirectory({
-                country: cc,
-                ownerUserId: authCheck.uid,
-                category: claims.q || queries[0],
-                subcategories: queries,
-                city: zoneHubCity,
-                district: zone.districtName || '',
-                bounds: targetBounds,
-                zones: [zone],
-                intentType: specificity.intentType || 'service',
-                signal: sig,
-                onLead: (r) => { hit(); accept(r, 'directories'); }
-              })
-            ),
-            runBoundedSecondary(zoneSid, 'registries', zSignal, 18000, (sig, hit) =>
-              scrapeSovereignRegistries({
-                category: claims.q || queries[0],
-                subcategories: queries,
-                city: zoneHubCity,
-                zones: [zone],
-                countryCode: cc,
-                maxResults: 200,
-                maxPages: 12,
-                deep: false,
-                signal: sig,
-                onLead: (r) => { hit(); accept(r, 'registries'); }
-              })
-            )
-          );
-        }
+      const jdZoneKey = `${zoneHubCity}|${String(zone.name || zoneIndex).trim().toLowerCase()}`;
+      const isJdZoneTrigger = zoneIndex === 0 || Boolean(b.isFirstBatchZone) || claimUniqueHubForSession(zoneSid, 'jdZones', jdZoneKey, 6);
+      const isRegHubTrigger = zoneIndex === 0 || Boolean(b.isFirstBatchZone) || claimUniqueHubForSession(zoneSid, 'regHubs', zoneHubCity, 25);
+      if (isJdZoneTrigger && cc === 'IN') {
+        tasks.push(
+          runBoundedSecondary(zoneSid, 'justdialTurbo', zSignal, 18000, (sig, hit) =>
+            scrapeJustdialTurbo({
+              category: claims.q || queries[0],
+              subcategories: queries,
+              city: zoneHubCity,
+              district: zone.districtName || '',
+              stateName: targetState,
+              targetBounds,
+              zones: [zone],
+              maxPages: 3,
+              signal: sig,
+              onLead: (r) => { hit(); accept(r, 'justdialTurbo'); }
+            })
+          )
+        );
+      }
+      if (isRegHubTrigger) {
+        tasks.push(
+          runBoundedSecondary(zoneSid, 'directoriesFull', zSignal, 12000, (sig, hit) =>
+            scrapeSovereignDirectory({
+              country: cc,
+              ownerUserId: authCheck.uid,
+              category: claims.q || queries[0],
+              subcategories: queries,
+              city: zoneHubCity,
+              district: zone.districtName || '',
+              bounds: targetBounds,
+              zones: [zone],
+              intentType: specificity.intentType || 'service',
+              signal: sig,
+              onLead: (r) => { hit(); accept(r, 'directories'); }
+            })
+          ),
+          runBoundedSecondary(zoneSid, 'registries', zSignal, 20000, (sig, hit) =>
+            scrapeSovereignRegistries({
+              category: claims.q || queries[0],
+              subcategories: queries,
+              city: zoneHubCity,
+              zones: [zone],
+              countryCode: cc,
+              maxResults: 200,
+              maxPages: 12,
+              deep: false,
+              signal: sig,
+              onLead: (r) => { hit(); accept(r, 'registries'); }
+            })
+          )
+        );
       }
 
       let tier1RetryCount = 0;
@@ -579,7 +637,7 @@ function registerUserRamRoutes(app) {
                     item.norm.website = item.norm.website || found.website || '';
                   }
                 })),
-                new Promise((resolve) => setTimeout(resolve, 2600))
+                new Promise((resolve) => setTimeout(resolve, isCompactServerRuntime() ? 2600 : 3800))
               ]);
             } catch (_) {}
           }
@@ -603,17 +661,29 @@ function registerUserRamRoutes(app) {
       }
 
       const gmapTotal = (Number(engineStats.gmapBulk) || 0) + (Number(engineStats.gmapDirect) || 0);
-      const needsSubdivision = Boolean(isInnerCoreZone && Number(zone.tileDepth || 0) < 2 && gmapTotal >= 55);
+      const needsSubdivision = Boolean(isInnerCoreZone && Number(zone.tileDepth || 0) < 1 && gmapTotal >= 45);
+      let subdivisionZones = [];
+      if (needsSubdivision && !timedOut && !reqCtrl.signal.aborted) {
+        subdivisionZones = await requestH3SubdivisionZones(zone, {
+          cityName: city,
+          countryCode: cc,
+          uniqueHits: gmapTotal,
+          maxChildren: 4
+        }).catch(() => []);
+      }
       for (const [ek, cnt] of Object.entries(engineStats || {})) {
         recordEngineResult({ engine: ek, country: cc, leads: Number(cnt) || 0, tripCircuitOnEmpty: ek === 'justdialTurbo' || ek === 'socialDorks' });
       }
+      if (!timedOut && cacheCollected.length > 0) {
+        redisScheduler.setCachedZoneLeads(zoneCacheKey, cacheCollected).catch(() => {});
+      }
       if (wantStream) {
         if (!res.writableEnded) {
-          res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: emittedCount, timedOut, needsSubdivision, engineStats })}\n`);
+          res.write(`${JSON.stringify({ type: 'done', ok: true, zoneIndex, count: emittedCount, timedOut, needsSubdivision, subdivisionZones, engineStats })}\n`);
           res.end();
         }
       } else if (!res.headersSent) {
-        res.json({ ok: true, zoneIndex, count: collected.length, leads: collected, timedOut, needsSubdivision, engineStats });
+        res.json({ ok: true, zoneIndex, count: collected.length, leads: collected, timedOut, needsSubdivision, subdivisionZones, engineStats });
       }
     } catch (err) {
       settledStatus = 'failed';
@@ -628,6 +698,9 @@ function registerUserRamRoutes(app) {
     } finally {
       clearTimeout(hardTimer);
       untrackCtrl();
+      if (fairSlot && typeof fairSlot.release === 'function') {
+        try { await fairSlot.release(); } catch (_) {}
+      }
       if (leaseSid && leaseIdx >= 0) {
         folderStore.markZoneStatus?.(leaseSid, leaseIdx, settledStatus, Date.now(), {
           retryCount: zoneRetryCount,
@@ -639,7 +712,9 @@ function registerUserRamRoutes(app) {
         });
       }
     }
-  });
+}
+
+function registerUserRamTailRoutes(app) {
 
   // 3. User-RAM Zone Plan: bounded zone telemetry for the device RAM worker.
   app.get('/api/scrape/zone-plan', async (req, res) => {
@@ -674,7 +749,7 @@ function registerUserRamRoutes(app) {
   });
 
   // 4. User-RAM Client Ingest: strictly <=100 leads/batch (413 on overflow), instant SQLite + FolderStore + SSE.
-  app.post('/api/scrape/client-ingest', (req, res) => {
+  app.post('/api/scrape/client-ingest', async (req, res) => {
     try {
       const authCheck = requireUserAccount(req);
       if (!authCheck.ok) return res.status(authCheck.statusCode).json({ ok: false, error: authCheck.error });
@@ -748,18 +823,55 @@ function registerUserRamRoutes(app) {
         ready.push(norm);
       }
 
+      const foldedReady = ready.length > 1 ? foldCampusSubEntities(ready).kept : ready;
+      if (foldedReady.length > 0 && city) {
+        const snapZones = Array.isArray(existingFolder?.zonesSnapshot) ? existingFolder.zonesSnapshot : [];
+        await snapLeadsToCleanZonesBatch(foldedReady, { cityName: city, countryCode: cc, zones: snapZones }).catch(() => {});
+      }
       let ingested = 0;
-      if (ready.length > 0) {
-        const bulk = store.saveVendorsBulk(ready, sid, { ownerUserId });
+      if (foldedReady.length > 0) {
+        const bulk = store.saveVendorsBulk(foldedReady, sid, { ownerUserId });
         ingested = Number(bulk?.ingested) || 0;
-        for (const lead of ready) {
+        // Flush SQLite WAL synchronously BEFORE pushing Redis enrich tasks so scraper-worker
+        // never hits a 150ms write-buffer race and silently discards enriched contacts!
+        try { store.flushSqliteWriteBuffer?.(); } catch (_) {}
+        for (const lead of foldedReady) {
           sse.broadcastVendor(lead, sid, { ownerUserId });
         }
         if (process.env.DISABLE_BACKGROUND_ENRICHER !== '1') {
           setImmediate(() => {
-            for (const lead of ready) {
+            for (const lead of foldedReady) {
               const storedLead = lead.id ? (store.getVendorById?.(lead.id) || store.vendors?.get?.(lead.id)) : null;
               queueLeadEnrichment(storedLead || lead, sid, cc);
+            }
+          });
+        } else {
+          // ROLE=api: enqueue ALL leads missing mobile, email, or socials to scraper-worker via Redis
+          // Prioritize: (1) has website, (2) missing phone/mobile, (3) missing email/socials
+          setImmediate(() => {
+            const ordered = [...foldedReady].sort((a, b) => {
+              const pa = (a.website ? 0 : (a.phone || a.mobilePhone ? 2 : 1));
+              const pb = (b.website ? 0 : (b.phone || b.mobilePhone ? 2 : 1));
+              return pa - pb;
+            });
+            for (const lead of ordered) {
+              const hasMobile = Boolean(lead.mobilePhone || (lead.isMobile && lead.phone));
+              const hasFullSocials = Boolean(lead.email && lead.instagram && lead.facebook && lead.linkedin);
+              if (hasMobile && hasFullSocials) continue;
+              turboLeaseCoordinator.enqueueEnrichTask({
+                sessionId: sid,
+                ownerUserId,
+                leadId: lead.id,
+                website: lead.website || '',
+                name: lead.name,
+                locality: lead.locality || lead.area || '',
+                city: lead.city || city,
+                country: cc,
+                placeId: lead.placeId || '',
+                phone: lead.mobilePhone || lead.phone || '',
+                isMobile: hasMobile,
+                landlinePhone: lead.landlinePhone || ''
+              }).catch(() => {});
             }
           });
         }
@@ -812,4 +924,4 @@ function registerUserRamRoutes(app) {
   });
 }
 
-module.exports = { registerUserRamRoutes, resolvePlanLanes, buildWorkerPolicy };
+module.exports = { registerUserRamRoutes, handleZoneFetchInternal, resolvePlanLanes, buildWorkerPolicy };

@@ -1,41 +1,37 @@
 ---
 name: localhost-vs-deployment-isolation
 description: >-
-  Enforces strict code, runtime, and RAM separation between the 6-10 GB localhost
-  System-RAM compute worker (local-engine) and the 512 MB cloud deployment
-  (server + client/master/admin web apps). Load whenever modifying scraping
-  execution, RAM budgets, dev.js launchers, or server uplink ingestion endpoints.
+  Enforces strict code, runtime, and RAM separation across our extension-free
+  architecture: (1) cgroup-adaptive Cloud VPS (SkyRainCloud 8 vCPU / 32 GiB
+  multi-container stack, 512 MB minimum safe), (2) Pure browser Web Workers +
+  >=25% Direct Device RAM + IndexedDB WAL (zero extensions), and (3) isolated
+  25%-free-RAM Localhost compute worker (local-engine).
 ---
 
 # Localhost vs Deployment Isolation Guide
 
-Always keep **local PC compute** and **cloud deployment** strictly separated so neither code path confuses or destabilizes the other.
+Always keep **local PC compute (`local-engine/`)** and **cloud deployment (`server/`, `client/`, `master/`, `admin/`)** strictly separated so neither code path destabilizes the other. Zero browser extensions are used anywhere in the platform.
 
-## Architecture Boundary Rules
+## 3-Tier Extension-Free Architecture Boundary Rules
 
-1. **Deployment Code (`server/`, `client/`, `master/`, `admin/`)**
-   - Designed for **512 MB container safety** (Railway `api.scraper.co.in`, `MEMORY_LIMIT_MB=512`).
-   - **MUST NEVER import anything from `local-engine/`** (`tests/local_compute_uplink.test.js` verifies this invariant).
-   - **MUST NEVER assume 6–10 GB heap, local Chrome extensions, or persistent container memory.**
-   - When receiving leads scraped on a user's PC, accept ONLY compact normalized lead batches (`<= 100` leads/call) + folder progress via lightweight routes (`server/src/routes/localUplinkRoutes.js`: `POST /api/local-uplink/session-start`, `POST /api/local-uplink/leads`).
+1. **Tier 1 — Cloud Deployment (`server/`, `client/`, `master/`, `admin/`)**
+   - **Cgroup-adaptive RAM safety:** Runs safely on `512 MB` small containers (`isCompactServerRuntime()` → `<= 3` serverFetchLanes, `150` hot leads) AND scales automatically on our **SkyRainCloud 8 vCPU / 32 GiB VPS** (`docker-compose.vps.yml`):
+     - `scraper-api` (`ROLE=api`, 4 GiB / 2 vCPU): fast HTTP/SSE/WSS gateway, `<20 ms` folder reads, 1 ms Redis cache hits, zero heavy scraping.
+     - `scraper-worker` (`ROLE=worker`, 12 GiB / 4 vCPU): single authoritative writer for scraping, 0ms-delay Stage A+B enrichment (`extractDeepBusinessContacts` + `huntOnlineDossier`), and SQLite WAL persistence.
+     - `redis` (6 GiB / 1 vCPU): fair multi-user slots (`28` zone / `48` enrich), 48h gzipped zone cache, 7d zone-plan cache, 7d domain contact L1 cache, SSE Pub/Sub fanout.
+     - `tls-sidecar` (2 GiB / 1.5 vCPU): Python `curl_cffi` + `selectolax` + `lxml` + `h3` + `shapely` (`TLS_POST_SLOTS=96`).
+     - `caddy` (512 MiB): automatic HTTPS/HTTP3 + `zstd`/`gzip` + zero-buffer SSE/WS.
+   - **MUST NEVER import anything from `local-engine/`** (`tests/local_compute_uplink.test.js` enforces this invariant).
+   - Frontends (`client`, `master`, `admin`) deploy to **Firebase Hosting** (`scraper.co.in`, `master.scraper.co.in`, `admin.scraper.co.in`).
 
-2. **Localhost Compute Code (`local-engine/` + `scripts/start-local-engine.js` + `dev.js`)**
-   - Uses **6 GB to 10 GB of PC System RAM** (`--max-old-space-size=6144..10240`, `local-engine/hardwareProfile.js`) depending on `os.totalmem()` and `os.freemem()`.
-   - Runs as an independent localhost worker (`http://127.0.0.1:5055`) paired with the local Python TLS Keep-Alive sidecar (`http://127.0.0.1:5003`).
-   - Uses pre-warmed bundled 11-country zone atlases (`server/data/atlas/*.json.gz` + `zones_topology.sqlite`) via `local-engine/zoneRunner.js`.
-   - Streams **ONLY final clean, deduplicated leads** to the target server (`local-engine/leadUplink.js`), emptying RAM buffers immediately on `HTTP 200` ACK without duplicating outbox caches.
-   - Displays live localhost memory telemetry (`RSS MB / X GB`) cleanly in UI (`shared/cockpit/ZoneActivityHud.jsx`).
+2. **Tier 2 — Browser Direct User-RAM Web Workers (Zero Extensions)**
+   - Uses `>= 25%` device RAM directly inside adaptive Web Workers (`scrapeOrchestratorWorker.js`, `leadWorkerClient.js`, `idbLeadVault.js`) protected by `navigator.locks` Web Locks + `/ws/turbo` 20s WSS heartbeat.
 
-3. **Localhost Auto-Resume Invariant**
-   - Restarting localhost (`node dev.js` / Ctrl+C / `SIGTERM`) must NEVER strand an interrupted scrape or overwrite it with a fresh empty run.
-   - `server/server.js` flushes `completedZones` + `completedZoneIndices` with `stopReason: 'server_restarted'` on exit and calls `autoResumeInterruptedOnBoot()` on localhost startup.
-   - `server/src/orchestrator.js` automatically attaches interrupted matching folders (`findInterruptedMatchingFolder`) on localhost instead of starting from zone `0`, while UI hooks (`useSweepStream.js`, `useMasterStream.js`) latch onto live resumed sessions automatically.
+3. **Tier 3 — Localhost Compute Worker (`local-engine/` + `scripts/start-local-engine.js` + `dev.js`)**
+   - Dynamically allocates **25% of free PC RAM (`6–10 GB`)** (`local-engine/hardwareProfile.js`), `24–27` parallel zone lanes, `64` TLS sockets on `http://127.0.0.1:5055`.
+   - Streams **ONLY final clean, deduplicated leads** (`<= 100` leads/call) to `/api/local-uplink/*`, emptying local RAM buffers immediately on ACK.
+   - Localhost restarts (`node dev.js`) always resume interrupted sweeps (`stopReason: 'server_restarted'`) from exact uncompleted zone indices.
 
-4. **Frontend Connection Bridge (`shared/api/localEngineBridge.js`)**
-   - Live deployed websites (`scraper.co.in`, `master.scraper.co.in`, `admin.scraper.co.in`) always work independently against `api.scraper.co.in`.
-   - Local compute bridging (`127.0.0.1:5055`) is cleanly isolated inside `shared/api/localEngineBridge.js` so web builds contain zero localhost-only server logic.
-
-## Verification Checklist After Any Change
+## Verification Checklist
 1. Confirm zero `local-engine` imports exist inside `server/`.
-2. Verify `local-engine` health (`http://127.0.0.1:5055/health`) reports `6–10 GB` heap profile on localhost.
-3. Run `node scripts/check-lines.mjs`, `node scripts/check-parity.mjs`, Vite builds (`client`, `master`, `admin`), and all CI tests including `tests/local_compute_uplink.test.js` & `tests/instant_zones_atlas_dispatch.test.js`.
+2. Run `npm run verify:fast` (`check-lines`, `check-parity`, `check-theme-tokens`, Python `15/15`, Node CI suite, ESLint, and all 3 Vite builds).

@@ -16,7 +16,7 @@ const { isEngineCircuitOpen, recordEngineResult } = require('../../services/engi
 const SOCIAL_STOP_TOKENS = new Set(['store', 'stores', 'shop', 'shops', 'service', 'services', 'repair', 'repairs', 'center', 'centre', 'centers', 'centres', 'firm', 'firms', 'company', 'companies', 'dealer', 'dealers', 'supplier', 'suppliers', 'club', 'clubs', 'house', 'mart']);
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
-const BLOCKED_NOISE_RE = /\b(porn|xnxx|xvideos|xhamster|pornhub|eporner|pornmd|erotictube|fuckedtube|iwank|porzo|rat\.xxx|suhag\s*rat|suhagraat|sex\s*videos?|hot\s*sex|xxx|rotten\s*tomatoes|wikipedia\.org|t\.me\/|play\.google\.com|semrush\.com|youtube\.com\/watch|reddit\.com|quora\.com)\b/i;
+const BLOCKED_NOISE_RE = /\b(porn|xnxx|xvideos|xhamster|pornhub|eporner|pornmd|erotictube|fuckedtube|iwank|porzo|rat\.xxx|suhag\s*rat|suhagraat|sex\s*videos?|hot\s*sex|xxx|rotten\s*tomatoes|wikipedia\.org|t\.me\/|play\.google\.com|semrush\.com|youtube\.com\/watch|reddit\.com|quora\.com|meta\.com\/account-recovery|account-recovery-support|\/login\/?|\/recover\/?)\b/i;
 
 function unwrapSearchUrl(rawUrl) {
   const s = String(rawUrl || '').replace(/&amp;/gi, '&').trim();
@@ -102,6 +102,22 @@ async function ddgSearchHtml(url) {
 
 async function searchSocialEngineHtml(query, page = 0, { skipFallback = false } = {}) {
   return serpSemaphore.run(async () => {
+    // Sidecar-first Bing (126 KB / 245ms) + DDG-HTML (33 KB / 771ms)
+    const first = Math.max(0, Number(page) || 0) * 10 + 1;
+    const bingUrl = `https://www.bing.com/search?adlt=strict&q=${encodeURIComponent(query)}&first=${first}`;
+    const tB = Date.now();
+    const bingHtml = await fetchSidecarHtml(bingUrl, 4);
+    const bOk = Boolean(bingHtml && bingHtml.includes('b_algo'));
+    recordEngineResult({ engine: 'bing_social_serp', country: 'GLOBAL', latencyMs: Date.now() - tB, leads: bOk ? 1 : 0 });
+    if (bOk) return bingHtml;
+    if (page === 0 && !skipFallback) {
+      const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
+      const ddgHtml = await ddgSearchHtml(ddgUrl);
+      if (ddgHtml && ddgHtml.includes('result__a')) return ddgHtml;
+      const ddgLiteUrl = `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`;
+      const ddgLiteHtml = (Date.now() >= ddgBlockedUntil ? await fetchSidecarHtml(ddgLiteUrl, 4) : '') || '';
+      if (ddgLiteHtml && ddgLiteHtml.includes('result-link')) return ddgLiteHtml;
+    }
     if (!isEngineCircuitOpen('yahoo_serp', 'GLOBAL')) {
       const t0 = Date.now();
       const b = Math.max(0, Number(page) || 0) * 10 + 1;
@@ -110,14 +126,6 @@ async function searchSocialEngineHtml(query, page = 0, { skipFallback = false } 
       const yOk = Boolean(yahooHtml && (yahooHtml.includes('class="dd algo') || yahooHtml.includes('algo-sr')));
       recordEngineResult({ engine: 'yahoo_serp', country: 'GLOBAL', latencyMs: Date.now() - t0, leads: yOk ? 1 : 0 });
       if (yOk) return yahooHtml;
-    }
-    if (page === 0 && !skipFallback) {
-      const ddgLiteUrl = `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`;
-      const ddgLiteHtml = (Date.now() >= ddgBlockedUntil ? await fetchSidecarHtml(ddgLiteUrl, 4) : '') || '';
-      if (ddgLiteHtml && ddgLiteHtml.includes('result-link')) return ddgLiteHtml;
-      const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
-      const ddgHtml = await ddgSearchHtml(ddgUrl);
-      if (ddgHtml && ddgHtml.includes('result__a')) return ddgHtml;
     }
     return '';
   });
@@ -179,16 +187,18 @@ function parseSocialCards(html) {
   }
 
   if (html.includes('b_algo')) {
-    const bingBlocks = html.split(/<li\s+class=["']b_algo["']/i);
+    const bingBlocks = html.split(/<li\b[^>]*class=["'][^"']*\bb_algo\b[^"']*["'][^>]*>/i);
     for (let i = 1; i < bingBlocks.length; i++) {
-      const b = bingBlocks[i];
-      const linkMatch = b.match(/<h2>\s*<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
-      const snipMatch = b.match(/<div class=["']b_caption["'][\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/i);
+      const b = bingBlocks[i].slice(0, 4500);
+      const linkMatch = b.match(/<h2[^>]*>[\s\S]*?<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i)
+        || b.match(/<a[^>]*class=["'][^"']*\btilk\b[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
+      const snipMatch = b.match(/<div\b[^>]*class=["'][^"']*\bb_caption\b[^"']*["'][^>]*>[\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/i)
+        || b.match(/<p\b[^>]*class=["'][^"']*\bb_lineclamp[^"']*["'][^>]*>([\s\S]*?)<\/p>/i);
       if (linkMatch) {
         results.push({
           rawUrl: linkMatch[1],
-          title: linkMatch[2].replace(/<[^>]+>/g, '').trim(),
-          snippet: snipMatch ? snipMatch[1].replace(/<[^>]+>/g, '').trim() : ''
+          title: linkMatch[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+          snippet: snipMatch ? snipMatch[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : ''
         });
       }
     }

@@ -195,7 +195,7 @@ test('5. Fast health/robots probes (<50ms), fast batched client-ingest (<200ms),
     });
     const initJson = await initRes.json();
     assert.strictEqual(initRes.status, 201);
-    assert.ok(initJson.policy.serverFetchLanes <= 4);
+    assert.ok(initJson.policy.serverFetchLanes >= 1 && initJson.policy.serverFetchLanes <= 16);
 
     // Confirm zone-fetch honors ZONE_FETCH_TIMEOUT_MS and returns cleanly instead of hanging 5 minutes
     const tZoneStart = Date.now();

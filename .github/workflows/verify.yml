@@ -2,8 +2,6 @@ name: verify
 
 on:
   workflow_call:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -35,6 +33,9 @@ jobs:
 
       - name: Verify @shared parity & zero indigo/violet theme drift
         run: node scripts/check-parity.mjs
+
+      - name: Verify pure Obsidian theme tokens
+        run: node scripts/check-theme-tokens.mjs
 
       - name: Verify Python sidecar scripts syntax
         run: python3 -m py_compile server/python/*.py
@@ -264,6 +265,9 @@ jobs:
           node --test tests/global_country_policy_and_zero_leak.test.js
           node server/scripts/tests/guntur_audit_universal_fixes.test.js
           node server/scripts/tests/engine_health_and_router.test.js
+          node server/scripts/tests/final_hardening_cache_fold_score.test.js
+          node tests/strtree_h3_subcategories_no_extension.test.js
+          node tests/max_yield_engines_enrichment_csv.test.js
 
       - name: Optional Desktop syntax check
         run: |

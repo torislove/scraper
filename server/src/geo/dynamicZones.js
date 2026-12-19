@@ -66,19 +66,19 @@ function cacheKey(city, countryCode) {
 }
 
 function isSyntheticZone(z) {
-  return Boolean(z) && (z.source === 'polygon_grid' || /\bSector\b/i.test(String(z.name || '')));
+  if (!z) return false;
+  if (z.source === 'polygon_grid' || z.isInternalGrid === true) return true;
+  const n = String(z.name || '');
+  const d = String(z.displayName || '');
+  return /\b(?:Sector|Grid\s+Sector|Commercial\s+Zone|Urban\s+Zone)\b/i.test(n)
+    || /\b(?:Commercial\s+Zone|Urban\s+Zone)\b/i.test(d);
 }
 
-/** Strip synthetic sectors ONLY when an actual named locality sits within 1.15 km. */
+/** Always remove synthetic grid/sector stubs whenever at least 1 real locality exists. */
 function stripSyntheticIfCovered(list) {
   if (!Array.isArray(list) || list.length === 0) return list;
   const real = list.filter((z) => !isSyntheticZone(z));
-  if (real.length === 0) return list;
-  const clearDistKm = real.length >= 65 ? 1.85 : 1.15;
-  return list.filter((z) => {
-    if (!isSyntheticZone(z)) return true;
-    return !real.some((r) => haversineKm(z.lat, z.lng, r.lat, r.lng) <= clearDistKm);
-  });
+  return real.length > 0 ? real : list.slice(0, 1);
 }
 
 function mergeCuratedIntoEntry(entry, curatedCity) {
@@ -239,11 +239,9 @@ async function resolveDynamicCity(
   };
 
   const cached = memoryCache.get(key);
-  // Yield floor (both cache layers): a cached territory below the 20-zone coverage
-  // minimum is stale (built before the sector-fill floor) and must rebuild fresh.
-  const cachedSparse = Boolean(cached && Array.isArray(cached.allZones) && cached.allZones.length < 20);
-  if (cachedSparse) memoryCache.delete(key);
-  if (cached && !cachedSparse && (!validPin || Math.hypot((cached.center.lat - validPin.lat) * 111, (cached.center.lng - validPin.lng) * 111) < 50)) {
+  const cachedHasSynthetic = Boolean(cached && Array.isArray(cached.allZones) && cached.allZones.some(isSyntheticZone));
+  if (cachedHasSynthetic) memoryCache.delete(key);
+  if (cached && !cachedHasSynthetic && cached.allZones?.length > 0 && (!validPin || Math.hypot((cached.center.lat - validPin.lat) * 111, (cached.center.lng - validPin.lng) * 111) < 50)) {
     return formatModeResult(mergeCuratedIntoEntry(cached, curatedCity), zoneMode, true);
   }
 
@@ -283,21 +281,21 @@ async function resolveDynamicCity(
     const storedMissingCuratedHubs = Boolean(hubCurated) && !(storedEntry.allZones || []).some((z) => z && Number(z.hubTier) === 1);
     if (!isSparseStored && !storedOnlySynthetic && !storedSprawl && !storedHasPollutedNames && !storedMissingCuratedHubs && (!validPin || storedDistKm <= 50)) {
       let entry = mergeCuratedIntoEntry(storedEntry, curatedCity);
-      // Top-up sparse bundled atlas entries (e.g. 25-40 suburbs) with core gap sectors WITHOUT dropping real suburbs
-      if (storedEntry.source === 'bundled_atlas' && entry.allZones.length < 48 && entry.bounds && entry.center) {
+      // Strip any legacy synthetic grid/sector stubs from bundled atlas entries and apply city-tier radius
+      const hasLegacySynth = (entry.allZones || []).some(isSyntheticZone);
+      if (hasLegacySynth || (!includeOutskirts && storedPop > 0 && storedPop < 250000 && entry.center)) {
         const plan = buildCityZonePlan({
           cityName: entry.cityName || baseCityName,
           sectorBaseName: baseCityName,
           center: entry.center,
-          bounds: entry.bounds,
+          bounds: entry.bounds || { minLat: entry.center.lat - 0.08, maxLat: entry.center.lat + 0.08, minLng: entry.center.lng - 0.08, maxLng: entry.center.lng + 0.08 },
           geojson: null,
-          candidates: entry.allZones.map((z) => ({ ...z, weight: 95 }))
+          candidates: stripSyntheticIfCovered(entry.allZones).map((z) => ({ ...z, weight: z.weight || 95 })),
+          countryCode: cc,
+          includeOutskirts,
+          population: storedPop
         });
-        entry = {
-          ...entry,
-          allZones: stripSyntheticIfCovered(plan.allZones),
-          smartZones: stripSyntheticIfCovered(plan.smartZones)
-        };
+        entry = { ...entry, allZones: plan.allZones, smartZones: plan.smartZones };
       }
       putMemory(entry);
       saveDiskCache();
@@ -424,7 +422,8 @@ async function resolveDynamicCity(
       candidates,
       otherTowns: gn.otherTowns,
       countryCode: cc,
-      includeOutskirts
+      includeOutskirts,
+      population: fallbackPop
     });
 
     const entry = {

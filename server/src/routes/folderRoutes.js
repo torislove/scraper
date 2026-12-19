@@ -18,7 +18,7 @@ const { buildWorkerPolicy } = require('./userRamRoutes');
 const { sanitizePublicZones, sanitizePublicLeads, slimWireLeads } = require('../services/leadSanitizer');
 const { getClientHierarchyLabels } = require('../geo/countryPolicyRegistry');
 const redisScheduler = require('../services/redisScheduler');
-const { startSweepRouted, startMasterSweepRouted, stopSweepRouted } = require('../services/workerBridge');
+const { startSweepRouted, startMasterSweepRouted, stopSweepRouted, drainExportEnrichmentRouted, isApiProxy } = require('../services/workerBridge');
 const crypto = require('crypto');
 
 function viewerId(req) {
@@ -35,9 +35,11 @@ function registerFolderRoutes(app, orchestrator) {
     const uid = viewerId(req);
     const isAdmin = req.user?.role === 'admin' || req.user?.role === 'superadmin';
     const localOpen = process.env.NODE_ENV !== 'production'
-      && !process.env.RAILWAY_ENVIRONMENT
       && process.env.ENFORCE_LOCAL_AUTH !== '1';
     if (!uid && !isAdmin && !localOpen) return res.json({ ok: true, folders: [] });
+    if (String(process.env.ROLE || 'all').toLowerCase() === 'api') {
+      folderStore.reloadFromDiskIfChanged?.();
+    }
     const cacheKey = isAdmin ? 'admin' : String(uid || 'local');
     const cached = await redisScheduler.getCachedFolderList(cacheKey);
     const folders = cached || folderStore.listFoldersMeta(uid, isAdmin);
@@ -48,29 +50,98 @@ function registerFolderRoutes(app, orchestrator) {
     res.json({ ok: true, folders });
   });
 
-  // Get leads with optional keyset cursor pagination, delta-sync (?updated_after=), ETag/304, & slim wire payload
+  // Get leads with fast pre-fetch ETag/304 (<5ms), SQLite paged reads (<25ms), delta-sync & slim wire
   app.get('/api/folders/:id/leads', (req, res) => {
-    const isRoleApi = String(process.env.ROLE || 'all').toLowerCase() === 'api';
-    if (isRoleApi) folderStore.reloadFromDisk?.();
-    const detail = folderStore.getFolderDetail(req.params.id, {
-      subcategory: String(req.query.subcategory || ''),
-      sublocation: String(req.query.zone || req.query.sublocation || ''),
-      segment: String(req.query.segment || ''),
-      runSessionId: String(req.query.runSessionId || '')
-    });
-    if (!detail) return res.status(404).json({ ok: false, error: 'Folder not found' });
-    if (!canAccess(req, detail.folder)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
-
-    const allLeads = Array.isArray(detail.leads) ? detail.leads : [];
+    const subcatQ = String(req.query.subcategory || '');
+    const zoneQ = String(req.query.zone || req.query.sublocation || '');
+    const segQ = String(req.query.segment || '');
+    const runQ = String(req.query.runSessionId || '');
     const updatedAfterRaw = String(req.query.updated_after || '').trim();
+    const limitParam = Number(req.query.limit || 0);
+    const cursorNum = Math.max(0, Math.floor(Number(req.query.cursor || 0) || 0));
+    const useSlim = String(req.query.slim || '0') === '1';
+
+    // 1. Ultra-fast <1ms ETag / 304 check BEFORE touching lead JSON blobs
+    const fastStamp = folderStore.getFolderFastStamp?.(req.params.id);
+    if (fastStamp && !subcatQ && !zoneQ && !segQ && !runQ && !updatedAfterRaw) {
+      if (!canAccess(req, fastStamp)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
+      const fastRawEtag = `"f2:${fastStamp.id}:${fastStamp.updatedAt}:${fastStamp.leadCount}:${useSlim ? 1 : 0}:${cursorNum}:${limitParam || 0}"`;
+      const fastEtag = `"${crypto.createHash('sha1').update(fastRawEtag).digest('hex').slice(0, 16)}"`;
+      if (req.headers['if-none-match'] === fastEtag) {
+        return res.status(304).end();
+      }
+    }
+
+    const isRoleApi = String(process.env.ROLE || 'all').toLowerCase() === 'api';
+    if (isRoleApi) folderStore.reloadFromDiskIfChanged?.();
+
+    const folderObj = folderStore.resolveFolder(req.params.id);
+    if (!folderObj) return res.status(404).json({ ok: false, error: 'Folder not found' });
+    if (!canAccess(req, folderObj)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
+
     const updatedAfterMs = updatedAfterRaw
       ? (Number.isFinite(Number(updatedAfterRaw)) ? Number(updatedAfterRaw) : (Date.parse(updatedAfterRaw) || 0))
       : 0;
+    const hasPaging = Number.isFinite(limitParam) && limitParam > 0;
+    const pageLimit = hasPaging ? Math.min(500, Math.max(20, Math.floor(limitParam))) : 0;
+
+    // 2. Fast SQLite paged path when unfiltered + paginated (reads ONLY pageLimit rows -> <25ms)
+    const isUnfiltered = !subcatQ && !zoneQ && !segQ && !runQ;
+    if (isUnfiltered && hasPaging && typeof store.getVendorsBySessionIdsPaged === 'function') {
+      const paged = store.getVendorsBySessionIdsPaged(folderObj.sessionIds || [], {
+        limit: pageLimit,
+        offset: cursorNum,
+        updatedAfterMs
+      });
+      if (paged && paged.total > 0) {
+        const stampCnt = Math.max(Number(fastStamp?.leadCount || 0), paged.total);
+        const fastRawEtag = `"f2:${folderObj.id}:${fastStamp?.updatedAt || folderObj.updatedAt || 0}:${stampCnt}:${useSlim ? 1 : 0}:${cursorNum}:${limitParam}"`;
+        const fastEtag = `"${crypto.createHash('sha1').update(fastRawEtag).digest('hex').slice(0, 16)}"`;
+        res.setHeader('ETag', fastEtag);
+        res.setHeader('Cache-Control', 'private, must-revalidate');
+        const includeZones = String(req.query.include_zones ?? (cursorNum > 0 ? '0' : '1')) !== '0';
+        const rawSnap = includeZones
+          ? ((Array.isArray(folderObj.zonesSnapshot) && folderObj.zonesSnapshot.length > 0)
+            ? folderObj.zonesSnapshot
+            : (typeof folderStore.getFolderZonesSnapshot === 'function' ? folderStore.getFolderZonesSnapshot(folderObj.id) : []))
+          : [];
+        const nextCursor = (cursorNum + pageLimit) < paged.total ? String(cursorNum + pageLimit) : null;
+        const serialized = useSlim ? slimWireLeads(paged.rows) : sanitizePublicLeads(paged.rows);
+        return res.json({
+          ok: true,
+          hierarchyLabels: getClientHierarchyLabels(folderObj.country || 'IN'),
+          totalMatched: paged.total,
+          nextCursor,
+          serverTs: Date.now(),
+          slim: useSlim,
+          folder: {
+            ...folderObj,
+            totalLeads: stampCnt,
+            leadCount: stampCnt,
+            ...(includeZones ? { zonesSnapshot: sanitizePublicZones(rawSnap) } : { zonesSnapshot: undefined })
+          },
+          leads: serialized
+        });
+      }
+    }
+
+    const detail = folderStore.getFolderDetail(req.params.id, {
+      subcategory: subcatQ,
+      sublocation: zoneQ,
+      segment: segQ,
+      runSessionId: runQ
+    });
+    if (!detail) return res.status(404).json({ ok: false, error: 'Folder not found' });
+
+    const allLeads = Array.isArray(detail.leads) ? detail.leads : [];
     const filteredLeads = updatedAfterMs > 0
       ? allLeads.filter((l) => Number(l?.updatedAt || l?.enrichedAt || l?.createdAt || 0) > updatedAfterMs)
       : allLeads;
 
-    const folderEtag = `"f:${detail.folder.id}:${detail.folder.updatedAt || 0}:${allLeads.length}:${filteredLeads.length}:${req.query.slim || '0'}:${req.query.cursor || ''}:${req.query.limit || ''}"`;
+    const stampCnt = Math.max(Number(fastStamp?.leadCount || 0), allLeads.length);
+    const folderEtag = isUnfiltered && !updatedAfterRaw
+      ? `"f2:${detail.folder.id}:${fastStamp?.updatedAt || detail.folder.updatedAt || 0}:${stampCnt}:${useSlim ? 1 : 0}:${cursorNum}:${limitParam || 0}"`
+      : `"f:${detail.folder.id}:${detail.folder.updatedAt || 0}:${allLeads.length}:${filteredLeads.length}:${useSlim ? 1 : 0}:${cursorNum}:${limitParam || 0}"`;
     const shortEtag = `"${crypto.createHash('sha1').update(folderEtag).digest('hex').slice(0, 16)}"`;
     if (req.headers['if-none-match'] === shortEtag) {
       return res.status(304).end();
@@ -78,10 +149,6 @@ function registerFolderRoutes(app, orchestrator) {
     res.setHeader('ETag', shortEtag);
     res.setHeader('Cache-Control', 'private, must-revalidate');
 
-    const limitParam = Number(req.query.limit || 0);
-    const hasPaging = Number.isFinite(limitParam) && limitParam > 0;
-    const pageLimit = hasPaging ? Math.min(500, Math.max(20, Math.floor(limitParam))) : filteredLeads.length;
-    const cursorNum = Math.max(0, Math.floor(Number(req.query.cursor || 0) || 0));
     const pageLeads = hasPaging ? filteredLeads.slice(cursorNum, cursorNum + pageLimit) : filteredLeads;
     const nextCursor = (hasPaging && (cursorNum + pageLimit) < filteredLeads.length) ? String(cursorNum + pageLimit) : null;
 
@@ -91,7 +158,6 @@ function registerFolderRoutes(app, orchestrator) {
         ? detail.folder.zonesSnapshot
         : (typeof folderStore.getFolderZonesSnapshot === 'function' ? folderStore.getFolderZonesSnapshot(detail.folder.id) : []))
       : [];
-    const useSlim = String(req.query.slim || '0') === '1';
     const serializedLeads = useSlim ? slimWireLeads(pageLeads) : sanitizePublicLeads(pageLeads);
 
     res.json({
@@ -112,11 +178,14 @@ function registerFolderRoutes(app, orchestrator) {
 
   // Scoped CSV export (whole folder OR specific sub-category / ward / segment / run)
   app.get('/api/folders/:id/export', async (req, res) => {
+    if (String(process.env.ROLE || 'all').toLowerCase() === 'api') {
+      folderStore.reloadFromDiskIfChanged?.();
+    }
     const subcat = String(req.query.subcategory || '');
     const subloc = String(req.query.zone || req.query.sublocation || '');
     const segment = String(req.query.segment || '');
     const runSessionId = String(req.query.runSessionId || '');
-    const detail = folderStore.getFolderDetail(req.params.id, {
+    let detail = folderStore.getFolderDetail(req.params.id, {
       subcategory: subcat,
       sublocation: subloc,
       segment,
@@ -125,21 +194,28 @@ function registerFolderRoutes(app, orchestrator) {
     if (!detail) return res.status(404).json({ ok: false, error: 'Folder not found' });
     if (!canAccess(req, detail.folder)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
 
-    if (process.env.DISABLE_BACKGROUND_ENRICHER !== '1') {
+    const lastRunSid = Array.isArray(detail.folder.sessionIds) && detail.folder.sessionIds.length
+      ? detail.folder.sessionIds[detail.folder.sessionIds.length - 1]
+      : detail.folder.id;
+    if (isApiProxy()) {
+      await drainExportEnrichmentRouted(lastRunSid, detail.folder.country || 'IN', 3000).catch(() => {});
+      detail = folderStore.getFolderDetail(req.params.id, { subcategory: subcat, sublocation: subloc, segment, runSessionId }) || detail;
+    } else if (process.env.DISABLE_BACKGROUND_ENRICHER !== '1') {
       try {
         const { drainSessionEnrichment, drainWebsiteBatchForExport } = require('../services/leadEnricher');
-        const lastRunSid = Array.isArray(detail.folder.sessionIds) && detail.folder.sessionIds.length
-          ? detail.folder.sessionIds[detail.folder.sessionIds.length - 1]
-          : detail.folder.id;
         const bigVps = Number(process.env.MEMORY_LIMIT_MB || 512) >= 2048;
         await drainSessionEnrichment(lastRunSid, bigVps ? 4500 : 1800);
         await drainWebsiteBatchForExport(detail.leads, detail.folder.country || 'IN', bigVps ? 80 : 24, bigVps ? 10000 : 3000);
       } catch (_) {}
     }
 
+    const { foldCampusSubEntities } = require('../services/subEntityFolder');
+    const exportLeads = Array.isArray(detail.leads) && detail.leads.length > 1
+      ? foldCampusSubEntities(detail.leads).kept
+      : (detail.leads || []);
     const scope = String(detail.folder.scope || (detail.folder.isMaster ? 'district' : 'city')).toLowerCase();
     const targetState = String(detail.folder.stateName || detail.folder.zonesSnapshot?.find((z) => z.stateName)?.stateName || '').trim();
-    const csv = store.buildCsvForLeads(detail.leads, {
+    const csv = store.buildCsvForLeads(exportLeads, {
       country: detail.folder.country || 'IN',
       scope,
       targetCity: scope === 'city' ? detail.folder.city : '',
@@ -157,6 +233,9 @@ function registerFolderRoutes(app, orchestrator) {
   // Exact 0-credit Resume Plan for User-RAM Web Worker Orchestrator (accepts optional client IDB zone checkpoint union)
   async function handleResumePlan(req, res) {
     try {
+      if (String(process.env.ROLE || 'all').toLowerCase() === 'api') {
+        folderStore.reloadFromDiskIfChanged?.();
+      }
       const detail = folderStore.getFolderDetail(req.params.id);
       if (!detail?.folder) return res.status(404).json({ ok: false, error: 'Folder not found' });
       if (!canAccess(req, detail.folder)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
@@ -368,6 +447,7 @@ function registerFolderRoutes(app, orchestrator) {
         restoredLeads = Number(bulk?.ingested || 0);
       }
       folderStore.scheduleSave(true);
+      redisScheduler.invalidateFolderListCache(uid).catch(() => {});
       res.json({ ok: true, folderId: folder?.id || '', sessionId, restoredLeads, totalZones: folder?.totalZones || 0, completedZoneIndices: folder?.completedZoneIndices || [] });
     } catch (err) {
       res.status(err.statusCode || 400).json({ ok: false, error: err.message });
@@ -376,10 +456,14 @@ function registerFolderRoutes(app, orchestrator) {
 
   // Delete a Root Folder, abort any active sweep session, and hide its stored leads from Cockpit
   app.delete('/api/folders/:id', (req, res) => {
+    if (String(process.env.ROLE || 'all').toLowerCase() === 'api') {
+      folderStore.reloadFromDiskIfChanged?.();
+    }
     const detail = folderStore.getFolderDetail(req.params.id);
     if (!detail) return res.status(404).json({ ok: false, error: 'Folder not found' });
     if (!canAccess(req, detail.folder)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
     const meta = folderStore.deleteFolder(req.params.id);
+    redisScheduler.invalidateFolderListCache(viewerId(req) || '').catch(() => {});
     if (meta && Array.isArray(meta.sessionIds)) {
       for (const sid of meta.sessionIds) {
         try { stopSweepRouted(orchestrator, sid, { ownerUserId: req.user?.id || req.user?.uid, isAdmin: req.user?.role === 'admin' || req.user?.role === 'superadmin' }); } catch (_) {}

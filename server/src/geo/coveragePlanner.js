@@ -256,22 +256,65 @@ function selectSmartCoverage(allZones, center) {
   return dedupeByRadius(allZones, 0.65, center, 220);
 }
 
-function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geojson, candidates, otherTowns = [], countryCode = 'IN', includeOutskirts = false }) {
-  const inside = candidates.filter((c) => {
+function isSyntheticGridZone(z) {
+  if (!z) return false;
+  if (z.source === 'polygon_grid' || z.isInternalGrid === true) return true;
+  const n = String(z.name || '');
+  const d = String(z.displayName || '');
+  return /\b(?:Grid\s+Sector|Commercial\s+Zone|Urban\s+Zone|\d+\s*km\s+Sector)\b/i.test(n)
+    || /\b(?:Commercial\s+Zone|Urban\s+Zone)\b/i.test(d);
+}
+
+function dedupeByNormalizedName(zones = []) {
+  const seen = new Set();
+  const out = [];
+  for (const z of zones) {
+    if (!z || !z.name) continue;
+    const key = String(z.name).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(z);
+  }
+  return out;
+}
+
+function resolveCityTierLimits({ population = 0, realCount = 0, spanKm = 14 }) {
+  const pop = Number(population || 0);
+  if (pop >= 1200000 || realCount >= 75 || spanKm >= 26) {
+    return { tier: 'metro', maxUrbanRadiusKm: 32, minSpacingKm: 0.40, maxSmart: 180, maxAll: 320 };
+  }
+  if ((pop >= 250000 && pop < 1200000) || (realCount >= 22 && realCount < 75)) {
+    return { tier: 'city', maxUrbanRadiusKm: 13.5, minSpacingKm: 0.35, maxSmart: 60, maxAll: 110 };
+  }
+  // Compact Tier-3 town (e.g. Tenali, Anakapalle, Bath, Bendigo, Al Ain)
+  return { tier: 'town', maxUrbanRadiusKm: 6.5, minSpacingKm: 0.25, maxSmart: 22, maxAll: 32 };
+}
+
+function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geojson, candidates, otherTowns = [], countryCode = 'IN', includeOutskirts = false, population = 0 }) {
+  const realRaw = (Array.isArray(candidates) ? candidates : []).filter((c) => !isSyntheticGridZone(c));
+  const spanKm = bounds ? Math.max(Math.abs(bounds.maxLat - bounds.minLat) * 111, Math.abs(bounds.maxLng - bounds.minLng) * 95) : 14;
+  const roughCoreCount = realRaw.filter((c) => c && Number.isFinite(c.lat) && Number.isFinite(c.lng) && haversineKm(c.lat, c.lng, center.lat, center.lng) <= 14).length;
+  const limits = resolveCityTierLimits({ population, realCount: roughCoreCount, spanKm });
+
+  const inside = realRaw.filter((c) => {
     if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return false;
+    const dTarget = haversineKm(c.lat, c.lng, center.lat, center.lng);
+
+    // City-size urban radius cap (excludes out-of-town rural villages like Tsundur 12km from Tenali)
+    if (!includeOutskirts && dTarget > limits.maxUrbanRadiusKm) return false;
+    if (!includeOutskirts && limits.tier === 'town' && (c.placeTag === 'village' || c.placeTag === 'hamlet') && dTarget > 4.8) return false;
+
     if (c.lat < bounds.minLat - 0.008 || c.lat > bounds.maxLat + 0.008) return false;
     if (c.lng < bounds.minLng - 0.008 || c.lng > bounds.maxLng + 0.008) return false;
 
     if (geojson) {
       if (!isPointInGeoJson(c.lat, c.lng, geojson)) {
-        return haversineKm(c.lat, c.lng, center.lat, center.lng) <= 2.2;
+        return dTarget <= 2.2;
       }
-      // Inside authoritative OSM municipal polygon: trust it without external Voronoi deletion!
       return true;
     }
 
     // Without polygon, exclude places strictly closer to an external town outside bounds
-    const dTarget = haversineKm(c.lat, c.lng, center.lat, center.lng);
     for (const ot of otherTowns) {
       if (ot.lat >= bounds.minLat && ot.lat <= bounds.maxLat && ot.lng >= bounds.minLng && ot.lng <= bounds.maxLng) continue;
       if (haversineKm(c.lat, c.lng, ot.lat, ot.lng) + 0.5 < dTarget) return false;
@@ -279,45 +322,43 @@ function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geoj
     return true;
   });
 
-  const spanKm = bounds ? Math.max(Math.abs(bounds.maxLat - bounds.minLat) * 111, Math.abs(bounds.maxLng - bounds.minLng) * 95) : 14;
-  const coreRadiusKm = Math.max(3.2, Math.min(5.5, spanKm * 0.36));
+  const coreRadiusKm = Math.max(2.8, Math.min(limits.maxUrbanRadiusKm * 0.55, spanKm * 0.36));
 
-  let allClean = dedupeZones(inside, cityName, countryCode, includeOutskirts);
-  allClean = addOuterGapSectors(allClean, {
-    cityName,
-    sectorBaseName: sectorBaseName || cityName,
-    center,
-    bounds,
-    geojson,
-    radiusKm: allClean.length > 100 ? 2.2 : 2.0,
-    coreRadiusKm
-  });
+  let allClean = dedupeByNormalizedName(dedupeZones(inside, cityName, countryCode, includeOutskirts));
 
-  // Core-first priority ordering: urban-core wards & core grid sectors run FIRST before distant outer villages
+  // Core-first priority ordering: genuine commercial hubs & central wards run FIRST
   allClean.sort((a, b) => {
     const dA = haversineKm(a.lat, a.lng, center.lat, center.lng);
     const dB = haversineKm(b.lat, b.lng, center.lat, center.lng);
-    const aInCore = dA <= coreRadiusKm + 0.5 ? 1 : 0;
-    const bInCore = dB <= coreRadiusKm + 0.5 ? 1 : 0;
+    const aMajor = (a.source === 'curated' || MUNICIPAL_TAGS.has(a.placeTag) || Number(a.hubTier) === 1 || (a.weight || 0) >= 88) ? 1 : 0;
+    const bMajor = (b.source === 'curated' || MUNICIPAL_TAGS.has(b.placeTag) || Number(b.hubTier) === 1 || (b.weight || 0) >= 88) ? 1 : 0;
+    const aInCore = dA <= coreRadiusKm ? 1 : 0;
+    const bInCore = dB <= coreRadiusKm ? 1 : 0;
     if (aInCore !== bInCore) return bInCore - aInCore;
-    if (aInCore && bInCore) {
-      const aReal = a.source !== 'polygon_grid' ? 1 : 0;
-      const bReal = b.source !== 'polygon_grid' ? 1 : 0;
-      if (aReal !== bReal) return bReal - aReal;
-    }
+    if (aInCore && bInCore && aMajor !== bMajor) return bMajor - aMajor;
     return dA - dB;
   });
 
-  // Uncapped allZones: preserve every clean neighbourhood/locality across giant metros
-  // (e.g. Hyderabad, Mumbai, London, Houston, Sydney, Dubai) with tight 0.35-0.45km spacing.
-  const smartList = selectSmartCoverage(allClean, center);
-  const deepList = dedupeByRadius(allClean, allClean.length > 600 ? 0.35 : 0.25, center, 2500);
+  // ZERO fake "Commercial Zone" / "Urban Zone" / "Grid Sector" stubs!
+  // Only if a remote place has ZERO real OSM/atlas localities worldwide, return 1 clean city center zone.
+  if (allClean.length === 0 && center && Number.isFinite(center.lat) && Number.isFinite(center.lng)) {
+    const cleanCityLabel = cleanSectorBaseName(sectorBaseName || cityName) || 'City';
+    allClean = [{
+      name: cleanCityLabel,
+      lat: Number(center.lat.toFixed(5)),
+      lng: Number(center.lng.toFixed(5)),
+      radiusKm: 2.5,
+      placeTag: 'town',
+      source: 'center_fallback',
+      weight: 90
+    }];
+  }
 
-  const smartZones = addRingSectors(assignSpacingRadius(smartList, center).map(({ weight, ...rest }) => rest), { cityName: sectorBaseName || cityName, center, minZones: 20 });
-  let allZones = assignSpacingRadius(deepList, center).map(({ weight, ...rest }) => rest);
-  // Sweep floor: every resolved city must have enough zones to run a plan.
-  // Tiny towns used to resolve to 0-9 zones, so the sweep had nowhere to go.
-  allZones = addRingSectors(allZones, { cityName: sectorBaseName || cityName, center, minZones: 20 });
+  const smartList = dedupeByNormalizedName(selectSmartCoverage(allClean, center)).slice(0, limits.maxSmart);
+  const deepList = dedupeByNormalizedName(dedupeByRadius(allClean, limits.minSpacingKm, center, limits.maxAll));
+
+  const smartZones = assignSpacingRadius(smartList, center).map(({ weight, ...rest }) => rest);
+  const allZones = assignSpacingRadius(deepList, center).map(({ weight, ...rest }) => rest);
 
   return { allZones, smartZones };
 }

@@ -101,6 +101,19 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
   }, []);
 
   useEffect(() => {
+    // Instant local-first paint from IndexedDB (<20ms) before network responds
+    listJobCheckpoints()
+      .then((cps) => {
+        if (!Array.isArray(cps) || cps.length === 0) return;
+        const normalized = cps
+          .filter((cp) => cp && (cp.id || cp.folderId) && cp.query)
+          .map((cp) => ({ ...cp, id: cp.id || cp.folderId }))
+          .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+        if (normalized.length > 0) {
+          setFolders((prev) => (prev.length > 0 ? prev : normalized));
+        }
+      })
+      .catch(() => {});
     refreshFolders();
     const onRefresh = () => { refreshFolders(); };
     const onCounts = (ev) => {
@@ -194,7 +207,9 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
     setActiveSelection(null);
   }, []);
 
-  const exportFolderCsv = useCallback(async (folderId, { subcategory = '', sublocation = '', segment = '', runSessionId = '', openSheets = null } = {}) => {
+  const exportFolderCsv = useCallback(async (folderId, opts = {}) => {
+    const safeOpts = (opts && typeof opts === 'object') ? opts : {};
+    const { subcategory = '', sublocation = '', segment = '', runSessionId = '', openSheets = null, liveLeads = null } = safeOpts;
     const url = getFolderExportUrl(folderId, { subcategory, sublocation, segment, runSessionId });
     const wantSheets = openSheets === true || (openSheets !== false && getAutoOpenGoogleSheets());
     const win = wantSheets && typeof window !== 'undefined' ? window.open('about:blank', '_blank') : null;
@@ -202,12 +217,37 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
     const folderMeta = folders.find((folder) => String(folder.id) === String(folderId)) || null;
     const token = getAuthToken() || (typeof localStorage !== 'undefined' && localStorage.getItem('scraper.session.v1') && JSON.parse(localStorage.getItem('scraper.session.v1'))?.token) || '';
 
-    // 1) Fast 0% VPS CPU path: build full 30-col CSV locally in adaptive Web Worker pool from IndexedDB
+    // 1) Fast 0% VPS CPU path: merge live RAM + IndexedDB + quick server delta-sync of freshly enriched contacts -> build 30-col CSV in Web Worker
     if (isUnfiltered) {
       try {
-        const localLeads = await readVaultLeads(folderId);
-        if (Array.isArray(localLeads) && localLeads.length > 0 && localLeads.length >= Number(folderMeta?.totalLeads || 0)) {
-          const blob = await buildStreamingCsvBlob(localLeads, folderMeta, 500);
+        const idbLeads = await readVaultLeads(folderId).catch(() => []);
+        const byId = new Map();
+        const mergeList = (arr) => {
+          for (const l of Array.isArray(arr) ? arr : []) {
+            if (!l || (!l.name && !l.title)) continue;
+            const k = String(l.id || l.placeId || `${l.name}|${l.phone || l.address || ''}`);
+            const prev = byId.get(k);
+            byId.set(k, prev ? { ...prev, ...l } : l);
+          }
+        };
+        mergeList(idbLeads);
+        if (Array.isArray(liveLeads) && liveLeads.length) mergeList(liveLeads);
+        if (byId.size > 0 && byId.size >= Number(folderMeta?.totalLeads || 0)) {
+          try {
+            const cachedMeta = await readFolderMeta(folderId);
+            const delta = await getFolderLeads(folderId, {
+              updatedAfter: cachedMeta?.lastSyncedAt ? String(Math.max(0, Number(cachedMeta.lastSyncedAt) - 20000)) : '',
+              slim: true,
+              includeZones: false
+            });
+            if (delta?.ok && Array.isArray(delta.leads) && delta.leads.length > 0) {
+              mergeList(delta.leads);
+              void spillLeadsToVault(folderId, delta.leads);
+              void saveFolderMeta(folderId, { lastSyncedAt: Number(delta.serverTs || Date.now()) });
+            }
+          } catch (_) {}
+          const mergedLeads = Array.from(byId.values());
+          const blob = await buildStreamingCsvBlob(mergedLeads, folderMeta, 500);
           if (blob) {
             const blobUrl = URL.createObjectURL(blob);
             const link = document.createElement('a');
@@ -227,7 +267,7 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
       } catch (_) {}
     }
 
-    // 2) Fallback: server CSV export
+    // 2) Fallback: authenticated server CSV export
     try {
       const headers = {};
       if (token) headers.Authorization = `Bearer ${token}`;
@@ -237,32 +277,40 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
         const folderTitle = folderMeta?.title || '';
         const csvText = mapFolderExportLabels(rawCsvText, folderTitle);
         const parsedRows = parseCsvMatrix(csvText);
-        if (parsedRows.length < 2) {
-          if (win && !win.closed) { try { win.close(); } catch (_) {} }
-          return '';
+        if (parsedRows.length >= 2) {
+          const blob = new Blob([csvText.startsWith('\ufeff') ? csvText : '\ufeff' + csvText], { type: 'text/csv;charset=utf-8;' });
+          const blobUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = blobUrl;
+          link.download = `${folderId}_leads.csv`;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+          if (wantSheets) {
+            void launchCsvInGoogleSheets({ csvText, title: `${folderId}_leads`, authToken: token || '', targetWindow: win });
+          }
+          return csvText;
         }
-        const blob = new Blob([csvText.startsWith('\ufeff') ? csvText : '\ufeff' + csvText], { type: 'text/csv;charset=utf-8;' });
+      }
+    } catch (_) {}
+
+    // 3) Final zero-failure fallback: if caller passed live RAM leads, never fail with a blank tab
+    if (Array.isArray(liveLeads) && liveLeads.length > 0) {
+      const blob = await buildStreamingCsvBlob(liveLeads, folderMeta, 500);
+      if (blob) {
         const blobUrl = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = blobUrl;
-        link.download = `${folderId}_leads.csv`;
+        link.download = `${folderId || 'leads'}_leads.csv`;
         document.body.appendChild(link);
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
-        if (wantSheets) {
-          void launchCsvInGoogleSheets({ csvText, title: `${folderId}_leads`, authToken: token || '', targetWindow: win });
-        }
-        return csvText;
+        return 'live-ram-export';
       }
-    } catch (_) {}
+    }
     if (win && !win.closed) { try { win.close(); } catch (_) {} }
-    const link = document.createElement('a');
-    link.href = url;
-    link.target = '_blank';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
     return '';
   }, [folders]);
 

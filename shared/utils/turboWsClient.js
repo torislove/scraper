@@ -65,6 +65,7 @@ export function createTurboWsController({ onStatus = () => {}, onStreamEvent = (
 
   const connect = () => {
     if (closed || typeof window === 'undefined' || typeof WebSocket === 'undefined') return;
+    if (!getAuthToken() && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') return;
     if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
     try {
       ws = new WebSocket(buildTurboWsUrl(activeSessionId));

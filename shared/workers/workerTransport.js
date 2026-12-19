@@ -106,12 +106,13 @@ export async function fetchSingleZoneWithFallback({ localAvailable, localUrl, ap
   return { res: srvRes, via: 'server_thin_gateway' };
 }
 
-export async function consumeZoneStream({ res, signal, isStopped, activeReaders, onChunk }) {
+export async function consumeZoneStream({ res, signal, isStopped, activeReaders, onChunk, onDone }) {
   const ctype = String(res.headers?.get?.('content-type') || '').toLowerCase();
   if (!ctype.includes('ndjson') || !res.body?.getReader) {
     const data = await res.json().catch(() => ({}));
     const leads = Array.isArray(data.leads) ? data.leads : [];
     if (leads.length) onChunk(leads);
+    if (typeof onDone === 'function') onDone(data);
     return;
   }
   const reader = res.body.getReader();
@@ -145,6 +146,8 @@ export async function consumeZoneStream({ res, signal, isStopped, activeReaders,
           if (obj?.type === 'lead' && obj.lead) {
             batch.push(obj.lead);
             if (batch.length >= 25 || Date.now() - lastFlush >= 140) flush(false);
+          } else if (obj?.type === 'done' && typeof onDone === 'function') {
+            onDone(obj);
           }
         } catch (_) {}
       }

@@ -57,8 +57,8 @@ from contact_crawler import (
     crawl_single_website_contacts,
     crawl_websites_batch
 )
-from geo_h3_engine import build_adaptive_city_tile_plan
-from locality_mapper import get_city_spatial_index
+from geo_h3_engine import build_adaptive_city_tile_plan, evaluate_adaptive_tile_action
+from locality_mapper import get_city_spatial_index, get_or_build_city_spatial_index
 from geo_dedup import deduplicate_leads
 
 
@@ -971,13 +971,14 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send_json(500, {"ok": False, "error": str(e)})
 
-        # 10. Shapely STRtree Spatial Locality Mapper (batch)
+        # 10. Shapely STRtree Spatial Locality Mapper (batch, supports ANY city via extra zones)
         elif endpoint == '/geo/map-locality':
             city = str(payload.get('city', '')).strip()
             cc = str(payload.get('country', 'IN')).strip().upper()
             leads = payload.get('leads') or []
+            extra_zones = payload.get('zones') or []
             try:
-                idx = get_city_spatial_index(cc, city)
+                idx = get_or_build_city_spatial_index(cc, city, extra_zones=extra_zones)
                 mapped = []
                 for row in leads:
                     if not isinstance(row, dict):
@@ -993,6 +994,55 @@ class TLSEngineHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {"ok": True, "count": len(mapped), "leads": mapped})
             except Exception as e:
                 self._send_json(500, {"ok": False, "error": str(e), "leads": []})
+
+        # 10b. Adaptive H3 v4.5 Saturation Subdivider with unique compass-offset naming
+        elif endpoint == '/geo/h3-subdivide':
+            city = str(payload.get('city', '')).strip()
+            cc = str(payload.get('country', 'IN')).strip().upper()
+            tile = payload.get('tile') or {}
+            unique_hits = int(payload.get('uniqueHits') or 0)
+            extra_zones = payload.get('zones') or []
+            max_children = max(1, min(7, int(payload.get('maxChildren') or 4)))
+            try:
+                decision = evaluate_adaptive_tile_action(
+                    tile,
+                    unique_hits=unique_hits,
+                    cap_threshold=int(payload.get('capThreshold') or 20),
+                    saturation_ratio=float(payload.get('saturationRatio') or 0.85),
+                    max_res=int(payload.get('maxRes') or 9),
+                    overlaps_tier1_hub=bool(payload.get('isTier1Hub', True))
+                )
+                children = list(decision.get('children') or [])[:max_children]
+                idx = get_or_build_city_spatial_index(cc, city, extra_zones=extra_zones)
+                base_lat = float(tile.get('lat') or 0.0)
+                base_lng = float(tile.get('lng') or 0.0)
+                base_name = str(tile.get('name') or city or 'Hub').strip()
+                used_names = set()
+                named_children = []
+                for i, ch in enumerate(children):
+                    clat = float(ch.get('lat') or base_lat)
+                    clng = float(ch.get('lng') or base_lng)
+                    ns = 'North' if clat > base_lat + 0.0004 else ('South' if clat < base_lat - 0.0004 else '')
+                    ew = 'East' if clng > base_lng + 0.0004 else ('West' if clng < base_lng - 0.0004 else '')
+                    compass = f"{ns}{ew}" if (ns and ew) else (ns or ew or f"Core {i + 1}")
+                    mapped = idx.map_point(clat, clng, raw_locality=base_name)
+                    anchor = str(mapped.get('zone') or base_name).strip()
+                    cand = f"{anchor} {compass}".strip()
+                    if cand.lower() in used_names:
+                        cand = f"{base_name} {compass} {i + 1}".strip()
+                    used_names.add(cand.lower())
+                    named_children.append({
+                        "name": cand,
+                        "lat": clat,
+                        "lng": clng,
+                        "radiusKm": float(ch.get('radius_km') or 0.8),
+                        "h3Cell": ch.get('h3_cell') or '',
+                        "tileDepth": int(ch.get('tile_depth') or 1),
+                        "hubTier": 1
+                    })
+                self._send_json(200, {"ok": True, "action": decision.get("action"), "zones": named_children})
+            except Exception as e:
+                self._send_json(500, {"ok": False, "error": str(e), "zones": []})
 
         # 11. 3-Tier Merge Dedup & Quality Scorer
         elif endpoint == '/geo/dedup':

@@ -338,6 +338,58 @@ function createColdStore(dbDir) {
     return out;
   }
 
+  function getBySessionIdsPaged(sessionIds = [], { limit = 200, offset = 0, updatedAfterMs = 0 } = {}) {
+    const list = Array.isArray(sessionIds) ? sessionIds.filter(Boolean).map(String) : [];
+    if (list.length === 0 || !hasDbFile()) return { rows: [], total: 0 };
+    const handle = ensureOpen();
+    if (!handle) return { rows: [], total: 0 };
+    try {
+      const placeholders = list.map(() => '?').join(',');
+      const lim = Math.min(500, Math.max(1, Number(limit) || 200));
+      const off = Math.max(0, Number(offset) || 0);
+      const after = Math.max(0, Number(updatedAfterMs) || 0);
+      const totalRow = after > 0
+        ? handle.prepare(`
+            SELECT COUNT(DISTINCT ls.lead_id) AS cnt
+            FROM lead_sessions ls
+            WHERE ls.session_id IN (${placeholders}) AND ls.updated_at > ?
+          `).get(...list, after)
+        : handle.prepare(`
+            SELECT COUNT(DISTINCT ls.lead_id) AS cnt
+            FROM lead_sessions ls
+            WHERE ls.session_id IN (${placeholders})
+          `).get(...list);
+      const total = Number(totalRow?.cnt || 0);
+      if (total === 0) return { rows: [], total: 0 };
+      const sqlRows = after > 0
+        ? handle.prepare(`
+            SELECT c.id, c.data_json
+            FROM lead_sessions ls
+            JOIN cold_leads c ON c.id = ls.lead_id
+            WHERE ls.session_id IN (${placeholders}) AND ls.updated_at > ?
+            GROUP BY c.id
+            ORDER BY MAX(ls.updated_at) DESC
+            LIMIT ? OFFSET ?
+          `).all(...list, after, lim, off)
+        : handle.prepare(`
+            SELECT c.id, c.data_json
+            FROM lead_sessions ls
+            JOIN cold_leads c ON c.id = ls.lead_id
+            WHERE ls.session_id IN (${placeholders})
+            GROUP BY c.id
+            ORDER BY MAX(ls.updated_at) DESC
+            LIMIT ? OFFSET ?
+          `).all(...list, lim, off);
+      const rows = [];
+      for (const r of sqlRows) {
+        try { if (r?.data_json) rows.push(JSON.parse(r.data_json)); } catch (_) {}
+      }
+      return { rows, total };
+    } catch (_) {
+      return { rows: [], total: 0 };
+    }
+  }
+
   function clear() {
     if (!db) {
       try { if (fs.existsSync(sqliteFile)) fs.unlinkSync(sqliteFile); } catch (_) { }
@@ -384,6 +436,7 @@ function createColdStore(dbDir) {
     getById,
     getByIds,
     getBySessionIds,
+    getBySessionIdsPaged,
     iterateIndexRows,
     getRecentHot,
     iterateAll,

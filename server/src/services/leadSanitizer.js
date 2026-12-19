@@ -4,7 +4,8 @@ const crypto = require('crypto');
 const {
   resolveCleanClientZone,
   sanitizeLeadPostal,
-  computeQualityScore
+  computeQualityScore,
+  isDirtyZoneLabel
 } = require('./localityMapper');
 const {
   cleanZoneLocalityName,
@@ -21,7 +22,9 @@ const {
  * CSV/JSON/vCard exports, Google Sheets, CRM pushes, or public share links.
  */
 
-const INTERNAL_SOURCE_HOST_RE = /(?:^|\.)(?:practo\.com|justdial\.com|lybrate\.com|sulekha\.com|yelp\.[a-z.]+|yellowpages\.[a-z.]+|openstreetmap\.org|overpass-api\.de|qlever\.cs\.uni-freiburg\.de|google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|npiregistry\.cms\.hhs\.gov)/i;
+const INTERNAL_SOURCE_HOST_RE = /(?:^|[/.])(?:practo\.com|justdial\.com|lybrate\.com|sulekha\.com|indiamart\.com|tradeindia\.com|poweredindia\.com|2findlocal\.com|cghshospitals\.com|dial4trade\.com|asklaila\.com|yelp\.[a-z.]+|yellowpages\.[a-z.]+|openstreetmap\.org|overpass-api\.de|qlever\.cs\.uni-freiburg\.de|google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|business\.google\.com\/edit|npiregistry\.cms\.hhs\.gov)/i;
+const VALID_GMAPS_URL_RE = /^https?:\/\/(?:www\.)?(?:google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)\//i;
+const ISO_COUNTRY_CITY_RE = /^(?:IN|US|GB|UK|AU|AE|UAE|CA|DE|FR)$/i;
 const INTERNAL_FIELDS = [
   'practoUrl',
   'practiceId',
@@ -110,10 +113,13 @@ function sanitizePublicLead(raw) {
     ENGINE_TOKEN_RE.lastIndex = 0;
   }
   const cc = String(clean.country || 'IN').toUpperCase();
+  if (clean.city && ISO_COUNTRY_CITY_RE.test(String(clean.city).trim())) {
+    clean.city = '';
+  }
   const cleanZoneVal = (val) => {
     const s = String(val || '').trim();
     if (!s) return '';
-    if (isSyntheticBanlistedLabel(s, cc, clean.city || '') || /\b(?:HO|TS|SO|BO|AV|RS)\b/.test(s)) {
+    if (isDirtyZoneLabel(s) || isSyntheticBanlistedLabel(s, cc, clean.city || '') || /\b(?:HO|TS|SO|BO|AV|RS)\b/.test(s)) {
       return resolveCleanClientZone(clean, { cityName: clean.city || '', countryCode: cc }).zone;
     }
     return cleanZoneLocalityName(s, cc, clean.city || '') || s;
@@ -136,6 +142,12 @@ function sanitizePublicLead(raw) {
   }
   if (clean.website && isInternalUrl(clean.website)) {
     clean.website = '';
+  }
+  for (const mf of ['mapsUrl', 'googleMapsUrl', 'mapsLink']) {
+    if (clean[mf] && !VALID_GMAPS_URL_RE.test(String(clean[mf]).trim())) {
+      const q = encodeURIComponent([clean.name || '', clean.address || clean.city || ''].filter(Boolean).join(', '));
+      clean[mf] = q ? `https://www.google.com/maps/search/?api=1&query=${q}` : '';
+    }
   }
   if (clean.id && /(?:practo|justdial|lybrate|sulekha|gmap|osm|overpass|qlever|nppes|yellowpages|yelp)/i.test(String(clean.id))) {
     clean.id = `lead_${String(clean.id).replace(/(?:practo|justdial|lybrate|sulekha|gmap|osm|overpass|qlever|nppes|yellowpages|yelp)[_-]*/gi, '')}`;
