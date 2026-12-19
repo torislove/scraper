@@ -48,8 +48,8 @@ export default function FilterBar({ filters = {}, onChange = () => {}, onReset, 
           className={cx(
             'inline-flex sm:hidden h-8 shrink-0 items-center gap-1 rounded-xl border px-2.5 text-xs font-bold',
             mobileFiltersOpen || hasActiveFilter
-              ? 'border-amber-400 bg-amber-50 text-amber-900'
-              : 'border-slate-200 bg-white text-slate-700'
+              ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
+              : 'border-white/15 bg-slate-900/90 text-slate-200'
           )}
         >
           <SlidersHorizontal size={12} />

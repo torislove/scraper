@@ -11,6 +11,7 @@ import {
 } from './v2/auth';
 // Root edition-compare host: every Client/Master switch explains itself first.
 import EditionSwitchHost from '@shared/ui/EditionSwitchHost';
+import GlobeBrandLoader from '@shared/ui/GlobeBrandLoader';
 import { clearDevAuthSkip, devAuthSkipped } from './v2/devAuth';
 import './v2/v2.css';
 import './v2/designSystem.css';
@@ -52,30 +53,7 @@ function GlobalPaletteHost() {
 }
 
 function PageLoader() {
-  return (
-    <div
-      style={{
-        minHeight: '100dvh',
-        display: 'grid',
-        placeItems: 'center',
-        background: '#04070d'
-      }}
-      aria-busy="true"
-      aria-label="Loading"
-    >
-      <div
-        style={{
-          width: 34,
-          height: 34,
-          borderRadius: '50%',
-          border: '2.5px solid rgba(251, 191, 36, 0.16)',
-          borderTopColor: '#fbbf24',
-          borderRightColor: '#34d399',
-          animation: 'v2-spin 0.75s linear infinite'
-        }}
-      />
-    </div>
-  );
+  return <GlobeBrandLoader fullScreen message="Preparing Scraper workspace…" subMessage="Syncing verified markets & offline lead vault" />;
 }
 
 class ErrorBoundary extends React.Component {

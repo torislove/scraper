@@ -16,6 +16,7 @@ import {
   loginWithFirebaseGoogle, loginWithGoogle, loginWithPassword, registerWithPassword, requestPasswordReset, useAuthSession
 } from './auth';
 import './login.css';
+import '@shared/auth/loginObsidian.css';
 
 export default function LoginV2({ variant = 'client', initialMode = 'signin' }) {
   const isMaster = variant === 'master';

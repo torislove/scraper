@@ -263,6 +263,9 @@ function ZonesSidePanelInner({
         <div className="zsp-search-wrap">
           <Search size={13} color="#64748b" style={{ flexShrink: 0 }} />
           <input
+            id="zones-panel-filter"
+            name="zonesFilter"
+            aria-label="Filter zones"
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}

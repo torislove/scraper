@@ -34,7 +34,7 @@ export default function CockpitMissionBar({
     setAutoSheets(next);
   };
   return (
-    <div className="lp-mission-classic cc-mission-bar">
+    <div className={`lp-mission-classic cc-mission-bar${scanning ? ' is-scanning' : ''}`}>
       <div className="lp-mission-row">
         <div className="lp-mission-left">
           <LiquidButton

@@ -136,6 +136,10 @@ export function useScrapedFolders({ scanning = false, watchRuns = false } = {}) 
     if (typeof window !== 'undefined') {
       const onEpochChanged = () => {
         void clearAllVaultData();
+        try {
+          localStorage.removeItem('lp_cockpit_last_session');
+          localStorage.removeItem('lp_cockpit_last_folder');
+        } catch (_) {}
         setFolders([]);
         setActiveSelection(null);
       };
@@ -397,6 +401,10 @@ function triggerBlobDownload(blob, filename) {
   const deleteAllFolders = useCallback(async () => {
     const res = await deleteAllScrapedFolders();
     await clearAllVaultData();
+    try {
+      localStorage.removeItem('lp_cockpit_last_session');
+      localStorage.removeItem('lp_cockpit_last_folder');
+    } catch (_) {}
     setFolders([]);
     setActiveSelection(null);
     return res;

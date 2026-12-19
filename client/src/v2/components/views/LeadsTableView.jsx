@@ -6,6 +6,7 @@ import LeadTableRow from './LeadTableRow';
 import LeadMobileCard from './LeadMobileCard';
 import TablePagination from './TablePagination';
 import { EmptyState } from '@shared/ui/Primitives';
+import GlobeBrandLoader from '@shared/ui/GlobeBrandLoader';
 import { exportLeadsToVcf } from '../../../utils/whatsappCatalog';
 import { getAllDisplayPhones, getDisplayPhone } from '../../../utils/phoneClassify';
 import { downloadLeadCsv } from '../../utils/leadSource';
@@ -336,11 +337,22 @@ export default function LeadsTableView({
         style={{ backgroundColor: '#070c16', WebkitOverflowScrolling: 'touch' }}
       >
         {activeRows.length === 0 ? (
-          <EmptyState
-            icon={Search}
-            title={scanning ? 'Searching your market…' : 'No matching leads in view'}
-            description={scanning ? 'Verified leads stream in as each area completes.' : 'Adjust your filters above or start a new sweep.'}
-          />
+          scanning ? (
+            <GlobeBrandLoader
+              compact
+              message={`Scanning ${query || 'business'} leads…`}
+              subMessage="Streaming verified mobiles, WhatsApp, emails & socials zone by zone"
+              badge="Live Telemetry Stream"
+              showSkeletons
+              skeletonCount={5}
+            />
+          ) : (
+            <EmptyState
+              icon={Search}
+              title="No matching leads in view"
+              description="Adjust your filters above or start a new sweep."
+            />
+          )
         ) : (
           <>
             <table className="data-table cc-data-table hidden lg:table" style={{ width: '100%', borderCollapse: 'collapse' }}>

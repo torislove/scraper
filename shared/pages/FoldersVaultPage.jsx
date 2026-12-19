@@ -11,6 +11,7 @@ import LiquidButton from '../ui/LiquidButton';
 import { BRAND_NAME, BRAND_URL, downloadPortableHtmlSheet } from '../utils/googleSheetsLauncher';
 import { openPublishContactsModal } from '../ui/PublishContactsModal';
 import { sortLeadsBestFirst } from '../utils/leadRanking';
+import GlobeBrandLoader from '../ui/GlobeBrandLoader';
 
 export default function FoldersVaultPage() {
   const navigate = useNavigate();
@@ -173,10 +174,14 @@ export default function FoldersVaultPage() {
           {loadError && folders.length === 0 ? (
             <div role="alert"><p>{loadError}</p><LiquidButton onClick={refreshFolders}>Try again</LiquidButton></div>
           ) : loading && folders.length === 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 10 }}>
-              <div style={{ width: 32, height: 32, borderRadius: '50%', border: '3px solid #cbd5e1', borderTopColor: '#059669', animation: 'v2-spin 0.8s linear infinite' }} />
-              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--sc-ink-muted)' }}>Loading folders...</span>
-            </div>
+            <GlobeBrandLoader
+              compact
+              message="Loading Saved Folders…"
+              subMessage="Syncing offline vault & verified contact archives"
+              badge="Folders Vault"
+              showSkeletons
+              skeletonCount={4}
+            />
           ) : filteredFolders.length === 0 ? (
             <div style={{ padding: '48px 20px', textAlign: 'center', background: 'var(--sc-surface)', borderRadius: 14, border: '1px dashed #cbd5e1', maxWidth: 460, margin: '40px auto' }}>
               <Folder size={40} style={{ color: '#94a3b8', margin: '0 auto 12px' }} />
@@ -364,10 +369,14 @@ export default function FoldersVaultPage() {
 
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 12 }}>
               {previewLoading ? (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 8 }}>
-                  <div style={{ width: 26, height: 26, borderRadius: '50%', border: '2px solid #cbd5e1', borderTopColor: '#059669', animation: 'v2-spin 0.8s linear infinite' }} />
-                  <span style={{ fontSize: 12, color: 'var(--sc-ink-muted)' }}>Fetching leads...</span>
-                </div>
+                <GlobeBrandLoader
+                  compact
+                  message="Loading Verified Leads…"
+                  subMessage="Sorting best mobiles, WhatsApp, emails & socials first"
+                  badge="Best-First Ranking"
+                  showSkeletons
+                  skeletonCount={5}
+                />
               ) : previewLeads.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '40px 16px', color: '#94a3b8', fontSize: 12.5 }}>
                   No leads recorded in this folder.

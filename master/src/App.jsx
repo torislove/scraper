@@ -10,6 +10,7 @@ import {
   AUTH_REQUIRED, fetchAuthConfig, getCachedAuthConfig, isLocalDev, logout, useAuthReady, useAuthSession
 } from './v2/auth';
 import EditionSwitchHost from '@shared/ui/EditionSwitchHost';
+import GlobeBrandLoader from '@shared/ui/GlobeBrandLoader';
 import './v2/v2.css';
 import './v2/designSystem.css';
 import './v2/console3d.css';
@@ -44,30 +45,7 @@ function GlobalPaletteHost() {
 }
 
 function PageLoader() {
-  return (
-    <div
-      style={{
-        minHeight: '100dvh',
-        display: 'grid',
-        placeItems: 'center',
-        background: '#04070d'
-      }}
-      aria-busy="true"
-      aria-label="Loading"
-    >
-      <div
-        style={{
-          width: 34,
-          height: 34,
-          borderRadius: '50%',
-          border: '2.5px solid rgba(251, 191, 36, 0.16)',
-          borderTopColor: '#fbbf24',
-          borderRightColor: '#34d399',
-          animation: 'v2-spin 0.75s linear infinite'
-        }}
-      />
-    </div>
-  );
+  return <GlobeBrandLoader fullScreen message="Preparing Scraper Master…" subMessage="Calibrating multi-territory fleet telemetry" badge="Master Fleet · 5 Countries" />;
 }
 
 class ErrorBoundary extends React.Component {

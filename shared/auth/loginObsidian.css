@@ -1,0 +1,228 @@
+/* ============================================================================
+   PURE OBSIDIAN 3D AUTH SUITE — CLIENT & MASTER LOGIN / SIGNUP / RESET
+   Matches the #04070d Obsidian canvas of Landing, Folders & Command Center.
+   ============================================================================ */
+
+.login-shell,
+.login-shell--master {
+  color: #f8fafc !important;
+  background:
+    radial-gradient(880px 480px at 14% 6%, rgba(245, 158, 11, 0.14), transparent 60%),
+    radial-gradient(840px 500px at 88% 12%, rgba(16, 185, 129, 0.14), transparent 60%),
+    radial-gradient(720px 420px at 52% 100%, rgba(56, 189, 248, 0.1), transparent 62%),
+    #04070d !important;
+}
+
+.login-shell::before,
+.login-shell--master::before {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px) !important;
+  background-size: 64px 64px !important;
+}
+
+.login-secure-chip,
+.login-shell--master .login-secure-chip {
+  background: rgba(16, 185, 129, 0.12) !important;
+  border: 1px solid rgba(52, 211, 153, 0.32) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45) !important;
+  color: #6ee7b7 !important;
+}
+
+.login-back {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #e2e8f0 !important;
+}
+.login-back:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(251, 191, 36, 0.42) !important;
+  color: #ffffff !important;
+}
+
+.login-eyebrow {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #fbbf24 !important;
+}
+
+.login-title { color: #f8fafc !important; }
+.login-subtitle,
+.login-unified-note,
+.login-card-foot { color: #94a3b8 !important; }
+
+.login-points li {
+  background: rgba(13, 20, 34, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 10px 26px -18px rgba(0, 0, 0, 0.8) !important;
+  transition: transform 200ms ease, border-color 200ms ease;
+}
+.login-points li:hover {
+  transform: translateX(3px);
+  border-color: rgba(251, 191, 36, 0.32) !important;
+}
+.login-points b { color: #f8fafc !important; }
+.login-points i { color: #94a3b8 !important; }
+.login-point-icon {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border: 1px solid rgba(52, 211, 153, 0.35) !important;
+  color: #34d399 !important;
+}
+
+.login-market-chip {
+  background: rgba(15, 23, 42, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  color: #cbd5e1 !important;
+}
+.login-market-chip.is-home {
+  border-color: rgba(251, 191, 36, 0.45) !important;
+  background: rgba(245, 158, 11, 0.14) !important;
+  color: #fde68a !important;
+}
+
+/* Vault 3D Stage Card */
+.login-vault-3d {
+  background: linear-gradient(155deg, rgba(13, 20, 34, 0.88), rgba(6, 10, 19, 0.94)) !important;
+  border: 1px solid rgba(251, 191, 36, 0.24) !important;
+  border-radius: 16px !important;
+  padding: 14px 16px !important;
+  display: flex !important;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+.login-vault-3d__label b { color: #f8fafc !important; font-size: 13.5px; }
+.login-vault-3d__label span { color: #94a3b8 !important; font-size: 11.5px; }
+.login-vault-3d__telemetry {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.login-vault-3d__pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  color: #6ee7b7;
+  animation: loginObsidianPulse 2.4s ease-in-out infinite;
+}
+
+/* Right Glassmorphic Auth Card */
+.login-card {
+  position: relative;
+  background: linear-gradient(160deg, rgba(13, 20, 34, 0.92), rgba(7, 11, 20, 0.96)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 28px 70px -20px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  color: #f8fafc !important;
+  animation: loginCardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.login-card-head h2 { color: #f8fafc !important; }
+.login-card-head p { color: #94a3b8 !important; }
+.login-card-badge {
+  background: rgba(245, 158, 11, 0.15) !important;
+  border: 1px solid rgba(251, 191, 36, 0.35) !important;
+  color: #fbbf24 !important;
+}
+.login-trial-badge {
+  background: rgba(16, 185, 129, 0.12) !important;
+  border: 1px solid rgba(52, 211, 153, 0.28) !important;
+  color: #6ee7b7 !important;
+}
+
+.login-portal-switcher,
+.login-mode-tabs {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.09) !important;
+}
+
+.login-portal-pill,
+.login-mode-tab {
+  color: #94a3b8 !important;
+  background: transparent !important;
+  transition: all 180ms ease;
+}
+.login-portal-pill.is-active,
+.login-mode-tab.is-active {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(16, 185, 129, 0.16)) !important;
+  border: 1px solid rgba(251, 191, 36, 0.42) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+}
+
+.login-google-btn {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #f8fafc !important;
+  transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+.login-google-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(251, 191, 36, 0.48) !important;
+  transform: translateY(-1px);
+}
+
+.login-divider::before,
+.login-divider::after {
+  background: rgba(255, 255, 255, 0.1) !important;
+}
+.login-divider span {
+  color: #64748b !important;
+  background: transparent !important;
+}
+
+.login-field label { color: #cbd5e1 !important; }
+.login-input-wrap {
+  background: rgba(4, 7, 13, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.login-input-wrap:focus-within {
+  border-color: #fbbf24 !important;
+  box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.16) !important;
+}
+.login-input {
+  color: #f8fafc !important;
+  background: transparent !important;
+}
+.login-input::placeholder { color: #64748b !important; }
+.login-input-icon,
+.login-eye { color: #94a3b8 !important; }
+
+.login-remember { color: #cbd5e1 !important; }
+.login-link-btn { color: #fbbf24 !important; }
+.login-submit {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+  color: #090b10 !important;
+  font-weight: 800 !important;
+  box-shadow: 0 12px 26px -10px rgba(245, 158, 11, 0.65) !important;
+}
+.login-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 16px 32px -10px rgba(251, 191, 36, 0.75) !important;
+}
+
+.login-session-banner,
+.login-preview,
+.login-dev-skip {
+  background: rgba(16, 185, 129, 0.1) !important;
+  border: 1px solid rgba(52, 211, 153, 0.3) !important;
+  color: #e2e8f0 !important;
+}
+.login-preview b,
+.login-session-banner__name,
+.login-dev-skip-copy b { color: #ffffff !important; }
+.login-preview span,
+.login-dev-skip-copy span { color: #a7f3d0 !important; }
+
+@keyframes loginObsidianPulse {
+  0%, 100% { opacity: 0.76; }
+  50% { opacity: 1; }
+}
+@keyframes loginCardEnter {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}

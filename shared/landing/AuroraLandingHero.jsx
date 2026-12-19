@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import OmniSearchBar from '../search/OmniSearchBar';
 import HeroBrandLockup from '../ui/HeroBrandLockup';
 import { useUiTheme } from '../ui/uiTheme';
@@ -25,6 +25,19 @@ export default function AuroraLandingHero({
   onOpenOverview
 }) {
   const { isObsidian } = useUiTheme();
+
+  // Warm lazy chunks during idle time so /command and /folders transition instantaneously
+  useEffect(() => {
+    const warm = () => {
+      import('../pages/FoldersVaultPage').catch(() => {});
+    };
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(warm, { timeout: 2200 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warm, 1400);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
     <section id="overview" className={`aurora${isObsidian ? '' : ' aurora--classic'}`}>

@@ -2113,17 +2113,42 @@ dialog.landing-actions__dialog::backdrop { background: rgba(15, 23, 42, .46); }
 @media (prefers-reduced-motion: reduce) {
   .scraper-coverage-field, .scraper-landing-content, .scraper-search-guide[open] { animation: none; }
 }
-.landing-actions__dialog header { display: flex; justify-content: space-between; align-items: center; padding: 18px; border-bottom: 1px solid #e5eaf0; }
+.landing-actions__dialog {
+  background: #0a0f1c;
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.landing-actions__dialog header { display: flex; justify-content: space-between; align-items: center; padding: 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
 .landing-actions__dialog header div { display: grid; gap: 3px; }
-.landing-actions__dialog header strong { font-size: 16px; }
-.landing-actions__dialog header small { color: #64748b; font-size: 11px; }
-.landing-actions__dialog header button { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #dbe3ea; border-radius: 9px; background: #f8fafc; cursor: pointer; }
+.landing-actions__dialog header strong { font-size: 16px; color: #f8fafc; }
+.landing-actions__dialog header small { color: #94a3b8; font-size: 11px; }
+.landing-actions__dialog header button { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 9px; background: rgba(255, 255, 255, 0.06); color: #e2e8f0; cursor: pointer; }
 .landing-actions__dialog > div { display: grid; gap: 8px; padding: 12px; }
-.landing-actions__dialog a { display: flex; align-items: center; gap: 13px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; color: #18304a; text-decoration: none; }
-.landing-actions__dialog a:hover { border-color: #d59636; background: #fffbf3; }
+.landing-actions__dialog a { display: flex; align-items: center; gap: 13px; padding: 12px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 12px; color: #f8fafc; background: rgba(255, 255, 255, 0.03); text-decoration: none; transition: border-color 180ms ease, background 180ms ease, transform 180ms ease; }
+.landing-actions__dialog a:hover { border-color: rgba(251, 191, 36, 0.45); background: rgba(245, 158, 11, 0.08); transform: translateY(-1px); }
 .landing-actions__dialog a > span { display: grid; gap: 3px; flex: 1; }
-.landing-actions__dialog a strong { font-size: 12px; }
-.landing-actions__dialog a small { color: #64748b; font-size: 11px; }
+.landing-actions__dialog a strong { font-size: 12px; color: #f8fafc; }
+.landing-actions__dialog a small { color: #94a3b8; font-size: 11px; }
+.aurora__search { position: relative; animation: aurora-fade-up 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both; }
+.aurora__search::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 18px;
+  background: linear-gradient(110deg, transparent 22%, rgba(251, 191, 36, 0.24) 48%, rgba(52, 211, 153, 0.22) 54%, transparent 78%);
+  background-size: 220% 100%;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity 260ms ease;
+  animation: scHeroSweep 5.2s linear infinite;
+}
+.aurora__search:focus-within::after { opacity: 1; }
+.amr__card { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 220ms ease; }
+.amr__card:hover { transform: translateY(-3px) scale(1.015); box-shadow: 0 14px 28px -14px rgba(251, 191, 36, 0.35); }
+.qb3d__chip, .landing-actions__card { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 220ms ease; }
+.qb3d__chip:hover, .landing-actions__card:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -12px rgba(52, 211, 153, 0.32); }
+@keyframes scHeroSweep { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
 @media (max-width: 900px) { .landing-actions__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 540px) { .landing-actions__card { min-height: 76px; } .landing-actions__copy small { display: none; } .landing-actions__heading button { font-size: 10px; } }
 @media (min-width: 1024px) and (max-height: 759px) {
@@ -2148,4 +2173,4 @@ dialog.landing-actions__dialog::backdrop { background: rgba(15, 23, 42, .46); }
   .lp-landing-classic .aurora__search .os-actions .lp-btn { width: 100%; justify-content: center; }
   .lp-landing-classic .landing-search-hint { padding: 0 4px; }
 }
-@media (prefers-reduced-motion: reduce) { .landing-actions__card { transition: none; } .landing-actions__card:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .landing-actions__card, .amr__card, .qb3d__chip, .aurora__search::after { transition: none; animation: none; } .landing-actions__card:hover, .amr__card:hover { transform: none; } }

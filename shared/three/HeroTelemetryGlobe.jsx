@@ -224,19 +224,30 @@ export default function HeroTelemetryGlobe({ activeCountry = 'IN' }) {
       });
       hiMatsRef.current = nextHiMats;
 
-      // Delicate orbital equator halo ring
+      // Dual counter-tilted orbital telemetry rings
       const orbitGeo = new THREE.RingGeometry(radius * 1.18, radius * 1.186, 128);
       const orbitMat = new THREE.MeshBasicMaterial({
         color: 0xf59e0b,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.24
+        opacity: 0.28
       });
       const orbitRing = new THREE.Mesh(orbitGeo, orbitMat);
       orbitRing.rotation.x = Math.PI / 2.25;
       orbitRing.rotation.y = 0.2;
       globe.add(orbitRing);
-      disposables.push(orbitGeo, orbitMat);
+      const orbitGeo2 = new THREE.RingGeometry(radius * 1.26, radius * 1.265, 128);
+      const orbitMat2 = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.19
+      });
+      const orbitRing2 = new THREE.Mesh(orbitGeo2, orbitMat2);
+      orbitRing2.rotation.x = Math.PI / 2.6;
+      orbitRing2.rotation.y = -0.45;
+      globe.add(orbitRing2);
+      disposables.push(orbitGeo, orbitMat, orbitGeo2, orbitMat2);
 
       // Tiny crisp 3D sculptural Location Pins bobbing on the 5 flagship hubs + major cities
       const pinCities = [
@@ -305,9 +316,12 @@ export default function HeroTelemetryGlobe({ activeCountry = 'IN' }) {
 
         const sMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
         const head = new THREE.Mesh(sparkGeo, sMat);
-        globe.add(head);
-        disposables.push(sMat);
-        travelers.push({ head, curve, offset: idx * 0.19, speed: 0.2 + (idx % 3) * 0.06 });
+        const tailMat = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.78 });
+        const tail = new THREE.Mesh(sparkGeo, tailMat);
+        tail.scale.setScalar(0.68);
+        globe.add(head, tail);
+        disposables.push(sMat, tailMat);
+        travelers.push({ head, tail, curve, offset: idx * 0.19, speed: 0.22 + (idx % 3) * 0.065 });
       });
 
       const onPointer = (e) => {
@@ -350,21 +364,24 @@ export default function HeroTelemetryGlobe({ activeCountry = 'IN' }) {
           globe.rotation.x += (targetRotXRef.current - globe.rotation.x) * 0.035;
 
           stars.rotation.y = reduced ? 0 : t * 0.012;
-          orbitRing.rotation.z = reduced ? 0 : t * 0.1;
+          orbitRing.rotation.z = reduced ? 0 : t * 0.12;
+          orbitRing2.rotation.z = reduced ? 0 : -t * 0.085;
 
           halos.forEach(({ mesh, mat }, idx) => {
-            const p = reduced ? 0.2 : ((t * 0.68 + idx * 0.17) % 1);
-            const s = 0.85 + p * 1.25;
+            const p = reduced ? 0.2 : ((t * 0.74 + idx * 0.17) % 1);
+            const s = 0.85 + p * 1.45;
             mesh.scale.set(s, s, 1);
-            mat.opacity = (1 - p) * 0.55;
+            mat.opacity = (1 - p) * 0.62;
           });
           pinGroups.forEach(({ grp, basePos, normal, phase }) => {
-            const bob = reduced ? 0 : Math.sin(t * 2.2 + phase) * 0.045;
+            const bob = reduced ? 0 : Math.sin(t * 2.4 + phase) * 0.05;
             grp.position.copy(basePos).addScaledVector(normal, bob);
           });
-          travelers.forEach(({ head, curve, offset, speed }) => {
+          travelers.forEach(({ head, tail, curve, offset, speed }) => {
             const u = reduced ? 0.5 : (t * speed + offset) % 1;
+            const uTail = (u + 0.96) % 1;
             head.position.copy(curve.getPointAt(u));
+            if (tail) tail.position.copy(curve.getPointAt(uTail));
           });
 
           renderer.render(scene, camera);

@@ -104,6 +104,13 @@ export function persistLastCockpitRun({ sessionId = '', folderId = '' } = {}) {
   } catch (_) {}
 }
 
+export function clearLastCockpitRun() {
+  try {
+    localStorage.removeItem(LAST_COCKPIT_SESSION_KEY);
+    localStorage.removeItem(LAST_COCKPIT_FOLDER_KEY);
+  } catch (_) {}
+}
+
 export function readLastCockpitRun() {
   try {
     return {
@@ -267,6 +274,22 @@ export async function openFolderFromRoute({
   setActiveTab,
   isMaster = false
 }) {
+  // Instant local-first paint from IndexedDB (<20ms) while server delta syncs cleanly
+  try {
+    const [cachedLeads, localCp] = await Promise.all([
+      readVaultLeads(folderId).catch(() => []),
+      readJobCheckpoint(folderId).catch(() => null)
+    ]);
+    if (Array.isArray(cachedLeads) && cachedLeads.length > 0) {
+      applyLoadedFolderState({
+        detail: { folder: { ...(localCp || {}), id: folderId }, leads: cachedLeads },
+        isLiveSession: false, setQuery, setCity, setCountry,
+        resetAllFilters, vault, stream, activeSessionIdRef, activeFolderIdRef,
+        setHasExecutedSearch, setActiveTab
+      });
+    }
+  } catch (_) {}
+
   const rawDetail = await scrapedFolders.loadFolderScope(folderId, {});
   const detail = await hydrateDetailWithLocalVault(folderId, rawDetail);
   applyLoadedFolderState({
@@ -301,6 +324,25 @@ export async function restoreLastCockpitRun({
   setActiveTab
 }) {
   if (typeof shouldAbort === 'function' && shouldAbort()) return false;
+  const { sessionId: storedSid, folderId: storedFid } = readLastCockpitRun();
+  // Fast local-first paint from IndexedDB (<20ms) when a local folder checkpoint exists
+  if (storedFid) {
+    try {
+      const [localLeads, localCp] = await Promise.all([
+        readVaultLeads(storedFid).catch(() => []),
+        readJobCheckpoint(storedFid).catch(() => null)
+      ]);
+      if (localCp && Boolean(localCp.isMaster) === Boolean(isMaster) && Array.isArray(localLeads) && localLeads.length > 0 && !(typeof shouldAbort === 'function' && shouldAbort())) {
+        applyLoadedFolderState({
+          detail: { folder: { ...localCp, id: storedFid }, leads: localLeads },
+          isLiveSession: false, setQuery, setCity, setCountry,
+          resetAllFilters, vault, stream, activeSessionIdRef, activeFolderIdRef,
+          setHasExecutedSearch, setActiveTab
+        });
+      }
+    } catch (_) {}
+  }
+
   const [jobs, savedSessions] = await Promise.all([
     getScrapeJobs?.().catch(() => null),
     getSessions?.().catch(() => [])
@@ -311,10 +353,15 @@ export async function restoreLastCockpitRun({
   );
   if (live) return false;
 
-  const { sessionId: storedSid, folderId: storedFid } = readLastCockpitRun();
-  const saved = (Array.isArray(savedSessions) ? savedSessions : []).find(
-    (item) => String(item.id || item.sessionId) === String(storedSid)
+  const savedList = Array.isArray(savedSessions) ? savedSessions : [];
+  const saved = savedList.find(
+    (item) => String(item.id || item.sessionId) === String(storedSid) || (storedFid && String(item.id || item.folderId) === String(storedFid))
   );
+  // Skip calling /folders/:id/leads when server vault was wiped or folder no longer exists (prevents 404 noise)
+  if ((storedFid || storedSid) && !saved && savedList.length === 0) {
+    clearLastCockpitRun();
+    return false;
+  }
   const targetFolderId = storedFid || saved?.folderId || '';
   if (targetFolderId && typeof scrapedFolders?.loadFolderScope === 'function') {
     try {
@@ -329,7 +376,9 @@ export async function restoreLastCockpitRun({
           setHasExecutedSearch, setActiveTab
         });
       }
-    } catch (_) {}
+    } catch (err) {
+      if (err?.response?.status === 404) clearLastCockpitRun();
+    }
   }
   if (!storedSid || (typeof shouldAbort === 'function' && shouldAbort())) return false;
   if (activeSessionIdRef) activeSessionIdRef.current = storedSid;

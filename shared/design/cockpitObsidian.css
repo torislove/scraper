@@ -550,3 +550,46 @@ button.cc-kpi-card { cursor: pointer; }
 }
 .mbn-item { color: #cbd5e1 !important; }
 .mbn-item.is-active { color: #fbbf24 !important; }
+
+/* ── 8. Command Center Live Telemetry Motion & Arrival Glows ─────────────── */
+.lp-cockpit-shell .cc-data-table tbody tr {
+  transition: background 180ms ease, transform 180ms ease;
+}
+.lp-cockpit-shell .cc-data-table tbody tr.is-fresh-lead {
+  animation: ccLeadArriveGlow 1.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.zsp-live-chip {
+  position: relative;
+  overflow: hidden;
+}
+.zsp-live-chip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.22), transparent);
+  transform: translateX(-100%);
+  animation: ccChipSweep 2.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.cc-mission-bar {
+  position: relative;
+  overflow: hidden;
+}
+.cc-mission-bar.is-scanning::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #fbbf24, #34d399, transparent);
+  background-size: 200% 100%;
+  animation: ccChipSweep 1.8s linear infinite;
+  pointer-events: none;
+}
+@keyframes ccLeadArriveGlow {
+  0% { background: rgba(16, 185, 129, 0.16); box-shadow: inset 3px 0 0 #34d399; }
+  100% { background: transparent; box-shadow: inset 0 0 0 transparent; }
+}
+@keyframes ccChipSweep {
+  0% { transform: translateX(-100%); background-position: 200% 0; }
+  100% { transform: translateX(100%); background-position: -200% 0; }
+}
