@@ -86,21 +86,35 @@ function mergeCuratedIntoEntry(entry, curatedCity) {
   const allZones = [...(entry.allZones || [])];
   const smartZones = [...(entry.smartZones || [])];
   const curatedZones = Array.isArray(curatedCity?.zones) ? curatedCity.zones : [];
+  const curatedOrder = new Map();
   if (curatedZones.length > 0) {
     const existingNames = new Set(allZones.map((z) => z.name.toLowerCase()));
     const smartNames = new Set(smartZones.map((z) => z.name.toLowerCase()));
-    for (const cz of curatedZones) {
-      const low = cz.name.toLowerCase();
+    curatedZones.forEach((cz, idx) => {
+      const low = String(cz?.name || '').toLowerCase();
+      if (!low) return;
+      if (!curatedOrder.has(low)) curatedOrder.set(low, idx);
       if (!existingNames.has(low)) {
-        allZones.push(cz);
+        allZones.push({ ...cz, source: cz.source || 'curated' });
         existingNames.add(low);
       }
       if (!smartNames.has(low)) {
-        smartZones.push(cz);
+        smartZones.push({ ...cz, source: cz.source || 'curated' });
         smartNames.add(low);
       }
-    }
+    });
   }
+  const sortCuratedFirst = (list) => {
+    if (curatedOrder.size === 0) return list;
+    return [...list].sort((a, b) => {
+      const ia = curatedOrder.get(String(a?.name || '').toLowerCase());
+      const ib = curatedOrder.get(String(b?.name || '').toLowerCase());
+      if (ia !== undefined && ib !== undefined) return ia - ib;
+      if (ia !== undefined) return -1;
+      if (ib !== undefined) return 1;
+      return 0;
+    });
+  };
   let bounds = entry.bounds;
   if (curatedCity?.bounds) {
     bounds = {
@@ -110,8 +124,8 @@ function mergeCuratedIntoEntry(entry, curatedCity) {
       maxLng: Math.max(entry.bounds?.maxLng ?? curatedCity.bounds.maxLng, curatedCity.bounds.maxLng)
     };
   }
-  const cleanAll = stripSyntheticIfCovered(allZones);
-  const cleanSmart = stripSyntheticIfCovered(smartZones);
+  const cleanAll = sortCuratedFirst(stripSyntheticIfCovered(allZones));
+  const cleanSmart = sortCuratedFirst(stripSyntheticIfCovered(smartZones));
   // Return a copy: the cached entry must never be mutated by a curated merge,
   // otherwise stale curated zones get written back into the persistent cache.
   return {
@@ -283,9 +297,13 @@ async function resolveDynamicCity(
       return true;
     });
     const storedMissingCuratedHubs = Boolean(hubCurated) && !cleanRealStored.some((z) => z && Number(z.hubTier) === 1);
+    const storedStaleVersion = Boolean(
+      (storedEntry.source === 'nominatim_offline_places' || storedEntry.source === 'offline_places')
+      && Number(storedEntry?.resolutionMeta?.cacheVersion || 0) < GEO_CACHE_VERSION
+    );
     const tooFewAfterClean = cleanRealStored.length < 12;
     const storedGeojson = storedEntry?.resolutionMeta?.polygon || null;
-    if (!isSparseStored && !storedOnlySynthetic && !storedSprawl && !tooFewAfterClean && !storedMissingCuratedHubs && (!validPin || storedDistKm <= 50)) {
+    if (!storedStaleVersion && !isSparseStored && !storedOnlySynthetic && !storedSprawl && !tooFewAfterClean && !storedMissingCuratedHubs && (!validPin || storedDistKm <= 50)) {
       let entry = mergeCuratedIntoEntry({ ...storedEntry, allZones: cleanRealStored, smartZones: cleanRealStored }, curatedCity);
       const filteredClient = filterZonesToClientUrbanRadius(
         stripSyntheticIfCovered(entry.allZones),
@@ -482,6 +500,7 @@ async function resolveDynamicCity(
       allZones: allZones.length > 0 ? allZones : curatedCandidates,
       smartZones: smartZones.length > 0 ? smartZones : curatedCandidates,
       resolutionMeta: {
+        cacheVersion: GEO_CACHE_VERSION,
         boundarySource: boundary ? (geojson ? 'OSM Municipal Relation Polygon' : 'Nominatim Urban Bounds') : 'Curated Pack',
         hasPolygon: Boolean(geojson),
         ...(geojson && JSON.stringify(geojson).length <= 65536 ? { polygon: geojson } : {}),

@@ -39,8 +39,10 @@ async function main() {
       assert.ok(maxKm <= (isMega ? 28.0 : 14.0), `${cc}:${city} Client zones drifted too far (${maxKm.toFixed(1)} km)`);
       if (city === 'Hyderabad') {
         const hydNames = new Set(target.zones.map((z) => String(z.name || '').toLowerCase()));
+        const hydTop15 = new Set(target.zones.slice(0, 15).map((z) => String(z.name || '').toLowerCase()));
         for (const hub of ['banjara hills', 'jubilee hills', 'ameerpet', 'madhapur', 'hitec city', 'gachibowli', 'kukatpally', 'secunderabad']) {
           assert.ok(hydNames.has(hub), `Hyderabad Client zones missing major commercial hub: ${hub}`);
+          assert.ok(hydTop15.has(hub), `Hyderabad major commercial hub not prioritized in top 15: ${hub}`);
         }
       }
       const badSynth = target.zones.filter((z) => /·\s*(?:north|south|east|west|central).*sector|\b(?:Grid\s+Sector|Commercial\s+Zone|Urban\s+Zone)\b|\((?:Sector|HQ)\)$/i.test(z.name || ''));
