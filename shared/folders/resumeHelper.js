@@ -390,3 +390,27 @@ export async function restoreLastCockpitRun({
   await vault?.loadSessionLeads?.(storedSid);
   return true;
 }
+
+export async function reconcileFinishedSweepLeads({
+  sid = '',
+  folderId = '',
+  scrapedFolders,
+  vault,
+  activeSessionIdRef
+} = {}) {
+  let syncedCount = Number(vault?.metrics?.total || 0);
+  const targetId = folderId || sid;
+  if (targetId && typeof scrapedFolders?.loadFolderScope === 'function') {
+    try {
+      const detail = await scrapedFolders.loadFolderScope(targetId, {});
+      if (sid && activeSessionIdRef?.current && sid !== activeSessionIdRef.current) {
+        return { aborted: true, syncedCount };
+      }
+      if (Array.isArray(detail?.leads) && detail.leads.length >= syncedCount) {
+        vault?.replaceLeads?.(detail.leads);
+        syncedCount = detail.leads.length;
+      }
+    } catch (_) {}
+  }
+  return { aborted: false, syncedCount };
+}

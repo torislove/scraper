@@ -66,7 +66,9 @@ export default function EngineHealthCard() {
                 </div>
                 <div style={{ marginTop: 6, color: '#475569', fontSize: 11, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                   <span>Leads: <b>{row.totalLeads}</b></span>
+                  <span>Mobile: <b>{row.phoneRatePct || 0}%</b></span>
                   <span>Avg: <b>{row.avgLatencyMs}ms</b></span>
+                  {row.errors > 0 && <span style={{ color: '#b91c1c' }}>Err: <b>{row.errors}</b></span>}
                   {row.circuitRetryInSec > 0 && <span>Retry: <b>{row.circuitRetryInSec}s</b></span>}
                 </div>
               </div>

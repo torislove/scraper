@@ -80,4 +80,21 @@ assert.strictEqual(deduped.filter((x) => /^Dr\./i.test(x.name)).length, 2, 'Dist
 assert.strictEqual(deduped.filter((x) => /partha dental/i.test(x.name)).length, 1, 'Partha Dental variants in same city must merge into 1');
 console.log('  [PASS] Cross-engine clinic dedup merged duplicates & preserved distinct doctors');
 
-console.log('ALL 5 PRECISION REGRESSION GROUPS PASSED!');
+// 6. Tenali city zone purity: real municipal wards only, zero outside rural villages / distant town leaks
+(async () => {
+  const geo = require('../server/src/geo');
+  const tenaliGeo = await geo.resolveZonesAsync('Tenali', 'IN', { zoneMode: 'all', bypassCache: true });
+  const tNames = (tenaliGeo.zones || []).map((z) => String(z.name || ''));
+  assert.ok(tNames.length >= 16, `Expected >=16 Tenali urban zones, got ${tNames.length}`);
+  for (const required of ['Kothapet', 'Bose Road', 'Chenchupet', 'Ramalingeswara Pet', 'Morrispet', 'Pinapadu', 'Chinaravuru']) {
+    assert.ok(tNames.includes(required), `Missing Tenali urban ward: ${required}`);
+  }
+  for (const forbidden of ['Burripalem', 'Kollipara', 'Tsundur', 'Gudivada', 'Tangellamudi', 'Telaprolu', 'Vemuru Road']) {
+    assert.ok(!tNames.includes(forbidden), `Outside village/fake zone must not be in Tenali city zones: ${forbidden}`);
+  }
+  console.log('  [PASS] Tenali city zones purified (' + tNames.length + ' inside wards, 0 outside village leaks)');
+  console.log('ALL 6 PRECISION REGRESSION GROUPS PASSED!');
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -146,7 +146,7 @@ export function createLiveStream({ url, fallbackUrl = '', onSource, onStatus, on
     }
     attempt += 1;
     emitAttempt(attempt);
-    if (attempt >= 3) {
+    if (attempt >= 6) {
       emitStatus('error');
     } else {
       emitStatus('connecting');

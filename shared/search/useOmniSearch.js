@@ -277,6 +277,10 @@ export default function useOmniSearch({
         : (rawCity.includes(',') && (stateName || item.type === 'district') ? rawCity : rawCity.split(',')[0].trim());
     const cleanCity = baseCity || rawCity;
 
+    const isSubLocality = Boolean(
+      (item.parentCity && item.parentCity.toLowerCase() !== rawCity.toLowerCase()) ||
+      (item.locality && item.locality.toLowerCase() === rawCity.toLowerCase())
+    );
     pickedCountryRef.current = { city: cleanCity, country: pickedCc };
     locationMetaRef.current = item.coordinates && Number.isFinite(item.coordinates.lat)
       ? {
@@ -284,13 +288,15 @@ export default function useOmniSearch({
         lng: item.coordinates.lng,
         name: rawCity || item.text,
         city: cleanCity || rawCity || '',
+        ...(isSubLocality ? { locality: item.locality || rawCity, parentCity: item.parentCity || '', isSubLocality: true } : {}),
         state: stateName || '',
         country: pickedCc,
-        radiusKm: 4.0
+        radiusKm: isSubLocality ? 2.5 : 4.0
       }
       : {
         name: rawCity || item.text,
         city: cleanCity || rawCity || '',
+        ...(isSubLocality ? { locality: item.locality || rawCity, parentCity: item.parentCity || '', isSubLocality: true } : {}),
         state: stateName || '',
         country: pickedCc
       };
@@ -353,6 +359,20 @@ export default function useOmniSearch({
     const meta = locationMetaRef.current;
     if (meta && !cityMatches(meta, finalC)) locationMetaRef.current = null;
     if (meta && cityMatches(meta, finalC) && !meta.country) meta.country = effectiveCountry;
+    if (!locationMetaRef.current && !isMaster) {
+      const sov = findSovereignPlace(finalC);
+      if (sov && (sov.parentCity || sov.locality)) {
+        locationMetaRef.current = {
+          name: sov.name || finalC,
+          city: finalC,
+          locality: sov.locality || sov.name,
+          parentCity: sov.parentCity || sov.city || '',
+          isSubLocality: true,
+          state: sov.state || '',
+          country: sov.country || effectiveCountry
+        };
+      }
+    }
 
     setOpen(false);
     setActiveIndex(-1);
@@ -453,30 +473,10 @@ export default function useOmniSearch({
   const activeItem = activeIndex >= 0 ? flatItems[activeIndex] : null;
 
   return {
-    input,
-    setInput,
-    onInputChange,
-    open,
-    openPanel,
-    closePanel,
-    activeIndex,
-    setActiveIndex: setActive,
-    activeItem,
-    moveActive,
-    flatItems,
-    groups,
-    loading,
-    error,
-    notice,
-    noticeCountry,
-    setNotice,
-    recents,
-    clearRecents,
-    select,
-    sweep,
-    resolveSweepIntent,
-    applyMasterCheck,
-    clear,
+    input, setInput, onInputChange, open, openPanel, closePanel, activeIndex,
+    setActiveIndex: setActive, activeItem, moveActive, flatItems, groups,
+    loading, error, notice, noticeCountry, setNotice, recents, clearRecents,
+    select, sweep, resolveSweepIntent, applyMasterCheck, clear,
     parsed: useMemo(() => strictParseSearchIntent(input, city), [input, city])
   };
 }

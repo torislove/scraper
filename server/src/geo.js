@@ -182,7 +182,7 @@ function resolveZones(location, countryCode = 'IN', zoneMode = 'smart') {
  * Full Async Zero-Cost OSM Planet + Nominatim Polygon + Offline GeoNames resolver.
  * Merges authoritative curated landmark seeds with full municipal QLever OSM + GeoNames coverage.
  */
-async function resolveZonesAsync(location, countryCode = 'IN', { zoneMode = 'smart', lockCountry = false, locationMeta = null, includeOutskirts = false } = {}) {
+async function resolveZonesAsync(location, countryCode = 'IN', { zoneMode = 'smart', lockCountry = false, locationMeta = null, includeOutskirts = false, instantCityFast = false } = {}) {
   const cleanInputLoc = normalizeLocSafe(location, countryCode) || location;
   const metaCc = locationMeta?.country && isCountryEnabled(locationMeta.country)
     ? String(locationMeta.country).toUpperCase()
@@ -222,7 +222,8 @@ async function resolveZonesAsync(location, countryCode = 'IN', { zoneMode = 'sma
     pinCenter,
     state: resolvedState,
     fallbackCentroid: pinCenter || centroid,
-    includeOutskirts: Boolean(includeOutskirts)
+    includeOutskirts: Boolean(includeOutskirts),
+    instantCityFast: Boolean(instantCityFast)
   });
 
   const finalZones = prioritizeTargetWard(resolved.zones, cleanInputLoc).map((z) => {
@@ -258,6 +259,8 @@ async function resolveZonesAsync(location, countryCode = 'IN', { zoneMode = 'sma
     corridors: resolved.corridors || [],
     hierarchyLabels: resolved.hierarchyLabels || null,
     rejectTerms: curatedCity?.rejectTerms || [],
+    cached: Boolean(resolved.resolutionMeta?.cached),
+    progressiveHydrating: Boolean(resolved.progressiveHydrating),
     zones: finalZones
   };
 }

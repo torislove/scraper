@@ -491,9 +491,9 @@ function registerFolderRoutes(app, orchestrator) {
     if (String(process.env.ROLE || 'all').toLowerCase() === 'api') {
       folderStore.reloadFromDiskIfChanged?.();
     }
-    const detail = folderStore.getFolderDetail(req.params.id);
-    if (!detail) return res.status(404).json({ ok: false, error: 'Folder not found' });
-    if (!canAccess(req, detail.folder)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
+    const f = folderStore.getFolderMeta(req.params.id);
+    if (!f) return res.status(404).json({ ok: false, error: 'Folder not found' });
+    if (!canAccess(req, f)) return res.status(403).json({ ok: false, error: 'This folder belongs to another workspace.' });
     const meta = folderStore.deleteFolder(req.params.id);
     if (meta && Array.isArray(meta.sessionIds)) {
       for (const sid of meta.sessionIds) {

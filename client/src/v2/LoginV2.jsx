@@ -76,13 +76,14 @@ export default function LoginV2({ variant = 'client', initialMode = 'signin' }) 
     const u = session.user || {};
     const isAdminUser = u.role === 'admin' || u.role === 'superadmin';
     const hasPaidPlan = u.plan && u.plan !== 'starter';
-    if (!isAdminUser && (!u.planSelected || !hasPaidPlan)) {
+    const isLoopback = typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+    if (!isLoopback && config.paymentRequired !== false && !isAdminUser && (!u.planSelected || !hasPaidPlan)) {
       navigate('/pricing?onboarding=1', { replace: true });
       return;
     }
     const hasExplicitNext = Boolean(new URLSearchParams(location.search).get('next') || location.state?.from);
     navigate(hasExplicitNext ? nextPath : '/?focus=search', { replace: true });
-  }, [navigate, nextPath, location.search, location.state?.from]);
+  }, [navigate, nextPath, location.search, location.state?.from, config.paymentRequired]);
 
   const onTermsBlocked = useCallback(() => {
     setTermsWarning(true);

@@ -10,7 +10,7 @@ from tls_handshake import (
     get_curl_session,
     get_primp_client,
 )
-from contact_crawler import extract_contacts_from_html_rich
+from contact_crawler import extract_contacts_from_html_rich, crawl_single_website_contacts
 
 
 class TestTlsHandshakesAndCrawler(unittest.TestCase):
@@ -77,6 +77,45 @@ class TestTlsHandshakesAndCrawler(unittest.TestCase):
         self.assertEqual(res["decisionMaker"]["name"], "Dr. Aarav Mehta")
         for key in ("instagram", "facebook", "linkedin", "youtube", "twitter", "tiktok", "threads"):
             self.assertTrue(res["socials"].get(key), f"Missing social {key}")
+
+    def test_subpage_crawled_when_only_landlines_present(self):
+        pages = {
+            "https://cityhosp-example.in": (
+                "<html><body>"
+                "<a href='tel:08632234567'>Reception</a>"
+                "<a href='tel:18602001234'>Toll Free</a>"
+                "<a href='/contact'>Contact Us</a>"
+                "</body></html>"
+            ),
+            "https://cityhosp-example.in/contact": (
+                "<html><body>"
+                "<p>Emergency Mobile: +91 98480 99887</p>"
+                "<p>Email: desk@cityhosp-example.in</p>"
+                "</body></html>"
+            ),
+        }
+        res = crawl_single_website_contacts(
+            "https://cityhosp-example.in",
+            lambda u, timeout=5: pages.get(u.rstrip("/"), ""),
+            lambda u: True,
+            lambda u: False,
+        )
+        self.assertIn("desk@cityhosp-example.in", res["emails"])
+        self.assertTrue(res["phones"], "Expected phones collected")
+        self.assertIn("98480", res["phones"][0], f"Expected mobile prioritized first, got {res['phones']}")
+
+    def test_protocol_relative_wa_and_hydration_tel_extraction(self):
+        html = """
+        <html><body>
+          <a href="//wa.me/919848077665">Chat WhatsApp</a>
+          <script>window.__DATA__ = {"phoneUrl": "tel:+919848011223"};</script>
+        </body></html>
+        """
+        res = extract_contacts_from_html_rich(html, base_url="https://hydra-hospital.in")
+        self.assertEqual(res["whatsapp"], "https://wa.me/919848077665")
+        joined = ",".join(res["phones"])
+        self.assertIn("9848077665", joined)
+        self.assertIn("9848011223", joined)
 
 
 if __name__ == "__main__":

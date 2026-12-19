@@ -11,10 +11,10 @@ function createCleanViteLogger() {
   logger.error = (msg, options) => {
     const text = String(msg || '');
     const errDetail = String(options?.error?.message || options?.error?.code || '');
-    if (text.includes('http proxy error') && /ECONNRESET|EPIPE|ECONNABORTED|ETIMEDOUT/i.test(`${text} ${errDetail}`)) {
+    if (/(?:http|ws)\s+proxy(?:\s+socket)?\s+error/i.test(text) && /ECONNRESET|EPIPE|ECONNABORTED|ETIMEDOUT/i.test(`${text} ${errDetail}`)) {
       return;
     }
-    if (text.includes('http proxy error') && /ECONNREFUSED|EADDRINUSE/i.test(`${text} ${errDetail}`)) {
+    if (/(?:http|ws)\s+proxy(?:\s+socket)?\s+error/i.test(text) && /ECONNREFUSED|EADDRINUSE/i.test(`${text} ${errDetail}`)) {
       const now = Date.now();
       if (now - lastProxyWarnAt > 15000) {
         lastProxyWarnAt = now;
@@ -29,6 +29,10 @@ function createCleanViteLogger() {
 }
 
 function releaseOnClose(proxy) {
+  proxy.on('proxyReqWs', (_proxyReq, req, socket) => {
+    if (socket && typeof socket.on === 'function') socket.on('error', () => {});
+    if (req?.socket && typeof req.socket.on === 'function') req.socket.on('error', () => {});
+  });
   proxy.on('proxyRes', (proxyRes, req, res) => {
     const cleanup = () => {
       if (!res.writableEnded) {
@@ -82,6 +86,7 @@ export default defineConfig({
         secure: false,
         ws: true,
         timeout: 0,
+        proxyTimeout: 0,
         configure: releaseOnClose
       },
       '/logs': {

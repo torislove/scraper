@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { CheckCircle2, Copy, ExternalLink, MapPin, MessageSquare, Phone, Smartphone, Star } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Copy, ExternalLink, MapPin, MessageSquare, Phone, Smartphone, Star } from 'lucide-react';
 import { cx } from '../../uiFormatters';
 import { VendorAvatar } from '../cards/MetricCard';
 import { calculateHaversineKm, countSocialProfiles } from '../../utils/leadHelpers';
@@ -18,7 +18,8 @@ function LeadMobileCard({
   originLng,
   country = 'IN',
   query = '',
-  isFresh = false
+  isFresh = false,
+  isPhonePop = false
 }) {
   const vLat = vendor.latitude ?? vendor.lat;
   const vLng = vendor.longitude ?? vendor.lng;
@@ -44,7 +45,8 @@ function LeadMobileCard({
       className={cx(
         'lp-lead-card cc-mob-card',
         selected && 'is-selected',
-        isFresh && 'lp-row-enter'
+        isFresh && 'lp-row-enter',
+        isPhonePop && 'lp-enrich-pop'
       )}
     >
       <div className="flex items-start gap-2.5">
@@ -65,7 +67,13 @@ function LeadMobileCard({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <b className="truncate text-[14px] font-extrabold text-slate-100">{cleanTitle}</b>
-                {vendor.verified !== false && <CheckCircle2 size={14} color="#34d399" className="shrink-0" />}
+                {mobDisplay ? (
+                  <CheckCircle2 size={14} color="#34d399" title="Mobile verified" className="shrink-0" />
+                ) : landDisplay ? (
+                  <Phone size={13} color="#fbbf24" title="STD landline only" className="shrink-0" />
+                ) : (
+                  <AlertCircle size={13} color="#f87171" title="No phone number" className="shrink-0" />
+                )}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
                 {displayTaxonomy.subcategory && (

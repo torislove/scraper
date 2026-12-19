@@ -128,11 +128,19 @@ function decomposeDisplaySubcategoriesToSearchTerms(queries = [], baseQuery = ''
   for (const raw of input) {
     const s = String(raw || '').trim();
     if (!s) continue;
-    const noParen = s.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-    if (/[&,/]/.test(noParen)) {
+    const noParen = s
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/\b24\s*\/\s*7\b/gi, '24x7')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const hasSplittableDelim = /(?:&|,|\band\b|(?<![0-9])\/|\/(?![0-9]))/i.test(noParen);
+    if (hasSplittableDelim) {
       const nounMatch = noParen.match(TYPE_NOUN_SUFFIX_RE);
       const headNoun = nounMatch ? nounMatch[1] : '';
-      const parts = noParen.split(/\s*(?:&|,|\/|\band\b)\s*/i).map((p) => p.trim()).filter((p) => p.length >= 3);
+      const parts = noParen
+        .split(/\s*(?:&|,|\band\b|(?<![0-9])\s*\/\s*|\s*\/\s*(?![0-9]))\s*/i)
+        .map((p) => p.trim().replace(/^\d{1,2}\s+(?=(?:emergency|specialit))/i, ''))
+        .filter((p) => p.length >= 3 && !/^\d+$/.test(p));
       for (const p of parts) {
         const words = p.split(/\s+/).length;
         if (words <= 5) {

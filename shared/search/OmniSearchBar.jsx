@@ -20,11 +20,25 @@ import './search.css';
 import { useUiTheme } from '../ui/uiTheme';
 import './searchDark.css';
 
-function defaultSuggest({ q, country: cc, signal, isMaster = false }) {
+async function defaultSuggest({ q, country: cc, signal, isMaster = false }) {
   const m = isMaster ? '&isMaster=1' : '';
-  return fetch(`${API_URL}/search/suggest?q=${encodeURIComponent(q)}&country=${encodeURIComponent(cc || 'IN')}${m}`, { signal })
-    .then((res) => (res.ok ? res.json() : { suggestions: [] }))
-    .catch(() => ({ suggestions: [] }));
+  const url = `${API_URL}/search/suggest?q=${encodeURIComponent(q)}&country=${encodeURIComponent(cc || 'IN')}${m}`;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (signal?.aborted) return { suggestions: [] };
+    try {
+      const res = await fetch(url, { signal });
+      if (res.ok) return await res.json();
+      if (attempt === 0 && (res.status === 502 || res.status === 503 || res.status === 504)) {
+        await new Promise((r) => setTimeout(r, 180));
+        continue;
+      }
+      return { suggestions: [] };
+    } catch (err) {
+      if (err?.name === 'AbortError' || signal?.aborted || attempt === 1) return { suggestions: [] };
+      await new Promise((r) => setTimeout(r, 180));
+    }
+  }
+  return { suggestions: [] };
 }
 
 export default function OmniSearchBar({

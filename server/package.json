@@ -4,8 +4,9 @@
   "description": "Clean Polyglot Zero-Chromium Lead Harvest Engine",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
-    "dev": "node index.js"
+    "start": "node devStart.js",
+    "start:raw": "node index.js",
+    "dev": "node devStart.js"
   },
   "type": "commonjs",
   "dependencies": {

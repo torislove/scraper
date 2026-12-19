@@ -7,7 +7,7 @@ import { useSweepStream } from './hooks/useSweepStream';
 import { useLeadsVault } from './hooks/useLeadsVault';
 import { useScrapedFolders } from '@shared/folders/useScrapedFolders';
 import ScrapedFoldersModal from '@shared/folders/ScrapedFoldersModal';
-import { applyLoadedFolderState, canResumeFolderState, executeFolderResume, openFolderFromRoute, persistLastCockpitRun, restoreLastCockpitRun } from '@shared/folders/resumeHelper';
+import { applyLoadedFolderState, canResumeFolderState, executeFolderResume, openFolderFromRoute, persistLastCockpitRun, reconcileFinishedSweepLeads, restoreLastCockpitRun } from '@shared/folders/resumeHelper';
 import { useCityZones } from '@shared/cockpit/useCityZones';
 import CockpitMissionBar from '@shared/cockpit/CockpitMissionBar';
 import AdminSitePopupHost from '@shared/popups/AdminSitePopupHost';
@@ -124,17 +124,10 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
       if (sid) {
         try { localStorage.setItem('lp_cockpit_last_session', String(sid)); } catch (_) { /* ignore */ }
       }
-      let syncedCount = vault.metrics.total;
-      if (sid) {
-        try {
-          const detail = await scrapedFolders.loadFolderScope(payload?.folderId || activeFolderIdRef.current || sid, {});
-          if (sid !== activeSessionIdRef.current) return;
-          if (Array.isArray(detail?.leads) && detail.leads.length >= syncedCount) {
-            vault.replaceLeads(detail.leads);
-            syncedCount = detail.leads.length;
-          }
-        } catch (_) { /* ignore */ }
-      }
+      const { aborted, syncedCount } = await reconcileFinishedSweepLeads({
+        sid, folderId: payload?.folderId || activeFolderIdRef.current || '', scrapedFolders, vault, activeSessionIdRef
+      });
+      if (aborted) return;
       const st = String(payload?.status || '').toLowerCase();
       const doneZ = Number(payload?.overallCompletedMandals ?? 0), totalZ = Number(payload?.totalMandalsAcrossAll ?? 0);
       if (st === 'target_reached' || ((st === 'complete' || st === 'completed') && (totalZ <= 1 || doneZ >= totalZ))) {
@@ -435,6 +428,7 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
             metrics={vault.metrics}
             selectedZone={filterState.query}
             onSelectZone={(z) => handleFilterChange('query', z)}
+            onSweepZone={(z) => void handleStartSweep(activeSubcategories, [z])}
             onStopSweep={handleStopSweep}
             onResumeSweep={canResumeNow ? handleResumeSweep : undefined}
             mobileOpen={mobileZonesOpen}

@@ -37,11 +37,11 @@ function nearestCuratedHub(lat, lng, cityName, countryCode) {
 }
 
 const PLUS_CODE_RE = /\b[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\b/gi;
-const LANDMARK_NOISE_RE = /^(?:near|opp\.?|opposite|beside|behind|next\s+to|adjacent\s+to|in\s+front\s+of|above|below|is\s+|d\.?\s*no\.?|door\s*no\.?|plot\s*no\.?|flat\s*no\.?|shop\s*no\.?|h\.?\s*no\.?|ground\s+floor|first\s+floor|second\s+floor|nearest\s+land\s*mark)/i;
-const INLINE_LANDMARK_RE = /\b(?:opp\.?|opposite|beside|nearest\s+land\s*mark|showroom|petrol\s*bunk|tyres?)\b/i;
-const FRAGMENT_ZONE_RE = /^(?:line|lane|road|street|cross|main|ward|block|phase|sector|building|complex|plaza|arcade|mansion|nilayam|towers?|heights?|\d+(?:st|nd|rd|th)\s+(?:line|lane|cross|floor|block))$/i;
-const DOOR_NUM_PREFIX_RE = /^\d+[-/]\d+/;
-const BARE_ROAD_RE = /^(?:unnamed\s+road|main\s+road|ring\s+road|service\s+road|bypass\s+road|[\w\s.'-]+?\b(?:rd|road|highway|hwy|nh[-\s]?\d+|street|st|avenue|ave|lane|ln)\.?)$/i;
+const LANDMARK_NOISE_RE = /^(?:near|opp\.?|opposite|beside|behind|next\s+to|adjacent\s+to|in\s+front\s+of|above|below|is\s+|dr\.?\s*no\.?|d\.?\s*no\.?|door\s*no\.?|plot\s*no\.?|flat\s*no\.?|shop\s*no\.?|h\.?\s*no\.?|ground\s+floor|first\s+floor|second\s+floor|nearest\s+land\s*mark)/i;
+const INLINE_LANDMARK_RE = /\b(?:opp\.?|opposite|beside|nearest\s+land\s*mark|showroom|petrol\s*bunk|tyres?|campus)\b/i;
+const FRAGMENT_ZONE_RE = /^(?:line|lane|road|street|cross|main|ward|block|phase|sector|building|complex|plaza|arcade|mansion|nilayam|towers?|heights?|old|new|east|west|north|south|phase\s*[-#]?\s*\d+|sector\s*[-#]?\s*\d+|block\s*[-#]?\s*[a-z0-9]+|\d+(?:st|nd|rd|th)\s+(?:line|lane|cross|floor|block))$/i;
+const DOOR_NUM_PREFIX_RE = /^(?:dr\.?\s*no\.?\s*[:#-]?\s*)?\d+[-/]\d+/i;
+const BARE_ROAD_RE = /^(?:unnamed\s+road|main\s+road|ring\s+road|service\s+road|bypass\s+road|[\w\s.'-]+?\b(?:rd|road|highway|hwy|nh[-\s]?\d+|street|st|avenue|ave|lane|ln|industrial\s+(?:estate|area|park))\.?)$/i;
 const NON_LATIN_SCRIPT_RE = /[\u0600-\u06FF\u0900-\u097F\u0C00-\u0C7F\u0B80-\u0BFF\u0C80-\u0CFF]/;
 
 function isDirtyZoneLabel(val = '') {
@@ -71,7 +71,13 @@ function stripZoneStreetAndRepeatNoise(val = '') {
     if (rest.length >= 4 && !/^(?:road|rd|street|st|lane|ln)$/i.test(rest)) s = rest;
   }
   s = s.replace(REPEATED_WORD_RE, '$1').replace(/\s{2,}/g, ' ').trim();
+  s = s.replace(/^(?:dr\.?\s*no\.?|d\.?\s*no\.?|door\s*no\.?)\s*[:#-]?\s*[\d/-]+[a-z]?\s*/i, '').trim();
   if (/^ganganammapeta$/i.test(s)) s = 'Ganganamma Peta';
+  if (/^arund[ae]l\s*pet(?:a)?$/i.test(s)) s = 'Arundelpet';
+  if (/^kotha\s*peta$/i.test(s)) s = 'Kothapeta';
+  if (/^(?:g\.?\s*v\.?|pottur\s*vari|guntur\s*vari)\s*thota$/i.test(s)) s = 'Gunturvari Thota';
+  if (/^brodipeta$/i.test(s)) s = 'Brodipet';
+  if (/^laxmipuram$/i.test(s)) s = 'Lakshmipuram';
   return s;
 }
 

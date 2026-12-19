@@ -10,20 +10,20 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BACKEND_URL } from '../../apiConfig';
+import { API_URL } from '../../apiConfig';
 
-const ENGINE_HEALTH_URL = 'http://127.0.0.1:5055/health';
-const SIDECAR_HEALTH_URL = 'http://127.0.0.1:5003/health';
-const SERVER_HEALTH_URL = `${String(BACKEND_URL || '').replace(/\/+$/, '')}/api/health`;
+const CLEAN_API = String(API_URL || '/api').replace(/\/+$/, '');
+const SERVER_HEALTH_URL = `${CLEAN_API}/health`;
+const DETAIL_HEALTH_URL = `${CLEAN_API}/deep-profile/health?detail=1&local=1`;
 
 const OFFLINE = { status: 'offline', detail: '', latencyMs: null, checkedAt: 0 };
 
-async function probe(url, timeoutMs = 4000) {
+async function probe(url, timeoutMs = 4500) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const started = performance.now();
   try {
-    const res = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+    const res = await fetch(url, { signal: controller.signal, cache: 'no-store', credentials: 'include' });
     const latencyMs = Math.round(performance.now() - started);
     let body = {};
     try { body = await res.json(); } catch (_) { /* non-JSON body */ }
@@ -56,12 +56,26 @@ export function useFleetHealth(intervalMs = 5000) {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     try {
-      const [server, engine, sidecar] = await Promise.all([
+      const [server, detail] = await Promise.all([
         probe(SERVER_HEALTH_URL),
-        probe(ENGINE_HEALTH_URL),
-        probe(SIDECAR_HEALTH_URL)
+        probe(DETAIL_HEALTH_URL)
       ]);
       if (!mountedRef.current) return;
+      const now = Date.now();
+      const raw = detail?.raw || {};
+      const sidecarInfo = raw?.engines?.tlsSidecar;
+      const sidecar = detail.status === 'offline'
+        ? { ...OFFLINE, detail: detail.detail, checkedAt: now }
+        : {
+            status: sidecarInfo?.ok ? 'online' : 'degraded',
+            detail: String(sidecarInfo?.status || (sidecarInfo?.ok ? 'ready' : 'unavailable')),
+            latencyMs: detail.latencyMs,
+            checkedAt: now
+          };
+      const localInfo = raw?.localEngine;
+      const engine = localInfo?.available
+        ? { status: localInfo.healthy ? 'online' : 'degraded', detail: localInfo.healthy ? 'online' : 'degraded', latencyMs: detail.latencyMs, checkedAt: now }
+        : { ...OFFLINE, detail: 'standalone off', checkedAt: now };
       setFleet({ server, engine, sidecar });
       setAnyOnline(server.status === 'online' || engine.status === 'online');
     } finally {

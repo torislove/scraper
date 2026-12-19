@@ -246,6 +246,8 @@ def enrich_lead_dossier(name, locality, city, country="IN", website=""):
         "linkedin": "",
         "youtube": "",
         "twitter": "",
+        "tiktok": "",
+        "threads": "",
         "mapsLink": "",
         "rating": None,
         "reviewsCount": None,
@@ -266,6 +268,14 @@ def enrich_lead_dossier(name, locality, city, country="IN", website=""):
                 result["email"] = contacts["emails"][0]
             if contacts.get("whatsapp"):
                 result["whatsappLink"] = contacts["whatsapp"]
+                wa_d = re.sub(r'\D', '', str(contacts["whatsapp"]))
+                if not result["mobilePhone"] and len(wa_d) >= 10:
+                    d10 = wa_d[-10:]
+                    if d10 not in BLACKLISTED_PHONES and '00000' not in d10:
+                        if country == "IN" and d10[0] in '6789':
+                            result["mobilePhone"] = f"+91{d10}"
+                        elif country != "IN":
+                            result["mobilePhone"] = f"+{wa_d}"
             for raw_ph in (contacts.get("phones") or []):
                 p_digits = re.sub(r'\D', '', str(raw_ph or ''))
                 if len(p_digits) >= 7 and p_digits[-10:] not in BLACKLISTED_PHONES and '00000' not in p_digits:
@@ -274,7 +284,7 @@ def enrich_lead_dossier(name, locality, city, country="IN", website=""):
                     elif not result["landlinePhone"]:
                         result["landlinePhone"] = str(raw_ph).strip()
             socs = contacts.get("socials", {})
-            for k in ["instagram", "facebook", "linkedin", "youtube", "twitter"]:
+            for k in ["instagram", "facebook", "linkedin", "youtube", "twitter", "tiktok", "threads"]:
                 if socs.get(k):
                     result[k] = socs[k]
         except Exception:
@@ -282,8 +292,8 @@ def enrich_lead_dossier(name, locality, city, country="IN", website=""):
 
     # 2. Search Online Dossier in parallel (Yahoo SERP first with /RU= unwrapping, Bing TLS only if clean)
     queries = [
-        f'"{name}" "{city}" phone OR mobile OR contact OR email',
-        f'"{name}" "{city}" (site:instagram.com OR site:facebook.com OR site:linkedin.com OR site:youtube.com)'
+        f'"{name}" "{city}" phone OR mobile OR whatsapp OR contact OR email',
+        f'"{name}" "{city}" (site:instagram.com OR site:facebook.com OR site:linkedin.com OR site:youtube.com OR site:x.com OR site:tiktok.com OR site:threads.net)'
     ]
 
     def _run_search(q):
@@ -309,7 +319,7 @@ def enrich_lead_dossier(name, locality, city, country="IN", website=""):
 
             # Social links in search results (reuse shared strict extractor)
             d_soc = extract_contacts_from_html(html).get("socials", {})
-            for sk in ("instagram", "facebook", "linkedin", "youtube", "twitter"):
+            for sk in ("instagram", "facebook", "linkedin", "youtube", "twitter", "tiktok", "threads"):
                 if not result[sk] and d_soc.get(sk):
                     result[sk] = d_soc[sk]
 
@@ -426,7 +436,7 @@ def enrich_lead_dossier(name, locality, city, country="IN", website=""):
                     _, cand_html = _tls_fetch_text(cand_domain, timeout=2.5)
                     if cand_html:
                         cand_contacts = extract_contacts_from_html(cand_html, cand_domain)
-                        for k in ["instagram", "facebook", "linkedin", "youtube", "twitter"]:
+                        for k in ["instagram", "facebook", "linkedin", "youtube", "twitter", "tiktok", "threads"]:
                             if not result[k] and cand_contacts.get("socials", {}).get(k):
                                 result[k] = cand_contacts["socials"][k]
                         if not result["email"] and cand_contacts.get("emails"):

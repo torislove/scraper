@@ -1,6 +1,7 @@
 /**
  * master/src/v2/hooks/useMasterZones.js
- * Manages Master District/State resolution (HQ Wards -> Towns -> Mandals) separately from Client.
+ * Manages Master District/State resolution (HQ Wards -> Towns -> Mandals)
+ * with identical zone-selection semantics to Client `useCityZones`.
  */
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -12,7 +13,7 @@ export function useMasterZones(location, country) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [labels, setLabels] = useState(() => getMasterLabels(country));
-  const [selectedZoneNames, setSelectedZoneNames] = useState(null);
+  const [selectedZoneNames, setSelectedZoneNames] = useState(null); // null = all active
 
   useEffect(() => {
     let active = true;
@@ -53,22 +54,38 @@ export function useMasterZones(location, country) {
     return () => clearTimeout(t);
   }, [location, country, resolveNow]);
 
-  const effectiveZones = useMemo(() => territory?.zones || [], [territory]);
+  const zones = useMemo(() => territory?.zones || [], [territory]);
+
+  const effectiveZones = useMemo(() => {
+    if (!selectedZoneNames) return zones;
+    return zones.filter((z) => selectedZoneNames.has(z.name));
+  }, [zones, selectedZoneNames]);
 
   const toggleZoneName = useCallback((name) => {
     setSelectedZoneNames((prev) => {
-      const base = prev ? new Set(prev) : new Set(effectiveZones.map((z) => z.name));
-      if (base.has(name)) base.delete(name);
-      else base.add(name);
-      return Array.from(base);
+      const next = prev ? new Set(prev) : new Set(zones.map((z) => z.name));
+      if (next.has(name)) {
+        if (next.size > 1) next.delete(name);
+      } else {
+        next.add(name);
+      }
+      return next.size === zones.length ? null : next;
     });
-  }, [effectiveZones]);
+  }, [zones]);
 
   const selectAllZones = useCallback(() => setSelectedZoneNames(null), []);
-  const setZoneSubset = useCallback((names) => setSelectedZoneNames(Array.isArray(names) ? names : null), []);
+  const setZoneSubset = useCallback((names) => {
+    const arr = Array.isArray(names) ? names : [];
+    if (arr.length === 0 || arr.length >= zones.length) {
+      setSelectedZoneNames(null);
+      return;
+    }
+    setSelectedZoneNames(new Set(arr));
+  }, [zones]);
 
   return {
     territory,
+    zones,
     loading,
     error,
     labels,

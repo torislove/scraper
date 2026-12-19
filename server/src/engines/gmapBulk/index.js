@@ -59,6 +59,7 @@ async function runGmapBulkZoneBatch({
   depth = 8,
   concurrency = 4,
   timeoutMs = DEFAULT_CHUNK_TIMEOUT_MS,
+  fastFirstStrike = false,
   signal,
   onLead,
   log = () => {}
@@ -104,22 +105,7 @@ async function runGmapBulkZoneBatch({
     chunks.push({ offset: i, chunk: zoneObjects.slice(i, i + ZONES_PER_CALL) });
   }
 
-  await Promise.all(chunks.map(async ({ offset, chunk }) => {
-    if (signal?.aborted) return;
-    const res = await gmapBulkSemaphore.run(() => {
-      if (signal?.aborted) return null;
-      return postSidecarJson('/scrape/gmap-zone-batch', {
-        zones: chunk,
-        country: cc,
-        maxPages,
-        radius,
-        workers,
-        dedupRadiusM: 400
-      }, chunkTimeout, signal);
-    });
-
-    const rawLeads = Array.isArray(res?.leads) ? res.leads : [];
-    log(`[gmapBulk] zone chunk ${Math.floor(offset / ZONES_PER_CALL) + 1}: ${rawLeads.length} raw leads`);
+  const emitRawChunk = async (rawLeads, offset) => {
     for (const raw of rawLeads) {
       if (signal?.aborted) break;
       const qIdx = Number(raw._queryIndex) || 0;
@@ -135,7 +121,43 @@ async function runGmapBulkZoneBatch({
         try { await onLead(lead); } catch (_) {}
       }
     }
-  }));
+  };
+
+  const quickStrikePromise = (fastFirstStrike && maxPages > 2 && zoneObjects[0] && !signal?.aborted)
+    ? gmapBulkSemaphore.run(() => {
+        if (signal?.aborted) return null;
+        return postSidecarJson('/scrape/gmap-zone-batch', {
+          zones: [zoneObjects[0]],
+          country: cc,
+          maxPages: 1,
+          radius,
+          workers: 2,
+          dedupRadiusM: 400
+        }, Math.min(8000, chunkTimeout), signal);
+      }).then((res) => emitRawChunk(Array.isArray(res?.leads) ? res.leads : [], 0)).catch(() => {})
+    : Promise.resolve();
+
+  await Promise.all([
+    quickStrikePromise,
+    ...chunks.map(async ({ offset, chunk }) => {
+      if (signal?.aborted) return;
+      const res = await gmapBulkSemaphore.run(() => {
+        if (signal?.aborted) return null;
+        return postSidecarJson('/scrape/gmap-zone-batch', {
+          zones: chunk,
+          country: cc,
+          maxPages,
+          radius,
+          workers,
+          dedupRadiusM: 400
+        }, chunkTimeout, signal);
+      });
+
+      const rawLeads = Array.isArray(res?.leads) ? res.leads : [];
+      log(`[gmapBulk] zone chunk ${Math.floor(offset / ZONES_PER_CALL) + 1}: ${rawLeads.length} raw leads`);
+      await emitRawChunk(rawLeads, offset);
+    })
+  ]);
   return results;
 }
 

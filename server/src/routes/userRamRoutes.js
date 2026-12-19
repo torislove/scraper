@@ -38,10 +38,13 @@ const { snapLeadsToCleanZonesBatch, requestH3SubdivisionZones } = require('../se
 
 const { runGmapBulkZoneBatch } = require('../engines/gmapBulk');
 const { scrapeDirectGoogleMapsBatch } = require('../engines/gmapDirect');
-const { scrapeSovereignSingleZone } = require('../engines/directories');
+const { scrapeSovereignSingleZone, scrapeSovereignDirectory } = require('../engines/directories');
+const { scrapeJustdialTurbo } = require('../engines/justdial');
+const { scrapeSovereignRegistries } = require('../engines/registries');
 const { scrapeSocialDorks } = require('../engines/socialDork');
+const { isTlsSidecarHealthy } = require('../engines/tlsSidecar');
 const { launchHubDeepScrape } = require('../services/hubDeepRunner');
-const { queueLeadEnrichment } = require('../services/leadEnricher');
+const { queueLeadEnrichment, drainSessionEnrichment, drainWebsiteBatchForExport } = require('../services/leadEnricher');
 
 const PLAN_RAM_LANES = { starter: 12, pro: 16, enterprise: 24, premium_server: 32 };
 const DEFAULT_RAM_LANES = 12;
@@ -179,7 +182,7 @@ function registerUserRamRoutes(app) {
       }
 
       const locationMeta = b.locationMeta && typeof b.locationMeta === 'object' ? b.locationMeta : null;
-      const plan = await prepareCategoryZoneDispatch({
+      const plan = await workerBridge.dispatchPlanRouted(prepareCategoryZoneDispatch, {
         query: rawQuery,
         subcategories: Array.isArray(b.subcategories) ? b.subcategories : [],
         location: rawLoc,
@@ -211,7 +214,8 @@ function registerUserRamRoutes(app) {
         scope: plan.scope || (isMaster ? 'district' : 'city'),
         ownerUserId: uid
       });
-      folderStore.scheduleSave?.(true);
+      folderStore.saveFolderQuick?.(folder?.id);
+      folderStore.scheduleSave?.(false);
       sse.trackActiveSession?.(sessionId, uid, Boolean(isMaster || plan.scope === 'district' || plan.scope === 'state'));
 
       if (reservation) {
@@ -299,6 +303,8 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
     let zoneEmittedCount = 0;
     let zoneRetryCount = 0;
     let fairSlot = null;
+    let hbTimer = null;
+    let lastStreamWriteAt = Date.now();
     const hardTimer = setTimeout(() => {
       timedOut = true;
       try { reqCtrl.abort(new Error('zone_fetch_timeout')); } catch (_) {}
@@ -409,9 +415,51 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       }
       untrackCtrl = trackZoneController(zoneSid, reqCtrl);
 
+      const startStreamHeartbeat = () => {
+        if (!wantStream) return;
+        if (!res.headersSent) {
+          res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.setHeader('X-Accel-Buffering', 'no');
+          res.flushHeaders?.();
+        }
+        if (!res.writableEnded) {
+          res.write(`${JSON.stringify({ type: 'ping', ts: Date.now() })}\n`);
+          lastStreamWriteAt = Date.now();
+        }
+        if (!hbTimer) {
+          hbTimer = setInterval(() => {
+            if (res.writableEnded || reqCtrl.signal.aborted) {
+              clearInterval(hbTimer);
+              hbTimer = null;
+              return;
+            }
+            if (Date.now() - lastStreamWriteAt >= 4800) {
+              try {
+                res.write(`${JSON.stringify({ type: 'ping', ts: Date.now() })}\n`);
+                lastStreamWriteAt = Date.now();
+              } catch (_) {}
+            }
+          }, 5000);
+          if (typeof hbTimer.unref === 'function') hbTimer.unref();
+        }
+      };
+
+      // Flush NDJSON headers + initial ping immediately before fairSlot wait so proxies & browsers never stall on TTFB.
+      if (wantStream) startStreamHeartbeat();
+      // Warm TLS sidecar non-blockingly so GMap/JustDial/website workers hit hot connections immediately
+      isTlsSidecarHealthy().catch(() => false);
+
       // Acquire weighted fair multi-user zone slot with generous backoff headroom under load
       fairSlot = await redisScheduler.acquireFairSlot('zone', authCheck.uid, { signal: reqCtrl.signal, maxWaitMs: 25000 });
       if (!fairSlot?.acquired) {
+        if (wantStream && res.headersSent) {
+          if (!res.writableEnded) {
+            res.write(`${JSON.stringify({ type: 'done', ok: false, retryable: true, status: 429, error: 'scheduler_busy' })}\n`);
+            res.end();
+          }
+          return;
+        }
         return res.status(429).json({ ok: false, error: 'scheduler_busy', retryable: true });
       }
 
@@ -421,13 +469,6 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       let emittedCount = 0;
       const seen = new Set();
       const engineStats = { gmapBulk: 0, gmapDirect: 0, directories: 0, justdialTurbo: 0, socialDorks: 0, registries: 0 };
-
-      if (wantStream) {
-        res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-cache');
-        res.setHeader('X-Accel-Buffering', 'no');
-        res.flushHeaders?.();
-      }
 
       const emitAccepted = (norm, engineKey) => {
         const key = norm.id || `${String(norm.name).toLowerCase()}::${norm.mobilePhone || norm.phone || ''}`;
@@ -440,6 +481,7 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
         if (cacheCollected.length < 500) cacheCollected.push(pub);
         if (wantStream && !res.writableEnded) {
           res.write(`${JSON.stringify({ type: 'lead', lead: pub })}\n`);
+          lastStreamWriteAt = Date.now();
         } else {
           collected.push(pub);
         }
@@ -492,6 +534,7 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
         isInnerCoreZone
       });
       const isVillageZone = stageLow === 'villages';
+      const isSingleZoneBurst = Boolean(b.isSingleZoneBurst || Number(b.totalZones || 0) <= 4 || (folderRow && Number(folderRow.totalZones || 0) <= 4));
       const waves = Array.isArray(dispatchPlan.waves) && dispatchPlan.waves.length > 0
         ? dispatchPlan.waves
         : [{ waveIndex: 0, bulkQueries: dispatchPlan.bulkQueries, directQueries: dispatchPlan.directQueries }];
@@ -508,8 +551,9 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
             baseCity: city,
             countryCode: cc,
             radius: radiusM,
-            depth: compactServer ? 5 : (isUltraHardware ? 10 : 8),
-            concurrency: compactServer ? 3 : (isUltraHardware ? 8 : 6),
+            depth: compactServer ? 5 : (isUltraHardware || isSingleZoneBurst ? 10 : 8),
+            fastFirstStrike: Boolean(zoneIndex < 3 || b.isFirstBatchZone || isSingleZoneBurst),
+            concurrency: compactServer ? 3 : (isSingleZoneBurst ? 10 : (isUltraHardware ? 8 : 6)),
             timeoutMs: waveTimeout,
             signal: zSignal,
             onLead: (r) => accept(r, 'gmapBulk')
@@ -522,13 +566,14 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
             radius: radiusM,
             maxPages: compactServer ? 3 : 6,
             secondaryMaxPages: compactServer ? 2 : 4,
-            concurrency: compactServer ? 3 : (isUltraHardware ? 6 : 5),
+            concurrency: compactServer ? 3 : (isSingleZoneBurst ? 8 : (isUltraHardware ? 6 : 5)),
             signal: zSignal,
             onLead: (r) => accept(r, 'gmapDirect')
           }).catch(() => [])
         ]);
       };
 
+      const isJdTurboTrigger = cc === 'IN' && (zoneIndex === 0 || Boolean(b.isFirstBatchZone) || isSingleZoneBurst || claimUniqueHubForSession(zoneSid, 'jdTurboHubs', zoneHubCity, 120));
       const secondaryTasks = [
         runBoundedSecondary(zoneSid, 'directories', zSignal, Math.min(18000, waveTimeout), (sig, hit) =>
           scrapeSovereignSingleZone({
@@ -545,6 +590,54 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
             onLead: (r) => { hit(); accept(r, 'directories'); }
           })
         ),
+        ...(isJdTurboTrigger ? [
+          runBoundedSecondary(zoneSid, 'justdialTurbo', zSignal, Math.min(18000, waveTimeout), (sig, hit) =>
+            scrapeJustdialTurbo({
+              category: queries[0],
+              subcategories: queries,
+              city: zoneHubCity,
+              district: zone.districtName || '',
+              stateName: targetState,
+              targetBounds,
+              zones: [zone],
+              ownerUserId: authCheck.uid,
+              signal: sig,
+              onLead: (r) => { hit(); accept(r, 'justdialTurbo'); }
+            })
+          )
+        ] : []),
+        ...((zoneIndex === 0 || Boolean(b.isFirstBatchZone) || isSingleZoneBurst) ? [
+          runBoundedSecondary(zoneSid, 'directories', zSignal, Math.min(16000, waveTimeout), (sig, hit) =>
+            scrapeSovereignDirectory({
+              country: cc,
+              ownerUserId: authCheck.uid,
+              category: queries[0],
+              subcategories: queries,
+              city: zoneHubCity,
+              district: zone.districtName || '',
+              bounds: targetBounds,
+              zones: [zone],
+              intentType: specificity.intentType || 'service',
+              signal: sig,
+              onLead: (r) => { hit(); accept(r, 'directories'); }
+            })
+          )
+        ] : []),
+        ...(dispatchPlan.runRegistries && (zoneIndex === 0 || Boolean(b.isFirstBatchZone) || isSingleZoneBurst) ? [
+          runBoundedSecondary(zoneSid, 'registries', zSignal, Math.min(15000, waveTimeout), (sig, hit) =>
+            scrapeSovereignRegistries({
+              category: queries[0],
+              subcategories: queries,
+              city: zoneHubCity,
+              zones: [zone],
+              countryCode: cc,
+              maxResults: 120,
+              deep: false,
+              signal: sig,
+              onLead: (r) => { hit(); accept(r, 'registries'); }
+            })
+          )
+        ] : []),
         ...(!isVillageZone && dispatchPlan.runSocialDorks ? [
           runBoundedSecondary(zoneSid, 'socialDorks', zSignal, Math.min(12000, waveTimeout), (sig, hit) =>
             scrapeSocialDorks({
@@ -564,19 +657,27 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       let tier1RetryCount = 0;
       const isTier1Hub = Boolean(Number(zone.hubTier) === 1 || zone.source === 'curated');
       const runEnginesAndRescue = async () => {
-        const waveZeroAndSecondaries = Promise.allSettled([
-          runPrimaryEnginesWave(wave0),
-          ...secondaryTasks
-        ]);
-        await waveZeroAndSecondaries;
+        // Overlap secondary directory/social/practo engines across primary waves so Wave 1+ never stalls waiting on slower crawls
+        const secondaryPromise = Promise.allSettled(secondaryTasks);
+        if (isSingleZoneBurst && activeWaves.length > 1) {
+          const burstStride = compactServer ? 2 : activeWaves.length;
+          for (let wi = 0; wi < activeWaves.length; wi += burstStride) {
+            if (zSignal.aborted || reqCtrl.signal.aborted || timedOut) break;
+            const burst = activeWaves.slice(wi, wi + burstStride);
+            await Promise.allSettled(burst.map((w) => runPrimaryEnginesWave(w)));
+          }
+        } else {
+          await runPrimaryEnginesWave(wave0);
 
-        // Execute remaining subcategory waves without truncation so EVERY zone harvests 100% of subcategories
-        const waveStride = compactServer ? 1 : (isUltraHardware ? 3 : 2);
-        for (let wi = 1; wi < activeWaves.length; wi += waveStride) {
-          if (zSignal.aborted || reqCtrl.signal.aborted || timedOut) break;
-          const burst = activeWaves.slice(wi, wi + waveStride);
-          await Promise.allSettled(burst.map((w) => runPrimaryEnginesWave(w)));
+          // Execute remaining subcategory waves continuously without blocking on slower secondary tasks
+          const waveStride = compactServer ? 2 : (isUltraHardware ? 4 : 3);
+          for (let wi = 1; wi < activeWaves.length; wi += waveStride) {
+            if (zSignal.aborted || reqCtrl.signal.aborted || timedOut) break;
+            const burst = activeWaves.slice(wi, wi + waveStride);
+            await Promise.allSettled(burst.map((w) => runPrimaryEnginesWave(w)));
+          }
         }
+        await secondaryPromise;
 
         // Silent Throttling / Zero-Hit Anomaly Guard: retry suspiciously quiet Tier-1 commercial hubs once
         if (isTier1Hub && emittedCount < 5 && !reqCtrl.signal.aborted && !timedOut) {
@@ -639,7 +740,7 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
         }).catch(() => []);
       }
       for (const [ek, cnt] of Object.entries(engineStats || {})) {
-        recordEngineResult({ engine: ek, country: cc, leads: Number(cnt) || 0, tripCircuitOnEmpty: ek === 'justdialTurbo' || ek === 'socialDorks' });
+        recordEngineResult({ engine: ek, country: cc, leads: Number(cnt) || 0, tripCircuitOnEmpty: false });
       }
       if (!timedOut && cacheCollected.length > 0) {
         redisScheduler.setCachedZoneLeads(zoneCacheKey, cacheCollected).catch(() => {});
@@ -663,6 +764,7 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
         res.status(err.statusCode || 400).json({ ok: false, error: err.message, timedOut });
       }
     } finally {
+      if (hbTimer) { clearInterval(hbTimer); hbTimer = null; }
       clearTimeout(hardTimer);
       untrackCtrl();
       if (fairSlot && typeof fairSlot.release === 'function') {
@@ -724,10 +826,13 @@ function registerUserRamTailRoutes(app) {
       const offset = Math.max(0, Number(req.query.offset) || 0);
       const cc = assertCountryEnabled(req.query.country || 'IN');
       const stateName = String(req.query.stateName || '').trim();
+      const cityName = String(req.query.city || '').trim();
       const zoneTopologyStore = require('../geo/zoneTopologyStore');
-      const stored = stateName ? zoneTopologyStore.getTerritory({ scope: 'state', country: cc, name: stateName }) : null;
+      const stored = stateName
+        ? zoneTopologyStore.getTerritory({ scope: 'state', country: cc, name: stateName })
+        : (cityName ? zoneTopologyStore.getTerritory({ scope: 'city', country: cc, name: cityName }) : null);
       const fullZones = Array.isArray(stored?.allZones) ? stored.allZones : [];
-      const stillHydrating = stored ? stored.source === 'wave0_instant' : true;
+      const stillHydrating = stored ? Boolean(stored.progressiveHydrating || stored.source === 'wave0_instant') : false;
       if (sid && fullZones.length > 0 && folderStore.resolveFolder) {
         const folder = folderStore.resolveFolder(sid);
         if (folder && (!Array.isArray(folder.zonesSnapshot) || fullZones.length > folder.zonesSnapshot.length)) {
@@ -837,9 +942,17 @@ function registerUserRamTailRoutes(app) {
         for (const lead of foldedReady) {
           sse.broadcastVendor(lead, sid, { ownerUserId });
         }
+        const rankEnrich = (l) => {
+          const hasSoc = Boolean(l.instagram || l.facebook || l.linkedin || l.youtube || l.twitter || l.tiktok || l.threads);
+          if (l.website && !l.mobilePhone) return 0;
+          if (hasSoc && !l.mobilePhone) return 0.5;
+          if (l.website) return 1;
+          if (!l.phone && !l.mobilePhone) return 1.5;
+          return 2;
+        };
         if (process.env.DISABLE_BACKGROUND_ENRICHER !== '1') {
           setImmediate(() => {
-            const ordered = [...foldedReady].sort((a, b) => ((a.website ? 0 : (a.phone || a.mobilePhone ? 2 : 1)) - (b.website ? 0 : (b.phone || b.mobilePhone ? 2 : 1))));
+            const ordered = [...foldedReady].sort((a, b) => rankEnrich(a) - rankEnrich(b));
             for (const lead of ordered) {
               const storedLead = lead.id ? (store.getVendorById?.(lead.id) || store.vendors?.get?.(lead.id)) : null;
               queueLeadEnrichment(storedLead || lead, sid, cc);
@@ -847,16 +960,12 @@ function registerUserRamTailRoutes(app) {
           });
         } else {
           // ROLE=api: enqueue ALL leads missing mobile, email, or ANY social to scraper-worker via Redis
-          // Prioritize: (1) has website, (2) missing phone/mobile, (3) missing email/socials
+          // Prioritize: (1) has website & no mobile, (2) has social & no mobile, (3) has website, (4) missing phone/mobile
           setImmediate(() => {
-            const ordered = [...foldedReady].sort((a, b) => {
-              const pa = (a.website ? 0 : (a.phone || a.mobilePhone ? 2 : 1));
-              const pb = (b.website ? 0 : (b.phone || b.mobilePhone ? 2 : 1));
-              return pa - pb;
-            });
+            const ordered = [...foldedReady].sort((a, b) => rankEnrich(a) - rankEnrich(b));
             for (const lead of ordered) {
               const hasMobile = Boolean(lead.mobilePhone || (lead.isMobile && lead.phone));
-              const hasFullSocials = Boolean(lead.email && lead.instagram && lead.facebook && lead.linkedin && lead.youtube);
+              const hasFullSocials = Boolean(lead.email && lead.instagram && lead.facebook && lead.linkedin && lead.youtube && lead.twitter && lead.tiktok && lead.threads);
               if (hasMobile && hasFullSocials) continue;
               turboLeaseCoordinator.enqueueEnrichTask({
                 sessionId: sid,
@@ -893,6 +1002,18 @@ function registerUserRamTailRoutes(app) {
           status: b.status || undefined
         });
         if (isTerminal) {
+          const stLow = String(b.status || '').toLowerCase();
+          if (stLow === 'complete' || stLow === 'completed' || stLow === 'target_reached') {
+            if (workerBridge.isApiProxy()) {
+              await workerBridge.drainExportEnrichmentRouted(sid, cc, 4500).catch(() => {});
+            } else {
+              await drainSessionEnrichment(sid, 2500).catch(() => {});
+              const sessLeads = typeof store.getVendorsBySessionIds === 'function' ? store.getVendorsBySessionIds([sid]) : [];
+              if (sessLeads.length > 0) {
+                await drainWebsiteBatchForExport(sessLeads, cc, 48, 3000).catch(() => 0);
+              }
+            }
+          }
           scrapeSandbox.finalizeScrapeSandbox(sid, b.status);
         }
       }

@@ -10,8 +10,8 @@ export default function MarketsPanel({ rows, totalLeads, onToggle, busyCode, loa
       <PanelHeader
         index={3}
         title="Markets"
-        description="Five sovereign markets, one switch each. Disabling a market removes it from Client and Master immediately."
-        action={<Pill tone="gold">{enabled}/5 enabled</Pill>}
+        description="Eleven sovereign markets, one switch each. Disabling a market removes it from Client and Master immediately."
+        action={<Pill tone="gold">{enabled}/{rows.length || 11} enabled</Pill>}
       />
 
       {!loaded ? (

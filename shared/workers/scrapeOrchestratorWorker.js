@@ -108,35 +108,23 @@ async function runOrchestration(cfg) {
 
   const localUrl = cfg.allowLocalProbe ? String(cfg.localEngineUrl || 'http://127.0.0.1:5055').replace(/\/+$/, '') : '';
   const localAvailable = localUrl ? await probeLocalEngine(localUrl) : false;
-  const hwCap = Number(hw.lanes || cfg.maxLanes || 6);
+  const hwCap = Number(hw.httpFetchLanes || hw.lanes || cfg.maxLanes || 6);
   const policyCap = Number(cfg.policy?.maxLanes) || hwCap;
   const serverFetchCap = Number(cfg.policy?.serverFetchLanes) || policyCap;
-  const localTarget = hw.isMobile ? 4 : Math.max(12, Math.min(cfg.isMaster ? 24 : 22, Number(hw.cpuCores || 16)));
-  const liveDesktopCap = hw.isMobile ? (hw.tier === 'mobile_low' ? 3 : 6) : (cfg.isMaster ? 22 : 16);
-  const maxLanes = localAvailable ? localTarget : Math.max(2, Math.min(liveDesktopCap, Math.min(serverFetchCap, policyCap, hwCap)));
-  const initialLanes = Math.min(
-    Math.max(1, pendingIndices.length),
-    localAvailable ? Math.min(18, maxLanes) : (hw.isMobile ? Math.min(4, maxLanes) : Math.min(cfg.isMaster ? 16 : 12, maxLanes))
-  );
+  const localTarget = hw.isMobile ? 4 : Math.max(12, Math.min(cfg.isMaster ? 26 : 24, Number(hw.cpuCores || 16)));
+  const liveDesktopCap = hw.isMobile ? (hw.tier === 'mobile_low' ? 3 : 6) : (cfg.isMaster ? 24 : 20);
+  const maxLanes = localAvailable ? localTarget : Math.max(2, Math.min(liveDesktopCap, serverFetchCap, policyCap, hwCap));
+  const isSingleZoneBurst = zones.length <= 4;
+  // Fast-start: burst all lanes immediately for single-zone scrapes, or 4..12 priority lanes for full cities before ramping to maxLanes on first lead.
+  const initialLanes = isSingleZoneBurst
+    ? Math.max(1, pendingIndices.length)
+    : Math.min(Math.max(1, pendingIndices.length), localAvailable ? Math.min(12, maxLanes) : (hw.isHttp1Loopback ? Math.min(4, maxLanes) : Math.min(cfg.isMaster ? 12 : 10, maxLanes)));
   const targetLeads = Math.max(0, Number(cfg.targetLeads || 0));
-  const etaTracker = createWorkerEtaTracker({
-    totalZones: zones.length,
-    concurrency: maxLanes,
-    completedZones: doneSet.size,
-    initialZoneSec: localAvailable ? 4.2 : 6.0
-  });
-
+  const etaTracker = createWorkerEtaTracker({ totalZones: zones.length, concurrency: maxLanes, completedZones: doneSet.size, initialZoneSec: localAvailable ? 4.2 : 6.0 });
   self.postMessage({
-    type: 'STARTED',
-    sessionId: cfg.sessionId,
-    folderId: cfg.folderId,
-    totalZones: zones.length,
-    completedZones: doneSet.size,
-    remainingZones: pendingIndices.length,
-    lanes: maxLanes,
-    localEngineDetected: localAvailable,
-    hardwareProfile: hw,
-    ...etaTracker.snapshot(maxLanes)
+    type: 'STARTED', sessionId: cfg.sessionId, folderId: cfg.folderId,
+    totalZones: zones.length, completedZones: doneSet.size, remainingZones: pendingIndices.length,
+    lanes: maxLanes, localEngineDetected: localAvailable, hardwareProfile: hw, ...etaTracker.snapshot(maxLanes)
   });
 
   let cursor = 0;
@@ -147,6 +135,7 @@ async function runOrchestration(cfg) {
   let healthyStreak = 0;
   let consecutiveFailures = 0;
   let spawnedLanes = 0;
+  let firstLeadRamped = false;
   let lastEtaPushMs = 0;
   const activeWorkersMap = new Map();
   const recentZones = [];
@@ -204,7 +193,7 @@ async function runOrchestration(cfg) {
     });
   };
 
-  let hydratingDone = !(cfg.isMaster && cfg.progressiveHydrating && cfg.stateName && apiBase);
+  let hydratingDone = !(cfg.progressiveHydrating && (cfg.stateName || cfg.cityName) && apiBase);
   const workerLoop = async (workerId) => {
     while (!stopped && !signal.aborted && !targetReached) {
       while (paused && !stopped && !signal.aborted) await sleep(200);
@@ -233,6 +222,8 @@ async function runOrchestration(cfg) {
           jobToken: cfg.jobToken,
           sessionId: cfg.sessionId,
           zoneIndex: zIdx,
+          totalZones: zones.length,
+          isSingleZoneBurst,
           isFirstBatchZone: batchCursor === 0,
           hardwareTier: hw.tier || 'desktop_std',
           zone,
@@ -315,6 +306,10 @@ async function runOrchestration(cfg) {
               }
             }
             if (accepted.length > 0) {
+              if (!firstLeadRamped) {
+                firstLeadRamped = true;
+                while (spawnedLanes < maxLanes && cursor < pendingIndices.length) lanePromises.push(workerLoop(++spawnedLanes));
+              }
               totalSaved += accepted.length;
               sessionHarvested += accepted.length;
               const wEntry = activeWorkersMap.get(workerId);
@@ -400,7 +395,7 @@ async function runOrchestration(cfg) {
         activeWorkersMap.delete(workerId);
         if (!stopped && !signal.aborted) {
           const prevTries = zoneRetryCounts.get(zIdx) || 0;
-          if (prevTries < 3) {
+          if (err?.retryable ? prevTries < 5 : prevTries < 3) {
             zoneRetryCounts.set(zIdx, prevTries + 1);
             pendingIndices.push(zIdx);
           }
@@ -429,7 +424,7 @@ async function runOrchestration(cfg) {
         for (let t = 0; t < 60 && !stopHydratePoll && !stopped && !signal.aborted; t += 1) {
           await sleep(2500);
           if (stopHydratePoll || stopped || signal.aborted) break;
-          const r = await fetchJsonWithRetry(`${apiBase}/api/scrape/master-hydrated?sessionId=${encodeURIComponent(cfg.sessionId)}&stateName=${encodeURIComponent(cfg.stateName)}&country=${encodeURIComponent(cfg.country || 'IN')}&offset=${zones.length}`, { headers }, signal, 1).catch(() => null);
+          const r = await fetchJsonWithRetry(`${apiBase}/api/scrape/master-hydrated?sessionId=${encodeURIComponent(cfg.sessionId)}&stateName=${encodeURIComponent(cfg.stateName || '')}&city=${encodeURIComponent(cfg.cityName || '')}&country=${encodeURIComponent(cfg.country || 'IN')}&offset=${zones.length}`, { headers }, signal, 1).catch(() => null);
           const hData = r?.ok ? await r.json().catch(() => null) : null;
           if (hData && Array.isArray(hData.zones)) {
             for (const hz of hData.zones) {
@@ -455,10 +450,11 @@ async function runOrchestration(cfg) {
   await uploader.drain().catch(() => {});
 
   const finalStatus = targetReached ? 'target_reached' : (stopped || signal.aborted ? 'stopped' : (doneSet.size >= zones.length ? 'complete' : 'stopped'));
+  const terminalDrainTimeout = (finalStatus === 'complete' || finalStatus === 'target_reached') ? 8000 : 3000;
   try {
     await ingestBatch({
       apiBase, authToken, extraHeaders, jobToken: cfg.jobToken, sessionId: cfg.sessionId, folderId: cfg.folderId,
-      query: cfg.query, city: cfg.city, country: cfg.country, batchSize, signal: AbortSignal.timeout(3000),
+      query: cfg.query, city: cfg.city, country: cfg.country, batchSize, signal: AbortSignal.timeout(terminalDrainTimeout),
       leads: [],
       completedZoneIndices: Array.from(doneSet).sort((a, b) => a - b),
       status: finalStatus

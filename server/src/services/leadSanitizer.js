@@ -24,7 +24,7 @@ const {
  * CSV/JSON/vCard exports, Google Sheets, CRM pushes, or public share links.
  */
 
-const INTERNAL_SOURCE_HOST_RE = /(?:^|[/.])(?:practo\.com|justdial\.com|lybrate\.com|sulekha\.com|indiamart\.com|tradeindia\.com|poweredindia\.com|2findlocal\.com|cghshospitals\.com|dial4trade\.com|asklaila\.com|yelp\.[a-z.]+|yellowpages\.[a-z.]+|openstreetmap\.org|overpass-api\.de|qlever\.cs\.uni-freiburg\.de|google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|business\.google\.com\/edit|npiregistry\.cms\.hhs\.gov)/i;
+const INTERNAL_SOURCE_HOST_RE = /(?:^|[/.])(?:practo\.com|justdial\.com|lybrate\.com|sulekha\.com|indiamart\.com|tradeindia\.com|poweredindia\.com|2findlocal\.com|cghshospitals\.com|dial4trade\.com|asklaila\.com|yelp\.[a-z.]+|yellowpages\.[a-z.]+|openstreetmap\.org|overpass-api\.de|qlever\.cs\.uni-freiburg\.de|google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|business\.google\.com\/edit|npiregistry\.cms\.hhs\.gov|drive\.google\.com|docs\.google\.com|forms\.gle|dropbox\.com|onedrive\.live\.com|1drv\.ms|linktr\.ee|bit\.ly|tinyurl\.com|goo\.gl|wa\.me|api\.whatsapp\.com|zomato\.com|swiggy\.com|magicpin\.in)/i;
 const VALID_GMAPS_URL_RE = /^https?:\/\/(?:www\.)?(?:google\.[a-z.]+\/maps|maps\.google\.[a-z.]+)\//i;
 const ISO_COUNTRY_CITY_RE = /^(?:IN|US|GB|UK|AU|AE|UAE|CA|DE|FR)$/i;
 const ESTABLISHMENT_NOUN_RE = /\b(?:hospitals?|clinics?|nursing\s*homes?|cent(?:er|re)s?|polyclinics?|diagnostics?|labs?|laborator(?:y|ies)|pharmac(?:y|ies)|scans?|imaging|maternity|fertility|eye\s*care|dental\s*care|foundation|institutes?|colleges?|schools?|universit(?:y|ies)|trust|medicity|infirmary|dispensary)\b/i;

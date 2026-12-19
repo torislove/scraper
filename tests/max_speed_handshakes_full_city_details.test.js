@@ -82,7 +82,7 @@ async function main() {
   const uramSrc = fs.readFileSync(path.resolve(__dirname, '../server/src/routes/userRamRoutes.js'), 'utf8');
   assert.ok(uramSrc.includes('folderRow.zonesSnapshot[zoneIndex]') && uramSrc.includes('/api/scrape/master-hydrated'));
   const workerSrc = fs.readFileSync(path.resolve(__dirname, '../shared/workers/scrapeOrchestratorWorker.js'), 'utf8');
-  assert.ok(workerSrc.includes('master-hydrated') && workerSrc.includes('cfg.isMaster ? 22 : 16'));
+  assert.ok(workerSrc.includes('master-hydrated') && (workerSrc.includes('cfg.isMaster ? 24 : 20') || workerSrc.includes('cfg.isMaster ? 22 : 16')));
 
   // Client 25% vs Master 35% User-RAM hardware check
   const clientHw = resolveUserHardwareProfile({ localEngineAvailable: false, policyMaxLanes: 24, isMaster: false });

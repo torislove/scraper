@@ -62,7 +62,7 @@ const isLoopbackDevProxyPort = (
 );
 
 export const API_URL = envApi || (
-  isFile || isLoopbackDevProxyPort
+  isFile || (isLoopbackDevProxyPort && !isViteDev)
     ? `${BACKEND_URL}/api`
     : (isViteDev || sameOriginBackend)
       ? '/api'

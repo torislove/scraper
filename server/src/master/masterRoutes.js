@@ -199,7 +199,7 @@ function registerMasterRoutes(app, orchestrator) {
       if (!key && req.user) {
         return res.status(400).json({ ok: false, error: 'A search idempotency key is required.' });
       }
-      const resumeFolder = isResume ? folderStore.getFolderDetail(body.resumeFolderId || body.resumeSessionId || body.sessionId)?.folder : null;
+      const resumeFolder = isResume ? folderStore.getFolderMeta(body.resumeFolderId || body.resumeSessionId || body.sessionId) : null;
       const lastMasterSid = Array.isArray(resumeFolder?.sessionIds) && resumeFolder.sessionIds.length
         ? resumeFolder.sessionIds[resumeFolder.sessionIds.length - 1]
         : (body.resumeSessionId || body.sessionId);

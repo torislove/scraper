@@ -45,7 +45,7 @@ async function startMasterSweep({
   }
 
   const existingFolder = (resumeFolderId || resumeSessionId)
-    ? folderStore.getFolderDetail(resumeFolderId || resumeSessionId)?.folder
+    ? folderStore.getFolderMeta(resumeFolderId || resumeSessionId)
     : null;
   const savedZones = Array.isArray(existingFolder?.zonesSnapshot) && existingFolder.zonesSnapshot.length > 0
     ? existingFolder.zonesSnapshot

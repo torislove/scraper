@@ -6,7 +6,8 @@ const {
   isEngineCircuitOpen,
   getEngineHealthMatrix,
   resetEngineHealthForTests,
-  EMPTY_STREAK_THRESHOLD
+  EMPTY_STREAK_THRESHOLD,
+  ERROR_STREAK_THRESHOLD
 } = require('../../src/services/engineHealthRegistry');
 const { splitGmapZoneQueries, planZoneEngineDispatch } = require('../../src/engines/engineRouter');
 
@@ -21,14 +22,23 @@ console.log('=== Engine Health Registry & Complementary Router Suite ===');
 
 resetEngineHealthForTests();
 
-check('Circuit opens after threshold empty runs and resets on healthy hit', () => {
-  for (let i = 0; i < EMPTY_STREAK_THRESHOLD; i++) {
+check('Circuit stays Amber on quiet 0-lead zones and opens on error streak or explicit empty trip, then resets on healthy hit', () => {
+  for (let i = 0; i < 4; i++) {
     recordEngineResult({ engine: 'yellowpages', country: 'US', latencyMs: 50, leads: 0 });
+  }
+  assert.strictEqual(isEngineCircuitOpen('yellowpages', 'US'), false);
+  for (let i = 0; i < ERROR_STREAK_THRESHOLD; i++) {
+    recordEngineResult({ engine: 'yellowpages', country: 'US', latencyMs: 50, leads: 0, error: new Error('ECONNRESET') });
   }
   assert.strictEqual(isEngineCircuitOpen('yellowpages', 'US'), true);
   assert.strictEqual(isEngineCircuitOpen('yellowpages', 'CA'), false);
   recordEngineResult({ engine: 'yellowpages', country: 'US', latencyMs: 420, leads: 12, phones: 10, websites: 8 });
   assert.strictEqual(isEngineCircuitOpen('yellowpages', 'US'), false);
+
+  for (let i = 0; i < EMPTY_STREAK_THRESHOLD; i++) {
+    recordEngineResult({ engine: 'yellowpages', country: 'AU', latencyMs: 50, leads: 0, tripCircuitOnEmpty: true });
+  }
+  assert.strictEqual(isEngineCircuitOpen('yellowpages', 'AU'), true);
 });
 
 check('Health matrix reports accurate rates and status', () => {

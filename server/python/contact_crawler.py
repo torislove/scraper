@@ -49,7 +49,9 @@ _EMAIL_RE = re.compile(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.[a-
 _CF_EMAIL_HREF_RE = re.compile(r'/cdn-cgi/l/email-protection#([0-9a-fA-F]{6,})', re.I)
 _AT_OBF_RE = re.compile(r'\s*[\(\[\{]\s*at\s*[\)\]\}]\s*', re.I)
 _DOT_OBF_RE = re.compile(r'\s*[\(\[\{]\s*dot\s*[\)\]\}]\s*', re.I)
-_WA_RE = re.compile(r'https?://(?:api\.whatsapp\.com/send\?phone=|wa\.me/)([0-9+]+)', re.I)
+_WA_RE = re.compile(r'(?:(?:https?:)?//(?:api\.whatsapp\.com/send\?(?:[^"\s\'>]*&)?phone=|wa\.me/)|whatsapp://send\?(?:[^"\s\'>]*&)?phone=)([0-9+]{8,16})', re.I)
+_SCRIPT_TEL_RE = re.compile(r'["\']tel:([+0-9][0-9\s().-]{7,18})["\']', re.I)
+_HYDRATION_WA_RE = re.compile(r'["\'](?:whatsapp|whatsApp|wa_number|whatsappNumber)["\']\s*:\s*["\']([+0-9][0-9\s().-]{7,18})["\']', re.I)
 _IG_RE = re.compile(r'https?://(?:www\.)?instagram\.com/([a-zA-Z0-9_.-]+)', re.I)
 _FB_RE = re.compile(r'https?://(?:www\.|m\.)?(?:facebook|fb)\.com/([a-zA-Z0-9_.-]+)', re.I)
 _LI_RE = re.compile(r'https?://(?:www\.)?linkedin\.com/((?:company|in)/[a-zA-Z0-9_.-]{3,})', re.I)
@@ -264,7 +266,7 @@ def _extract_single_page_bundle(html, base_url="", collect_suburls=False):
             m = _CF_EMAIL_HREF_RE.search(href)
             if m:
                 cf_emails.append(decode_cf_email(m.group(1)))
-        elif "wa.me/" in low or "api.whatsapp.com/send" in low:
+        elif "wa.me/" in low or "api.whatsapp.com/send" in low or low.startswith("whatsapp://"):
             if not whatsapp_link:
                 m = _WA_RE.search(href)
                 if m:
@@ -302,17 +304,38 @@ def _extract_single_page_bundle(html, base_url="", collect_suburls=False):
     if base_host:
         ordered_emails.sort(key=lambda e: 0 if (e.endswith("." + base_host) or e.endswith("@" + base_host)) else 1)
 
+    html_head = html[:220000] if isinstance(html, str) else ""
+    if html_head:
+        if not whatsapp_link:
+            m_wa_raw = _WA_RE.search(html_head)
+            if m_wa_raw:
+                whatsapp_link = f"https://wa.me/{m_wa_raw.group(1).replace('+', '')}"
+            else:
+                m_hyd_wa = _HYDRATION_WA_RE.search(html_head)
+                if m_hyd_wa:
+                    wa_d = _NON_DIGIT_RE.sub("", m_hyd_wa.group(1))
+                    if len(wa_d) >= 10:
+                        whatsapp_link = f"https://wa.me/{wa_d}"
+        for st in _SCRIPT_TEL_RE.findall(html_head)[:10]:
+            if st not in tel_phones:
+                tel_phones.append(st)
+
     text_phones = _PHONE_TEXT_RE.findall(visible_text)
+    wa_digits = _NON_DIGIT_RE.sub("", whatsapp_link) if whatsapp_link else ""
+    wa_phone_cands = [f"+{wa_digits}"] if len(wa_digits) >= 10 else []
     raw_phones = []
-    for cand in [*tel_phones, *ld_phones, *text_phones]:
+    seen_digits = set()
+    for cand in [*tel_phones, *ld_phones, *wa_phone_cands, *text_phones]:
         s = str(cand or "").strip()
         d = _NON_DIGIT_RE.sub("", s)
         if not d or len(d) < 7 or d.endswith("7384397") or "00000" in d:
             continue
-        if s not in raw_phones:
+        if d not in seen_digits:
+            seen_digits.add(d)
             raw_phones.append(s)
-        if len(raw_phones) >= 6:
-            break
+    # Prioritize likely mobile numbers (especially 10-digit/cc+[6-9] or non-toll-free) before landlines
+    raw_phones.sort(key=lambda p: 0 if _is_mobile_phone_candidate(p) else 1)
+    raw_phones = raw_phones[:8]
 
     if base_root and collect_suburls:
         for fallback in (f"{base_root}/contact", f"{base_root}/contact-us", f"{base_root}/about", f"{base_root}/about-us", f"{base_root}/appointments"):
@@ -345,15 +368,52 @@ def extract_contacts_from_html_rich(html, base_url=""):
     return bundle
 
 
+def _is_mobile_phone_candidate(raw_phone):
+    d = _NON_DIGIT_RE.sub("", str(raw_phone or ""))
+    if len(d) < 10:
+        return False
+    # Exclude obvious toll-free prefixes (1800, 1860, 0800, 800, 888, 877, 866)
+    if d.startswith(("1800", "1860", "0800", "00800")):
+        return False
+    if len(d) == 10 and d[:3] in ("800", "888", "877", "866", "855", "844", "833"):
+        return False
+    # Strong mobile signatures: IN ([6-9]xxxxxxxxx / 91[6-9]...), UK (447.../07...), AU (614.../04...), UAE (9715.../05...)
+    tail10 = d[-10:]
+    if d.startswith("91") and len(d) == 12 and tail10[0] in "6789":
+        return True
+    if len(d) == 10 and d[0] in "6789":
+        return True
+    if d.startswith(("447", "07")) and 10 <= len(d) <= 13:
+        return True
+    if d.startswith(("614", "04")) and 10 <= len(d) <= 12:
+        return True
+    if d.startswith(("9715", "05")) and 10 <= len(d) <= 13:
+        return True
+    # Other 10-digit/cc numbers that don't start with 0 (Indian STD landlines start with 0)
+    return not d.startswith("0")
+
+
+def _has_mobile_phone(phones):
+    return any(_is_mobile_phone_candidate(p) for p in (phones or []))
+
+
 def _merge_contact_bundles(base_res, extra_res):
     for em in extra_res.get("emails") or []:
         if em not in base_res["emails"] and len(base_res["emails"]) < 6:
             base_res["emails"].append(em)
     for ph in extra_res.get("phones") or []:
-        if ph not in base_res["phones"] and len(base_res["phones"]) < 6:
+        if ph not in base_res["phones"]:
             base_res["phones"].append(ph)
+    base_res["phones"].sort(key=lambda p: 0 if _is_mobile_phone_candidate(p) else 1)
+    base_res["phones"] = base_res["phones"][:8]
     if not base_res["whatsapp"] and extra_res.get("whatsapp"):
         base_res["whatsapp"] = extra_res["whatsapp"]
+        wa_d = _NON_DIGIT_RE.sub("", extra_res["whatsapp"])
+        if len(wa_d) >= 10:
+            wa_num = f"+{wa_d}"
+            if wa_num not in base_res["phones"]:
+                base_res["phones"].insert(0, wa_num)
+                base_res["phones"] = base_res["phones"][:8]
     for sk, sv in (extra_res.get("socials") or {}).items():
         if not base_res["socials"].get(sk):
             base_res["socials"][sk] = sv
@@ -381,8 +441,8 @@ def crawl_single_website_contacts(raw_url, fetch_fn, is_public_fn, is_aggregator
     contacts = _extract_single_page_bundle(home_html or "", base_url=u, collect_suburls=True)
     sub_urls = contacts.pop("subUrls", [])
 
-    # Crawl up to 5 priority contact/about subpages in parallel and merge incrementally
-    if sub_urls and (not contacts["emails"] or len(contacts["socials"]) < 3 or not contacts["phones"]):
+    # Crawl up to 5 priority contact/about subpages in parallel whenever emails, socials, or a verified mobile number are missing
+    if sub_urls and (not contacts["emails"] or len(contacts["socials"]) < 3 or not _has_mobile_phone(contacts["phones"])):
         with ThreadPoolExecutor(max_workers=3) as sub_pool:
             for sub_html in sub_pool.map(lambda su: fetch_fn(su, timeout=max(3, min(4.5, timeout))) if is_public_fn(su) else "", sub_urls):
                 if sub_html:

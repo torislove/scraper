@@ -15,7 +15,7 @@ const { normalizeScrapeIntent, normalizeLocation, disambiguateEntity } = require
 const { KNOWN_CITIES } = require('../geo');
 const { disambiguateLocation } = require('../geo/locationDisambiguator');
 const { findPlaceCoords5, findBestFuzzyPlace5, lookupPlaces5Exact } = require('../geo/places5Index');
-const { isCountryEnabled } = require('../countryRegistry');
+const { isCountryEnabled, getEnabledCountryCodes } = require('../countryRegistry');
 const { suggestMasterLocations } = require('../master/masterGeoEngine');
 const { getCountryAdminLabels } = require('../master/adminRegistry');
 const store = require('../store');
@@ -121,11 +121,22 @@ const SOVEREIGN_PLACES = [
   { name: 'Toronto', label: 'Toronto', country: 'CA', state: 'Ontario', district: 'Greater Toronto Area' },
   { name: 'Vancouver', label: 'Vancouver', country: 'CA', state: 'British Columbia', district: 'Metro Vancouver' },
   { name: 'Montreal', label: 'Montreal', country: 'CA', state: 'Quebec', district: 'Greater Montreal' },
+  { name: 'Calgary', label: 'Calgary', country: 'CA', state: 'Alberta', district: 'Calgary Region' },
+  { name: 'Ottawa', label: 'Ottawa', country: 'CA', state: 'Ontario', district: 'Ottawa' },
   { name: 'Berlin', label: 'Berlin', country: 'DE', state: 'Berlin', district: 'Berlin' },
   { name: 'Munich', label: 'Munich', country: 'DE', state: 'Bavaria', district: 'Munich Region' },
+  { name: 'Hamburg', label: 'Hamburg', country: 'DE', state: 'Hamburg', district: 'Hamburg' },
+  { name: 'Frankfurt', label: 'Frankfurt', country: 'DE', state: 'Hesse', district: 'Frankfurt am Main' },
+  { name: 'Cologne', label: 'Cologne', country: 'DE', state: 'North Rhine-Westphalia', district: 'Cologne' },
   { name: 'Paris', label: 'Paris', country: 'FR', state: 'Île-de-France', district: 'Paris' },
+  { name: 'Lyon', label: 'Lyon', country: 'FR', state: 'Auvergne-Rhône-Alpes', district: 'Lyon' },
+  { name: 'Marseille', label: 'Marseille', country: 'FR', state: 'Provence-Alpes-Côte d\'Azur', district: 'Marseille' },
   { name: 'Dublin', label: 'Dublin', country: 'IE', state: 'Leinster', district: 'County Dublin' },
+  { name: 'Cork', label: 'Cork', country: 'IE', state: 'Munster', district: 'County Cork' },
+  { name: 'Galway', label: 'Galway', country: 'IE', state: 'Connacht', district: 'County Galway' },
   { name: 'Auckland', label: 'Auckland', country: 'NZ', state: 'Auckland Region', district: 'Auckland' },
+  { name: 'Wellington', label: 'Wellington', country: 'NZ', state: 'Wellington Region', district: 'Wellington' },
+  { name: 'Christchurch', label: 'Christchurch', country: 'NZ', state: 'Canterbury', district: 'Christchurch' },
   { name: 'Singapore', label: 'Singapore', country: 'SG', state: 'Singapore', district: 'Central Singapore' }
 ];
 
@@ -220,8 +231,8 @@ function detectCountryMismatch(queryText, activeCountry = 'IN') {
     const activeHit = lookupPlaces5Exact(cand, targetCode);
     if (!activeHit.length) {
       let bestOther = null;
-      for (const market of ['US', 'GB', 'AU', 'AE', 'IN']) {
-        if (market === targetCode || !isCountryEnabled(market)) continue;
+      for (const market of getEnabledCountryCodes()) {
+        if (market === targetCode) continue;
         const hits = lookupPlaces5Exact(cand, market);
         if (hits.length > 0 && (!bestOther || (hits[0].pop || 0) > (bestOther.pop || 0))) {
           bestOther = hits[0];
@@ -580,7 +591,13 @@ async function suggest(input = {}, countryFallback = 'IN') {
       US: ['Hospitals', 'Contractors', 'Doctors', 'Lawyers', 'Restaurants', 'Real Estate'],
       GB: ['Hospitals', 'Solicitors', 'Doctors', 'Estate Agents', 'Restaurants', 'Schools'],
       AU: ['Hospitals', 'Contractors', 'Doctors', 'Colleges', 'Real Estate', 'Cafes'],
-      AE: ['Hospitals', 'Real Estate', 'Restaurants', 'Computer Stores', 'Schools', 'Desert Safari']
+      AE: ['Hospitals', 'Real Estate', 'Restaurants', 'Computer Stores', 'Schools', 'Desert Safari'],
+      CA: ['Dental Clinics', 'Plumbers', 'Law Firms', 'Real Estate Agents', 'Accountants', 'Hospitals'],
+      DE: ['Hospitals', 'Dentists', 'Lawyers', 'Chartered Accountants', 'Restaurants', 'Real Estate'],
+      FR: ['Dental Clinics', 'Restaurants', 'Lawyers', 'Bakery', 'Hotels', 'Doctors'],
+      IE: ['Hospitals', 'Dental Clinics', 'Lawyers', 'Plumbers', 'Hotels', 'Accountants'],
+      NZ: ['Hospitals', 'Builders', 'Dental Clinics', 'Real Estate Agents', 'Cafes', 'Accountants'],
+      SG: ['Dental Clinics', 'Restaurants', 'IT Services', 'Law Firms', 'Tuition Centres', 'Real Estate']
     };
     const quickCats = QUICK_CATS_BY_CC[pCountry] || QUICK_CATS_BY_CC.IN;
     for (const qCat of quickCats) {

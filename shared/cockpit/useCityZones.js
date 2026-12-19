@@ -55,11 +55,12 @@ export function useCityZones({ city = '', country = 'IN', initialMode = 'all' } 
     };
   }, [city, country, zoneMode, refreshOverview]);
 
+  const zones = useMemo(() => zoneData?.zones || [], [zoneData]);
+
   const effectiveZones = useMemo(() => {
-    const list = zoneData?.zones || [];
-    if (!selectedZoneNames) return list;
-    return list.filter((z) => selectedZoneNames.has(z.name));
-  }, [zoneData, selectedZoneNames]);
+    if (!selectedZoneNames) return zones;
+    return zones.filter((z) => selectedZoneNames.has(z.name));
+  }, [zones, selectedZoneNames]);
 
   const toggleZoneName = useCallback((name) => {
     const list = zoneData?.zones || [];
@@ -88,6 +89,7 @@ export function useCityZones({ city = '', country = 'IN', initialMode = 'all' } 
     zoneMode,
     setZoneMode,
     zoneData,
+    zones,
     loading,
     effectiveZones,
     selectedZoneNames,

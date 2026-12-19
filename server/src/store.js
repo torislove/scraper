@@ -1654,7 +1654,7 @@ function exportCsv(sessionId = null, filters = {}) {
 function deleteSession(sessionId) {
   if (!sessionId) return false;
   const ids = sessionLeadsMap.get(sessionId);
-  if (ids) {
+  if (ids && ids.size > 0) {
     const coldMap = resolveBatchMap(ids);
     const coldUpdates = [];
     const now = Date.now();
@@ -1664,10 +1664,18 @@ function deleteSession(sessionId) {
       // Hide from the user's session view, but persist and sync the immutable Admin copy.
       lead.userHidden = true;
       lead.archivedAt = now;
-      if (!leadsById.has(id)) coldUpdates.push(lead);
-      persistVendorUpdate(lead);
+      if (leadsById.has(id)) {
+        indexLeadKeys(lead);
+        setHotLead(lead);
+        scheduleSqliteUpsert(lead);
+      } else {
+        coldUpdates.push(lead);
+      }
+      enqueueJournalWrite(lead);
     }
-    if (coldUpdates.length > 0) coldStore.upsertMany(coldUpdates, getAllDedupeKeys);
+    if (coldUpdates.length > 0 && coldStore.isAvailable()) {
+      coldStore.upsertMany(coldUpdates, getAllDedupeKeys);
+    }
   }
   return true;
 }

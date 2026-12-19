@@ -375,6 +375,18 @@ async function mergeParsedContacts(lead, parsed, countryCode) {
     lead.whatsappAvailable = true;
     changed = true;
   }
+  if (!lead.mobilePhone && (parsed.whatsappLink || lead.whatsappLink)) {
+    const waInfo = extractPhonesFromText(parsed.whatsappLink || lead.whatsappLink, countryCode);
+    const waMob = waInfo.mobilePhone || waInfo.primaryPhone || '';
+    const d10 = waMob.replace(/\D/g, '').slice(-10);
+    if (d10.length === 10 && !BLACKLISTED_PHONES.has(d10)) {
+      lead.mobilePhone = countryCode === 'IN' ? `+91 ${d10.slice(0, 5)} ${d10.slice(5)}` : waMob;
+      if (!lead.phone) lead.phone = lead.mobilePhone;
+      lead.isMobile = true;
+      lead.verified = true;
+      changed = true;
+    }
+  }
   if (parsed.decisionMaker && !lead.decisionMaker) {
     lead.decisionMaker = parsed.decisionMaker;
     changed = true;
@@ -403,6 +415,7 @@ async function mergeParsedContacts(lead, parsed, countryCode) {
 }
 
 const { getCachedDomainContacts, setCachedDomainContacts, TTL_MS: DOMAIN_EMAIL_TTL_MS } = require('../../services/domainContactCache');
+const { recordEngineResult } = require('../../services/engineHealthRegistry');
 
 function setDomainEmailCache(domain, entry) {
   if (!domain) return;
@@ -413,9 +426,14 @@ function adaptTlsContacts(tlsRes, countryCode) {
   if (!tlsRes) return null;
   const phoneJoined = Array.isArray(tlsRes.phones) ? tlsRes.phones.join(' , ') : '';
   const phoneInfo = extractPhonesFromText(phoneJoined, countryCode);
+  let mobilePhone = phoneInfo.mobilePhone || null;
+  if (!mobilePhone && tlsRes.whatsapp) {
+    const waInfo = extractPhonesFromText(String(tlsRes.whatsapp), countryCode);
+    mobilePhone = waInfo.mobilePhone || null;
+  }
   return {
     emails: tlsRes.emails || [],
-    mobilePhone: phoneInfo.mobilePhone || null,
+    mobilePhone,
     landlinePhone: phoneInfo.landlinePhone || null,
     whatsappLink: tlsRes.whatsapp || phoneInfo.whatsappLink || null,
     decisionMaker: tlsRes.decisionMaker || null,
@@ -445,6 +463,7 @@ function canonicalSiteKey(rawUrl = '') {
 }
 
 async function extractBatchBusinessContacts(leads = [], countryCode = 'IN') {
+  const tCrawl0 = Date.now();
   const targets = (Array.isArray(leads) ? leads : []).filter((l) => l?.website && !isSharedDirectoryHost(l.website));
   if (!targets.length) return [];
   const updatedSet = new Set();
@@ -467,9 +486,25 @@ async function extractBatchBusinessContacts(leads = [], countryCode = 'IN') {
         const hasSignal = Boolean(adapted && (adapted.emails?.length || adapted.mobilePhone || adapted.landlinePhone || adapted.instagram || adapted.facebook || adapted.linkedin || adapted.youtube || adapted.twitter || adapted.tiktok || adapted.threads || adapted.decisionMaker || adapted.openingHours || adapted.registrationId || adapted.description));
         if (hasSignal && await mergeParsedContacts(lead, adapted, lead.country || countryCode)) {
           const dom = getRegistrableDomain(normUrl);
-          if (dom && lead.email) setDomainEmailCache(dom, { emails: lead.emails?.slice(0, 6) || [lead.email], expiresAt: Date.now() + DOMAIN_EMAIL_TTL_MS });
+          if (dom && (lead.email || lead.mobilePhone || lead.instagram || lead.facebook)) {
+            setDomainEmailCache(dom, {
+              emails: lead.emails?.slice(0, 6) || (lead.email ? [lead.email] : []),
+              mobilePhone: lead.mobilePhone || '',
+              landlinePhone: lead.landlinePhone || '',
+              whatsappLink: lead.whatsappLink || '',
+              instagram: lead.instagram || '',
+              facebook: lead.facebook || '',
+              linkedin: lead.linkedin || '',
+              youtube: lead.youtube || '',
+              twitter: lead.twitter || '',
+              tiktok: lead.tiktok || '',
+              threads: lead.threads || '',
+              expiresAt: Date.now() + DOMAIN_EMAIL_TTL_MS
+            });
+          }
           updatedSet.add(lead);
-        } else if (!lead.email && !lead.instagram && !lead.facebook) {
+        }
+        if (!lead.mobilePhone || !lead.email || (!lead.instagram && !lead.facebook)) {
           unresolved.push(lead);
         }
       }
@@ -494,7 +529,22 @@ async function extractBatchBusinessContacts(leads = [], countryCode = 'IN') {
           const parsed = parseContactDataFromHtml([homeHtml, ...subHtmls].filter(Boolean).join('\n'), lead.country || countryCode);
           if (parsed && await mergeParsedContacts(lead, parsed, lead.country || countryCode)) {
             const dom = getRegistrableDomain(baseUrl);
-            if (dom && lead.email) setDomainEmailCache(dom, { emails: lead.emails?.slice(0, 6) || [lead.email], expiresAt: Date.now() + DOMAIN_EMAIL_TTL_MS });
+            if (dom && (lead.email || lead.mobilePhone)) {
+              setDomainEmailCache(dom, {
+                emails: lead.emails?.slice(0, 6) || (lead.email ? [lead.email] : []),
+                mobilePhone: lead.mobilePhone || '',
+                landlinePhone: lead.landlinePhone || '',
+                whatsappLink: lead.whatsappLink || '',
+                instagram: lead.instagram || '',
+                facebook: lead.facebook || '',
+                linkedin: lead.linkedin || '',
+                youtube: lead.youtube || '',
+                twitter: lead.twitter || '',
+                tiktok: lead.tiktok || '',
+                threads: lead.threads || '',
+                expiresAt: Date.now() + DOMAIN_EMAIL_TTL_MS
+              });
+            }
             updatedSet.add(lead);
           }
         } catch (_) {}
@@ -503,7 +553,18 @@ async function extractBatchBusinessContacts(leads = [], countryCode = 'IN') {
     await Promise.all(Array.from({ length: Math.min(4, fallbackTargets.length) }, () => runFallback()));
   }
 
-  return Array.from(updatedSet);
+  const updatedArr = Array.from(updatedSet);
+  const phonesExtracted = updatedArr.filter((l) => Boolean(l?.mobilePhone)).length;
+  recordEngineResult({
+    engine: 'website_mobile_crawler',
+    country: countryCode,
+    latencyMs: Date.now() - tCrawl0,
+    leads: updatedArr.length,
+    phones: phonesExtracted,
+    websites: targets.length,
+    tripCircuitOnEmpty: false
+  });
+  return updatedArr;
 }
 
 async function extractDeepBusinessContacts(lead, countryCode = 'IN', opts = {}) {
@@ -517,7 +578,7 @@ async function extractDeepBusinessContacts(lead, countryCode = 'IN', opts = {}) 
   // Shared-domain reuse: a hospital site with 40 doctors is crawled once (persisted 7d in SQLite).
   if (cached && cached.expiresAt > Date.now()) {
     if (await mergeParsedContacts(lead, cached, countryCode)) changed = true;
-    if (opts.emailOnly || (cached.emails?.length && (cached.instagram || cached.facebook || !opts.needSocials))) return changed;
+    if (opts.emailOnly || ((lead.mobilePhone || cached.mobilePhone) && cached.emails?.length && (cached.instagram || cached.facebook || !opts.needSocials))) return changed;
   }
 
   // Fast TLS-first 2-3 request crawl (curl_cffi + JSON-LD + cfemail + mailto) before plain HTTP fallback
@@ -526,10 +587,23 @@ async function extractDeepBusinessContacts(lead, countryCode = 'IN', opts = {}) 
       const adapted = adaptTlsContacts(await crawlWebsiteContactsTls(baseUrl, 4.5), countryCode);
       if (adapted && await mergeParsedContacts(lead, adapted, countryCode)) {
         changed = true;
-        if (domain && adapted.emails?.length) {
-          setDomainEmailCache(domain, { emails: adapted.emails.slice(0, 6), expiresAt: Date.now() + DOMAIN_EMAIL_TTL_MS });
+        if (domain && (adapted.emails?.length || adapted.mobilePhone || adapted.instagram || adapted.facebook)) {
+          setDomainEmailCache(domain, {
+            emails: (adapted.emails || []).slice(0, 6),
+            mobilePhone: adapted.mobilePhone || lead.mobilePhone || '',
+            landlinePhone: adapted.landlinePhone || lead.landlinePhone || '',
+            whatsappLink: adapted.whatsappLink || lead.whatsappLink || '',
+            instagram: adapted.instagram || lead.instagram || '',
+            facebook: adapted.facebook || lead.facebook || '',
+            linkedin: adapted.linkedin || lead.linkedin || '',
+            youtube: adapted.youtube || lead.youtube || '',
+            twitter: adapted.twitter || lead.twitter || '',
+            tiktok: adapted.tiktok || lead.tiktok || '',
+            threads: adapted.threads || lead.threads || '',
+            expiresAt: Date.now() + DOMAIN_EMAIL_TTL_MS
+          });
         }
-        if (lead.email && (!opts.needSocials || (lead.instagram && lead.facebook))) return changed;
+        if (lead.mobilePhone && lead.email && (!opts.needSocials || (lead.instagram && lead.facebook))) return changed;
       }
     } catch (_) { }
   }
@@ -571,23 +645,8 @@ async function extractDeepBusinessContacts(lead, countryCode = 'IN', opts = {}) 
 
   if (!lead.email || !lead.mobilePhone || !lead.instagram || !lead.facebook || !lead.linkedin || !lead.youtube) {
     try {
-      const tlsRes = await crawlWebsiteContactsTls(baseUrl, 3);
-      if (tlsRes) {
-        const phoneJoined = Array.isArray(tlsRes.phones) ? tlsRes.phones.join(' , ') : '';
-        const phoneInfo = extractPhonesFromText(phoneJoined, countryCode);
-        const adapted = {
-          emails: tlsRes.emails || [],
-          mobilePhone: phoneInfo.mobilePhone || null,
-          landlinePhone: phoneInfo.landlinePhone || null,
-          whatsappLink: tlsRes.whatsapp || phoneInfo.whatsappLink || null,
-          instagram: tlsRes.socials?.instagram || null,
-          facebook: tlsRes.socials?.facebook || null,
-          linkedin: tlsRes.socials?.linkedin || null,
-          twitter: tlsRes.socials?.twitter || null,
-          youtube: tlsRes.socials?.youtube || null
-        };
-        if (await mergeParsedContacts(lead, adapted, countryCode)) changed = true;
-      }
+      const adapted = adaptTlsContacts(await crawlWebsiteContactsTls(baseUrl, 3), countryCode);
+      if (adapted && await mergeParsedContacts(lead, adapted, countryCode)) changed = true;
     } catch (_) { }
   }
 

@@ -5,17 +5,23 @@ export const MARKETS = [
   { code: 'US', name: 'United States', flag: '🇺🇸', currency: 'USD', dial: '+1' },
   { code: 'GB', name: 'United Kingdom', flag: '🇬🇧', currency: 'GBP', dial: '+44' },
   { code: 'AU', name: 'Australia', flag: '🇦🇺', currency: 'AUD', dial: '+61' },
-  { code: 'AE', name: 'United Arab Emirates', flag: '🇦🇪', currency: 'AED', dial: '+971' }
+  { code: 'AE', name: 'United Arab Emirates', flag: '🇦🇪', currency: 'AED', dial: '+971' },
+  { code: 'CA', name: 'Canada', flag: '🇨🇦', currency: 'CAD', dial: '+1' },
+  { code: 'DE', name: 'Germany', flag: '🇩🇪', currency: 'EUR', dial: '+49' },
+  { code: 'FR', name: 'France', flag: '🇫🇷', currency: 'EUR', dial: '+33' },
+  { code: 'IE', name: 'Ireland', flag: '🇮🇪', currency: 'EUR', dial: '+353' },
+  { code: 'NZ', name: 'New Zealand', flag: '🇳🇿', currency: 'NZD', dial: '+64' },
+  { code: 'SG', name: 'Singapore', flag: '🇸🇬', currency: 'SGD', dial: '+65' }
 ];
 
 export const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', kicker: 'Fleet pulse', desc: 'Live health, volume and intake at a glance.' },
   { id: 'leads', label: 'Live leads', kicker: 'Incoming records', desc: 'Every lead arriving from Client and Master sweeps.' },
-  { id: 'markets', label: 'Markets', kicker: '5 sovereign markets', desc: 'Country-level volume, coverage and access.' },
+  { id: 'markets', label: 'Markets', kicker: '11 sovereign markets', desc: 'Country-level volume, coverage and access.' },
   { id: 'clients', label: 'Clients', kicker: 'Accounts & access', desc: 'Provision operators, plans and reset codes.' },
   { id: 'vault', label: 'Data vault', kicker: 'Permanent retention', desc: 'Folders retained even after a client deletes them.' },
   { id: 'popups', label: 'Popups & Push', kicker: 'Live campaigns', desc: 'Scheduled popups, offers and immediate SSE broadcasts.' },
-  { id: 'pricing', label: 'Pricing & Offers', kicker: 'Plans & promos', desc: '5-market plan pricing, flash discounts and System-RAM lane caps.' }
+  { id: 'pricing', label: 'Pricing & Offers', kicker: 'Plans & promos', desc: '11-market plan pricing, flash discounts and System-RAM lane caps.' }
 ];
 
 export const PLAN_OPTIONS = [

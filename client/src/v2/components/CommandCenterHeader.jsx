@@ -10,6 +10,7 @@ import EditionSwitchPill from '@shared/ui/EditionSwitchPill';
 import EditionCompareModal from '@shared/ui/EditionCompareModal';
 import { shouldSkipEditionModal, buildEditionSwitchUrl } from '@shared/utils/editionCompareHelpers';
 import useIsMobileViewport from '@shared/hooks/useIsMobileViewport';
+import { useEngineReadiness } from '@shared/hooks/useEngineReadiness';
 import { navigateUnifiedUrl } from '../utils/editionSwitch';
 
 export default function CommandCenterHeader({
@@ -29,6 +30,8 @@ export default function CommandCenterHeader({
   const isMobile = useIsMobileViewport(767);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [switchTarget, setSwitchTarget] = useState(null);
+  const unifiedReady = useEngineReadiness(sseStatus, Boolean(activeSessionId));
+  const liveReady = Boolean(isEngineReady || unifiedReady);
 
   const handleRequestSwitch = (target) => {
     const current = isMaster ? 'master' : 'client';
@@ -57,8 +60,8 @@ export default function CommandCenterHeader({
 
             <div className="v2-cmd-top-status" style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0, whiteSpace: 'nowrap' }}>
               <DesktopTurboPill sessionId={activeSessionId} compact />
-            <StatusPill tone={isEngineReady ? 'lime' : sseStatus === 'connecting' ? 'amber' : 'red'} pulse={isEngineReady}>
-                {isEngineReady ? <Wifi size={11} /> : <WifiOff size={11} />}
+            <StatusPill tone={liveReady ? 'lime' : sseStatus === 'connecting' ? 'amber' : 'red'} pulse={liveReady}>
+                {liveReady ? <Wifi size={11} /> : <WifiOff size={11} />}
               </StatusPill>
               <AccountMenu variant={isMaster ? 'master' : 'client'} />
               <button
@@ -210,9 +213,9 @@ export default function CommandCenterHeader({
               <kbd style={{ fontSize: 10, fontFamily: 'monospace' }}>⌘K</kbd>
             </button>
             <DesktopTurboPill sessionId={activeSessionId} />
-            <StatusPill tone={isEngineReady ? 'lime' : sseStatus === 'connecting' ? 'amber' : 'red'} pulse={isEngineReady}>
-              {isEngineReady ? <Wifi size={11} /> : <WifiOff size={11} />}
-              {isEngineReady ? 'LIVE' : sseStatus === 'connecting' ? 'CONNECTING' : 'RECONNECTING'}
+            <StatusPill tone={liveReady ? 'lime' : sseStatus === 'connecting' ? 'amber' : 'red'} pulse={liveReady}>
+              {liveReady ? <Wifi size={11} /> : <WifiOff size={11} />}
+              {liveReady ? 'LIVE' : sseStatus === 'connecting' ? 'CONNECTING' : 'RECONNECTING'}
             </StatusPill>
             <EditionSwitchPill theme="dark" isMaster={isMaster} onRequestSwitch={handleRequestSwitch} />
             <AccountMenu variant={isMaster ? 'master' : 'client'} />

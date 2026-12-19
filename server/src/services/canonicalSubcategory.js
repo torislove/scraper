@@ -169,6 +169,12 @@ function resolveCanonicalSubcategory(targetLead, spec, qClean, mSub = '') {
   if (spec?.expansionMode === 'leaf') return String(qClean || mSub || '');
 
   let current = String(mSub || targetLead.matchedSubcategory || targetLead.subcategory || '').trim();
+  if (/^\d{1,2}\s+(?:emergency\s*hospitals?|specialit(?:y|ies)|hours?)$/i.test(current)) {
+    current = /^7\s+emergency/i.test(current) ? '24x7 Emergency Hospitals' : '';
+  }
+  if (spec?.key === 'hospitals' && /^dental$/i.test(current)) {
+    current = 'Dental, Maxillofacial & Craniofacial Hospitals';
+  }
   const cleanQ = String(qClean || targetLead.query || '').trim();
   const rawCat = String(targetLead.category || targetLead.primary_type || '').split('·')[0].trim();
 

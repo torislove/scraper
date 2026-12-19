@@ -23,11 +23,14 @@ function formatInMobile(d10) {
 
 const PHANTOM_VANITY_SUFFIX_RE = /7384397$/; // T9 keypad encoding of "reviews" (r-e-v-i-e-w-s)
 
+const SEQUENTIAL_DUMMY_RUN_RE = /(?:012345678|12345678|23456789|98765432|87654321|76543210|1234512345|5432154321)/;
+
 function isDummyPhoneDigits(digits, { isLandline = false } = {}) {
   const d = String(digits || '').replace(/\D/g, '');
   if (!d || d.length < 7) return true;
   if (PHANTOM_VANITY_SUFFIX_RE.test(d)) return true;
   if (/0{5,}/.test(d)) return true;
+  if (SEQUENTIAL_DUMMY_RUN_RE.test(d)) return true;
   const last10 = d.slice(-10);
 
   // 1. A wholly repeated number is always synthetic.
@@ -37,7 +40,7 @@ function isDummyPhoneDigits(digits, { isLandline = false } = {}) {
   //    sequential patterns, 5+ zeros, T9 vanity noise, or invalid STD code prefixes.
   if (isLandline) {
     if (/^0[6-9]\d{8,9}$/.test(d) && !/^0(?:79|80|81|82|83|84|85|86|87|88|89)/.test(d)) return true;
-    return ['1234567890', '0123456789', '9876543210', '0987654321', '1234512345', '5432154321'].includes(last10);
+    return SEQUENTIAL_DUMMY_RUN_RE.test(last10);
   }
 
   // 3. A plausible Indian STD landline (0 + valid area code 01x..08x + subscriber starting 2-6).
@@ -53,7 +56,6 @@ function isDummyPhoneDigits(digits, { isLandline = false } = {}) {
     const maxFreq = Math.max(...Object.values(freq));
     if (maxFreq >= 7) return true;
     if (maxFreq >= 6 && /(\d)\1{3,}/.test(last10)) return true;
-    if (['1234567890', '0123456789', '9876543210', '0987654321', '1234512345', '5432154321'].includes(last10)) return true;
   }
   return false;
 }

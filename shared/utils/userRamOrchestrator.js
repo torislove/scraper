@@ -16,12 +16,7 @@ import {
 } from './idbLeadVault';
 import { getDeviceHeaders } from './deviceFingerprint';
 import { resolveUserHardwareProfile, probeBrowserStorageQuota } from './hardwareProfile';
-
-function shouldAllowLocalProbe() {
-  if (typeof window === 'undefined') return false;
-  const h = String(window.location?.hostname || '').toLowerCase();
-  return h === 'localhost' || h === '127.0.0.1' || h === '[::1]';
-}
+import { detectLocalEngineStatus, notifyLocalEngineResumeClear } from '../api/localEngineBridge';
 
 export function mergeLeadsUnique(serverLeads = [], localLeads = []) {
   const out = [];
@@ -297,11 +292,7 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
       totalZones: data.totalZones || (data.zones?.length || 1),
       status: 'running'
     });
-    const allowLocal = shouldAllowLocalProbe();
-    let localUp = false;
-    if (allowLocal) {
-      try { localUp = (await fetch('http://127.0.0.1:5055/health', { signal: AbortSignal.timeout(350) })).ok; } catch (_) {}
-    }
+    const localUp = await detectLocalEngineStatus(base);
     const quota = await probeBrowserStorageQuota().catch(() => ({ quotaGb: 2.0 }));
     latestHardware = { ...resolveUserHardwareProfile({ localEngineAvailable: localUp, policyMaxLanes: data.policy?.maxLanes || 4, isMaster: Boolean(data.isMaster) }), storageQuotaGb: quota.quotaGb || 2.0 };
 
@@ -311,7 +302,7 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
         apiBase: base,
         authToken: token,
         deviceHeaders: devHeaders,
-        allowLocalProbe: allowLocal,
+        allowLocalProbe: localUp,
         localEngineUrl: 'http://127.0.0.1:5055',
         jobToken: data.jobToken,
         sessionId: data.sessionId,
@@ -377,11 +368,7 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
     activeFolderId = data.folderId || folderId;
     activeSessionId = data.sessionId || '';
     pendingWalByKey.clear();
-    const allowLocal = shouldAllowLocalProbe();
-    let localUp = false;
-    if (allowLocal) {
-      try { localUp = (await fetch('http://127.0.0.1:5055/health', { signal: AbortSignal.timeout(350) })).ok; } catch (_) {}
-    }
+    const localUp = await detectLocalEngineStatus(base);
     const quota = await probeBrowserStorageQuota().catch(() => ({ quotaGb: 2.0 }));
     latestHardware = { ...resolveUserHardwareProfile({ localEngineAvailable: localUp, policyMaxLanes: data.policy?.maxLanes || 6, isMaster: Boolean(data.isMaster) }), storageQuotaGb: quota.quotaGb || 2.0 };
 
@@ -400,14 +387,8 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
       Promise.allSettled(candidateSids.map((sid) => flushUnsyncedWalForSession(sid, { ...data, completedZoneIndices: mergedDoneIndices }))),
       new Promise((r) => setTimeout(r, 2500))
     ]);
-    if (allowLocal && activeSessionId) {
-      await fetch('http://127.0.0.1:5055/api/local-engine/resume-clear', {
-        method: 'POST',
-        credentials: 'omit',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: activeSessionId }),
-        signal: AbortSignal.timeout(1200)
-      }).catch(() => {});
+    if (localUp && activeSessionId) {
+      await notifyLocalEngineResumeClear(activeSessionId);
     }
     if (destroyed || cancelled) {
       stopSessionServerSide(data.sessionId, data.folderId || folderId);
@@ -420,7 +401,7 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
         apiBase: base,
         authToken: token,
         deviceHeaders: devHeaders,
-        allowLocalProbe: allowLocal,
+        allowLocalProbe: localUp,
         localEngineUrl: 'http://127.0.0.1:5055',
         jobToken: data.jobToken,
         sessionId: data.sessionId,
@@ -453,6 +434,17 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
     };
   }
 
+  const onReconnectFlush = () => {
+    if (destroyed || !activeSessionId || !activeFolderId) return;
+    void readJobCheckpoint(activeFolderId).then((cp) => {
+      if (cp && activeSessionId) void flushUnsyncedWalForSession(activeSessionId, { ...cp, folderId: activeFolderId });
+    }).catch(() => {});
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('leadharvest:server_online', onReconnectFlush);
+    window.addEventListener('online', onReconnectFlush);
+  }
+
   return {
     startPaidJob,
     resumePaidFolder,
@@ -476,6 +468,10 @@ export function createUserRamOrchestrator({ apiBase = '', authToken = '', onEven
       destroyed = true;
       cancelled = true;
       isDrainingOnDetach = true;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('leadharvest:server_online', onReconnectFlush);
+        window.removeEventListener('online', onReconnectFlush);
+      }
       try { initAbortCtrl?.abort(); } catch (_) {}
       if (forceKillTimer) {
         clearTimeout(forceKillTimer);

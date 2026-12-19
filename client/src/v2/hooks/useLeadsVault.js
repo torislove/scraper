@@ -139,6 +139,8 @@ export function useLeadsVault({ country = 'IN' } = {}) {
       let hasChanges = false;
 
       const hasAnyPhone = (l) => Boolean(l?.mobilePhone || l?.phone || l?.landlinePhone || (Array.isArray(l?.phones) && l.phones.length > 0));
+      const ENRICH_KEYS = ['email', 'website', 'whatsappLink', 'instagram', 'facebook', 'linkedin', 'youtube', 'twitter', 'tiktok'];
+      const hasEnrichGain = (a, b) => (!hasAnyPhone(a) && hasAnyPhone(b)) || ENRICH_KEYS.some((k) => !a?.[k] && Boolean(b?.[k]));
 
       for (const item of incoming) {
         const key = safeLeadId(item);
@@ -150,17 +152,17 @@ export function useLeadsVault({ country = 'IN' } = {}) {
 
         if (idx !== undefined && idx >= 0) {
           const current = updatedPrev[idx];
-          const hadNoPhone = !hasAnyPhone(current);
-          updatedPrev[idx] = mergeLeadsInPlace(current, item);
+          const merged = mergeLeadsInPlace(current, item);
+          updatedPrev[idx] = merged;
           hasChanges = true;
-          if (hadNoPhone && hasAnyPhone(updatedPrev[idx])) newlyFoundPhones.push(safeLeadId(updatedPrev[idx]));
+          if (hasEnrichGain(current, merged)) newlyFoundPhones.push(safeLeadId(merged));
         } else if (brandNewMap.has(key) || (pid && brandNewMap.has(`p:${pid}`)) || (mob10 && brandNewMap.has(`m:${mob10}`))) {
           const bIdx = brandNewMap.get(key) ?? brandNewMap.get(`p:${pid}`) ?? brandNewMap.get(`m:${mob10}`);
           const current = brandNew[bIdx];
-          const hadNoPhone = !hasAnyPhone(current);
-          brandNew[bIdx] = mergeLeadsInPlace(current, item);
+          const merged = mergeLeadsInPlace(current, item);
+          brandNew[bIdx] = merged;
           hasChanges = true;
-          if (hadNoPhone && hasAnyPhone(brandNew[bIdx])) newlyFoundPhones.push(safeLeadId(brandNew[bIdx]));
+          if (hasEnrichGain(current, merged)) newlyFoundPhones.push(safeLeadId(merged));
         } else {
           const bIdx = brandNew.length;
           brandNewMap.set(key, bIdx);

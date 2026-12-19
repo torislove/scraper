@@ -70,10 +70,15 @@ export default function FoldersVaultPage() {
       return;
     }
     setConfirmDeleteId(null);
-    await deleteFolder(folderId);
-    if (previewFolder?.id === folderId) {
-      setPreviewFolder(null);
-      setPreviewLeads([]);
+    try {
+      await deleteFolder(folderId);
+      if (previewFolder?.id === folderId) {
+        setPreviewFolder(null);
+        setPreviewLeads([]);
+      }
+      toast.success('Folder deleted.');
+    } catch (err) {
+      toast.error(err?.response?.data?.error || err?.message || 'Could not delete folder. Try again.');
     }
   };
 

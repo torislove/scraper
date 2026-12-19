@@ -432,6 +432,7 @@ export default function LeadsTableView({
                     country={country}
                     query={query}
                     isFresh={Boolean(freshLeadIds?.has(id))}
+                    isPhonePop={Boolean(phoneJustFoundIds?.has(id))}
                   />
                 );
               })}

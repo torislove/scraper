@@ -8,20 +8,20 @@
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from '@shared/ui/toast';
-import { RefreshCw, FolderArchive } from 'lucide-react';
 import { IS_DESKTOP } from '../desktop';
 import { useMasterStream } from './hooks/useMasterStream';
 import { useMasterZones } from './hooks/useMasterZones';
 import { useLeadsVault } from './hooks/useLeadsVault';
 import { useScrapedFolders } from '@shared/folders/useScrapedFolders';
 import ScrapedFoldersModal from '@shared/folders/ScrapedFoldersModal';
-import { applyLoadedFolderState, canResumeFolderState, executeFolderResume, openFolderFromRoute, persistLastCockpitRun, restoreLastCockpitRun } from '@shared/folders/resumeHelper';
+import { applyLoadedFolderState, canResumeFolderState, executeFolderResume, openFolderFromRoute, persistLastCockpitRun, reconcileFinishedSweepLeads, restoreLastCockpitRun } from '@shared/folders/resumeHelper';
 import CockpitLeadMetrics from '@shared/cockpit/CockpitLeadMetrics';
 import { safeLeadId } from './utils/safeTypes';
 import CommandCenterHeader from './components/CommandCenterHeader';
 import CockpitMissionBar from '@shared/cockpit/CockpitMissionBar';
 import AdminSitePopupHost from '@shared/popups/AdminSitePopupHost';
 import LeadsTableView from './components/views/LeadsTableView';
+import SavedRunsPanel from './components/SavedRunsPanel';
 import CockpitDossierDrawer from './components/dossier/CockpitDossierDrawer';
 import MissionCompleteDrawer from './components/popups/MissionCompleteDrawer';
 import { deepEnrichBatch } from './apiMaster';
@@ -137,14 +137,20 @@ export default function CommandCenter() {
       const sid = payload?.sessionId || activeSessionIdRef.current;
       const fid = payload?.folderId || activeFolderIdRef.current;
       persistLastCockpitRun({ sessionId: sid, folderId: fid });
+      const { aborted, syncedCount } = await reconcileFinishedSweepLeads({
+        sid, folderId: fid, scrapedFolders, vault, activeSessionIdRef
+      });
+      if (aborted) return;
       refreshSessions();
       scrapedFolders.refreshFolders();
-      if (payload?.status === 'complete' || payload?.status === 'completed' || payload?.status === 'target_reached') {
+      const st = String(payload?.status || '').toLowerCase();
+      if (st === 'complete' || st === 'completed' || st === 'target_reached') {
         const quotaInfo = await fetchPostScrapeQuotaInfo({ isMaster: true });
-        setMissionCompleteRun({ ...payload, quotaInfo });
-        toast.success(`Master territory sweep complete: ${vault.metrics.total.toLocaleString()} leads saved.`);
+        if (sid && sid !== activeSessionIdRef.current) return;
+        setMissionCompleteRun({ ...payload, leadsCount: syncedCount, mobilesCount: vault.metrics.mobiles, quotaInfo });
+        toast.success(`Master territory sweep complete: ${syncedCount.toLocaleString()} leads saved.`);
       }
-    }, [refreshSessions, scrapedFolders, vault.metrics.total])
+    }, [refreshSessions, scrapedFolders, vault])
   });
   useEffect(() => {
     hasExecutedRef.current = hasExecutedSearch;
@@ -196,7 +202,7 @@ export default function CommandCenter() {
     if (ccRun !== country) setCountry(ccRun);
     const chosenZones = Array.isArray(explicitZones) && explicitZones.length > 0
       ? explicitZones
-      : masterZones.selectedZoneNames || undefined;
+      : (masterZones.selectedZoneNames ? masterZones.effectiveZones : undefined);
     setActiveSubcategories(subs);
     try {
       userLaunchedRef.current = true;
@@ -342,7 +348,7 @@ export default function CommandCenter() {
         isMaster={true} searchCountry={country} isHeroMode={false}
         onResetToHero={() => navigate('/')}
         onOpenFolders={() => setIsFoldersModalOpen(true)} foldersCount={scrapedFolders.folders.length}
-        activeSessionId={stream.scanning ? (stream.currentRun?.sessionId || '') : ''}
+        activeSessionId={stream.scanning ? (stream.currentRun?.sessionId || activeSessionIdRef.current || '') : ''}
       />
 
       {upgradeMessage && <PlanExhaustedBanner message={upgradeMessage.message} reason={upgradeMessage.reason} onDismiss={() => setUpgradeMessage(null)} isMaster />}
@@ -398,28 +404,12 @@ export default function CommandCenter() {
                 </div>
               </div>
             ) : (
-              <div className="lp-glass-subtle" style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-                  <h2 style={{ margin: 0, fontSize: 14, fontWeight: 800, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    <FolderArchive size={16} color="#d97706" /> Master Saved Runs ({sessions.length})
-                  </h2>
-                  <button type="button" onClick={refreshSessions} disabled={loadingSessions} style={{ padding: 6, borderRadius: 8, border: 'none', background: '#f8fafc', cursor: 'pointer' }}>
-                    <RefreshCw size={14} />
-                  </button>
-                </div>
-                {sessions.map((s) => (
-                  <div key={s.id || s.sessionId} style={{ padding: '10px 0', borderBottom: '1px solid rgba(15,23,42,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div>
-                      <div style={{ fontSize: 13, fontWeight: 700 }}>{s.name || s.query || 'Saved Run'}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--lp-ink-4)' }}>{s.location || s.city || country} · {s.leadsHarvested || 0} leads</div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button type="button" onClick={() => { vault.loadSessionLeads(s.id || s.sessionId); setActiveTab('leads'); }} style={{ padding: '4px 10px', borderRadius: 8, border: '1px solid rgba(217,119,6,0.34)', background: '#fffbeb', color: '#92400e', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Load</button>
-                      <button type="button" onClick={async () => { await deleteSession(s.id || s.sessionId); refreshSessions(); }} style={{ padding: '4px 10px', borderRadius: 8, border: '1px solid rgba(225,29,72,0.24)', background: '#fff1f2', color: '#be123c', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Delete</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <SavedRunsPanel
+                sessions={sessions} loadingSessions={loadingSessions} country={country}
+                onRefresh={refreshSessions}
+                onLoad={(s) => { vault.loadSessionLeads(s.id || s.sessionId); setActiveTab('leads'); }}
+                onDelete={async (s) => { await deleteSession(s.id || s.sessionId); refreshSessions(); }}
+              />
             )}
         </div>
         <aside className="lp-cockpit-right">
@@ -436,6 +426,7 @@ export default function CommandCenter() {
             metrics={vault.metrics}
             selectedZone={filterState.query}
             onSelectZone={(z) => handleFilterChange('query', z)}
+            onSweepZone={(z) => void handleStartSweep(activeSubcategories, [z])}
             onStopSweep={handleStopSweep}
             onResumeSweep={canResumeNow ? handleResumeSweep : undefined}
             mobileOpen={mobileZonesOpen}

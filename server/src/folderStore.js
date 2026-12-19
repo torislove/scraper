@@ -190,7 +190,7 @@ function flushToDisk() {
     if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
     const list = Array.from(foldersMap.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     tmp = `${FOLDERS_FILE}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ version: 2, folders: list }, null, 2), 'utf8');
+    fs.writeFileSync(tmp, JSON.stringify({ version: 2, folders: list }), 'utf8');
     fs.renameSync(tmp, FOLDERS_FILE);
     tmp = '';
     try { require('./services/redisScheduler').invalidateFolderListCache?.().catch(() => {}); } catch (_) {}
@@ -239,6 +239,40 @@ function flushToDisk() {
     if (tmp) {
       try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (_) { }
     }
+  }
+}
+
+function saveFolderQuick(folderId) {
+  const folder = resolveFolder(folderId);
+  if (!folder) return false;
+  try {
+    const db = ensureFolderDb();
+    if (db && stmtUpsertFolder) {
+      const compact = isCompactServerProfile();
+      if (Array.isArray(folder.zonesSnapshot) && folder.zonesSnapshot.length > 0 && stmtUpsertZones) {
+        stmtUpsertZones.run(String(folder.id), JSON.stringify(folder.zonesSnapshot), Number(folder.updatedAt || Date.now()));
+        folder.hasZonesSnapshot = true;
+      }
+      const rowCopy = compact && folder.status !== 'running' ? { ...folder, zonesSnapshot: [] } : folder;
+      const leadCnt = Number(folder.leadCount ?? folder.totalLeads ?? 0);
+      stmtUpsertFolder.run(
+        String(folder.id),
+        JSON.stringify(rowCopy),
+        String(folder.ownerUserId || 'default'),
+        folder.userArchived ? 1 : 0,
+        String(folder.status || 'complete'),
+        folder.isMaster ? 1 : 0,
+        leadCnt,
+        Number(folder.mobileCount || 0),
+        Number(folder.whatsappCount || 0),
+        Number(folder.emailCount || 0),
+        Number(folder.updatedAt || Date.now())
+      );
+    }
+    try { require('./services/redisScheduler').invalidateFolderListCache?.(folder.ownerUserId || '').catch(() => {}); } catch (_) {}
+    return true;
+  } catch (_) {
+    return false;
   }
 }
 
@@ -1033,6 +1067,18 @@ function listAllFoldersForAdmin() {
     .filter(Boolean);
 }
 
+function getFolderMeta(idOrSession) {
+  const folder = resolveFolder(idOrSession);
+  if (!folder) return null;
+  const summary = summarizeFolder(folder);
+  if (!summary) return null;
+  if ((!Array.isArray(summary.zonesSnapshot) || summary.zonesSnapshot.length === 0) && typeof getFolderZonesSnapshot === 'function') {
+    const snaps = getFolderZonesSnapshot(folder.id);
+    if (Array.isArray(snaps) && snaps.length > 0) summary.zonesSnapshot = snaps;
+  }
+  return summary;
+}
+
 function getFolderDetail(idOrSession, filters = {}) {
   const folder = resolveFolder(idOrSession);
   if (!folder) return null;
@@ -1073,7 +1119,14 @@ function deleteFolder(idOrSession) {
     store.deleteSession(sid);
   }
   summaryCache.delete(folder.id);
-  scheduleSave(true);
+  try {
+    const db = ensureFolderDb();
+    if (db) {
+      db.prepare('UPDATE folders_state SET user_archived = 1, status = ?, updated_at = ? WHERE id = ?')
+        .run('archived', Number(folder.archivedAt || Date.now()), String(folder.id));
+    }
+  } catch (_) {}
+  scheduleSave(false);
   try { require('./services/redisScheduler').invalidateFolderListCache?.(folder.ownerUserId || '').catch(() => {}); } catch (_) {}
   return meta;
 }
@@ -1098,7 +1151,7 @@ function deleteAllFoldersForOwner(ownerUserId = null, isAdmin = false) {
       if (db) db.prepare('DELETE FROM folder_zones WHERE folder_id = ?').run(String(folder.id));
     } catch (_) {}
   }
-  if (deletedFolderIds.length > 0) scheduleSave(true);
+  if (deletedFolderIds.length > 0) scheduleSave(false);
   try { require('./services/redisScheduler').invalidateFolderListCache?.(isAdmin ? '' : String(ownerUserId || '')).catch(() => {}); } catch (_) {}
   return { deletedCount: deletedFolderIds.length, deletedFolderIds, sessionIds: deletedSessions };
 }
@@ -1280,6 +1333,7 @@ module.exports = {
   listRestartInterruptedFolders,
   findInterruptedMatchingFolder,
   scheduleSave,
+  saveFolderQuick,
   listFolders,
   listFoldersMeta,
   reloadFromDisk,
@@ -1288,6 +1342,7 @@ module.exports = {
   listAllFoldersForAdmin,
   canAccessFolder,
   canAccessFolderById,
+  getFolderMeta,
   getFolderDetail,
   deleteFolder,
   deleteAllFoldersForOwner,

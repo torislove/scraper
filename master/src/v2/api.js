@@ -2,6 +2,7 @@ import axios from 'axios';
 import { API_URL, BACKEND_URL, DIRECT_BACKEND_URL, SSE_STREAM_BASE } from '../apiConfig';
 import { getToken, withStreamToken, clearSession } from './auth';
 import { getDeviceHeaders } from '@shared/utils/deviceFingerprint';
+import { attachResilientResponseInterceptor } from '@shared/utils/apiResilience';
 
 const client = axios.create({
   baseURL: API_URL,
@@ -35,70 +36,13 @@ client.interceptors.request.use(config => {
 });
 
 // Edge-triggered online/offline events prevent reconnect storms.
-let serverReachable = true;
-
-function isBackendUnreachableError(error) {
-  if (!error) return false;
-  if (error?.code === 'ERR_CANCELED' || error?.name === 'AbortError' || axios.isCancel?.(error)) {
-    return false;
-  }
-  const status = error?.response?.status;
-  if (!error?.response) return true;
-  if (status === 502 || status === 503 || status === 504) return true;
-  if (error?.response?.data?.backendOffline === true) return true;
-  if (status === 500 && typeof error?.response?.data === 'string' && !error.response.data.trim().startsWith('{')) {
-    return true;
-  }
-  return error?.code === 'ERR_NETWORK'
-    || error?.code === 'ECONNREFUSED'
-    || error?.code === 'ERR_INSUFFICIENT_RESOURCES';
-}
-
-function markOffline(error) {
-  if (typeof window === 'undefined') return;
-  // A 429 means the engine is alive and merely asking us to slow down; treating
-  // it as "offline" is what turned a throttle into a reconnect storm.
-  if (!isBackendUnreachableError(error)) return;
-  if (!serverReachable) return;
-  serverReachable = false;
-  window.dispatchEvent(new CustomEvent('leadharvest:server_offline', { detail: { error } }));
-}
-
-client.interceptors.response.use(
-  response => {
-    if (typeof window !== 'undefined' && !serverReachable) {
-      serverReachable = true;
-      window.dispatchEvent(new CustomEvent('leadharvest:server_online'));
-    }
-    return response;
-  },
-  async error => {
-    const cfg = error?.config;
-    const currentBase = String(cfg?.baseURL || API_URL || '');
-    if (
-      cfg &&
-      !cfg._retriedDirect &&
-      DIRECT_BACKEND_URL &&
-      currentBase.startsWith('/') &&
-      isBackendUnreachableError(error)
-    ) {
-      cfg._retriedDirect = true;
-      cfg.baseURL = `${DIRECT_BACKEND_URL}/api`;
-      try {
-        return await client.request(cfg);
-      } catch (retryError) {
-        markOffline(retryError);
-        return Promise.reject(retryError);
-      }
-    }
-    if (error?.response?.status === 401 && getToken()) {
-      clearSession();
-      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('leadharvest:session_expired'));
-    }
-    markOffline(error);
-    return Promise.reject(error);
-  }
-);
+attachResilientResponseInterceptor({
+  client,
+  apiUrl: API_URL,
+  directBackendUrl: DIRECT_BACKEND_URL,
+  getToken,
+  clearSession
+});
 
 export const apiBase = API_URL;
 
@@ -109,6 +53,16 @@ export async function pingHealth() {
     const { data } = await client.get('/health', { timeout: 6000 });
     return data?.ok === true;
   } catch (e) {
+    return false;
+  }
+}
+
+export async function bindSseSession(sessionId, isMaster = true) {
+  if (!sessionId) return false;
+  try {
+    const { data } = await client.post('/scrape/bind-sse', { sessionId, isMaster }, { timeout: 4000 });
+    return Number(data?.bound || 0) > 0;
+  } catch (_) {
     return false;
   }
 }
@@ -357,59 +311,46 @@ export function getUserId() {
   }
 }
 
-const MASTER_ACTIVE_SESSION_KEY = 'scraper.masterActiveStreamSession.v1';
-
-function readStoredMasterSessionId() {
-  try {
-    if (typeof window === 'undefined') return '';
-    return window.sessionStorage.getItem(MASTER_ACTIVE_SESSION_KEY) || '';
-  } catch (_) {
-    return '';
-  }
-}
-
-let activeMasterSessionId = readStoredMasterSessionId();
+import {
+  setActiveStreamSessionId as setSharedStreamSessionId,
+  getActiveStreamSessionId as getSharedStreamSessionId,
+  buildStreamUrl,
+  buildFallbackStreamUrl,
+  buildSessionStreamUrl
+} from '@shared/utils/streamSession';
 
 export function setActiveStreamSessionId(sessionId) {
-  activeMasterSessionId = String(sessionId || '');
-  try {
-    if (typeof window !== 'undefined') {
-      if (activeMasterSessionId) window.sessionStorage.setItem(MASTER_ACTIVE_SESSION_KEY, activeMasterSessionId);
-      else window.sessionStorage.removeItem(MASTER_ACTIVE_SESSION_KEY);
-    }
-  } catch (_) {}
-  return activeMasterSessionId;
+  return setSharedStreamSessionId(sessionId, true);
 }
 
 export function getActiveStreamSessionId() {
-  return activeMasterSessionId;
-}
-
-function masterStreamQuery() {
-  const uid = getUserId();
-  const parts = ['scope=master', 'isMaster=true', `uid=${encodeURIComponent(uid)}`];
-  if (activeMasterSessionId) parts.push(`sessionId=${encodeURIComponent(activeMasterSessionId)}`);
-  return parts.join('&');
+  return getSharedStreamSessionId(true);
 }
 
 export function streamUrl() {
-  const sep = SSE_STREAM_BASE.includes('?') ? '&' : '?';
-  return withStreamToken(`${SSE_STREAM_BASE}/logs/stream${sep}${masterStreamQuery()}`);
+  return buildStreamUrl({ sseBase: SSE_STREAM_BASE, withStreamToken, isMaster: true, uid: getUserId() || 'master' });
 }
 
 export function fallbackStreamUrl() {
-  const qs = masterStreamQuery();
-  const primary = streamUrl();
-  const direct = withStreamToken(`${DIRECT_BACKEND_URL || BACKEND_URL}/api/logs/stream?${qs}`);
-  const proxied = withStreamToken(`${API_URL}/logs/stream?${qs}`);
-  return primary === direct ? proxied : direct;
+  return buildFallbackStreamUrl({
+    sseBase: SSE_STREAM_BASE,
+    apiUrl: API_URL,
+    directBackendUrl: DIRECT_BACKEND_URL,
+    backendUrl: BACKEND_URL,
+    withStreamToken,
+    isMaster: true,
+    uid: getUserId() || 'master'
+  });
 }
 
 export function sessionStreamUrl(sessionId) {
-  const sid = encodeURIComponent(sessionId || activeMasterSessionId || '');
-  const uid = getUserId() || 'master';
-  const sep = SSE_STREAM_BASE.includes('?') ? '&' : '?';
-  return withStreamToken(`${SSE_STREAM_BASE}/scrape/stream${sep}sessionId=${sid}&scope=master&isMaster=true&uid=${encodeURIComponent(uid)}`);
+  return buildSessionStreamUrl({
+    sseBase: SSE_STREAM_BASE,
+    withStreamToken,
+    sessionId,
+    isMaster: true,
+    uid: getUserId() || 'master'
+  });
 }
 
 export async function getGeoHierarchy(params = {}) {

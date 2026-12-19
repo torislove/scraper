@@ -182,6 +182,8 @@ function withCoverageGuarantee(rawTarget) {
     if (isCityClient && hasCenter) {
       const p5 = findPlaceCoords5(target.locationName || target.hqCity || '', target.country || 'IN');
       const clipped = filterZonesToClientUrbanRadius(realZones, target.center, {
+        cityName: target.locationName || target.hqCity || '',
+        countryCode: target.country || 'IN',
         population: Number(p5?.pop || target.population || 0),
         includeOutskirts: false,
         bounds: target.bounds
@@ -431,7 +433,8 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
     zoneMode,
     lockCountry: true,
     locationMeta,
-    includeOutskirts: Boolean(isMaster)
+    includeOutskirts: Boolean(isMaster),
+    instantCityFast: true
   });
   return withCoverageGuarantee({
     scope: 'city',
@@ -448,8 +451,87 @@ async function resolveTargetZones({ location, country = 'IN', scope = 'auto', zo
     counts: { total: cityRes.zones?.length || 0, smart: cityRes.smartCount || 0 },
     zones: cityRes.zones || [],
     cached: Boolean(cityRes.resolutionMeta?.cached),
-    progressiveHydrating: false
+    progressiveHydrating: Boolean(cityRes.progressiveHydrating)
   }, zoneMode);
+}
+
+function normZoneToken(val = '') {
+  return String(val || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function extractSingleSubLocalityIntent(cleanLoc = '', cc = 'IN', locationMeta = null, explicitMaster = false, scope = 'auto') {
+  if (explicitMaster || scope === 'district' || scope === 'state') return null;
+  if (locationMeta?.isSubLocality && (locationMeta?.locality || locationMeta?.name) && locationMeta?.parentCity) {
+    return {
+      locality: String(locationMeta.locality || locationMeta.name).trim(),
+      parentCity: String(locationMeta.parentCity).trim(),
+      lat: Number(locationMeta.lat),
+      lng: Number(locationMeta.lng)
+    };
+  }
+  const raw = String(cleanLoc || '').trim();
+  if (!raw.includes(',')) return null;
+  const parts = raw.split(',').map((p) => p.trim()).filter(Boolean);
+  if (parts.length !== 2) return null;
+  const [locPart, parentPart] = parts;
+  const locNorm = normZoneToken(locPart);
+  const parentNorm = normZoneToken(parentPart);
+  if (!locNorm || !parentNorm || locNorm === parentNorm || ADMIN_AREA_NAMES.has(parentNorm)) return null;
+  if (CITY_STATE_HOMONYMS.has(parentNorm) && locNorm === parentNorm) return null;
+  const parentCityKey = geo.resolveCityKey(parentPart, cc);
+  const p5Parent = findPlaceCoords5(parentPart, cc);
+  if (!parentCityKey && !p5Parent) return null;
+  return {
+    locality: locPart,
+    parentCity: p5Parent?.name || parentPart,
+    lat: Number(locationMeta?.lat),
+    lng: Number(locationMeta?.lng)
+  };
+}
+
+function narrowTargetToSingleLocality(target, subIntent) {
+  if (!target || !subIntent?.locality) return target;
+  const zones = Array.isArray(target.zones) ? target.zones : [];
+  const want = normZoneToken(subIntent.locality);
+  const wantCompact = want.replace(/\s+/g, '');
+  let matched = zones.filter((z) => {
+    const zn = normZoneToken(z?.name || '');
+    const zc = zn.replace(/\s+/g, '');
+    return zn === want || zc === wantCompact;
+  });
+  if (matched.length === 0) {
+    matched = zones.filter((z) => {
+      const zn = normZoneToken(z?.name || '');
+      return zn && (zn.includes(want) || want.includes(zn));
+    }).slice(0, 1);
+  }
+  if (matched.length === 0 && Number.isFinite(subIntent.lat) && Number.isFinite(subIntent.lng)) {
+    const cLat = Number(target.center?.lat);
+    const cLng = Number(target.center?.lng);
+    const okDist = !Number.isFinite(cLat) || !Number.isFinite(cLng) || haversineKm(subIntent.lat, subIntent.lng, cLat, cLng) <= 35;
+    if (okDist) {
+      matched = [{
+        name: subIntent.locality,
+        lat: Number(subIntent.lat.toFixed(5)),
+        lng: Number(subIntent.lng.toFixed(5)),
+        radiusKm: 2.5,
+        placeTag: 'locality',
+        source: 'single_zone'
+      }];
+    }
+  }
+  if (matched.length === 0) return target;
+  const narrowed = matched.map((z) => ({
+    ...z,
+    radiusKm: Number(Math.max(2.2, Number(z.radiusKm) || 2.5).toFixed(2)),
+    hubTier: 1
+  }));
+  return {
+    ...target,
+    singleZoneTarget: true,
+    zones: narrowed,
+    counts: { ...(target.counts || {}), total: narrowed.length }
+  };
 }
 
 async function prepareCategoryZoneDispatch({
@@ -471,22 +553,27 @@ async function prepareCategoryZoneDispatch({
   const cleanLoc = norm.location || String(location || '').trim();
   const cleanCatInput = norm.query || String(query || '').trim();
 
-  const zonePlanKey = `geo:zones:v6:${cc.toLowerCase()}:${cleanLoc.toLowerCase().replace(/[^a-z0-9]+/g, '-')}:${String(scope || 'auto').toLowerCase()}:${String(zoneMode || 'all').toLowerCase()}:${explicitMaster ? 'm' : 'c'}`;
+  const subIntent = extractSingleSubLocalityIntent(cleanLoc, cc, locationMeta, explicitMaster, scope);
+  const resolveLoc = subIntent ? subIntent.parentCity : cleanLoc;
+  const zonePlanKey = `geo:zones:v6:${cc.toLowerCase()}:${resolveLoc.toLowerCase().replace(/[^a-z0-9]+/g, '-')}:${String(scope || 'auto').toLowerCase()}:${String(zoneMode || 'all').toLowerCase()}:${explicitMaster ? 'm' : 'c'}`;
   let target = await redisScheduler.getCachedZonePlan(zonePlanKey);
   if (!target) {
-    target = await resolveTargetZones({ location: cleanLoc, country: cc, scope, zoneMode, isMaster: Boolean(explicitMaster), locationMeta });
+    target = await resolveTargetZones({ location: resolveLoc, country: cc, scope, zoneMode, isMaster: Boolean(explicitMaster), locationMeta: subIntent ? null : locationMeta });
     if (target && Array.isArray(target.zones) && target.zones.length > 0 && !target.progressiveHydrating) {
       redisScheduler.setCachedZonePlan(zonePlanKey, target).catch(() => {});
     }
   } else {
     target = { ...target, cached: true };
   }
+  if (subIntent) {
+    target = narrowTargetToSingleLocality(target, subIntent);
+  }
   const baseZones = maxZones > 0 ? target.zones.slice(0, maxZones) : target.zones;
   const selNames = Array.isArray(selectedZones) && selectedZones.length > 0
-    ? new Set(selectedZones.map((z) => String(typeof z === 'string' ? z : (z?.name || '')).trim().toLowerCase()).filter(Boolean))
+    ? new Set(selectedZones.map((z) => normZoneToken(typeof z === 'string' ? z : (z?.name || ''))).filter(Boolean))
     : null;
   const filteredZones = selNames && selNames.size > 0
-    ? baseZones.filter((z) => selNames.has(String(z?.name || '').trim().toLowerCase()))
+    ? baseZones.filter((z) => selNames.has(normZoneToken(z?.name || '')))
     : baseZones;
   const zones = filteredZones.length > 0 ? filteredZones : baseZones;
   const catPlan = buildCategoryPlan(cleanCatInput, cc, subcategories);

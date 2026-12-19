@@ -102,6 +102,13 @@ export function resolveUserHardwareProfile({
   }
 
   const lanes = localEngineAvailable ? rawLanes : Math.min(planCap, rawLanes);
+  const loc = typeof window !== 'undefined' ? window.location : null;
+  const isHttp1Loopback = Boolean(
+    loc && loc.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(String(loc.hostname || '').toLowerCase())
+  );
+  const httpFetchLanes = (!localEngineAvailable && isHttp1Loopback)
+    ? Math.max(2, Math.min(6, lanes))
+    : lanes;
 
   // Allocate AT LEAST 25% of user device RAM for Client, and 35% for Master Fleet district/state sweeps.
   // Note: Chromium caps navigator.deviceMemory at 8 GB, so high-core desktops (>=12 threads) scale up cleanly.
@@ -143,6 +150,8 @@ export function resolveUserHardwareProfile({
     downlinkMbps,
     gpu,
     lanes,
+    httpFetchLanes,
+    isHttp1Loopback,
     seenMax,
     ingestBatchSize,
     uiFlushMs,

@@ -44,9 +44,13 @@ async function enqueueEnrichTask({ sessionId = '', ownerUserId = 'default', lead
   // Instant 7-day shared Redis + SQLite domain contact cache hit
   if (domain) {
     const cached = await domainCache.getCachedDomainContactsAsync(domain);
-    if (cached && ((cached.emails && cached.emails.length) || cached.instagram || cached.facebook || cached.linkedin || cached.youtube || cached.twitter || cached.mobilePhone)) {
+    const hasRichCached = cached && ((cached.emails && cached.emails.length) || cached.instagram || cached.facebook || cached.linkedin || cached.youtube || cached.twitter || cached.tiktok || cached.threads || cached.mobilePhone);
+    if (hasRichCached) {
       applyEnrichedContactsToLead(leadId, sessionId, ownerUserId, cached);
-      return { queued: false, cacheHit: true, domain };
+      // Do not treat domain cache as a full skip when lead still lacks mobilePhone and cached domain also had no mobilePhone
+      if (isMobile || cached.mobilePhone) {
+        return { queued: false, cacheHit: true, domain };
+      }
     }
   }
 

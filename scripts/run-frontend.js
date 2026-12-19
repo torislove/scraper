@@ -105,12 +105,44 @@ async function main() {
 
   let viteChild = null;
   let serverChild = null;
+  let watchdogTimer = null;
   let startedServer = false;
   let shuttingDown = false;
+  let restartingServer = false;
+
+  const os = require('os');
+  const totalRamGb = os.totalmem() / (1024 * 1024 * 1024);
+  const safeHeapMb = totalRamGb <= 4.5 ? 768 : (totalRamGb <= 10.5 ? 1536 : (totalRamGb <= 22 ? 2048 : 2560));
+
+  const launchBackendProcess = async () => {
+    await freePorts([5002]);
+    if (shuttingDown) return false;
+    console.log(`[launcher] Auto-starting Backend Engine on http://localhost:5002 (V8 Heap Cap: ${safeHeapMb}MB) ...`);
+    startedServer = true;
+    serverChild = spawn(process.execPath, ['--expose-gc', `--max-old-space-size=${safeHeapMb}`, 'index.js'], {
+      cwd: path.join(ROOT, 'server'),
+      stdio: 'inherit',
+      shell: false,
+      windowsHide: true,
+      env: { ...process.env, FORCE_COLOR: '1' }
+    });
+    serverChild.on('exit', (code) => {
+      if (shuttingDown) return;
+      if (code !== 0) {
+        console.warn(`[launcher] Backend Engine exited unexpectedly with code ${code}. Watchdog will recover.`);
+      }
+    });
+    const up = await waitForHealth(35000, () => shuttingDown);
+    if (shuttingDown) return false;
+    if (up) console.log('[launcher] Connected to Backend Engine on http://localhost:5002');
+    else console.warn('[launcher] Backend health check timed out after 35s; continuing cleanly...');
+    return up;
+  };
 
   const shutdown = async (signal, exitCode = 0) => {
     if (shuttingDown) return;
     shuttingDown = true;
+    if (watchdogTimer) { clearInterval(watchdogTimer); watchdogTimer = null; }
     killChildTree(viteChild);
 
     if (startedServer && serverChild && serverChild.exitCode === null) {
@@ -137,8 +169,10 @@ async function main() {
   // 1. Free only our own frontend port so stale listeners never block Vite.
   await freePorts([spec.port]);
   if (shuttingDown) return;
+  await wait(350);
+  if (shuttingDown) return;
 
-  // 2. Ensure the backend engine (:5002) is running and healthy before Vite starts.
+  // 2. Ensure the backend engine (:5002) is running and healthy BEFORE Vite starts.
   const backendHealthy = await checkHealth();
   const backendListening = backendHealthy || await isPortListening(5002, 250);
   const backendBooting = !backendListening && isBackendLockPidAlive();
@@ -147,17 +181,18 @@ async function main() {
   if (backendHealthy) {
     console.log('[launcher] Connected to running Backend Engine on http://localhost:5002');
   } else if (backendListening) {
-    console.log('[launcher] Backend Engine is already bound on http://localhost:5002 (busy or warming up) — verifying health briefly...');
-    const up = await waitForHealth(4000, () => shuttingDown);
+    console.log('[launcher] Backend Engine is bound on http://localhost:5002 (warming up or handing off) — waiting for ready...');
+    const up = await waitForHealth(6000, () => shuttingDown);
     if (shuttingDown) return;
     if (up) {
       console.log('[launcher] Connected to running Backend Engine on http://localhost:5002');
     } else {
-      console.log('[launcher] Proceeding with Vite — active backend will resume /api/health automatically.');
+      console.log('[launcher] Previous Backend Engine exited or unresponsive; starting fresh Backend Engine...');
+      needStartServer = true;
     }
   } else if (backendBooting) {
     console.log('[launcher] Backend Engine was starting on http://localhost:5002 — verifying ready signal...');
-    const up = await waitForHealth(4000, () => shuttingDown);
+    const up = await waitForHealth(6000, () => shuttingDown);
     if (shuttingDown) return;
     if (up) {
       console.log('[launcher] Connected to running Backend Engine on http://localhost:5002');
@@ -170,36 +205,8 @@ async function main() {
   }
 
   if (needStartServer) {
-    await freePorts([5002]);
+    await launchBackendProcess();
     if (shuttingDown) return;
-
-    const os = require('os');
-    const totalRamGb = os.totalmem() / (1024 * 1024 * 1024);
-    const safeHeapMb = totalRamGb <= 4.5 ? 768 : (totalRamGb <= 10.5 ? 1536 : (totalRamGb <= 22 ? 2048 : 2560));
-    console.log(`[launcher] Auto-starting Backend Engine on http://localhost:5002 (V8 Heap Cap: ${safeHeapMb}MB) ...`);
-    startedServer = true;
-    serverChild = spawn(process.execPath, ['--expose-gc', `--max-old-space-size=${safeHeapMb}`, 'index.js'], {
-      cwd: path.join(ROOT, 'server'),
-      stdio: 'inherit',
-      shell: false,
-      windowsHide: true,
-      env: { ...process.env, FORCE_COLOR: '1' }
-    });
-
-    serverChild.on('exit', (code) => {
-      if (shuttingDown) return;
-      if (code !== 0) {
-        console.warn(`[launcher] Backend Engine exited unexpectedly with code ${code}.`);
-      }
-    });
-
-    const up = await waitForHealth(35000, () => shuttingDown);
-    if (shuttingDown) return;
-    if (up) {
-      console.log('[launcher] Connected to Backend Engine on http://localhost:5002');
-    } else {
-      console.warn('[launcher] Backend health check timed out after 35s; starting frontend anyway...');
-    }
   }
 
   // 3. Launch Vite directly via Node (no cmd.exe shell wrapper).
@@ -212,6 +219,27 @@ async function main() {
     windowsHide: true,
     env: { ...process.env, FORCE_COLOR: '1' }
   });
+
+  // 4. Keep-alive backend watchdog: auto-heals :5002 if it ever exits unexpectedly during a dev session.
+  watchdogTimer = setInterval(async () => {
+    if (shuttingDown || restartingServer) return;
+    if (await isPortListening(5002, 300)) return;
+    if (isBackendLockPidAlive()) return;
+    // Brief grace window so a manual `cd server && npm start` takeover can bind :5002 without racing.
+    await wait(2200);
+    if (shuttingDown || restartingServer) return;
+    if (await isPortListening(5002, 300)) return;
+    if (isBackendLockPidAlive()) return;
+    restartingServer = true;
+    try {
+      console.warn('[launcher] Backend Engine on :5002 stopped unexpectedly — auto-reconnecting...');
+      await launchBackendProcess();
+    } catch (_) {
+    } finally {
+      restartingServer = false;
+    }
+  }, 5000);
+  if (typeof watchdogTimer.unref === 'function') watchdogTimer.unref();
 
   viteChild.on('exit', (code) => {
     void shutdown('VITE_EXIT', typeof code === 'number' ? code : 0);

@@ -45,15 +45,55 @@ export default function LandingNavbar() {
 
   useEffect(() => {
     let alive = true;
+    let timer = null;
+    let consecutiveMiss = 0;
+
+    const scheduleNext = (healthyNow) => {
+      if (!alive) return;
+      if (timer) clearTimeout(timer);
+      const delay = healthyNow
+        ? 15000
+        : Math.min(12000, 1000 * (2 ** Math.min(3, Math.max(0, consecutiveMiss - 1))));
+      timer = setTimeout(ping, delay);
+    };
+
     const ping = () => {
+      if (!alive) return;
       fetch(`${API_URL}/health`, { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : { ok: false, healthy: false }))
-        .then((d) => { if (alive) setServerHealthy(Boolean(d?.ok && d?.healthy !== false)); })
-        .catch(() => { if (alive) setServerHealthy(false); });
+        .then((d) => {
+          if (!alive) return;
+          const ok = Boolean(d?.ok && d?.healthy !== false);
+          consecutiveMiss = ok ? 0 : consecutiveMiss + 1;
+          setServerHealthy(ok);
+          scheduleNext(ok);
+        })
+        .catch(() => {
+          if (!alive) return;
+          consecutiveMiss += 1;
+          setServerHealthy(false);
+          scheduleNext(false);
+        });
     };
+
+    const onOnline = () => { if (alive) { consecutiveMiss = 0; setServerHealthy(true); } };
+    const onOffline = () => { if (alive) { consecutiveMiss += 1; setServerHealthy(false); scheduleNext(false); } };
+    const onVisible = () => { if (alive && document.visibilityState === 'visible') ping(); };
+
+    window.addEventListener('leadharvest:server_online', onOnline);
+    window.addEventListener('leadharvest:server_offline', onOffline);
+    window.addEventListener('online', ping);
+    document.addEventListener('visibilitychange', onVisible);
     ping();
-    const id = setInterval(ping, 30000);
-    return () => { alive = false; clearInterval(id); };
+
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+      window.removeEventListener('leadharvest:server_online', onOnline);
+      window.removeEventListener('leadharvest:server_offline', onOffline);
+      window.removeEventListener('online', ping);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   const isActiveLink = (href) => (href === '/' ? location.pathname === '/' : location.pathname.startsWith(href));

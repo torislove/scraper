@@ -76,8 +76,8 @@ services:
       - TLS_SIDECAR_PORT=5003
       - MALLOC_ARENA_MAX=2
       - PYTHONDONTWRITEBYTECODE=1
-      - TLS_POST_SLOTS=${TLS_POST_SLOTS:-48}
-      - TLS_BATCH_WORKERS=${TLS_BATCH_WORKERS:-6}
+      - TLS_POST_SLOTS=${TLS_POST_SLOTS:-64}
+      - TLS_BATCH_WORKERS=${TLS_BATCH_WORKERS:-8}
     mem_limit: ${SIDECAR_MEM_LIMIT:-1536m}
     cpus: ${SIDECAR_CPUS:-1.25}
     healthcheck:
@@ -102,8 +102,8 @@ services:
       - TLS_SIDECAR_PORT=5003
       - MALLOC_ARENA_MAX=2
       - PYTHONDONTWRITEBYTECODE=1
-      - TLS_POST_SLOTS=${TLS_POST_SLOTS:-48}
-      - TLS_BATCH_WORKERS=${TLS_BATCH_WORKERS:-6}
+      - TLS_POST_SLOTS=${TLS_POST_SLOTS:-64}
+      - TLS_BATCH_WORKERS=${TLS_BATCH_WORKERS:-8}
     mem_limit: ${SIDECAR_MEM_LIMIT:-1536m}
     cpus: ${SIDECAR_CPUS:-1.25}
     healthcheck:
@@ -128,8 +128,8 @@ services:
       - TLS_SIDECAR_PORT=5003
       - MALLOC_ARENA_MAX=2
       - PYTHONDONTWRITEBYTECODE=1
-      - TLS_POST_SLOTS=${TLS_POST_SLOTS:-48}
-      - TLS_BATCH_WORKERS=${TLS_BATCH_WORKERS:-6}
+      - TLS_POST_SLOTS=${TLS_POST_SLOTS:-64}
+      - TLS_BATCH_WORKERS=${TLS_BATCH_WORKERS:-8}
     mem_limit: ${SIDECAR_MEM_LIMIT:-1536m}
     cpus: ${SIDECAR_CPUS:-1.25}
     healthcheck:
@@ -195,14 +195,15 @@ services:
       - TLS_PRIMP_FALLBACK=1
       - STORAGE_ROOT=/storage
       - SANDBOX_USER_ID=default
-      - MEMORY_LIMIT_MB=8192
-      - NODE_OPTIONS=--max-old-space-size=4096
+      - MEMORY_LIMIT_MB=10240
+      - NODE_OPTIONS=--max-old-space-size=6144
+      - UV_THREADPOOL_SIZE=16
       - STORE_MAX_HOT_LEADS=15000
       - MAX_CONCURRENT_CLOUD_SWEEPS=36
-      - GLOBAL_ZONE_SLOTS=36
-      - GLOBAL_ENRICH_SLOTS=64
-      - PER_USER_ZONE_BASE=6
-      - PER_USER_ZONE_BURST=16
+      - GLOBAL_ZONE_SLOTS=48
+      - GLOBAL_ENRICH_SLOTS=96
+      - PER_USER_ZONE_BASE=8
+      - PER_USER_ZONE_BURST=24
       - ZONE_CACHE_TTL_SEC=172800
       - MALLOC_ARENA_MAX=2
       - AUTH_REQUIRED=${AUTH_REQUIRED:-1}
@@ -221,14 +222,14 @@ services:
         condition: service_healthy
       tls-enrich:
         condition: service_healthy
-    mem_limit: ${WORKER_MEM_LIMIT:-8192m}
-    cpus: ${WORKER_CPUS:-2.25}
+    mem_limit: ${WORKER_MEM_LIMIT:-10240m}
+    cpus: ${WORKER_CPUS:-3.5}
     volumes:
       - scraper_storage:/storage
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5004/health || exit 1"]
       interval: 15s
-      timeout: 4s
+      timeout: 8s
       retries: 5
       start_period: 15s
 
@@ -262,8 +263,9 @@ services:
       - TLS_PRIMP_FALLBACK=1
       - STORAGE_ROOT=/storage
       - SANDBOX_USER_ID=default
-      - MEMORY_LIMIT_MB=2560
-      - NODE_OPTIONS=--max-old-space-size=1536
+      - MEMORY_LIMIT_MB=4096
+      - NODE_OPTIONS=--max-old-space-size=2560
+      - UV_THREADPOOL_SIZE=16
       - STORE_MAX_HOT_LEADS=250
       - MALLOC_ARENA_MAX=2
       - DISABLE_BACKGROUND_ENRICHER=1
@@ -278,14 +280,14 @@ services:
         condition: service_healthy
       scraper-worker:
         condition: service_healthy
-    mem_limit: ${API_MEM_LIMIT:-2560m}
-    cpus: ${API_CPUS:-0.75}
+    mem_limit: ${API_MEM_LIMIT:-4096m}
+    cpus: ${API_CPUS:-2.0}
     volumes:
       - scraper_storage:/storage
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:5002/health || exit 1"]
       interval: 15s
-      timeout: 4s
+      timeout: 8s
       retries: 5
       start_period: 15s
 

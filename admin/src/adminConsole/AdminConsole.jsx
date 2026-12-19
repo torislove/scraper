@@ -41,8 +41,9 @@ export default function AdminConsole({ onLogout }) {
   const seenRef = useRef(new Set());
   const bootRef = useRef(false);
   const timersRef = useRef([]);
+  const telemetryFnRef = useRef(null);
   const user = useMemo(() => readAdminUser(), []);
-  const stream = useAdminStream(true);
+  const stream = useAdminStream(true, () => telemetryFnRef.current?.());
 
   const applyTelemetry = useCallback((json) => {
     const leads = Array.isArray(json.recentLeads) ? json.recentLeads : [];
@@ -81,7 +82,7 @@ export default function AdminConsole({ onLogout }) {
     setError('');
   }, []);
 
-  const fetchTelemetry = useCallback(async () => {
+    const fetchTelemetry = useCallback(async () => {
     try {
       const res = await adminFetch('/api/admin/telemetry/live');
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -92,6 +93,7 @@ export default function AdminConsole({ onLogout }) {
       setError('Live telemetry is unreachable. Showing the last known snapshot — retrying automatically.');
     }
   }, [applyTelemetry]);
+  telemetryFnRef.current = fetchTelemetry;
 
   const fetchStatic = useCallback(async () => {
     const tasks = [

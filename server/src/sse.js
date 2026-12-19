@@ -34,7 +34,7 @@ let lastKeepaliveAt = 0;
 
 const MAX_BUFFERED_BYTES = 8 * 1024 * 1024; // 8 MB per client
 const CLIENT_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
-const KEEPALIVE_INTERVAL_MS = 8000;
+const KEEPALIVE_INTERVAL_MS = 5000;
 
 function sendKeepalives(now = Date.now()) {
   if (clients.size === 0) return 0;
@@ -62,7 +62,7 @@ function ensureTelemetryLoop() {
         lastKeepaliveAt = now;
         sendKeepalives(now);
       }
-      if (now - lastHeartbeatAt >= 10000) {
+      if (now - lastHeartbeatAt >= 5000) {
         lastHeartbeatAt = now;
         broadcast('heartbeat', { ts: now });
       }
@@ -147,13 +147,13 @@ function addClient(req, res, opts = {}) {
         sessionId = null;
       }
     } else {
-      let detail = folderStore.getFolderDetail(sessionId);
-      if (!detail?.folder && String(process.env.ROLE || 'all').toLowerCase() === 'api') {
+      let fMeta = folderStore.getFolderMeta(sessionId);
+      if (!fMeta && String(process.env.ROLE || 'all').toLowerCase() === 'api') {
         folderStore.reloadFromDisk?.();
-        detail = folderStore.getFolderDetail(sessionId);
+        fMeta = folderStore.getFolderMeta(sessionId);
       }
-      if (detail?.folder) {
-        if (!folderStore.canAccessFolder(detail.folder, viewerId, false)) {
+      if (fMeta) {
+        if (!folderStore.canAccessFolder(fMeta, viewerId, false)) {
           expiredSessionId = sessionId;
           sessionId = null;
         }
@@ -325,6 +325,24 @@ function trackActiveSession(sessionId, ownerUserId = 'default', isMaster = false
   remoteActiveSessions.set(sid, { ownerUserId: String(ownerUserId || 'default'), isMaster: Boolean(isMaster), updatedAt: Date.now() });
 }
 
+function bindClientSession({ userId = '', sessionId = '', isMaster = null, isAdmin = false } = {}) {
+  const sid = String(sessionId || '').trim();
+  if (!sid) return 0;
+  const uid = String(userId || '').trim();
+  trackActiveSession(sid, uid || 'default', Boolean(isMaster));
+  let boundCount = 0;
+  const now = Date.now();
+  for (const client of clients) {
+    const sameUser = !uid || uid === 'local_dev_owner' || uid === 'default' || String(client.userId || '') === uid || client.isAdmin;
+    if (!sameUser) continue;
+    if (isMaster !== null && Boolean(client.isMaster) !== Boolean(isMaster)) continue;
+    client.sessionId = sid;
+    boundCount += 1;
+    writeToClient(client, `event: connected\ndata: ${JSON.stringify({ status: 'connected', sessionId: sid, bound: true, time: now })}\n\n`, now);
+  }
+  return boundCount;
+}
+
 function broadcast(eventType, data, audience = null) {
   deliverLocal(eventType, data, audience);
   if (eventType === 'heartbeat' || eventType === 'telemetry') return;
@@ -404,6 +422,7 @@ module.exports = {
   addClient,
   initPubSubFanout,
   trackActiveSession,
+  bindClientSession,
   registerTelemetryProvider,
   registerActiveSessionResolver,
   broadcast,

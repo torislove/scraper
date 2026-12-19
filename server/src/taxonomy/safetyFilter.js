@@ -50,7 +50,7 @@ const SHARED_DIRECTORY_HOSTS = new Set([
   'magicpin.in', 'magicpin.com', 'eazydiner.com', 'dineout.co.in',
   'thrivenow.in', 'dotpe.in', 'uengage.in', 'orderhere.io',
   'bit.ly', 'tinyurl.com', 'goo.gl', 'wa.me', 'api.whatsapp.com',
-  'drive.google.com', 'docs.google.com', 'forms.gle', 'dropbox.com'
+  'drive.google.com', 'docs.google.com', 'forms.gle', 'dropbox.com', 'onedrive.live.com', '1drv.ms'
 ]);
 
 const MX_CACHE = new Map();

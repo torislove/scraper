@@ -466,10 +466,10 @@ async function getIndiaSettlementsInBbox(bounds) {
       const fcode = row.fcode || 'PPL';
       const pop = row.pop || 0;
       const isTown = TOWN_FCODES.has(fcode) || pop >= 20000;
-      const placeTag = isTown ? (pop >= 25000 ? 'suburb' : 'ward') : 'neighbourhood';
+      const placeTag = isTown ? (pop >= 25000 ? 'suburb' : 'ward') : 'village';
       push(isTown ? towns : villages, { source: 'in_extras' }, {
         name: row.name, lat: row.lat, lng: row.lng, placeTag,
-        weight: isTown ? 88 : 84, fcode, pop
+        weight: isTown ? 88 : 74, fcode, pop
       });
     }
   }

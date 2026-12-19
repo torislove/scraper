@@ -7,8 +7,9 @@
  * from wasting per-zone timeouts while exposing real-time telemetry to the Admin Panel.
  */
 
-const CIRCUIT_OPEN_MS = 10 * 60 * 1000;
-const EMPTY_STREAK_THRESHOLD = 3;
+const CIRCUIT_OPEN_MS = 2 * 60 * 1000;
+const ERROR_STREAK_THRESHOLD = 4;
+const EMPTY_STREAK_THRESHOLD = 8;
 const MAX_ENTRIES = 120;
 
 const stats = new Map();
@@ -34,6 +35,7 @@ function getOrCreate(engine, country) {
       successes: 0,
       emptyRuns: 0,
       errors: 0,
+      errorStreak: 0,
       emptyStreak: 0,
       totalLeads: 0,
       totalPhones: 0,
@@ -58,7 +60,7 @@ function recordEngineResult({
   phones = 0,
   websites = 0,
   error = null,
-  tripCircuitOnEmpty = true
+  tripCircuitOnEmpty = false
 } = {}) {
   if (!engine) return null;
   const row = getOrCreate(engine, country);
@@ -74,13 +76,16 @@ function recordEngineResult({
 
   if (error) {
     row.errors += 1;
+    row.errorStreak += 1;
     row.emptyStreak += 1;
     row.lastError = String(error?.message || error).slice(0, 120);
   } else if (nLeads === 0) {
     row.emptyRuns += 1;
+    row.errorStreak = 0;
     if (tripCircuitOnEmpty) row.emptyStreak += 1;
   } else {
     row.successes += 1;
+    row.errorStreak = 0;
     row.emptyStreak = 0;
     row.circuitOpenUntil = 0;
     row.lastError = '';
@@ -89,7 +94,7 @@ function recordEngineResult({
     row.totalWebsites += Math.max(0, Number(websites) || 0);
   }
 
-  if (tripCircuitOnEmpty && row.emptyStreak >= EMPTY_STREAK_THRESHOLD) {
+  if (row.errorStreak >= ERROR_STREAK_THRESHOLD || (tripCircuitOnEmpty && row.emptyStreak >= EMPTY_STREAK_THRESHOLD)) {
     row.circuitOpenUntil = now + CIRCUIT_OPEN_MS;
   }
   return row;
@@ -101,6 +106,7 @@ function isEngineCircuitOpen(engine, country = 'GLOBAL') {
   if (Date.now() >= row.circuitOpenUntil) {
     // Allow 1 canary probe after cooldown
     row.circuitOpenUntil = 0;
+    row.errorStreak = Math.max(0, ERROR_STREAK_THRESHOLD - 1);
     row.emptyStreak = Math.max(0, EMPTY_STREAK_THRESHOLD - 1);
     return false;
   }
@@ -114,7 +120,7 @@ function getEngineHealthMatrix() {
     const open = Boolean(row.circuitOpenUntil && now < row.circuitOpenUntil);
     const status = open
       ? 'circuit_open'
-      : (row.attempts === 0 ? 'idle' : (row.totalLeads > 0 ? 'healthy' : 'degraded'));
+      : (row.attempts === 0 ? 'idle' : ((row.totalLeads > 0 && row.errorStreak === 0) ? 'healthy' : 'degraded'));
     out.push({
       ...row,
       status,
@@ -136,5 +142,6 @@ module.exports = {
   getEngineHealthMatrix,
   resetEngineHealthForTests,
   CIRCUIT_OPEN_MS,
+  ERROR_STREAK_THRESHOLD,
   EMPTY_STREAK_THRESHOLD
 };

@@ -51,8 +51,13 @@ export default function App() {
       if (!getAuthToken()) return;
       try {
         const res = await adminFetch('/api/auth/me');
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok || json?.user?.role !== 'admin') {
+        if (res.status === 401 || res.status === 403) {
+          if (active) handleLogout();
+          return;
+        }
+        if (!res.ok) return;
+        const json = await res.json().catch(() => null);
+        if (json && json.user?.role !== 'admin') {
           if (active) handleLogout();
         }
       } catch (_) {}

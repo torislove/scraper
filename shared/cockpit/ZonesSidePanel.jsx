@@ -109,6 +109,7 @@ function ZonesSidePanelInner({
   metrics = {},
   selectedZone = '',
   onSelectZone,
+  onSweepZone,
   onStopSweep,
   onResumeSweep,
   onCloseMobile
@@ -230,11 +231,24 @@ function ZonesSidePanelInner({
       <div className="zsp-card zsp-zones-box">
         <div className="zsp-section-head">
           <span className="zsp-section-title">Zones ({filtered.length.toLocaleString()})</span>
-          {selectedZone && onSelectZone && (
-            <button type="button" onClick={() => onSelectZone('')} className="zsp-reset-btn">
-              <RotateCcw size={11} /> All Zones
-            </button>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {!scanning && selectedZone && typeof onSweepZone === 'function' && (
+              <button
+                type="button"
+                onClick={() => onSweepZone(selectedZone)}
+                className="zsp-reset-btn"
+                style={{ color: '#34d399', borderColor: 'rgba(52,211,153,0.35)' }}
+                title={`Scrape only ${selectedZone}`}
+              >
+                <Play size={10} /> Sweep Zone
+              </button>
+            )}
+            {selectedZone && onSelectZone && (
+              <button type="button" onClick={() => onSelectZone('')} className="zsp-reset-btn">
+                <RotateCcw size={11} /> All Zones
+              </button>
+            )}
+          </div>
         </div>
 
         {activeItems.length > 0 && (

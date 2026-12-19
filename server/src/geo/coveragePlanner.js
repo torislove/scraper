@@ -55,7 +55,10 @@ function dedupeZones(candidates, cityName, countryCode = 'IN', includeOutskirts 
       .replace(/\bvesava\b/g, 'versova')
       .replace(/\bambarpet\b/g, 'amberpet')
       .replace(/\bamirpet\b/g, 'ameerpet')
-      .replace(/\bkotapeta\b/g, 'kothapet')
+      .replace(/\bkotapeta?\b/g, 'kothapet')
+      .replace(/\bkothapeta\b/g, 'kothapet')
+      .replace(/\bganganammapeta?\b/g, 'ganganammapet')
+      .replace(/\barundalpet\b/g, 'arundelpet')
       .replace(/\bbowanpalli\b/g, 'bowenpally')
       .replace(/\bpeta\b/g, 'pet')
       .replace(/[^a-z0-9]/g, '');
@@ -294,7 +297,7 @@ function dedupeByNormalizedName(zones = []) {
 
 const MEGA_METRO_RE = /\b(?:mumbai|delhi|new\s*delhi|bengaluru|bangalore|hyderabad|chennai|kolkata|pune|new\s*york|los\s*angeles|chicago|houston|london|sydney|melbourne|dubai)\b/i;
 
-function resolveCityTierLimits({ cityName = '', population = 0, realCount = 0, spanKm = 14, includeOutskirts = false } = {}) {
+function resolveCityTierLimits({ cityName = '', countryCode = 'IN', population = 0, realCount = 0, spanKm = 14, includeOutskirts = false } = {}) {
   const pop = Number(population || 0);
   const isNamedMega = MEGA_METRO_RE.test(String(cityName || ''));
   if (includeOutskirts) {
@@ -317,8 +320,8 @@ function resolveCityTierLimits({ cityName = '', population = 0, realCount = 0, s
   if ((pop >= 250000 && pop < 1200000) || (realCount >= 22 && realCount < 75)) {
     return { tier: 'city', maxUrbanRadiusKm: 9.5, minSpacingKm: 0.30, maxSmart: 75, maxAll: 135 };
   }
-  // Compact Tier-3 town (e.g. Tenali, Frisco, Bath, Al Ain): strict 5-7.5 km belt.
-  return { tier: 'town', maxUrbanRadiusKm: 7.5, minSpacingKm: 0.25, maxSmart: 24, maxAll: 42 };
+  // Compact Tier-3 town (e.g. Tenali 5km tight municipal core; spread oasis/intl towns like Al Ain 7.5km).
+  return { tier: 'town', maxUrbanRadiusKm: String(countryCode || 'IN').toUpperCase() === 'IN' ? 5.0 : 7.5, minSpacingKm: 0.25, maxSmart: 26, maxAll: 44 };
 }
 
 function tightenClientBounds(center, zones = [], maxRadiusKm = 10.0) {
@@ -364,7 +367,7 @@ function isZoneInsideCityOrCollar(zLat, zLng, cLat, cLng, { geojson = null, boun
   return haversineKm(zLat, zLng, cLat, cLng) <= maxUrbanRadiusKm;
 }
 
-function filterZonesToClientUrbanRadius(zones = [], center = null, { cityName = '', population = 0, includeOutskirts = false, bounds = null, geojson = null } = {}) {
+function filterZonesToClientUrbanRadius(zones = [], center = null, { cityName = '', countryCode = 'IN', population = 0, includeOutskirts = false, bounds = null, geojson = null } = {}) {
   if (!Array.isArray(zones)) return { zones: [], limits: resolveCityTierLimits({ population, includeOutskirts }), bounds };
   const cleanReal = zones.filter((z) => z && z.name && !isSyntheticGridZone(z) && !isNoiseZoneLabel(z.name, z.source || ''));
   if (includeOutskirts || !center || !Number.isFinite(Number(center.lat)) || !Number.isFinite(Number(center.lng))) {
@@ -378,9 +381,9 @@ function filterZonesToClientUrbanRadius(zones = [], center = null, { cityName = 
   const cLng = Number(center.lng);
   const core10Count = cleanReal.filter((z) => Number.isFinite(Number(z.lat)) && haversineKm(Number(z.lat), Number(z.lng), cLat, cLng) <= 10.5).length;
   const spanKm = bounds ? Math.max(Math.abs(bounds.maxLat - bounds.minLat) * 111, Math.abs(bounds.maxLng - bounds.minLng) * 95) : 14;
-  const limits = resolveCityTierLimits({ cityName, population, realCount: core10Count || cleanReal.length, spanKm, includeOutskirts: false });
+  const limits = resolveCityTierLimits({ cityName, countryCode, population, realCount: core10Count || cleanReal.length, spanKm, includeOutskirts: false });
   const isWideMetro = Boolean(limits.tier === 'metro' && MEGA_METRO_RE.test(String(cityName || '')));
-  const collarKm = limits.tier === 'town' ? 6.5 : (limits.tier === 'city' ? 8.5 : 10.0);
+  const collarKm = 5.0;
   const within = cleanReal.filter((z) => {
     const zLat = Number(z.lat);
     const zLng = Number(z.lng);
@@ -389,7 +392,7 @@ function filterZonesToClientUrbanRadius(zones = [], center = null, { cityName = 
     if (!isZoneInsideCityOrCollar(zLat, zLng, cLat, cLng, { geojson, bounds, collarKm, maxUrbanRadiusKm: limits.maxUrbanRadiusKm, isWideMetro })) {
       return false;
     }
-    if (limits.tier === 'town' && (z.placeTag === 'village' || z.placeTag === 'hamlet') && d > 4.5) return false;
+    if ((limits.tier === 'town' || limits.tier === 'city') && (z.placeTag === 'village' || z.placeTag === 'hamlet') && d > (limits.tier === 'town' ? 3.5 : 5.0)) return false;
     return true;
   });
   const kept = within.length > 0 ? within : cleanReal.filter((z) => Number.isFinite(Number(z.lat)) && haversineKm(Number(z.lat), Number(z.lng), cLat, cLng) <= 12).slice(0, 12);
@@ -402,9 +405,9 @@ function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geoj
   const realRaw = (Array.isArray(candidates) ? candidates : []).filter((c) => !isSyntheticGridZone(c));
   const spanKm = bounds ? Math.max(Math.abs(bounds.maxLat - bounds.minLat) * 111, Math.abs(bounds.maxLng - bounds.minLng) * 95) : 14;
   const roughCoreCount = realRaw.filter((c) => c && Number.isFinite(c.lat) && Number.isFinite(c.lng) && haversineKm(c.lat, c.lng, center.lat, center.lng) <= 10.5).length;
-  const limits = resolveCityTierLimits({ cityName, population, realCount: roughCoreCount, spanKm, includeOutskirts });
+  const limits = resolveCityTierLimits({ cityName, countryCode, population, realCount: roughCoreCount, spanKm, includeOutskirts });
   const isWideMetro = Boolean(limits.tier === 'metro' && MEGA_METRO_RE.test(String(cityName || '')));
-  const collarKm = limits.tier === 'town' ? 6.5 : (limits.tier === 'city' ? 8.5 : 10.0);
+  const collarKm = 5.0;
 
   const inside = realRaw.filter((c) => {
     if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return false;
@@ -414,7 +417,7 @@ function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geoj
       if (!isZoneInsideCityOrCollar(c.lat, c.lng, center.lat, center.lng, { geojson, bounds, collarKm, maxUrbanRadiusKm: limits.maxUrbanRadiusKm, isWideMetro })) {
         return false;
       }
-      if (limits.tier === 'town' && (c.placeTag === 'village' || c.placeTag === 'hamlet') && dTarget > 4.8) return false;
+      if ((limits.tier === 'town' || limits.tier === 'city') && (c.placeTag === 'village' || c.placeTag === 'hamlet') && dTarget > (limits.tier === 'town' ? 3.5 : 5.0)) return false;
     }
 
     if (c.lat < bounds.minLat - 0.04 || c.lat > bounds.maxLat + 0.04) return false;

@@ -138,7 +138,9 @@ test('Orchestrator O(1) counters, dynamic semaphores, Master SSE parity, and mul
   assert.ok(workerSrc.includes('FILTER_SORT') && workerSrc.includes('BUILD_CSV'));
 
   const masterStreamSrc = fs.readFileSync(path.join(__dirname, '..', 'master', 'src', 'v2', 'hooks', 'useMasterStream.js'), 'utf8');
-  assert.ok(masterStreamSrc.includes('session_expired'));
+  const sharedStreamEventsSrc = fs.readFileSync(path.join(__dirname, '..', 'shared', 'hooks', 'sweepStreamEvents.js'), 'utf8');
+  assert.ok(masterStreamSrc.includes('useUnifiedSweepStream') || masterStreamSrc.includes('session_expired'));
+  assert.ok(sharedStreamEventsSrc.includes('session_expired'));
 
   const safety = require('../server/src/taxonomy/safetyFilter');
   assert.equal(safety.sanitizeSocialUrl('https://facebook.com/settings', 'facebook'), '');

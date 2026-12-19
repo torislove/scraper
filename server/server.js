@@ -9,6 +9,7 @@
 
 const os = require('os');
 const fs = require('fs');
+const net = require('net');
 const path = require('path');
 const { spawn, execFileSync } = require('child_process');
 const express = require('express');
@@ -48,6 +49,9 @@ process.on('unhandledRejection', (reason) => {
 process.on('uncaughtException', (err) => {
   const msg = err?.message || String(err || 'unknown');
   console.error('[Process Safety] Exception intercepted:', msg);
+  if (err && (err.code === 'EADDRINUSE' || err.code === 'ERR_OUT_OF_MEMORY')) {
+    process.exit(1);
+  }
 });
 
 app.disable('x-powered-by');
@@ -118,16 +122,66 @@ app.get('/api/health', async (req, res) => {
   });
 });
 
+let lastLocalEngineCheck = { at: 0, available: false };
+function checkLocalEnginePortCached() {
+  if (process.env.NODE_ENV === 'production' && !process.env.ENABLE_LOCAL_ENGINE) {
+    return Promise.resolve({ available: false, healthy: false });
+  }
+  const now = Date.now();
+  if (now - lastLocalEngineCheck.at < 15000) {
+    return Promise.resolve({ available: lastLocalEngineCheck.available, healthy: lastLocalEngineCheck.available });
+  }
+  const raw = String(process.env.LOCAL_ENGINE_URL || 'http://127.0.0.1:5055');
+  let host = '127.0.0.1';
+  let port = 5055;
+  try {
+    const parsed = new URL(raw);
+    host = parsed.hostname || '127.0.0.1';
+    port = Number(parsed.port) || 5055;
+  } catch (_) {}
+  return new Promise((resolve) => {
+    const sock = net.createConnection({ host, port });
+    const done = (ok) => {
+      try { sock.destroy(); } catch (_) {}
+      lastLocalEngineCheck = { at: Date.now(), available: Boolean(ok) };
+      resolve({ available: Boolean(ok), healthy: Boolean(ok) });
+    };
+    sock.setTimeout(180);
+    sock.once('connect', () => done(true));
+    sock.once('timeout', () => done(false));
+    sock.once('error', () => done(false));
+  });
+}
+
 app.get('/api/deep-profile/health', async (req, res) => {
+  const wantLocal = req.query?.local === '1' || req.query?.detail === '1';
   if (req.query?.detail === '1') {
     try {
-      const health = await getEngineHealth();
-      return res.json({ ok: true, healthy: Boolean(health?.healthy), status: health?.healthy ? 'healthy' : 'degraded', ...health, timestamp: Date.now() });
+      const [health, localEngine] = await Promise.all([
+        getEngineHealth(),
+        wantLocal ? checkLocalEnginePortCached() : Promise.resolve(undefined)
+      ]);
+      return res.json({
+        ok: true,
+        healthy: Boolean(health?.healthy),
+        status: health?.healthy ? 'healthy' : 'degraded',
+        ...health,
+        ...(localEngine ? { localEngine } : {}),
+        timestamp: Date.now()
+      });
     } catch (err) {
       return res.json({ ok: true, healthy: false, status: 'degraded', error: err.message, timestamp: Date.now() });
     }
   }
-  res.json({ ok: true, healthy: true, status: 'healthy', markets: engineMatrix.getMarkets(), timestamp: Date.now() });
+  const localEngine = req.query?.local === '1' ? await checkLocalEnginePortCached() : undefined;
+  res.json({
+    ok: true,
+    healthy: true,
+    status: 'healthy',
+    markets: engineMatrix.getMarkets(),
+    ...(localEngine ? { localEngine } : {}),
+    timestamp: Date.now()
+  });
 });
 
 app.use(express.json({
@@ -849,7 +903,7 @@ const handleStartScrape = async (req, res) => {
     }
     const resumeSid = String(resumeSessionId || '').trim();
     const resumeRequested = Boolean(resumeSid || resumeFolderId);
-    const resumeFolder = resumeRequested ? folderStore.getFolderDetail(resumeFolderId || resumeSid)?.folder : null;
+    const resumeFolder = resumeRequested ? folderStore.getFolderMeta(resumeFolderId || resumeSid) : null;
     const lastRunSid = Array.isArray(resumeFolder?.sessionIds) && resumeFolder.sessionIds.length
       ? resumeFolder.sessionIds[resumeFolder.sessionIds.length - 1]
       : resumeSid;
@@ -1057,7 +1111,7 @@ const handleGetScrapeJob = (req, res) => {
       }
       return res.json(formatSession(s));
     }
-    const f = folderStore.getFolderDetail(sid)?.folder;
+    const f = folderStore.getFolderMeta(sid);
     if (f) {
       if (!folderStore.canAccessFolder(f, uid, isAdmin)) {
         return res.status(403).json({ ok: false, error: 'Forbidden' });
@@ -1088,13 +1142,30 @@ const handleGetScrapeJob = (req, res) => {
 
 app.get(['/api/scrape/jobs', '/api/scrape/jobs/:sessionId'], handleGetScrapeJob);
 
+app.post('/api/scrape/bind-sse', (req, res) => {
+  const sid = String(req.body?.sessionId || '').trim();
+  if (!sid) return res.status(400).json({ ok: false, error: 'sessionId is required' });
+  const uid = requesterId(req) || (isLocalOpenEnv() ? 'local_dev_owner' : 'default');
+  const isAdmin = hasAdminRole(req);
+  const fMeta = folderStore.getFolderMeta(sid);
+  if (fMeta && !folderStore.canAccessFolder(fMeta, uid, isAdmin)) {
+    return res.status(403).json({ ok: false, error: 'Forbidden' });
+  }
+  const bound = sse.bindClientSession({
+    userId: uid,
+    sessionId: sid,
+    isMaster: req.body?.isMaster === undefined ? null : Boolean(req.body.isMaster),
+    isAdmin
+  });
+  return res.json({ ok: true, sessionId: sid, bound });
+});
+
 app.post('/api/scrape/resume', async (req, res) => {
   try {
     const sid = req.body?.sessionId || req.query?.sessionId;
     if (!sid) return res.status(400).json({ ok: false, error: 'sessionId is required' });
-    const detail = folderStore.getFolderDetail(sid);
-    if (!detail?.folder) return res.status(404).json({ ok: false, error: 'Session or folder not found' });
-    const f = detail.folder;
+    const f = folderStore.getFolderMeta(sid);
+    if (!f) return res.status(404).json({ ok: false, error: 'Session or folder not found' });
     if (!folderStore.canAccessFolder(f, requesterId(req), hasAdminRole(req))) {
       return res.status(403).json({ ok: false, error: 'This sweep belongs to another workspace.' });
     }
@@ -1996,8 +2067,8 @@ app.get(['/api/sessions', '/api/sessions/list'], (req, res) => {
 app.delete(['/api/sessions/:id', '/api/sessions'], (req, res) => {
   const id = req.params?.id || req.body?.id;
   if (!id) return res.status(400).json({ ok: false, error: 'Session id is required' });
-  const detail = folderStore.getFolderDetail(id);
-  if (detail && !folderStore.canAccessFolder(detail.folder, requesterId(req), hasAdminRole(req))) {
+  const f = folderStore.getFolderMeta(id);
+  if (f && !folderStore.canAccessFolder(f, requesterId(req), hasAdminRole(req))) {
     return res.status(403).json({ ok: false, error: 'This session belongs to another workspace.' });
   }
   stopSweepRouted(orchestrator, id, { ownerUserId: requesterId(req), isAdmin: hasAdminRole(req), isMaster: null });

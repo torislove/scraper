@@ -167,6 +167,14 @@ if (ROLE === 'worker') {
       app.ensureSidecarRunning();
     }
   });
+  server.on('error', (err) => {
+    if (err && err.code === 'EADDRINUSE') {
+      console.error(`[CleanServer] Port ${PORT} is already in use. Stop the existing server or run "npm start" inside server/ to replace it cleanly.`);
+    } else {
+      console.error('[CleanServer] HTTP server error:', err?.message || err);
+    }
+    process.exit(1);
+  });
   server.requestTimeout = 0;
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 66000;

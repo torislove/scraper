@@ -102,8 +102,8 @@ async function main() {
   assert.ok(ramRoutesSrc.includes('gmapTotal >= 20'), 'Outer saturated hubs must trigger H3 subdivision too');
 
   const regSrc = fs.readFileSync(path.resolve(__dirname, '../server/src/engines/registries/index.js'), 'utf8');
-  assert.ok(regSrc.includes('includeDoctors: true'), 'Practo establishments must also extract hospital doctors');
-  assert.ok(!regSrc.includes('if (!isPureHospitalsOnly) {\n        tasks.push(runSafe(\'practo\''), 'Must not block Practo/Lybrate doctors on hospitals sweeps');
+  assert.ok(regSrc.includes('includeDoctors: !isPureHospitalsOnly'), 'Practo establishments must exclude solo doctors on pure hospitals sweeps');
+  assert.ok(regSrc.includes('!isPureHospitalsOnly') && regSrc.includes("runSafe('practo'"), 'Must keep Practo/Lybrate doctors active for doctor/clinic sweeps while keeping pure hospitals clean');
 
   const workerSrc = fs.readFileSync(path.resolve(__dirname, '../shared/workers/scrapeOrchestratorWorker.js'), 'utf8');
   assert.ok(workerSrc.includes('hydratingDone') && workerSrc.includes('t < 60'), 'Worker must await full Master progressiveHydrating completion');

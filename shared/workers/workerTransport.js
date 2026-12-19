@@ -123,9 +123,11 @@ export async function consumeZoneStream({ res, signal, isStopped, activeReaders,
   let buf = '';
   let batch = [];
   let lastFlush = Date.now();
+  let hasEmittedChunk = false;
   const flush = (force = false) => {
     if (!batch.length) return;
-    if (force || isStopped?.() || signal?.aborted || batch.length >= 25 || Date.now() - lastFlush >= 140) {
+    if (force || !hasEmittedChunk || isStopped?.() || signal?.aborted || batch.length >= 10 || Date.now() - lastFlush >= 65) {
+      hasEmittedChunk = true;
       onChunk(batch.splice(0, batch.length));
       lastFlush = Date.now();
     }
@@ -143,17 +145,24 @@ export async function consumeZoneStream({ res, signal, isStopped, activeReaders,
         if (isStopped?.() || signal?.aborted) break;
         const line = rawLine.trim();
         if (!line) continue;
-        try {
-          const obj = JSON.parse(line);
-          if (obj?.type === 'lead' && obj.lead) {
-            batch.push(obj.lead);
-            if (batch.length >= 25 || Date.now() - lastFlush >= 140) flush(false);
-          } else if (obj?.type === 'done' && typeof onDone === 'function') {
-            onDone(obj);
+        let obj = null;
+        try { obj = JSON.parse(line); } catch (_) { continue; }
+        if (!obj) continue;
+        if (obj.type === 'lead' && obj.lead) {
+          batch.push(obj.lead);
+          if (!hasEmittedChunk || batch.length >= 10 || Date.now() - lastFlush >= 65) flush(!hasEmittedChunk);
+        } else if (obj.type === 'error') {
+          throw new Error(obj.error || 'Zone stream error');
+        } else if (obj.type === 'done') {
+          if (obj.ok === false && obj.retryable) {
+            const err = new Error(obj.error || 'Zone scheduler busy');
+            err.retryable = true;
+            throw err;
           }
-        } catch (_) {}
+          if (typeof onDone === 'function') onDone(obj);
+        }
       }
-      if (batch.length > 0 && Date.now() - lastFlush >= 140) flush(false);
+      if (batch.length > 0 && Date.now() - lastFlush >= 85) flush(false);
     }
     if (buf.trim() && !isStopped?.() && !signal?.aborted) {
       try { const obj = JSON.parse(buf.trim()); if (obj?.type === 'lead' && obj.lead) batch.push(obj.lead); } catch (_) {}

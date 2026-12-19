@@ -93,6 +93,8 @@ export function buildSuggestionGroups({
   // 1. Best match — the exact text the user typed.
   const firstBackendGeo = (Array.isArray(backend?.suggestions) ? backend.suggestions : []).find((s) => s?.state || s?.district);
   const resolvedCityLabel = clean(parsed.c || clean(city));
+  const localPlaceHit = resolvedCityLabel ? findSovereignPlace(resolvedCityLabel) : null;
+  const resolvedCc = clean(effectiveCountry || firstBackendGeo?.country || localPlaceHit?.country || cc || 'IN').toUpperCase();
   const bestGeoSub = resolvedCityLabel
     ? (firstBackendGeo?.state && !resolvedCityLabel.toLowerCase().includes(firstBackendGeo.state.toLowerCase())
       ? `${resolvedCityLabel}, ${firstBackendGeo.state}`
@@ -110,10 +112,10 @@ export function buildSuggestionGroups({
     text: typedQuery,
     category: parsed.q || typedQuery,
     city: isMaster ? '' : resolvedCityLabel,
-    state: firstBackendGeo?.state || '',
-    country: cc,
+    state: firstBackendGeo?.state || localPlaceHit?.state || '',
+    country: resolvedCc,
     subtitle: bestGeoSub
-      ? (isMaster ? `Territory target: ${bestGeoSub} (District/State validated on launch)` : `Sweep in ${placeSubtitle(bestGeoSub, cc) || bestGeoSub}`)
+      ? (isMaster ? `Territory target: ${bestGeoSub} (District/State validated on launch)` : `Sweep in ${placeSubtitle(bestGeoSub, resolvedCc) || bestGeoSub}`)
       : (isMaster ? 'Add a District, County, LGA, Emirate or State' : 'Add a city to sweep')
   });
   seen.add(keyOf(best.items[0]));

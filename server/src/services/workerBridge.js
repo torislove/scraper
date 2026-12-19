@@ -14,6 +14,13 @@ const ROLE = String(process.env.ROLE || 'all').trim().toLowerCase();
 const WORKER_URL = String(process.env.WORKER_INTERNAL_URL || '').trim().replace(/\/+$/, '');
 const INTERNAL_SECRET = String(process.env.WORKER_INTERNAL_SECRET || process.env.JWT_SECRET || 'internal-vps-bridge').slice(0, 64);
 
+const workerKeepAliveAgent = new http.Agent({
+  keepAlive: true,
+  keepAliveMsecs: 15000,
+  maxSockets: 96,
+  maxFreeSockets: 24
+});
+
 const isApiProxy = () => ROLE === 'api' && Boolean(WORKER_URL);
 const isWorkerRole = () => ROLE === 'worker';
 
@@ -86,6 +93,13 @@ async function startHubDeepRouted(launchHubDeepFn, payload) {
   return typeof launchHubDeepFn === 'function' ? launchHubDeepFn(payload) : { launched: false };
 }
 
+async function dispatchPlanRouted(prepareDispatchFn, payload) {
+  if (isApiProxy()) {
+    return await callWorker('/internal/scrape/dispatch-plan', 'POST', payload, 35000);
+  }
+  return prepareDispatchFn(payload);
+}
+
 async function drainExportEnrichmentRouted(sessionId, countryCode = 'IN', timeoutMs = 3500) {
   if (isApiProxy()) {
     try {
@@ -116,6 +130,7 @@ function proxyZoneFetchToWorker(req, res, { authUid = '', wantStream = false } =
       port: Number(target.port) || 5004,
       path: `${target.pathname}${wantStream ? '?stream=1' : ''}`,
       method: 'POST',
+      agent: workerKeepAliveAgent,
       headers: {
         'Content-Type': 'application/json',
         'Content-Length': payload.length,
@@ -123,7 +138,7 @@ function proxyZoneFetchToWorker(req, res, { authUid = '', wantStream = false } =
         'x-worker-secret': INTERNAL_SECRET,
         'x-auth-uid': String(authUid || '')
       },
-      timeout: 110000
+      timeout: 150000
     }, (upRes) => {
       if (!res.headersSent) {
         const ct = upRes.headers['content-type'] || (wantStream ? 'application/x-ndjson; charset=utf-8' : 'application/json; charset=utf-8');
@@ -224,10 +239,24 @@ function startWorkerControlServer({ orchestrator, startMasterSweep, folderStore,
           const r = launchHubDeepScrape(body || {});
           return send(200, r || { ok: true });
         }
+        if (cleanPath === '/internal/scrape/dispatch-plan' && req.method === 'POST') {
+          const { prepareCategoryZoneDispatch } = require('./dispatchPlanner');
+          const plan = await prepareCategoryZoneDispatch(body || {});
+          return send(200, plan);
+        }
         if (cleanPath === '/internal/enrich/drain-export' && req.method === 'POST') {
           try {
-            const { drainSessionEnrichment } = require('./leadEnricher');
-            await drainSessionEnrichment(String(body.sessionId || ''), Math.min(4500, Number(body.timeoutMs || 3500)));
+            const { drainSessionEnrichment, drainWebsiteBatchForExport } = require('./leadEnricher');
+            const sid = String(body.sessionId || '');
+            const cc = String(body.countryCode || 'IN').toUpperCase();
+            const budget = Math.min(6000, Number(body.timeoutMs || 4500));
+            await drainSessionEnrichment(sid, Math.max(1500, Math.floor(budget * 0.55)));
+            if (sid && store?.getVendorsBySessionIds) {
+              const sessLeads = store.getVendorsBySessionIds([sid]) || [];
+              if (sessLeads.length > 0) {
+                await drainWebsiteBatchForExport(sessLeads, cc, 48, Math.max(1500, Math.floor(budget * 0.45)));
+              }
+            }
           } catch (_) {}
           return send(200, { ok: true, drained: true });
         }
@@ -299,6 +328,7 @@ module.exports = {
   stopSweepRouted,
   drainExportEnrichmentRouted,
   startHubDeepRouted,
+  dispatchPlanRouted,
   deleteFolderOnWorker,
   deleteAllFoldersOnWorker,
   resetAllOnWorker,

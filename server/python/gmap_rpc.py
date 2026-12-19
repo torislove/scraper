@@ -125,6 +125,8 @@ def _is_phantom_or_dummy_digits(digits):
         return True
     if "00000" in d or re.match(r"^(\d)\1{6,}$", d[-10:]):
         return True
+    if re.search(r"(?:012345678|12345678|23456789|98765432|87654321|76543210|1234512345|5432154321)", d):
+        return True
     return False
 
 
@@ -444,13 +446,13 @@ def _rescue_missing_phones_batch(places, country="IN", max_rescues=15):
         return
     def _rescue_one(place):
         try:
-            extra = _rescue_place_page_phones(place["placeId"], country, timeout=3.5)
+            extra = _rescue_place_page_phones(place["placeId"], country, timeout=2.5)
             if extra:
                 place["phones"] = extra
                 place["phone"] = extra[0]
         except Exception:
             pass
-    with ThreadPoolExecutor(max_workers=min(5, len(targets))) as pool:
+    with ThreadPoolExecutor(max_workers=min(10, len(targets))) as pool:
         list(pool.map(_rescue_one, targets))
 
 
@@ -837,7 +839,7 @@ def scrape_gmap_zone_batch(zone_query, lat=None, lng=None, country="IN",
     if not zone_query or curl_requests is None:
         return []
     cc = str(country or "IN").upper()
-    pages = max(1, min(7, int(max_pages)))
+    pages = max(1, min(10, int(max_pages)))
     radius = max(1000, min(25000, int(radius_m)))
     thr = max(2, min(10, int(workers)))
     if lat is None or lng is None:
@@ -882,9 +884,11 @@ def scrape_gmap_zone_batch(zone_query, lat=None, lng=None, country="IN",
             sub_centers = [h3.cell_to_latlng(c) for c in ring]
             if sub_centers:
                 sub_tasks = [(pt[0], pt[1], 0) for pt in sub_centers]
-                if len(collected) >= 28 and pages >= 3:
-                    sub_tasks.extend([(pt[0], pt[1], 20) for pt in sub_centers[:4]])
-                with ThreadPoolExecutor(max_workers=min(6, len(sub_tasks))) as pool:
+                if len(collected) >= 24 and pages >= 2:
+                    sub_tasks.extend([(pt[0], pt[1], 20) for pt in sub_centers[:6]])
+                if len(collected) >= 36 and pages >= 4:
+                    sub_tasks.extend([(pt[0], pt[1], 40) for pt in sub_centers[:4]])
+                with ThreadPoolExecutor(max_workers=min(8, len(sub_tasks))) as pool:
                     for batch in pool.map(
                         lambda st: _fetch_gmap_offset(zone_query, st[0], st[1], cc, st[2], max(1500, radius // 2)),
                         sub_tasks

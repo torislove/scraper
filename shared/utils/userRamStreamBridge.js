@@ -5,6 +5,7 @@
  */
 
 import { createUserRamOrchestrator } from './userRamOrchestrator';
+import { notifyLocalEngineStop } from '../api/localEngineBridge';
 
 const activeBridgesBySession = new Map();
 
@@ -29,14 +30,7 @@ export function stopSessionWorkerDirect(sessionId = '', apiUrl = '', getToken = 
       headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: JSON.stringify({ ...(sid ? { sessionId: sid } : {}), ...(fid ? { folderId: fid } : {}) })
     }).catch(() => {});
-    if (sid && typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(String(window.location?.hostname || '').toLowerCase())) {
-      fetch('http://127.0.0.1:5055/api/local-engine/stop', {
-        method: 'POST',
-        credentials: 'omit',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: sid })
-      }).catch(() => {});
-    }
+    if (sid) void notifyLocalEngineStop(sid);
   }
   return stoppedAny;
 }
@@ -118,7 +112,14 @@ export function createWorkerStreamBridge({
   const buildOrchestrator = () => {
     const base = String(apiUrl || '').replace(/\/api\/?$/, '').replace(/\/+$/, '');
     const token = (typeof getToken === 'function' ? getToken() : '') || resolveSessionAuthToken();
-    const uiDelay = 100;
+    const uiDelay = 65;
+    let lastPulseAt = 0;
+    const emitPulse = (sid) => {
+      const now = Date.now();
+      if (now - lastPulseAt < 1000) return;
+      lastPulseAt = now;
+      try { window.dispatchEvent(new CustomEvent('leadharvest:worker_activity', { detail: { sid, ts: now } })); } catch (_) {}
+    };
 
     return createUserRamOrchestrator({
       apiBase: base,
@@ -126,6 +127,7 @@ export function createWorkerStreamBridge({
       onEvent: (msg) => {
         if (!mountedRef?.current || !msg) return;
         const sid = String(msg.sessionId || activeSessionIdRef?.current || '');
+        if (['STARTED', 'WORKER_ACTIVE', 'ZONE_PARTIAL', 'ZONE_DONE', 'INGEST_ACK'].includes(msg.type)) emitPulse(sid);
         if (stopIssued && msg.type !== 'COMPLETE' && msg.type !== 'ERROR' && msg.type !== 'INGEST_ACK') return;
         if (msg.type === 'STARTED') {
           startedAtMs = Date.now();
@@ -462,14 +464,7 @@ export function createWorkerStreamBridge({
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ ...(sid ? { sessionId: sid } : {}), ...(fid ? { folderId: fid } : {}) })
       }).catch(() => {});
-      if (sid && typeof window !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(String(window.location?.hostname || '').toLowerCase())) {
-        fetch('http://127.0.0.1:5055/api/local-engine/stop', {
-          method: 'POST',
-          credentials: 'omit',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId: sid })
-        }).catch(() => {});
-      }
+      if (sid) void notifyLocalEngineStop(sid);
     }
     return true;
   }

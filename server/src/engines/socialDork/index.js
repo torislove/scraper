@@ -273,7 +273,11 @@ async function scrapeSocialDorks({
   const platforms = [
     { name: 'Instagram', site: 'instagram.com', field: 'instagram' },
     { name: 'Facebook', site: 'facebook.com', field: 'facebook' },
-    { name: 'LinkedIn', site: isIndividual ? 'linkedin.com/in' : 'linkedin.com/company', field: 'linkedin' }
+    { name: 'LinkedIn', site: isIndividual ? 'linkedin.com/in' : 'linkedin.com/company', field: 'linkedin' },
+    { name: 'YouTube', site: 'youtube.com', field: 'youtube' },
+    { name: 'X', site: 'x.com', field: 'twitter' },
+    { name: 'TikTok', site: 'tiktok.com', field: 'tiktok' },
+    { name: 'Threads', site: 'threads.net', field: 'threads' }
   ];
   const pagesCap = Math.max(1, Math.min(3, Number(maxPages) || 1));
   const seenUrls = new Set();
@@ -322,6 +326,20 @@ async function scrapeSocialDorks({
             if (fbMatch && !IGNORED_SOCIAL_SEGMENTS.has(fbMatch[1].toLowerCase())) {
               cleanUrl = `https://facebook.com/${fbMatch[1]}`;
             }
+          } else if (plat.field === 'youtube') {
+            const ytMatch = targetUrl.match(/youtube\.com\/((?:@[a-zA-Z0-9_.-]+|(?:channel|c|user)\/[a-zA-Z0-9_.-]+))/i);
+            if (ytMatch) cleanUrl = `https://youtube.com/${ytMatch[1]}`;
+          } else if (plat.field === 'twitter') {
+            const twMatch = targetUrl.match(/https?:\/\/(?:www\.|mobile\.)?(?:twitter|x)\.com\/([a-zA-Z0-9_]{2,})/i);
+            if (twMatch && !/^(?:intent|share|home|search|explore|hashtag|i)$/i.test(twMatch[1])) {
+              cleanUrl = `https://x.com/${twMatch[1]}`;
+            }
+          } else if (plat.field === 'tiktok') {
+            const ttMatch = targetUrl.match(/tiktok\.com\/(@[a-zA-Z0-9_.-]+)/i);
+            if (ttMatch) cleanUrl = `https://www.tiktok.com/${ttMatch[1]}`;
+          } else if (plat.field === 'threads') {
+            const thMatch = targetUrl.match(/threads\.(?:net|com)\/(@[a-zA-Z0-9_.-]+)/i);
+            if (thMatch) cleanUrl = `https://www.threads.net/${thMatch[1]}`;
           } else {
             const urlMatch = targetUrl.match(new RegExp(`https?://(?:www\\.|m\\.)?${plat.site}/([a-zA-Z0-9_.-]+)`, 'i'));
             if (urlMatch && !IGNORED_SOCIAL_SEGMENTS.has(urlMatch[1].toLowerCase())) {

@@ -255,10 +255,12 @@ function createLocalEngineApp() {
       const { scrapeSocialDorks } = require('../server/src/engines/socialDork');
       const { scrapeSovereignRegistries } = require('../server/src/engines/registries');
       const { classifyQuery, passesUniversalPurityGate } = require('../server/src/taxonomy/classifier');
-      const { normalizeLead } = require('../server/src/engines/contract');
+      const { normalizeLead, computeQualityScore } = require('../server/src/engines/contract');
+      const { resolveCanonicalSubcategory } = require('../server/src/services/canonicalSubcategory');
       const { sanitizePublicLead } = require('../server/src/services/leadSanitizer');
       const { planZoneEngineDispatch } = require('../server/src/engines/engineRouter');
-      const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(28000)]);
+      const isSingleZoneBurst = Boolean(b.isSingleZoneBurst || (Number(b.totalZones || 0) > 0 && Number(b.totalZones) <= 4));
+      const zSignal = AbortSignal.any([reqCtrl.signal, AbortSignal.timeout(isSingleZoneBurst ? 38000 : 28000)]);
       const specificity = classifyQuery(b.query || queries[0], cc);
       const seen = new Set();
       const leads = [];
@@ -283,6 +285,18 @@ function createLocalEngineApp() {
           else if (zoneHub) norm.city = zoneHub;
         }
         if (!norm.state && targetState) norm.state = targetState;
+        const canonSub = resolveCanonicalSubcategory(
+          norm.matchedSubcategory || norm.subcategory || norm.query || b.query || queries[0],
+          b.query || queries[0],
+          `${norm.name || ''} ${norm.category || ''}`
+        );
+        if (canonSub) {
+          norm.matchedSubcategory = canonSub;
+          norm.subcategory = canonSub;
+        }
+        if (!Number.isFinite(Number(norm.qualityScore)) || Number(norm.qualityScore) <= 0) {
+          norm.qualityScore = computeQualityScore(norm);
+        }
         const key = norm.placeId || norm.mobilePhone || `${norm.name.toLowerCase()}|${(norm.state || targetState || norm.city || '').toLowerCase()}`;
         if (!key || seen.has(key)) return;
         seen.add(key);
@@ -306,15 +320,28 @@ function createLocalEngineApp() {
       });
       const { requestH3SubdivisionZones } = require('../server/src/services/localityMapper');
       const zoneHubCity = String(zone.searchLocation || zone.districtName || '').split(',')[0].replace(/\s+district$/i, '').trim() || city;
-      const gmapBulkConc = Math.max(8, Number(bootProfile.gmapBulkConcurrency) || 12);
-      const gmapDirectConc = Math.max(8, Number(bootProfile.gmapDirectConcurrency) || 12);
+      const gmapBulkConc = Math.max(isSingleZoneBurst ? 12 : 8, Number(bootProfile.gmapBulkConcurrency) || 12);
+      const gmapDirectConc = Math.max(isSingleZoneBurst ? 12 : 8, Number(bootProfile.gmapDirectConcurrency) || 12);
+      const activeWaves = Array.isArray(dPlan.waves) && dPlan.waves.length > 0
+        ? dPlan.waves
+        : [{ waveIndex: 0, bulkQueries: dPlan.bulkQueries, directQueries: dPlan.directQueries }];
+      const waveRunner = async () => {
+        const stride = isSingleZoneBurst ? activeWaves.length : Math.min(4, activeWaves.length);
+        for (let wi = 0; wi < activeWaves.length; wi += stride) {
+          if (zSignal.aborted || reqCtrl.signal.aborted) break;
+          const burst = activeWaves.slice(wi, wi + stride);
+          await Promise.allSettled(burst.map((w) => Promise.allSettled([
+            runGmapBulkZoneBatch({ queries: w.bulkQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, depth: isSingleZoneBurst ? 10 : 8, concurrency: gmapBulkConc, fastFirstStrike: w.waveIndex === 0 && (zoneIndex === 0 || isSingleZoneBurst), timeoutMs: 28000, signal: zSignal, onLead: (r) => accept(r, 'gmapBulk') }).catch(() => []),
+            scrapeDirectGoogleMapsBatch({ queries: w.directQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, maxPages: isSingleZoneBurst ? 6 : 5, secondaryMaxPages: 3, concurrency: gmapDirectConc, signal: zSignal, onLead: (r) => accept(r, 'gmapDirect') }).catch(() => [])
+          ])));
+        }
+      };
       const tasks = [
-        runGmapBulkZoneBatch({ queries: dPlan.bulkQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, depth: 4, concurrency: gmapBulkConc, timeoutMs: 24000, signal: zSignal, onLead: (r) => accept(r, 'gmapBulk') }).catch(() => []),
-        scrapeDirectGoogleMapsBatch({ queries: dPlan.directQueries, zone, baseCity: city, countryCode: cc, radius: radiusM, maxPages: 3, secondaryMaxPages: 2, concurrency: gmapDirectConc, signal: zSignal, onLead: (r) => accept(r, 'gmapDirect') }).catch(() => []),
-        runBoundedSecondary(sid, 'directories', zSignal, 8500, (sig, hit) =>
+        waveRunner(),
+        runBoundedSecondary(sid, 'directories', zSignal, 14000, (sig, hit) =>
           scrapeSovereignSingleZone({ country: cc, category: queries[0], city: zoneHubCity, zoneName: zone.name || zoneHubCity, zone, zoneIndex, intentType: specificity.intentType || 'service', subcategories: queries, signal: sig, onLead: (r) => { hit(); accept(r, 'directories'); } })
         ),
-        runBoundedSecondary(sid, 'socialDorks', zSignal, 5500, (sig, hit) =>
+        runBoundedSecondary(sid, 'socialDorks', zSignal, 7500, (sig, hit) =>
           scrapeSocialDorks({ category: queries[zoneIndex % queries.length], location: `${zone.name || zoneHubCity}, ${zoneHubCity}`, countryCode: cc, maxPages: 1, signal: sig, onLead: (r) => { hit(); accept(r, 'socialDorks'); } })
         )
       ];
@@ -322,23 +349,30 @@ function createLocalEngineApp() {
       if (isHubTrigger) {
         if (cc === 'IN') {
           tasks.push(
-            runBoundedSecondary(sid, 'justdialTurbo', zSignal, 9000, (sig, hit) =>
-              scrapeJustdialTurbo({ category: queries[0], subcategories: queries, city: zoneHubCity, district: zone.districtName || '', stateName: targetState, targetBounds, zones: [zone], maxPages: 2, signal: sig, onLead: (r) => { hit(); accept(r, 'justdialTurbo'); } })
+            runBoundedSecondary(sid, 'justdialTurbo', zSignal, 15000, (sig, hit) =>
+              scrapeJustdialTurbo({ category: queries[0], subcategories: queries, city: zoneHubCity, district: zone.districtName || '', stateName: targetState, targetBounds, zones: [zone], maxPages: isSingleZoneBurst ? 4 : 3, signal: sig, onLead: (r) => { hit(); accept(r, 'justdialTurbo'); } })
             )
           );
         }
         if (zoneIndex === 0 || Boolean(b.isFirstBatchZone)) {
           tasks.push(
-            runBoundedSecondary(sid, 'directoriesFull', zSignal, 7500, (sig, hit) =>
+            runBoundedSecondary(sid, 'directoriesFull', zSignal, 14000, (sig, hit) =>
               scrapeSovereignDirectory({ country: cc, category: queries[0], subcategories: queries, city: zoneHubCity, district: zone.districtName || '', bounds: targetBounds, zones: [zone], intentType: specificity.intentType || 'service', signal: sig, onLead: (r) => { hit(); accept(r, 'directories'); } })
             ),
-            runBoundedSecondary(sid, 'registries', zSignal, 8000, (sig, hit) =>
+            runBoundedSecondary(sid, 'registries', zSignal, 14000, (sig, hit) =>
               scrapeSovereignRegistries({ category: queries[0], subcategories: queries, city: zoneHubCity, zones: [zone], countryCode: cc, maxResults: 120, deep: false, signal: sig, onLead: (r) => { hit(); accept(r, 'registries'); } })
             )
           );
         }
       }
       await Promise.allSettled(tasks);
+      if (!wantStream && leads.length > 0 && !reqCtrl.signal.aborted) {
+        const { drainWebsiteBatchForExport } = require('../server/src/services/leadEnricher');
+        await Promise.race([
+          drainWebsiteBatchForExport(leads, cc, 24, 3000).catch(() => 0),
+          new Promise((r) => setTimeout(r, 3200))
+        ]);
+      }
       const gmapTotal = (Number(engineStats.gmapBulk) || 0) + (Number(engineStats.gmapDirect) || 0);
       const needsSubdivision = Boolean(Number(zone.tileDepth || 0) < 1 && gmapTotal >= 40 && !reqCtrl.signal.aborted);
       let subdivisionZones = [];

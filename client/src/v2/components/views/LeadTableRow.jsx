@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import {
-  CheckCircle2, MapPin, Smartphone, Copy, Phone, Globe2, Star, GripVertical, Mail, ExternalLink, Briefcase, ShoppingBag, ArrowUpRight
+  CheckCircle2, AlertCircle, MapPin, Smartphone, Copy, Phone, Globe2, Star, GripVertical, Mail, ExternalLink, Briefcase, ShoppingBag, ArrowUpRight
 } from 'lucide-react';
 import { cx } from '../../uiFormatters';
 import { VendorAvatar } from '../cards/MetricCard';
@@ -72,7 +72,7 @@ function LeadTableRow({
     <tr
       draggable
       onDragStart={handleDragStart}
-      className={cx(selected && 'is-selected', isFresh && 'lp-row-enter')}
+      className={cx(selected && 'is-selected', isFresh && 'lp-row-enter', isPhonePop && 'lp-enrich-pop')}
       onClick={onClick}
       style={{ minHeight: 102 }}
     >
@@ -89,7 +89,19 @@ function LeadTableRow({
           <div className="lx-biz-info" style={{ minWidth: 0, gap: 4 }}>
             <div className="lx-biz-name-row" style={{ gap: 7 }}>
               <b className="cc-row-title">{cleanTitle}</b>
-              {vendor.verified !== false && <CheckCircle2 size={13} color="#34d399" style={{ flexShrink: 0 }} />}
+              {dual.mobile ? (
+                <span title="Mobile verified" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 999, background: 'rgba(16,185,129,0.14)', color: '#34d399', border: '1px solid rgba(52,211,153,0.32)', flexShrink: 0 }}>
+                  <CheckCircle2 size={10} /> Mobile
+                </span>
+              ) : dual.landline ? (
+                <span title="Landline / STD only (no verified mobile)" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 999, background: 'rgba(245,158,11,0.14)', color: '#fbbf24', border: '1px solid rgba(251,191,36,0.32)', flexShrink: 0 }}>
+                  <Phone size={10} /> STD Only
+                </span>
+              ) : (
+                <span title="No verified phone number" style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 999, background: 'rgba(239,68,68,0.14)', color: '#f87171', border: '1px solid rgba(248,113,113,0.32)', flexShrink: 0 }}>
+                  <AlertCircle size={10} /> No Phone
+                </span>
+              )}
               <span className={`cc-intent-chip ${intentClass}`}>
                 {isStore ? <ShoppingBag size={9} /> : <Briefcase size={9} />}
                 {modelText}
