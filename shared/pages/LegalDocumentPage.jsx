@@ -27,7 +27,7 @@ export default function LegalDocumentPage({
   seoDescription,
   path,
   subtitle,
-  badge = '5-Country Compliance · IN · US · GB · AU · AE',
+  badge = '11-Country Compliance · IN · US · GB · AU · AE · CA · DE · FR · IE · NZ · SG',
   icon: Icon = ShieldCheck,
   accentBg = '#ecfdf5',
   accentColor = '#047857',

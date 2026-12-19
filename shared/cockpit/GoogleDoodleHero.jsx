@@ -57,8 +57,8 @@ export default function GoogleDoodleHero({ country = 'IN', isMaster = false, onP
 
       <p style={{ margin: '0 0 12px', fontSize: 'var(--lp-text-sm)', color: 'var(--lp-ink-3)', maxWidth: 560, lineHeight: 1.5, fontWeight: 500 }}>
         {isMaster
-          ? 'District and state scale coverage across 5 markets, with locality-level completeness and one clean, verified contact list.'
-          : 'Search publicly listed commercial and trade directories across 5 markets — with direct mobiles, landlines, websites and social profiles resolved for you.'}
+          ? 'District and state scale coverage across 11 countries, with locality-level completeness and one clean, verified contact list.'
+          : 'Search publicly listed commercial and trade directories across 11 countries — with direct mobiles, landlines, websites and social profiles resolved for you.'}
       </p>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8, maxWidth: 680 }}>

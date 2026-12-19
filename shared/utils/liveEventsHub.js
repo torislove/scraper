@@ -20,19 +20,39 @@ function ensureHub(url) {
     retryDelayMs: 2500
   };
 
+  const dispatchEventData = (eventName, dataStr) => {
+    const set = hub.listeners.get(eventName);
+    if (!set) return;
+    const ev = { type: eventName, data: dataStr };
+    for (const fn of Array.from(set)) {
+      try { fn(ev); } catch (_) {}
+    }
+  };
+
+  let bc = null;
+  const channelName = `scraper_live_hub_${cleanUrlKey(url)}`;
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      bc = new BroadcastChannel(channelName);
+      bc.onmessage = (msg) => {
+        if (msg?.data?.type === 'sse_frame' && msg.data.eventName) {
+          dispatchEventData(msg.data.eventName, msg.data.data || '{}');
+        }
+      };
+    } catch (_) {}
+  }
+
   const attachEvent = (eventName) => {
     if (!hub.es) return;
     hub.es.addEventListener(eventName, (ev) => {
       hub.retryDelayMs = 2500;
-      const set = hub.listeners.get(eventName);
-      if (!set) return;
-      for (const fn of Array.from(set)) {
-        try { fn(ev); } catch (_) {}
-      }
+      const dataStr = ev?.data || '{}';
+      dispatchEventData(eventName, dataStr);
+      try { bc?.postMessage({ type: 'sse_frame', eventName, data: dataStr }); } catch (_) {}
     });
   };
 
-  const connect = () => {
+  const openStream = () => {
     if (hub.es || hub.refCount <= 0 || typeof EventSource === 'undefined') return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
     try {
@@ -41,7 +61,6 @@ function ensureHub(url) {
       for (const eventName of hub.listeners.keys()) attachEvent(eventName);
       es.onopen = () => { hub.retryDelayMs = 2500; };
       es.onerror = () => {
-        // Close dead stream so HTTP/2 errors don't fast-spin; backoff cleanly
         try { es.close(); } catch (_) {}
         if (hub.es === es) hub.es = null;
         if (hub.refCount <= 0 || hub.retryTimer) return;
@@ -55,10 +74,54 @@ function ensureHub(url) {
     } catch (_) {}
   };
 
+  const connect = () => {
+    if (hub.es || hub.refCount <= 0 || typeof EventSource === 'undefined') return;
+    if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function' && bc && !hub.lockRequested) {
+      hub.lockRequested = true;
+      navigator.locks.request(channelName, { mode: 'exclusive' }, () => {
+        if (hub.refCount <= 0) {
+          hub.lockRequested = false;
+          return Promise.resolve();
+        }
+        hub.isLeader = true;
+        openStream();
+        return new Promise((resolve) => {
+          hub.releaseLeader = () => {
+            hub.isLeader = false;
+            hub.lockRequested = false;
+            resolve();
+          };
+        });
+      }).catch(() => {
+        hub.lockRequested = false;
+        openStream();
+      });
+      return;
+    }
+    if (!hub.lockRequested) openStream();
+  };
+
+  const onPageHide = () => {
+    if (hub.retryTimer) { clearTimeout(hub.retryTimer); hub.retryTimer = null; }
+    try { hub.es?.close(); } catch (_) {}
+    hub.es = null;
+    try { hub.releaseLeader?.(); } catch (_) {}
+  };
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', onPageHide, { passive: true });
+    window.addEventListener('beforeunload', onPageHide, { passive: true });
+  }
+
   hub.connect = connect;
   hub.attachEvent = attachEvent;
+  hub.onPageHide = onPageHide;
+  hub.bc = bc;
   hubs.set(url, hub);
   return hub;
+}
+
+function cleanUrlKey(url) {
+  return String(url || '').replace(/[^a-z0-9]+/gi, '_').slice(0, 64);
 }
 
 export function subscribeLiveEvents(url, handlers = {}) {
@@ -96,6 +159,12 @@ export function subscribeLiveEvents(url, handlers = {}) {
       }
       try { hub.es?.close(); } catch (_) {}
       hub.es = null;
+      try { hub.releaseLeader?.(); } catch (_) {}
+      try { hub.bc?.close(); } catch (_) {}
+      if (typeof window !== 'undefined' && hub.onPageHide) {
+        window.removeEventListener('pagehide', hub.onPageHide);
+        window.removeEventListener('beforeunload', hub.onPageHide);
+      }
       hubs.delete(cleanUrl);
     }
   };

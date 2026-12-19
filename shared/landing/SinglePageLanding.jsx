@@ -3,11 +3,10 @@
  * Search landing and its guided overview.
  */
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import SearchWorkflowGuide from './SearchWorkflowGuide';
 import AuroraLandingHero from './AuroraLandingHero';
-import { useAutoCountryDetect, lockCountry } from '../utils/geoDetect';
+import { useAutoCountryDetect } from '../utils/geoDetect';
 export const PENDING_LAUNCH_KEY = 'lp_pending_launch';
 
 export default function SinglePageLanding({
@@ -21,7 +20,6 @@ export default function SinglePageLanding({
   const [country, setCountry] = useState('IN');
   const [query, setQuery] = useState('');
   const [city, setCity] = useState('');
-  const overviewRef = useRef(null);
 
   // Instant location detection: silently preselect the visitor's market on
   // first load (edge-header IP, 1h cache, user picks always win).
@@ -31,19 +29,6 @@ export default function SinglePageLanding({
     setCity: (next) => setCity((prev) => (prev ? prev : next)),
     fillCity: true
   });
-
-  const pickSuggestion = useCallback((item) => {
-    if (!item) return;
-    if (item.code) {
-      setCountry(item.code);
-      lockCountry(item.code);
-    }
-    if (item.query) setQuery(item.query);
-    if (item.city) setCity(item.city);
-    window.setTimeout(() => {
-      window.dispatchEvent(new CustomEvent('scraper:focus-search'));
-    }, 40);
-  }, []);
 
   const launchCockpitSearch = useCallback((subsOrOptions = {}, maybePayload = {}) => {
     const isSubsArray = Array.isArray(subsOrOptions);
@@ -108,12 +93,8 @@ export default function SinglePageLanding({
         setCity={setCity}
         suggestFn={suggestFn}
         onSearch={launchCockpitSearch}
-        onPickSuggestion={pickSuggestion}
         customSearchBar={searchBar}
-        onOpenOverview={() => overviewRef.current.showModal()}
       />
-
-      <SearchWorkflowGuide dialogRef={overviewRef} isMaster={isMaster} />
     </div>
   );
 }

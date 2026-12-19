@@ -11,7 +11,7 @@ export default function GlobeBrandLoader({
   compact = false,
   message = 'Syncing global telemetry…',
   subMessage = 'Loading verified contacts across your active zones',
-  badge = '5 Markets · Live Telemetry',
+  badge = '11 Sovereign Countries · Live Telemetry',
   showSkeletons = false,
   skeletonCount = 5
 }) {
@@ -51,24 +51,26 @@ export default function GlobeBrandLoader({
           <circle cx="24" cy="36" r="2.2" fill="#34d399" />
           <circle cx="71" cy="39" r="2.2" fill="#38bdf8" />
           <circle cx="66" cy="64" r="2" fill="#fbbf24" />
-          <g className="sc-globe-pin-float" transform="translate(31 24) scale(0.53)">
-            <path
-              d="M32 4.4C19.5 4.4 9.3 14.6 9.3 27.1C9.3 39 20.3 49.4 32 60.6C43.7 49.4 54.7 39 54.7 27.1C54.7 14.6 44.5 4.4 32 4.4Z"
-              fill={`url(#${goldId})`}
-              stroke="#78350F"
-              strokeWidth="1.5"
-            />
-            <text
-              x="32"
-              y="35"
-              textAnchor="middle"
-              fill="#FFFFFF"
-              fontFamily="Space Grotesk, Inter, system-ui, sans-serif"
-              fontSize="24"
-              fontWeight="900"
-            >
-              S
-            </text>
+          <g transform="translate(32 31.75) scale(0.5)">
+            <g className="sc-globe-pin-float">
+              <path
+                d="M32 4.4C19.5 4.4 9.3 14.6 9.3 27.1C9.3 39 20.3 49.4 32 60.6C43.7 49.4 54.7 39 54.7 27.1C54.7 14.6 44.5 4.4 32 4.4Z"
+                fill={`url(#${goldId})`}
+                stroke="#78350F"
+                strokeWidth="1.5"
+              />
+              <text
+                x="32"
+                y="35"
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontFamily="Space Grotesk, Inter, system-ui, sans-serif"
+                fontSize="24"
+                fontWeight="900"
+              >
+                S
+              </text>
+            </g>
           </g>
         </svg>
       </div>

@@ -113,6 +113,15 @@ export default defineConfig(({ mode }) => {
           timeout: 0,
           agent: proxyAgent,
           configure: releaseOnClose
+        },
+        '/ws': {
+          target: 'http://127.0.0.1:5002',
+          changeOrigin: true,
+          secure: false,
+          ws: true,
+          timeout: 0,
+          agent: proxyAgent,
+          configure: releaseOnClose
         }
       },
       headers: {

@@ -1,0 +1,20 @@
+{
+  "country": "SG",
+  "city": "Singapore",
+  "aliases": ["republic of singapore", "sg"],
+  "state": "Singapore",
+  "district": "Singapore",
+  "center": { "lat": 1.3521, "lng": 103.8198 },
+  "bounds": { "minLat": 1.24, "maxLat": 1.47, "minLng": 103.62, "maxLng": 104.03 },
+  "corridors": ["Central & Marina", "West & Jurong", "East & Tampines", "North & Woodlands"],
+  "hubs": [
+    { "name": "Orchard", "corridor": "Central & Marina", "tier": 1, "lat": 1.3048, "lng": 103.8318, "radius_km": 1.5, "pincodes": ["238823"] },
+    { "name": "Marina Bay", "corridor": "Central & Marina", "tier": 1, "lat": 1.2814, "lng": 103.8585, "radius_km": 1.5, "pincodes": ["018981"] },
+    { "name": "Raffles Place", "corridor": "Central & Marina", "tier": 1, "lat": 1.2842, "lng": 103.8515, "radius_km": 1.3, "pincodes": ["048619"] },
+    { "name": "Bugis", "corridor": "Central & Marina", "tier": 1, "lat": 1.3008, "lng": 103.8559, "radius_km": 1.4, "pincodes": ["188021"] },
+    { "name": "Novena", "corridor": "Central & Marina", "tier": 1, "lat": 1.3204, "lng": 103.8438, "radius_km": 1.6, "pincodes": ["307506"] },
+    { "name": "Jurong East", "corridor": "West & Jurong", "tier": 1, "lat": 1.3329, "lng": 103.7436, "radius_km": 2.1, "pincodes": ["609601"] },
+    { "name": "Tampines", "corridor": "East & Tampines", "tier": 1, "lat": 1.3536, "lng": 103.9452, "radius_km": 2.1, "pincodes": ["529509"] },
+    { "name": "Woodlands", "corridor": "North & Woodlands", "tier": 2, "lat": 1.4382, "lng": 103.7890, "radius_km": 2.2, "pincodes": ["730890"] }
+  ]
+}

@@ -60,7 +60,7 @@ export default function SovereignFlagStrip({
             letterSpacing: '0.05em'
           }}
         >
-          <Globe size={12} color="#d97706" /> 5 Markets
+          <Globe size={12} color="#d97706" /> 11 Markets
         </span>
 
         {COUNTRIES.map((c) => (

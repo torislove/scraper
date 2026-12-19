@@ -37,7 +37,7 @@ export default function ComparePage({ pillarSlug = '' }) {
   return (
     <SingleScreenShell
       title={activeFeature ? activeFeature.headline : `Scraper vs ${compare.competitor}`}
-      subtitle="Zero-Chromium ~80 MB User-RAM Engine · 5 Sovereign Markets"
+      subtitle="Zero-Chromium ~80 MB User-RAM Engine · 11 Sovereign Countries"
       badge={pillar ? 'Pillar Guide' : useCase ? useCase.audience : 'Compare'}
     >
       <SeoHead title={title} description={description} path={path} faqs={faqs} breadcrumbs={breadcrumbs} />

@@ -1,0 +1,36 @@
+{
+  "country_code": "IE",
+  "country_name": "Ireland",
+  "hierarchy_labels": {
+    "level1": "Country",
+    "level2": "Province",
+    "level3": "County / City Council",
+    "level4": "City / Municipal District",
+    "level5": "Suburb / Townland"
+  },
+  "urban_boundary_rules": {
+    "preferred_admin_levels": [7, 8, 9],
+    "exclude_place_tags_when_urban": ["hamlet", "isolated_dwelling"],
+    "default_include_outskirts": false,
+    "h3_default_resolution": 7,
+    "h3_max_resolution": 9
+  },
+  "postal_rules": {
+    "postal_system": "eircode_ie",
+    "regex": "\\b([AC-FHKNPRTV-Y]\\d{2}|D6W)\\s*([0-9AC-FHKNPRTV-Y]{4})\\b",
+    "normalize_upper": true,
+    "invalid_placeholders": ["00000", "A00A000"]
+  },
+  "phone_rules": {
+    "default_region": "IE",
+    "calling_code": "+353",
+    "legal_suffixes": ["ltd", "limited", "dac", "plc", "clg"]
+  },
+  "noise_cleanup_rules": {
+    "suffix_strip_regex": "\\b(?:Townland|Civil Parish)\\b",
+    "synthetic_label_banlist": [
+      "\\bgrid\\s*sector(?:\\s*\\d+)?\\b"
+    ],
+    "allowed_real_sector_cities": []
+  }
+}

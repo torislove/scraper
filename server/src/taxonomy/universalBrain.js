@@ -565,7 +565,7 @@ const MASTER_ENTRIES = [
 
   { key: 'interior_design', sector: 'construction', intentType: 'service',
     label: 'Interior Designers & Decorators',
-    aliases: ['interior design','interior designer','interior decorator','modular kitchen','false ceiling','pop work','wallpaper','renovation','home renovation','office interior'],
+    aliases: ['interior design','interior designer','interior designers','interior decorator','interior decorators','commercial interior','commercial interior designers','modular kitchen','false ceiling','pop work','wallpaper','renovation','home renovation','office interior'],
     subvectors: { IN: ['Interior Designers & Turnkey Contractors','Modular Kitchen & Wardrobes','False Ceiling & POP Contractors','Home & Office Renovation'], default: ['Interior Design Studios','Modular Kitchen & Fit-Out','Home Renovation Contractors'] }
   },
 
@@ -962,8 +962,8 @@ function resolveQuerySync(rawQuery = '', countryCode = 'IN') {
   const clean = String(rawQuery || '').trim().toLowerCase();
   if (!clean || clean.length < 2) return null;
 
-  // Strip location suffix: "photographers in guntur" or "computer stores on troy"
-  const categoryPart = clean.replace(/\s+(?:in|near|at|around|on\s+(?!(?:rent|hire|lease|sale|emi|installment\w*|credit|cash|demand|call|wheels|site|board|line|hold|time|gold|jewellery|jewelry|property)\b))\s*[\w\s,.-]+$/i, '').trim();
+  // Strip location suffix ONLY on full-word prepositions + whitespace ("photographers in guntur", NOT "commercial interior")
+  const categoryPart = clean.replace(/\s+(?:in|near|at|around|on(?!\s+(?:rent|hire|lease|sale|emi|installment\w*|credit|cash|demand|call|wheels|site|board|line|hold|time|gold|jewellery|jewelry|property)\b))\s+[\w\s,.-]+$/i, '').trim();
   const term = categoryPart || clean;
   const termWords = term.split(/\s+/).filter(Boolean);
   const coreWords = termWords.filter((w) => !GENERIC_QUERY_MODIFIERS.has(w));
@@ -1023,7 +1023,8 @@ function resolveQuerySync(rawQuery = '', countryCode = 'IN') {
           const hay = `${entry.label || ''} ${(entry.aliases || []).join(' ')} ${(entry.subvectors?.default || []).join(' ')}`.toLowerCase();
           const allMatch = coreWords.every((w) => {
             if (w.length < 3 || hay.includes(w)) return true;
-            return hay.split(/[^a-z0-9]+/).some((hw) => hw.length >= 4 && Math.abs(hw.length - w.length) <= 1 && (hw.startsWith(w.slice(0, 3)) || hw.endsWith(w.slice(-3))));
+            const pLen = Math.min(4, w.length);
+            return hay.split(/[^a-z0-9]+/).some((hw) => hw.length >= 4 && Math.abs(hw.length - w.length) <= 1 && hw.startsWith(w.slice(0, pLen)));
           });
           if (allMatch) return _buildResult(entry, cc);
         }

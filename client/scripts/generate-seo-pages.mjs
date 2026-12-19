@@ -357,8 +357,8 @@ for (const country of COUNTRIES) {
 
 const directoryContent = `<main id="seo-page" class="seo-static-page">
   <nav aria-label="Breadcrumb"><a href="/">Scraper</a> / Markets Directory</nav>
-  <h1>5-Market Business Scraper Directory (IN, US, GB, AU &amp; AE)</h1>
-  <p>Browse curated city and industry guides engineered for complete ward, town, mandal, ZIP, and postcode coverage.</p>
+  <h1>11-Country Business Scraper Directory (IN, US, GB, AU, AE, CA, DE, FR, IE, NZ &amp; SG)</h1>
+  <p>Browse curated city and industry guides engineered for complete ward, town, mandal, ZIP, PLZ, Eircode, and postcode coverage across 11 nations.</p>
   ${dualCtaBar('IN')}
   ${COUNTRIES.map((country) => {
     const code = country.code.toLowerCase();
@@ -369,8 +369,8 @@ const directoryContent = `<main id="seo-page" class="seo-static-page">
 </main>${pageCss}`;
 
 coreEntries.push(await writeStaticPage('/directory', {
-  title: '5-Country Business Scraper Markets Directory (IN, US, GB, AU, AE) | Scraper',
-  description: 'Browse verified B2B lead & Google Maps scraper guides across India, United States, United Kingdom, Australia, and UAE.',
+  title: '11-Country Business Scraper Markets Directory (IN, US, GB, AU, AE, CA, DE, FR, IE, NZ, SG) | Scraper',
+  description: 'Browse verified B2B lead & Google Maps scraper guides across 11 sovereign nations: India, United States, United Kingdom, Australia, UAE, Canada, Germany, France, Ireland, New Zealand, and Singapore.',
   content: directoryContent,
   priority: '0.85',
   changefreq: 'weekly',

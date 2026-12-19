@@ -17,7 +17,7 @@ export default function MarketsDirectoryPage() {
       <main style={{ flex: 1, maxWidth: 1120, width: '100%', margin: '0 auto', padding: '32px 16px 64px' }}>
         <div style={{ textAlign: 'center', marginBottom: 28 }}>
           <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#b45309' }}>
-            5-Market Directory
+            11-Country Directory
           </span>
           <h1 style={{ margin: '6px 0 8px', fontSize: 'var(--lp-text-2xl)', fontWeight: 800, color: 'var(--lp-ink)' }}>
             Localized Markets, Cities &amp; Commercial Sectors

@@ -1,0 +1,20 @@
+{
+  "country": "CA",
+  "city": "Toronto",
+  "aliases": ["greater toronto", "gta", "toronto ontario"],
+  "state": "Ontario",
+  "district": "Toronto",
+  "center": { "lat": 43.6532, "lng": -79.3832 },
+  "bounds": { "minLat": 43.58, "maxLat": 43.85, "minLng": -79.64, "maxLng": -79.12 },
+  "corridors": ["Downtown & Midtown", "East York & Scarborough", "North York", "Etobicoke & West"],
+  "hubs": [
+    { "name": "Downtown Toronto", "corridor": "Downtown & Midtown", "tier": 1, "lat": 43.6532, "lng": -79.3832, "radius_km": 1.8, "pincodes": ["M5H", "M5J", "M5B"] },
+    { "name": "Yorkville", "corridor": "Downtown & Midtown", "tier": 1, "lat": 43.6709, "lng": -79.3933, "radius_km": 1.5, "pincodes": ["M5R", "M4W"] },
+    { "name": "North York Centre", "corridor": "North York", "tier": 1, "lat": 43.7615, "lng": -79.4111, "radius_km": 2.2, "pincodes": ["M2N"] },
+    { "name": "Scarborough", "corridor": "East York & Scarborough", "tier": 1, "lat": 43.7731, "lng": -79.2578, "radius_km": 2.6, "pincodes": ["M1P", "M1B"] },
+    { "name": "Etobicoke", "corridor": "Etobicoke & West", "tier": 1, "lat": 43.6205, "lng": -79.5132, "radius_km": 2.5, "pincodes": ["M9B", "M8Z"] },
+    { "name": "Liberty Village", "corridor": "Downtown & Midtown", "tier": 1, "lat": 43.6383, "lng": -79.4202, "radius_km": 1.4, "pincodes": ["M6K"] },
+    { "name": "Queen West", "corridor": "Downtown & Midtown", "tier": 1, "lat": 43.6476, "lng": -79.4034, "radius_km": 1.5, "pincodes": ["M5V", "M6J"] },
+    { "name": "East York", "corridor": "East York & Scarborough", "tier": 2, "lat": 43.6912, "lng": -79.3278, "radius_km": 2.0, "pincodes": ["M4C"] }
+  ]
+}

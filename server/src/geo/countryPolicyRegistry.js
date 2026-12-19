@@ -159,9 +159,9 @@ function normalizePostalForCountry(rawPostal = '', countryCode = 'DEFAULT') {
     return raw;
   }
   if (policy._compiled.invalidPostalSet.has(raw.toLowerCase())) return '';
-  if (pr.postal_system === 'postcode_uk' && policy._compiled.postalRe) {
+  if (['postcode_uk', 'postal_ca', 'eircode_ie'].includes(pr.postal_system) && policy._compiled.postalRe) {
     const m = raw.toUpperCase().match(policy._compiled.postalRe);
-    if (m) return `${m[1]} ${m[2]}`;
+    if (m && m[1] && m[2]) return `${m[1]} ${m[2]}`;
   }
   if (policy._compiled.postalRe) {
     const m = raw.match(policy._compiled.postalRe);

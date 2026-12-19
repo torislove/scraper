@@ -190,6 +190,8 @@ export function createLiveStream({ url, fallbackUrl = '', onSource, onStatus, on
     if (typeof window !== 'undefined') {
       window.addEventListener('online', wake);
       window.addEventListener('focus', wake);
+      window.addEventListener('pagehide', closeSource, { passive: true });
+      window.addEventListener('beforeunload', closeSource, { passive: true });
     }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibility);
@@ -210,6 +212,8 @@ export function createLiveStream({ url, fallbackUrl = '', onSource, onStatus, on
     if (typeof window !== 'undefined') {
       window.removeEventListener('online', wake);
       window.removeEventListener('focus', wake);
+      window.removeEventListener('pagehide', closeSource);
+      window.removeEventListener('beforeunload', closeSource);
     }
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', onVisibility);

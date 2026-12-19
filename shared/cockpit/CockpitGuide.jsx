@@ -38,8 +38,8 @@ export default function CockpitGuide() {
   };
 
   return (
-    <section className="cc-guide-host" style={{ position: 'fixed', bottom: 18, right: 16, width: open ? 'min(420px, calc(100vw - 32px))' : 'auto', zIndex: 80, display: 'flex', justifyContent: 'flex-end', pointerEvents: 'none' }} aria-label="Cockpit guide">
-      <style>{`[data-guide-highlight="true"]{position:relative!important;z-index:21!important;outline:2px solid #fbbf24!important;outline-offset:4px!important;box-shadow:0 0 0 6px rgba(245,158,11,.2)!important;border-radius:10px!important}@media(max-width:767px){.cc-guide-host{bottom:74px!important;right:12px!important}}`}</style>
+    <section className={`cc-guide-host${open ? '' : ' is-collapsed'}`} style={{ position: 'fixed', bottom: 16, right: 300, width: open ? 'min(420px, calc(100vw - 32px))' : 'auto', zIndex: 80, display: 'flex', justifyContent: 'flex-end', pointerEvents: 'none' }} aria-label="Cockpit guide">
+      <style>{`[data-guide-highlight="true"]{position:relative!important;z-index:21!important;outline:2px solid #fbbf24!important;outline-offset:4px!important;box-shadow:0 0 0 6px rgba(245,158,11,.2)!important;border-radius:10px!important}@media(max-width:1023px){.cc-guide-host{right:14px!important;bottom:76px!important}}@media(max-width:767px){.cc-guide-host.is-collapsed{display:none!important}}`}</style>
       {!open ? (
         <button type="button" onClick={() => { setStep(0); setOpen(true); }} style={{ pointerEvents: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 32, padding: '0 12px', border: '1px solid rgba(251,191,36,0.34)', borderRadius: 999, background: 'rgba(11,18,32,0.94)', color: '#fde68a', fontSize: 11.5, fontWeight: 750, cursor: 'pointer', backdropFilter: 'blur(14px)', boxShadow: '0 10px 24px -10px rgba(0,0,0,0.85)' }}>
           <BookOpen size={13} color="#fbbf24" /> How this works

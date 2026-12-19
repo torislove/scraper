@@ -173,7 +173,7 @@ export default function LoginV2({ variant = 'client', initialMode = 'signin' }) 
     },
     signup: {
       title: 'Create your workspace',
-      sub: 'Launch distributed business intelligence across 5 sovereign markets in seconds.'
+      sub: 'Launch distributed business intelligence across 11 sovereign nations in seconds.'
     },
     reset: {
       title: 'Reset your password',

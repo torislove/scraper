@@ -33,6 +33,28 @@ export const GLOBAL_CITY_MATRIX = {
   AE: [
     ['Dubai', 'Dubai'], ['Abu Dhabi', 'Abu Dhabi'], ['Sharjah', 'Sharjah'],
     ['Ajman', 'Ajman'], ['Ras Al Khaimah', 'Ras Al Khaimah']
+  ],
+  CA: [
+    ['Toronto', 'Ontario'], ['Vancouver', 'British Columbia'], ['Montreal', 'Quebec'],
+    ['Calgary', 'Alberta'], ['Ottawa', 'Ontario'], ['Edmonton', 'Alberta']
+  ],
+  DE: [
+    ['Berlin', 'Berlin'], ['Munich', 'Bavaria'], ['Hamburg', 'Hamburg'],
+    ['Frankfurt', 'Hesse'], ['Cologne', 'North Rhine-Westphalia'], ['Stuttgart', 'Baden-Wurttemberg']
+  ],
+  FR: [
+    ['Paris', 'Ile-de-France'], ['Lyon', 'Auvergne-Rhone-Alpes'], ['Marseille', 'Provence-Alpes-Cote d Azur'],
+    ['Toulouse', 'Occitanie'], ['Nice', 'Provence-Alpes-Cote d Azur'], ['Bordeaux', 'Nouvelle-Aquitaine']
+  ],
+  IE: [
+    ['Dublin', 'Leinster'], ['Cork', 'Munster'], ['Galway', 'Connacht'], ['Limerick', 'Munster']
+  ],
+  NZ: [
+    ['Auckland', 'Auckland'], ['Wellington', 'Wellington'], ['Christchurch', 'Canterbury'], ['Hamilton', 'Waikato']
+  ],
+  SG: [
+    ['Singapore', 'Singapore'], ['Orchard', 'Central Region'], ['Marina Bay', 'Central Region'],
+    ['Jurong East', 'West Region'], ['Tampines', 'East Region']
   ]
 };
 

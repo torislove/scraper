@@ -53,6 +53,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '[::1]') return;
 
   // Never serve stale backend API, live streams, downloads, version stamp, SW, manifest, or HTML shells
   if (

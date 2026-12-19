@@ -256,8 +256,8 @@ export default function LeadsTableView({
             className="cc-table-search__input"
           />
           {searchValue && (
-            <button type="button" onClick={() => updateFilter('query', '')} aria-label="Clear search" className="cc-table-search__clear">
-              <X size={13} />
+            <button type="button" onClick={() => updateFilter('query', '')} aria-label="Clear search" className="cc-table-search__clear" style={{ minWidth: 36, minHeight: 36 }}>
+              <X size={14} />
             </button>
           )}
         </div>
@@ -416,8 +416,8 @@ export default function LeadsTableView({
             </table>
 
             {/* Mobile & Tablet Touch Card Feed (< 1024px) */}
-            <div className="lp-lead-feed cc-mobile-feed flex flex-col gap-2.5 p-2.5 lg:hidden">
-              {activeRows.slice(0, 120).map((v) => {
+            <div className="lp-lead-feed cc-mobile-feed flex flex-col gap-3 p-2.5 lg:hidden">
+              {activeRows.map((v) => {
                 const id = safeLeadId(v);
                 return (
                   <LeadMobileCard

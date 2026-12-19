@@ -471,7 +471,7 @@ async function prepareCategoryZoneDispatch({
   const cleanLoc = norm.location || String(location || '').trim();
   const cleanCatInput = norm.query || String(query || '').trim();
 
-  const zonePlanKey = `geo:zones:v4:${cc.toLowerCase()}:${cleanLoc.toLowerCase().replace(/[^a-z0-9]+/g, '-')}:${String(scope || 'auto').toLowerCase()}:${String(zoneMode || 'all').toLowerCase()}:${explicitMaster ? 'm' : 'c'}`;
+  const zonePlanKey = `geo:zones:v5:${cc.toLowerCase()}:${cleanLoc.toLowerCase().replace(/[^a-z0-9]+/g, '-')}:${String(scope || 'auto').toLowerCase()}:${String(zoneMode || 'all').toLowerCase()}:${explicitMaster ? 'm' : 'c'}`;
   let target = await redisScheduler.getCachedZonePlan(zonePlanKey);
   if (!target) {
     target = await resolveTargetZones({ location: cleanLoc, country: cc, scope, zoneMode, isMaster: Boolean(explicitMaster), locationMeta });

@@ -183,11 +183,11 @@ const TRENDING_5_COUNTRY_NICHES = [
   },
   {
     key: 'urgent_care_clinics',
-    patterns: [/\b(urgent\s*care(?:\s*clinics?)?|walk[\s-]*in\s*(?:medical\s*)?clinics?|after[\s-]*hours\s*clinics?|immediate\s*care\s*clinics?)\b/i],
+    patterns: [/^(?!.*\bdent(?:al|ist)\b).*\b(urgent\s*care(?:\s*clinics?)?|walk[\s-]*in\s*(?:medical\s*)?clinics?|after[\s-]*hours\s*clinics?|immediate\s*care\s*clinics?)\b/i],
     categoryFamily: 'healthcare',
     label: 'Urgent Care & Walk-In Medical Clinics',
     intentType: 'healthcare',
-    strictFilterRe: /\b(urgent\s*care|walk[\s-]*in\s*clinic|after[\s-]*hours|immediate\s*care|emergency\s*clinic|24\s*hour\s*clinic|medical\s*clinic|polyclinic)\b/i,
+    strictFilterRe: /\b(urgent\s*care|walk[\s-]*in\s*(?:medical\s*)?clinics?|after[\s-]*hours|immediate\s*care|emergency\s*clinic|24\s*hour\s*clinic|medical\s*clinic|polyclinic)\b/i,
     rejectRe: /\b(veterinary|pet\s*urgent|dental\s*only|pharmacy\s*only|auto\s*repair|plumber)\b/i,
     synonyms: {
       IN: ['24/7 Urgent & Walk-In Clinics', 'Polyclinics & Emergency Doctors', 'Daycare Medical Centers'],

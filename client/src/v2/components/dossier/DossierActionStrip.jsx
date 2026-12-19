@@ -39,7 +39,7 @@ export default function DossierActionStrip({ vendor, country = 'IN', onSaveToFol
   };
 
   return (
-    <div style={{ padding: '10px 14px', background: '#050911', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', flexShrink: 0 }}>
+    <div className="cc-dossier-actions" style={{ padding: '10px 14px', background: '#050911', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', flexShrink: 0 }}>
       {primaryCall && (
         <a href={primaryCall} className="lp-btn lp-btn--xs lp-btn--amber">
           <Phone size={13} /> Call

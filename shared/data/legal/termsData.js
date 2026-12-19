@@ -44,16 +44,16 @@ export const TERMS_SECTIONS = [
   },
   {
     id: 'five-country-statutes',
-    heading: '3. Five-Country Statutory Compliance Framework (India, US, UK, Australia & UAE)',
+    heading: '3. Eleven-Country Statutory Compliance Framework (IN, US, GB, AU, AE, CA, DE, FR, IE, NZ & SG)',
     paragraphs: [
-      'Scraper is engineered around established public-data boundaries across all five active sovereign markets. You acknowledge and agree to obey every applicable statute in both your operating jurisdiction and the target market of your search:'
+      'Scraper is engineered around established public-data boundaries across all 11 active sovereign nations. You acknowledge and agree to obey every applicable statute in both your operating jurisdiction and the target market of your search:'
     ],
     bullets: [
       'India (Primary Jurisdiction): Digital Personal Data Protection Act, 2023 (DPDP Act — specifically Section 3(c)(ii) exemption for data voluntarily made publicly available); Information Technology Act, 2000 (Sections 43, 43A, 66, 72A, and Section 79 Intermediary Safe Harbor) & IT (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021; TRAI TCCCPR, 2018 (DLT & NCPR/DND rules); Indian Copyright Act, 1957 (Section 13 originality standard); Indian Contract Act, 1872.',
       'United States (US): Computer Fraud and Abuse Act (CFAA, 18 U.S.C. § 1030 — aligned with settled open-web logged-off public access precedent including hiQ Labs v. LinkedIn and Meta Platforms v. Bright Data); U.S. Copyright Act & Feist Publications v. Rural Telephone doctrine (factual commercial listings are not copyrightable); DMCA Safe Harbor (17 U.S.C. § 512); CCPA/CPRA & state privacy laws; CAN-SPAM Act & TCPA (47 U.S.C. § 227).',
-      'United Kingdom (GB): UK GDPR & Data Protection Act 2018 (Article 6(1)(f) Legitimate Interest for B2B commercial discovery, Article 14 transparency, Article 21 right to object, Article 28 DPA); Computer Misuse Act 1990 (strict zero-unauthorized-access rule); PECR 2003 & TPS/CTPS registers; Copyright, Designs and Patents Act 1988 & Database Regulations 1997.',
-      'Australia (AU): Privacy Act 1988 (Cth) & Australian Privacy Principles (APPs 1–13); Spam Act 2003 (Cth); Do Not Call Register Act 2006 (Cth); Australian Consumer Law (Competition and Consumer Act 2010, B2B commercial limits).',
-      'United Arab Emirates (AE): UAE Federal Decree-Law No. 45 of 2021 on the Protection of Personal Data (PDPL); UAE Federal Decree-Law No. 34 of 2021 on Combatting Rumors and Cybercrimes; TDRA Unsolicited Electronic Communications Regulation & UAE Cabinet Resolution No. 56 of 2024 on Telemarketing & DNCR.'
+      'United Kingdom (GB) & European Union (DE, FR, IE): UK GDPR & Data Protection Act 2018 (Article 6(1)(f) Legitimate Interest for B2B commercial discovery, Article 14 transparency, Article 21 right to object, Article 28 DPA), Computer Misuse Act 1990, PECR 2003 & TPS/CTPS registers, Database Regulations 1997, plus EU GDPR, German UWG § 7, French LCEN/CNIL B2B rules, and Irish ePrivacy SI 336/2011.',
+      'Australia (AU) & New Zealand (NZ): Privacy Act 1988 (Cth, APPs 1–13), Spam Act 2003 (Cth), Do Not Call Register Act 2006 (Cth), Australian Consumer Law, New Zealand Privacy Act 2020 & Unsolicited Electronic Messages Act 2007.',
+      'United Arab Emirates (AE), Canada (CA) & Singapore (SG): UAE Federal Decree-Law No. 45 of 2021 (PDPL), Federal Decree-Law No. 34 of 2021 on Combatting Rumors and Cybercrimes, TDRA & UAE Cabinet Resolution No. 56 of 2024 on Telemarketing & DNCR; Canada PIPEDA & CASL; Singapore PDPA Business Contact Information (BCI) exemption & Spam Control Act.'
     ]
   },
   {

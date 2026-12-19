@@ -8,7 +8,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { API_URL, DIRECT_BACKEND_URL } from '../apiConfig';
+import { API_URL, DIRECT_BACKEND_URL, SSE_STREAM_BASE } from '../apiConfig';
 import { getDeviceHeaders } from '@shared/utils/deviceFingerprint';
 import { hydrateUnifiedSession } from '@shared/auth/unifiedSso';
 import { subscribeLiveEvents } from '@shared/utils/liveEventsHub';
@@ -420,7 +420,7 @@ export function useAuthSession() {
     window.addEventListener('focus', rehydrate);
     document.addEventListener('visibilitychange', onVis);
 
-    const unsubscribeLive = subscribeLiveEvents(`${API_URL}/public/live-events`, {
+    const unsubscribeLive = subscribeLiveEvents(`${SSE_STREAM_BASE}/public/live-events`, {
       user_updated: (ev) => {
         try {
           const payload = JSON.parse(ev.data || '{}');

@@ -1,0 +1,18 @@
+{
+  "country": "CA",
+  "city": "Vancouver",
+  "aliases": ["metro vancouver", "vancouver bc"],
+  "state": "British Columbia",
+  "district": "Metro Vancouver",
+  "center": { "lat": 49.2827, "lng": -123.1207 },
+  "bounds": { "minLat": 49.20, "maxLat": 49.32, "minLng": -123.25, "maxLng": -123.02 },
+  "corridors": ["Downtown & West End", "Mount Pleasant & East", "Kitsilano & Westside"],
+  "hubs": [
+    { "name": "Downtown Vancouver", "corridor": "Downtown & West End", "tier": 1, "lat": 49.2827, "lng": -123.1207, "radius_km": 1.6, "pincodes": ["V6B", "V6C", "V6E"] },
+    { "name": "Yaletown", "corridor": "Downtown & West End", "tier": 1, "lat": 49.2747, "lng": -123.1219, "radius_km": 1.3, "pincodes": ["V6B"] },
+    { "name": "Kitsilano", "corridor": "Kitsilano & Westside", "tier": 1, "lat": 49.2684, "lng": -123.1683, "radius_km": 1.8, "pincodes": ["V6K"] },
+    { "name": "Mount Pleasant", "corridor": "Mount Pleasant & East", "tier": 1, "lat": 49.2636, "lng": -123.1008, "radius_km": 1.7, "pincodes": ["V5T", "V5Y"] },
+    { "name": "Gastown", "corridor": "Downtown & West End", "tier": 1, "lat": 49.2838, "lng": -123.1066, "radius_km": 1.2, "pincodes": ["V6B"] },
+    { "name": "Commercial Drive", "corridor": "Mount Pleasant & East", "tier": 2, "lat": 49.2712, "lng": -123.0695, "radius_km": 1.8, "pincodes": ["V5N", "V5L"] }
+  ]
+}

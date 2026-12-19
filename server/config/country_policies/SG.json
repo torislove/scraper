@@ -1,0 +1,35 @@
+{
+  "country_code": "SG",
+  "country_name": "Singapore",
+  "hierarchy_labels": {
+    "level1": "Country",
+    "level2": "Region",
+    "level3": "Community Development District",
+    "level4": "Planning Area",
+    "level5": "Subzone / Commercial Precinct"
+  },
+  "urban_boundary_rules": {
+    "preferred_admin_levels": [6, 8, 9],
+    "exclude_place_tags_when_urban": ["isolated_dwelling"],
+    "default_include_outskirts": false,
+    "h3_default_resolution": 8,
+    "h3_max_resolution": 9
+  },
+  "postal_rules": {
+    "postal_system": "postal_sg",
+    "regex": "\\b\\d{6}\\b",
+    "invalid_placeholders": ["000000", "999999"]
+  },
+  "phone_rules": {
+    "default_region": "SG",
+    "calling_code": "+65",
+    "legal_suffixes": ["pte", "ltd", "llp", "sg"]
+  },
+  "noise_cleanup_rules": {
+    "suffix_strip_regex": "\\b(?:Planning Area|Subzone)\\b",
+    "synthetic_label_banlist": [
+      "\\bgrid\\s*sector(?:\\s*\\d+)?\\b"
+    ],
+    "allowed_real_sector_cities": []
+  }
+}

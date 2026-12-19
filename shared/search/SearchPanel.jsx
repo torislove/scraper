@@ -49,11 +49,20 @@ export default function SearchPanel({
       const r = anchor.getBoundingClientRect();
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const width = Math.max(340, Math.min(Math.max(r.width, 440), vw - 24));
+      const width = Math.max(320, Math.min(Math.max(r.width, 400), vw - 24));
       const left = Math.min(Math.max(12, r.left), Math.max(12, vw - 12 - width));
-      const top = Math.min(r.bottom + 8, vh - 120);
-      const maxHeight = Math.max(200, Math.min(384, vh - top - 16));
-      setRect({ left, top, width, maxHeight });
+      const chromeOverhead = 88;
+      const spaceBelow = vh - r.bottom - 18;
+      const spaceAbove = r.top - 72;
+      const openAbove = spaceBelow < 210 && spaceAbove > spaceBelow;
+      if (openAbove) {
+        const maxHeight = Math.max(120, Math.min(280, spaceAbove - chromeOverhead));
+        setRect({ left, bottom: vh - r.top + 8, width, maxHeight, openAbove: true });
+      } else {
+        const top = Math.min(r.bottom + 8, vh - 140);
+        const maxHeight = Math.max(110, Math.min(290, vh - top - chromeOverhead));
+        setRect({ left, top, width, maxHeight, openAbove: false });
+      }
     };
     update();
     window.addEventListener('resize', update);
@@ -101,7 +110,11 @@ export default function SearchPanel({
       aria-label="Search suggestions"
       aria-busy={loading}
       className={`os-panel${dark ? ' os-panel--dark' : ''}`}
-      style={rect ? { left: rect.left, top: rect.top, width: rect.width } : undefined}
+      style={rect ? {
+        left: rect.left,
+        ...(rect.openAbove ? { bottom: rect.bottom, top: 'auto', transformOrigin: 'bottom center' } : { top: rect.top }),
+        width: rect.width
+      } : undefined}
     >
       <div className="os-panel__head">
         <span className="os-panel__label">

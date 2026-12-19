@@ -14,15 +14,28 @@ const MARKET_COORDS = {
   US: { lat: 37.09, lng: -95.71, color: 0x38bdf8 },
   GB: { lat: 54.0, lng: -2.5, color: 0x34d399 },
   AU: { lat: -25.27, lng: 133.77, color: 0x2dd4bf },
-  AE: { lat: 23.8, lng: 54.3, color: 0xf59e0b }
+  AE: { lat: 23.8, lng: 54.3, color: 0xf59e0b },
+  CA: { lat: 56.13, lng: -106.35, color: 0x38bdf8 },
+  DE: { lat: 51.17, lng: 10.45, color: 0xfbbf24 },
+  FR: { lat: 46.23, lng: 2.21, color: 0x34d399 },
+  IE: { lat: 53.41, lng: -8.24, color: 0x10b981 },
+  NZ: { lat: -40.90, lng: 174.89, color: 0x2dd4bf },
+  SG: { lat: 1.35, lng: 103.82, color: 0xfbbf24 }
 };
 
 const ARCS = [
   ['IN', 'AE', 0xfbbf24],
+  ['IN', 'SG', 0xfbbf24],
   ['IN', 'GB', 0x34d399],
   ['IN', 'AU', 0x2dd4bf],
+  ['SG', 'AU', 0x2dd4bf],
+  ['AU', 'NZ', 0x34d399],
   ['IN', 'US', 0x38bdf8],
+  ['US', 'CA', 0x38bdf8],
   ['US', 'GB', 0x38bdf8],
+  ['GB', 'IE', 0x10b981],
+  ['GB', 'DE', 0xfbbf24],
+  ['FR', 'DE', 0x34d399],
   ['GB', 'AE', 0xf59e0b]
 ];
 

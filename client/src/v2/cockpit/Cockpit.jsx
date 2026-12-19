@@ -129,7 +129,7 @@ export default function Cockpit() {
             <HeroBrandLockup compact />
             <div>
               <div className="cp-topbar__title">Cockpit</div>
-              <div className="cp-topbar__sub">Live fleet control · 5 sovereign markets</div>
+              <div className="cp-topbar__sub">Live fleet control · 11 sovereign countries</div>
             </div>
           </div>
           <div className="cp-topbar__actions">
@@ -274,8 +274,8 @@ export default function Cockpit() {
             </div>
             <div className="cp-explain" style={{ gridTemplateColumns: '1fr' }}>
               <div className="cp-explain__item">
-                <div className="cp-explain__title"><Globe2 size={13} /> 5 sovereign markets</div>
-                <div className="cp-explain__body">India, United States, United Kingdom, Australia and UAE — every city, area and zone is indexed, so no market is left half-covered.</div>
+                <div className="cp-explain__title"><Globe2 size={13} /> 11 sovereign nations</div>
+                <div className="cp-explain__body">India, US, UK, Australia, UAE, Canada, Germany, France, Ireland, New Zealand and Singapore — every city, area and zone is indexed, so no market is left half-covered.</div>
               </div>
               <div className="cp-explain__item">
                 <div className="cp-explain__title"><Cpu size={13} /> Local RAM engine</div>

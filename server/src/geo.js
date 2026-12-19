@@ -15,7 +15,7 @@ const { findPlaceByName } = require('./geo/geonamesIndex');
 const { getEnabledCountryCodes, isCountryEnabled, assertCountryEnabled } = require('./countryRegistry');
 const { findPlaceCoords5 } = require('./geo/places5Index');
 
-const ACTIVE_MARKETS = ['IN', 'US', 'GB', 'AU', 'AE'];
+const ACTIVE_MARKETS = ['IN', 'US', 'GB', 'AU', 'AE', 'CA', 'DE', 'FR', 'IE', 'NZ', 'SG'];
 
 function normalizeLocSafe(rawLocation, countryCode = '') {
   try {

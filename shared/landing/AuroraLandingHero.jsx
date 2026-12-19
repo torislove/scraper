@@ -4,8 +4,6 @@ import HeroBrandLockup from '../ui/HeroBrandLockup';
 import { useUiTheme } from '../ui/uiTheme';
 import KineticTagline from '../ui/KineticTagline';
 import AuroraMarketRail from './AuroraMarketRail';
-import QueryBubbles3D from './QueryBubbles3D';
-import LandingWorkspaceActions from './LandingWorkspaceActions';
 import './auroraLanding.css';
 
 const HeroTelemetryGlobe = lazy(() => import('../three/HeroTelemetryGlobe'));
@@ -20,9 +18,7 @@ export default function AuroraLandingHero({
   setCity,
   suggestFn,
   onSearch,
-  onPickSuggestion,
-  customSearchBar = null,
-  onOpenOverview
+  customSearchBar = null
 }) {
   const { isObsidian } = useUiTheme();
 
@@ -60,7 +56,7 @@ export default function AuroraLandingHero({
 
         <div className="aurora__eyebrow">
           <span className="aurora__pulse" />
-          Hyperlocal lead intelligence · 5 countries
+          Hyperlocal lead intelligence · 11 countries
         </div>
 
         <KineticTagline edition={edition} variant="hero" />
@@ -83,20 +79,9 @@ export default function AuroraLandingHero({
           )}
         </div>
 
-        <QueryBubbles3D variant="rail" activeCountry={country} edition={edition} onPick={onPickSuggestion} />
-
-        <p className="landing-search-hint">
-          {edition === 'master'
-            ? 'Search any category across a district, county, LGA, emirate, or state.'
-            : 'Search any business, service, or industry in any city or town.'}{' '}
-          Live results stream zone by zone in the Command Center.
-        </p>
-
         <div className="aurora__proof">
           <AuroraMarketRail country={country} setCountry={setCountry} />
         </div>
-
-        <LandingWorkspaceActions onOpenOverview={onOpenOverview} />
       </div>
     </section>
   );

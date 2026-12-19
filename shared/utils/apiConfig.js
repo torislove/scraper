@@ -46,14 +46,6 @@ export const BACKEND_URL = envBackend || (
   sameOriginBackend ? window.location.origin : DIRECT_BACKEND_URL
 );
 
-export const API_URL = envApi || (
-  isFile
-    ? `${BACKEND_URL}/api`
-    : (isViteDev || sameOriginBackend)
-      ? '/api'
-      : `${BACKEND_URL}/api`
-);
-
 const isNonLoopbackDevHost =
   isBrowser &&
   isLocalOrPrivateHost &&
@@ -62,12 +54,23 @@ const isNonLoopbackDevHost =
   host !== '::1' &&
   host !== '[::1]';
 
-export const SSE_STREAM_BASE = (
+const isLoopbackDevProxyPort = (
   isBrowser &&
   !sameOriginBackend &&
-  !isViteDev &&
   !isNonLoopbackDevHost &&
-  ['3000', '4173', '4174'].includes(port)
+  ['3000', '4173', '4174', '5173', '5174', '5175'].includes(port)
+);
+
+export const API_URL = envApi || (
+  isFile || isLoopbackDevProxyPort
+    ? `${BACKEND_URL}/api`
+    : (isViteDev || sameOriginBackend)
+      ? '/api'
+      : `${BACKEND_URL}/api`
+);
+
+export const SSE_STREAM_BASE = (
+  isLoopbackDevProxyPort && !envApi
 )
   ? `${BACKEND_URL}/api`
   : API_URL;

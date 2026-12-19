@@ -1,0 +1,18 @@
+{
+  "country": "DE",
+  "city": "Munich",
+  "aliases": ["münchen", "muenchen"],
+  "state": "Bavaria",
+  "district": "Upper Bavaria",
+  "center": { "lat": 48.1351, "lng": 11.5820 },
+  "bounds": { "minLat": 48.06, "maxLat": 48.24, "minLng": 11.36, "maxLng": 11.72 },
+  "corridors": ["Altstadt & Maxvorstadt", "Schwabing & Bogenhausen", "Sendling & Haidhausen"],
+  "hubs": [
+    { "name": "Altstadt-Lehel", "corridor": "Altstadt & Maxvorstadt", "tier": 1, "lat": 48.1372, "lng": 11.5755, "radius_km": 1.6, "pincodes": ["80331", "80333"] },
+    { "name": "Maxvorstadt", "corridor": "Altstadt & Maxvorstadt", "tier": 1, "lat": 48.1494, "lng": 11.5681, "radius_km": 1.7, "pincodes": ["80333", "80799"] },
+    { "name": "Schwabing", "corridor": "Schwabing & Bogenhausen", "tier": 1, "lat": 48.1656, "lng": 11.5858, "radius_km": 2.0, "pincodes": ["80801", "80802"] },
+    { "name": "Haidhausen", "corridor": "Sendling & Haidhausen", "tier": 1, "lat": 48.1322, "lng": 11.5997, "radius_km": 1.8, "pincodes": ["81667", "81675"] },
+    { "name": "Bogenhausen", "corridor": "Schwabing & Bogenhausen", "tier": 1, "lat": 48.1493, "lng": 11.6164, "radius_km": 2.1, "pincodes": ["81679", "81925"] },
+    { "name": "Sendling", "corridor": "Sendling & Haidhausen", "tier": 2, "lat": 48.1173, "lng": 11.5425, "radius_km": 2.0, "pincodes": ["81371", "81373"] }
+  ]
+}

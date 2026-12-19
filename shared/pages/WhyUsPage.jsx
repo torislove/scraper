@@ -67,7 +67,7 @@ export default function WhyUsPage() {
     <SingleScreenShell
       title="Why Scraper (Made in India)"
       badge="Zero-Chromium ~80 MB RAM · 40x Lighter"
-      subtitle="Full India & Global 5-Market zone scale vs Apollo, Outscraper, Apify & PhantomBuster"
+      subtitle="Full India & Global 11-Country zone scale vs Apollo, Outscraper, Apify & PhantomBuster"
       headerRight={(
         <button
           type="button"

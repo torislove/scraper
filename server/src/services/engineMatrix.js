@@ -58,16 +58,16 @@ const ENGINES = Object.freeze({
     degraded: 'Sulekha now hides most numbers behind WhatsApp/lead buttons; expect few phone-bearing cards'
   },
   yellowpages: {
-    label: 'YellowPages (US)',
-    markets: Object.freeze(['US']),
+    label: 'YellowPages (US & CA)',
+    markets: Object.freeze(['US', 'CA']),
     layer: 'zone',
     transport: 'sidecar',
     needsSidecar: true,
     leads: true
   },
   directory: {
-    label: 'Country directory (Companies House UK / ABR AU / YP-UAE & 2GIS)',
-    markets: Object.freeze(['GB', 'AU', 'AE']),
+    label: 'Country directory (UK, AU, AE, DE, FR, IE, NZ, SG)',
+    markets: Object.freeze(['GB', 'AU', 'AE', 'DE', 'FR', 'IE', 'NZ', 'SG']),
     layer: 'zone',
     transport: 'sidecar',
     needsSidecar: true,

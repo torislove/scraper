@@ -1,0 +1,35 @@
+{
+  "country_code": "NZ",
+  "country_name": "New Zealand",
+  "hierarchy_labels": {
+    "level1": "Country",
+    "level2": "Region",
+    "level3": "Territorial Authority",
+    "level4": "City / Ward",
+    "level5": "Suburb / Commercial Hub"
+  },
+  "urban_boundary_rules": {
+    "preferred_admin_levels": [8, 9, 10],
+    "exclude_place_tags_when_urban": ["hamlet", "isolated_dwelling"],
+    "default_include_outskirts": false,
+    "h3_default_resolution": 7,
+    "h3_max_resolution": 9
+  },
+  "postal_rules": {
+    "postal_system": "postcode_nz",
+    "regex": "\\b\\d{4}\\b",
+    "invalid_placeholders": ["0000", "00000", "9999"]
+  },
+  "phone_rules": {
+    "default_region": "NZ",
+    "calling_code": "+64",
+    "legal_suffixes": ["ltd", "limited", "lp", "nz"]
+  },
+  "noise_cleanup_rules": {
+    "suffix_strip_regex": "\\b(?:Statistical Area|Ward)\\b",
+    "synthetic_label_banlist": [
+      "\\bgrid\\s*sector(?:\\s*\\d+)?\\b"
+    ],
+    "allowed_real_sector_cities": []
+  }
+}

@@ -33,14 +33,14 @@ try {
   console.error('Boot mount error:', err)
   if (rootEl) {
     const wrap = document.createElement('div')
-    wrap.style.cssText = 'min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;background:#f4f7fb;color:#0f172a'
+    wrap.style.cssText = 'min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;background:#04070d;color:#f1f5f9'
     const card = document.createElement('div')
-    card.style.cssText = 'max-width:440px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:24px;text-align:center;box-shadow:0 12px 30px rgba(15,23,42,0.1)'
+    card.style.cssText = 'max-width:440px;background:#0b1220;border:1px solid rgba(255,255,255,0.12);border-radius:18px;padding:24px;text-align:center;box-shadow:0 20px 44px rgba(0,0,0,0.75)'
     const h = document.createElement('h2')
-    h.style.cssText = 'margin:0 0 8px;font-size:18px;color:#be123c'
+    h.style.cssText = 'margin:0 0 8px;font-size:18px;color:#fda4af'
     h.textContent = 'Workspace failed to start'
     const p = document.createElement('p')
-    p.style.cssText = 'margin:0 0 16px;font-size:13px;color:#475569'
+    p.style.cssText = 'margin:0 0 16px;font-size:13px;color:#cbd5e1'
     p.textContent = err?.message || 'Unexpected startup error.'
     const btn = document.createElement('button')
     btn.style.cssText = 'background:#10b981;color:#fff;border:none;border-radius:10px;padding:10px 20px;font-weight:700;cursor:pointer'

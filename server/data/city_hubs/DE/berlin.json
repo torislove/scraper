@@ -1,0 +1,20 @@
+{
+  "country": "DE",
+  "city": "Berlin",
+  "aliases": ["berlin germany"],
+  "state": "Berlin",
+  "district": "Berlin",
+  "center": { "lat": 52.5200, "lng": 13.4050 },
+  "bounds": { "minLat": 52.36, "maxLat": 52.66, "minLng": 13.10, "maxLng": 13.74 },
+  "corridors": ["Mitte & City West", "Kreuzberg & Neukölln", "Prenzlauer Berg & Friedrichshain", "Steglitz & Spandau"],
+  "hubs": [
+    { "name": "Mitte", "corridor": "Mitte & City West", "tier": 1, "lat": 52.5200, "lng": 13.4050, "radius_km": 2.0, "pincodes": ["10115", "10117", "10178"] },
+    { "name": "Charlottenburg", "corridor": "Mitte & City West", "tier": 1, "lat": 52.5075, "lng": 13.3041, "radius_km": 2.2, "pincodes": ["10585", "10623"] },
+    { "name": "Kreuzberg", "corridor": "Kreuzberg & Neukölln", "tier": 1, "lat": 52.4986, "lng": 13.4033, "radius_km": 1.9, "pincodes": ["10961", "10997"] },
+    { "name": "Prenzlauer Berg", "corridor": "Prenzlauer Berg & Friedrichshain", "tier": 1, "lat": 52.5388, "lng": 13.4244, "radius_km": 2.0, "pincodes": ["10405", "10437"] },
+    { "name": "Friedrichshain", "corridor": "Prenzlauer Berg & Friedrichshain", "tier": 1, "lat": 52.5158, "lng": 13.4543, "radius_km": 2.0, "pincodes": ["10243", "10245"] },
+    { "name": "Neukölln", "corridor": "Kreuzberg & Neukölln", "tier": 1, "lat": 52.4811, "lng": 13.4352, "radius_km": 2.2, "pincodes": ["12043", "12047"] },
+    { "name": "Schöneberg", "corridor": "Mitte & City West", "tier": 1, "lat": 52.4832, "lng": 13.3502, "radius_km": 1.9, "pincodes": ["10781", "10823"] },
+    { "name": "Steglitz", "corridor": "Steglitz & Spandau", "tier": 2, "lat": 52.4567, "lng": 13.3208, "radius_km": 2.4, "pincodes": ["12161", "12163"] }
+  ]
+}

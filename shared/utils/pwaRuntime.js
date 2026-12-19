@@ -128,6 +128,13 @@ export function initPwaRuntime({ isMaster = false } = {}) {
     window.dispatchEvent(new CustomEvent('scraper:pwa-install-consumed'));
   });
 
+  if ('serviceWorker' in navigator && import.meta.env.DEV) {
+    navigator.serviceWorker.getRegistrations().then((regs) => {
+      regs.forEach((r) => { r.unregister().catch(() => {}); });
+    }).catch(() => {});
+    clearRuntimeSwCaches();
+  }
+
   if ('serviceWorker' in navigator && !import.meta.env.DEV) {
     let refreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {

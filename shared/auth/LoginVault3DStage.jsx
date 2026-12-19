@@ -15,7 +15,7 @@ export default function LoginVault3DStage({ variant = 'client' }) {
       </div>
       <div className="login-vault-3d__label">
         <b>{isMaster ? 'Territory Telemetry · Live Fleet' : 'Every Industry. Every Zone.'}</b>
-        <span>5 countries · Verified mobiles · Zero duplicates</span>
+        <span>11 countries · Verified mobiles · Zero duplicates</span>
         <div className="login-vault-3d__telemetry">
           <span className="login-vault-3d__pill">Mobile + WA</span>
           <span className="login-vault-3d__pill" style={{ animationDelay: '0.4s' }}>Emails</span>

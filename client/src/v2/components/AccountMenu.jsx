@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
-  KeyRound, LogIn, LogOut, ShieldCheck, Sparkles, UserCheck, X
+  Headphones, KeyRound, LogIn, LogOut, ShieldCheck, Sparkles, UserCheck, X
 } from 'lucide-react';
 import {
   changePassword, fetchMe, logout, logoutAll, useAuthSession
@@ -154,6 +154,16 @@ export default function AccountMenu({ variant = 'client' }) {
           >
             <UserCheck size={14} />
             <span>Founder &amp; 20% Equity</span>
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            className="lx-account-item"
+            onClick={() => { setOpen(false); navigate('/contact'); }}
+          >
+            <Headphones size={14} />
+            <span>Contact &amp; Support</span>
           </button>
 
           <button

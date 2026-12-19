@@ -8,12 +8,12 @@ export function absoluteCanonical(path = '/') {
 }
 
 export function buildPageMetadata({
-  title = 'Scraper — #1 B2B Lead & Google Maps Scraper | Scrape Any City (IN, US, UK, AU, UAE)',
-  description = 'Scrape verified B2B leads, mobile numbers, WhatsApp links, emails & socials across every ward, ZIP & postcode in India, US, UK, Australia & UAE. Proprietary Zero-Chromium ~80 MB RAM engine, 0 duplicates, flat pay-per-scrape.',
+  title = 'Scraper — #1 B2B Lead & Google Maps Scraper | 11 Countries (IN, US, UK, AU, AE, CA, DE, FR, IE, NZ, SG)',
+  description = 'Scrape verified B2B leads, mobile numbers, WhatsApp links, emails & socials across every ward, ZIP & postcode across 11 countries: India, US, UK, Australia, UAE, Canada, Germany, France, Ireland, New Zealand & Singapore.',
   path = '/',
   robots = 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1',
   image = `${SITE_ORIGIN}/og-image.png`,
-  keywords = 'scraper, scrape, web scraper, lead scraper, business scraper, google maps scraper, b2b lead scraper, phone number scraper, whatsapp number scraper, google maps scraper india, justdial data extractor, justdial scraper, outscraper alternative, apify google maps alternative, apollo alternative, business scraper api'
+  keywords = 'scraper, scrape, web scraper, lead scraper, business scraper, google maps scraper, b2b lead scraper, phone number scraper, whatsapp number scraper, google maps scraper india, justdial data extractor, canada business scraper, germany b2b lead extractor, france business scraper, ireland lead scraper, new zealand business scraper, singapore b2b leads, outscraper alternative, apify google maps alternative, apollo alternative'
 } = {}) {
   const canonical = absoluteCanonical(path);
   return { title, description, canonical, robots, image, keywords };
@@ -55,14 +55,14 @@ export function buildDefaultJsonLd(meta, extra = null, { faqs = null, breadcrumb
       logo: `${SITE_ORIGIN}/icons/icon-512.png`,
       ...(sameAs.length ? { sameAs } : {}),
       foundingLocation: { '@type': 'Country', name: 'India' },
-      description: 'Global hyperlocal & enterprise B2B lead extraction platform covering India, US, UK, Australia & UAE.',
+      description: 'Global hyperlocal & enterprise B2B lead extraction platform covering 11 sovereign countries: India, US, UK, Australia, UAE, Canada, Germany, France, Ireland, New Zealand & Singapore.',
       contactPoint: [
         {
           '@type': 'ContactPoint',
           contactType: 'customer service',
           email: 'support@scraper.co.in',
-          areaServed: ['IN', 'US', 'GB', 'AU', 'AE'],
-          availableLanguage: ['English']
+          areaServed: ['IN', 'US', 'GB', 'AU', 'AE', 'CA', 'DE', 'FR', 'IE', 'NZ', 'SG'],
+          availableLanguage: ['English', 'German', 'French', 'Hindi']
         }
       ]
     },

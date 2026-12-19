@@ -33,14 +33,14 @@ try {
   console.error('Master boot mount error:', err)
   if (rootEl) {
     const wrap = document.createElement('div')
-    wrap.style.cssText = 'min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a'
+    wrap.style.cssText = 'min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;background:#04070d;color:#f1f5f9'
     const card = document.createElement('div')
-    card.style.cssText = 'max-width:440px;background:#ffffff;border:1.5px solid #e2e8f0;border-radius:18px;padding:24px;text-align:center;box-shadow:0 16px 36px -14px rgba(15,23,42,0.18)'
+    card.style.cssText = 'max-width:440px;background:#0b1220;border:1.5px solid rgba(255,255,255,0.12);border-radius:18px;padding:24px;text-align:center;box-shadow:0 20px 44px rgba(0,0,0,0.75)'
     const h = document.createElement('h2')
-    h.style.cssText = 'margin:0 0 8px;font-size:18px;color:#be123c'
+    h.style.cssText = 'margin:0 0 8px;font-size:18px;color:#fda4af'
     h.textContent = 'Master Workspace failed to start'
     const p = document.createElement('p')
-    p.style.cssText = 'margin:0 0 16px;font-size:13px;color:#475569'
+    p.style.cssText = 'margin:0 0 16px;font-size:13px;color:#cbd5e1'
     p.textContent = err?.message || 'Unexpected startup error.'
     const btn = document.createElement('button')
     btn.style.cssText = 'background:#059669;color:#fff;border:none;border-radius:10px;padding:10px 20px;font-weight:700;cursor:pointer'

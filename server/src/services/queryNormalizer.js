@@ -108,7 +108,18 @@ const WORD_TYPOS = {
   lapotp: 'laptop', lptop: 'laptop', electrnics: 'electronics', electrncs: 'electronics',
   furnitre: 'furniture', furnitue: 'furniture', hardwre: 'hardware', harware: 'hardware',
   jewlry: 'jewelry', jwellry: 'jewellery', medicl: 'medical', medcal: 'medical',
-  restuarnt: 'restaurant', restuarnts: 'restaurants', restarunts: 'restaurants', restaurents: 'restaurants'
+  restuarnt: 'restaurant', restuarnts: 'restaurants', restarunts: 'restaurants', restaurents: 'restaurants',
+  // 11-country multilingual & regional aliases (DE / FR / CA / IE / NZ / SG)
+  zahnarzt: 'dentists', zahnarzte: 'dentists', zahnklinik: 'dental clinics',
+  krankenhaus: 'hospitals', krankenhauser: 'hospitals', arztpraxis: 'clinics',
+  rechtsanwalt: 'lawyers', steuerberater: 'chartered accountants', immobilienmakler: 'real estate',
+  klempner: 'plumbers', elektriker: 'electricians', baeckerei: 'bakery', apotheke: 'pharmacies',
+  dentiste: 'dentists', dentistes: 'dentists', hopital: 'hospitals', hopitaux: 'hospitals',
+  avocat: 'lawyers', avocats: 'lawyers', plombier: 'plumbers', plombiers: 'plumbers',
+  electricien: 'electricians', boulangerie: 'bakery', pharmacie: 'pharmacies',
+  'expert-comptable': 'chartered accountants', 'agence immobiliere': 'real estate',
+  'tuition centre': 'coaching centers', 'tuition centres': 'coaching centers',
+  'enrichment centre': 'coaching centers', 'enrichment centres': 'coaching centers'
 };
 
 const CITY_ALIASES = {

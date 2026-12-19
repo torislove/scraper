@@ -98,21 +98,21 @@ const COPY = {
     eyebrow: 'CLIENT WORKSPACE',
     title: 'Public business contacts ',
     titleAccent: 'extracted live.',
-    subtitle: 'Access saved Lead Folders, category-filtered search, live lead streaming, and CSV / vCard exports across 5 active markets.',
+    subtitle: 'Access saved Lead Folders, category-filtered search, live lead streaming, and CSV / vCard exports across 11 active countries.',
     points: [
       ['15+ industry umbrellas & niches', 'Hospitals, clinics, dental, trades, legal, manufacturing, wholesalers, and local services.'],
       ['Saved Lead Folders', 'Segment harvested leads and export spreadsheets (.csv) or phone contacts (.vcf).'],
-      ['5 active markets supported', 'India (Main), United States, United Kingdom, Australia, and United Arab Emirates.']
+      ['11 countries supported', 'India, US, UK, Australia, UAE, Canada, Germany, France, Ireland, New Zealand, and Singapore.']
     ]
   },
   master: {
     eyebrow: 'MASTER FLEET CONTROL',
     title: 'Multi-territory ',
     titleAccent: 'command center.',
-    subtitle: 'Manage client workspaces, provision accounts, run city, district, and state sweeps across 5 markets, and monitor live jobs.',
+    subtitle: 'Manage client workspaces, provision accounts, run city, district, and state sweeps across 11 countries, and monitor live jobs.',
     points: [
       ['Unified client directory', 'Provision client logins, plans, and workspace access in one place.'],
-      ['District & state sweeps', 'Run city, district, county, and state-scale sweeps across all 5 active markets.'],
+      ['District & state sweeps', 'Run city, district, county, and state-scale sweeps across all 11 active countries.'],
       ['Live run health', 'Track sweep progress, contacts found, and job status without exposing internal machinery.']
     ]
   }

@@ -1,0 +1,20 @@
+{
+  "country": "FR",
+  "city": "Paris",
+  "aliases": ["grand paris", "paris france"],
+  "state": "Île-de-France",
+  "district": "Paris",
+  "center": { "lat": 48.8566, "lng": 2.3522 },
+  "bounds": { "minLat": 48.815, "maxLat": 48.905, "minLng": 2.225, "maxLng": 2.470 },
+  "corridors": ["Rive Droite & Opéra", "Marais & Bastille", "Rive Gauche", "La Défense & Ouest"],
+  "hubs": [
+    { "name": "Opéra & Madeleine", "corridor": "Rive Droite & Opéra", "tier": 1, "lat": 48.8706, "lng": 2.3319, "radius_km": 1.5, "pincodes": ["75008", "75009"] },
+    { "name": "Le Marais", "corridor": "Marais & Bastille", "tier": 1, "lat": 48.8575, "lng": 2.3622, "radius_km": 1.5, "pincodes": ["75003", "75004"] },
+    { "name": "Champs-Élysées", "corridor": "Rive Droite & Opéra", "tier": 1, "lat": 48.8698, "lng": 2.3075, "radius_km": 1.6, "pincodes": ["75008"] },
+    { "name": "Saint-Germain-des-Prés", "corridor": "Rive Gauche", "tier": 1, "lat": 48.8540, "lng": 2.3327, "radius_km": 1.5, "pincodes": ["75006", "75007"] },
+    { "name": "Montparnasse", "corridor": "Rive Gauche", "tier": 1, "lat": 48.8422, "lng": 2.3219, "radius_km": 1.6, "pincodes": ["75014", "75015"] },
+    { "name": "Bastille", "corridor": "Marais & Bastille", "tier": 1, "lat": 48.8531, "lng": 2.3692, "radius_km": 1.6, "pincodes": ["75011", "75012"] },
+    { "name": "Montmartre", "corridor": "Rive Droite & Opéra", "tier": 1, "lat": 48.8867, "lng": 2.3431, "radius_km": 1.7, "pincodes": ["75018"] },
+    { "name": "La Défense", "corridor": "La Défense & Ouest", "tier": 2, "lat": 48.8919, "lng": 2.2383, "radius_km": 2.0, "pincodes": ["92800", "92400"] }
+  ]
+}

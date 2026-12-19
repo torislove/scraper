@@ -122,7 +122,7 @@ export default function EditionCompareModal({
                 </div>
                 <div className="lp-edition-card__footer" style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12 }}>
                   <span className="is-client" style={{ fontWeight: 800, color: '#34d399' }}>City Scope</span>
-                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#94a3b8' }}>5 Sovereign Nations Ready</span>
+                  <span style={{ fontSize: 10.5, fontWeight: 700, color: '#94a3b8' }}>11 Sovereign Nations Ready</span>
                 </div>
               </div>
 

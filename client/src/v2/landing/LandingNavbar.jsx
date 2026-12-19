@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { LogIn, Folder, Menu, X, Download, ArrowLeft, Home } from 'lucide-react';
+import { LogIn, Folder, Menu, X, Download, ArrowLeft, Home, Headphones } from 'lucide-react';
 import HeroBrandLockup from '@shared/ui/HeroBrandLockup';
 import { isMasterRuntime } from '../utils/editionSwitch';
 import { requestEditionSwitch } from '@shared/utils/editionCompareHelpers';
@@ -85,12 +85,12 @@ export default function LandingNavbar() {
                 onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
                 aria-label="Go back"
                 style={{
-                  height: 32,
+                  height: 30,
                   padding: '0 9px',
                   borderRadius: 8,
-                  border: '1px solid #e2e8f0',
-                  background: '#ffffff',
-                  color: '#0b1220',
+                  border: isObsidian ? '1px solid rgba(255, 255, 255, 0.14)' : '1px solid #e2e8f0',
+                  background: isObsidian ? 'rgba(15, 23, 42, 0.85)' : '#ffffff',
+                  color: isObsidian ? '#e2e8f0' : '#0b1220',
                   fontSize: 11.5,
                   fontWeight: 700,
                   display: 'inline-flex',
@@ -106,12 +106,12 @@ export default function LandingNavbar() {
                 onClick={() => navigate('/')}
                 aria-label="Home"
                 style={{
-                  height: 32,
+                  height: 30,
                   padding: '0 9px',
                   borderRadius: 8,
-                  border: '1px solid #0b1220',
-                  background: '#0b1220',
-                  color: '#ffffff',
+                  border: isObsidian ? '1px solid rgba(251, 191, 36, 0.34)' : '1px solid #0b1220',
+                  background: isObsidian ? 'rgba(245, 158, 11, 0.14)' : '#0b1220',
+                  color: isObsidian ? '#fde68a' : '#ffffff',
                   fontSize: 11.5,
                   fontWeight: 700,
                   display: 'inline-flex',
@@ -250,6 +250,13 @@ export default function LandingNavbar() {
                   onClick={() => { setMobileMenuOpen(false); navigate('/folders'); }}
                 >
                   <Folder size={15} /> Folders
+                </button>
+                <button
+                  type="button"
+                  className="ln-mobile-action"
+                  onClick={() => { setMobileMenuOpen(false); navigate('/contact'); }}
+                >
+                  <Headphones size={15} /> Support
                 </button>
                 {canInstallApp && (
                   <button

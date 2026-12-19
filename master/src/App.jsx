@@ -45,7 +45,7 @@ function GlobalPaletteHost() {
 }
 
 function PageLoader() {
-  return <GlobeBrandLoader fullScreen message="Preparing Scraper Master…" subMessage="Calibrating multi-territory fleet telemetry" badge="Master Fleet · 5 Countries" />;
+  return <GlobeBrandLoader fullScreen message="Preparing Scraper Master…" subMessage="Calibrating multi-territory fleet telemetry" badge="Master Fleet · 11 Countries" />;
 }
 
 class ErrorBoundary extends React.Component {

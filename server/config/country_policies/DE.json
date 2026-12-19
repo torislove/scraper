@@ -1,0 +1,35 @@
+{
+  "country_code": "DE",
+  "country_name": "Germany",
+  "hierarchy_labels": {
+    "level1": "Country",
+    "level2": "Bundesland",
+    "level3": "Regierungsbezirk / Kreis",
+    "level4": "Stadt / Bezirk",
+    "level5": "Ortsteil / Stadtteil"
+  },
+  "urban_boundary_rules": {
+    "preferred_admin_levels": [8, 9, 10],
+    "exclude_place_tags_when_urban": ["hamlet", "isolated_dwelling"],
+    "default_include_outskirts": false,
+    "h3_default_resolution": 7,
+    "h3_max_resolution": 9
+  },
+  "postal_rules": {
+    "postal_system": "plz_de",
+    "regex": "\\b\\d{5}\\b",
+    "invalid_placeholders": ["00000", "99999"]
+  },
+  "phone_rules": {
+    "default_region": "DE",
+    "calling_code": "+49",
+    "legal_suffixes": ["gmbh", "ag", "kg", "ohg", "gbr", "ug", "ev"]
+  },
+  "noise_cleanup_rules": {
+    "suffix_strip_regex": "\\b(?:Kreisfreie Stadt|Landkreis)\\b",
+    "synthetic_label_banlist": [
+      "\\bgrid\\s*sector(?:\\s*\\d+)?\\b"
+    ],
+    "allowed_real_sector_cities": []
+  }
+}

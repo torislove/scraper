@@ -31,10 +31,12 @@ const CASES = [
   { cc: 'AE', city: 'Dubai', category: 'plumbers', lat: 25.2048, lng: 55.2708 }
 ];
 
+const ALL_11_SORTED = ['AE', 'AU', 'CA', 'DE', 'FR', 'GB', 'IE', 'IN', 'NZ', 'SG', 'US'];
+
 function checkMatrix() {
   const report = matrix.validateMatrix();
-  assert.strictEqual(report.ok, true, 'Engine matrix must cover all five markets');
-  assert.deepStrictEqual([...matrix.MARKETS].sort(), ['AE', 'AU', 'GB', 'IN', 'US']);
+  assert.strictEqual(report.ok, true, 'Engine matrix must cover all 11 sovereign markets');
+  assert.deepStrictEqual([...matrix.MARKETS].sort(), ALL_11_SORTED);
   for (const cc of matrix.MARKETS) {
     const entry = report.markets[cc];
     assert.ok(entry.zoneEngineCount >= 3, `${cc} needs at least 3 zone-layer engines, got ${entry.zoneEngineCount}`);
@@ -43,18 +45,18 @@ function checkMatrix() {
     assert.strictEqual(entry.covered, true);
   }
   // Country-specific directory routing must stay distinct.
-  assert.deepStrictEqual(matrix.marketsForEngine('yellowpages'), ['US']);
+  assert.deepStrictEqual([...matrix.marketsForEngine('yellowpages')].sort(), ['CA', 'US']);
   assert.deepStrictEqual(matrix.marketsForEngine('justdial'), ['IN']);
-  assert.deepStrictEqual(matrix.marketsForEngine('directory'), ['GB', 'AU', 'AE']);
-  assert.strictEqual(matrix.enginesForCountry('FR').length, 0, 'Unsupported market must return no engines');
-  console.log(`   ✅ engine matrix: ${Object.keys(matrix.ENGINES).length} engines across 5 markets`);
+  assert.deepStrictEqual([...matrix.marketsForEngine('directory')].sort(), ['AE', 'AU', 'DE', 'FR', 'GB', 'IE', 'NZ', 'SG']);
+  assert.strictEqual(matrix.enginesForCountry('XX').length, 0, 'Unsupported market must return no engines');
+  console.log(`   ✅ engine matrix: ${Object.keys(matrix.ENGINES).length} engines across 11 markets`);
 }
 
 function checkCountryRegistry() {
-  assert.deepStrictEqual(countryRegistry.getEnabledCountryCodes().sort(), ['AE', 'AU', 'GB', 'IN', 'US']);
-  assert.throws(() => countryRegistry.assertCountryEnabled('FR'), /not enabled/i);
-  assert.deepStrictEqual([...geo.ACTIVE_MARKETS].sort(), ['AE', 'AU', 'GB', 'IN', 'US']);
-  console.log('   ✅ country governance: exactly IN/US/GB/AU/AE enabled, FR rejected');
+  assert.deepStrictEqual(countryRegistry.getEnabledCountryCodes().sort(), ALL_11_SORTED);
+  assert.throws(() => countryRegistry.assertCountryEnabled('XX'), /not enabled/i);
+  assert.deepStrictEqual([...geo.ACTIVE_MARKETS].sort(), ALL_11_SORTED);
+  console.log('   ✅ country governance: all 11 nations enabled, unknown XX rejected');
 }
 
 function checkZonesAndBounds() {

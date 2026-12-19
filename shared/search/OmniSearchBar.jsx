@@ -14,7 +14,7 @@ import SearchPanel from './SearchPanel';
 import MobileSearchSheet from './MobileSearchSheet';
 import useIsMobileViewport from '../hooks/useIsMobileViewport';
 import useOmniSearch from './useOmniSearch';
-import { popularFor } from './popularSearches';
+import { popularFor, getCountryScopeLabel } from './popularSearches';
 import { API_URL } from '../utils/apiConfig';
 import './search.css';
 import { useUiTheme } from '../ui/uiTheme';
@@ -26,21 +26,6 @@ function defaultSuggest({ q, country: cc, signal, isMaster = false }) {
     .then((res) => (res.ok ? res.json() : { suggestions: [] }))
     .catch(() => ({ suggestions: [] }));
 }
-
-const MASTER_SCOPE = {
-  IN: 'State / UT · District',
-  US: 'State · County / Parish / Borough',
-  GB: 'Nation / Region · County / Metro Borough',
-  AU: 'State / Territory · Region / LGA',
-  AE: 'Emirate · Administrative Region'
-};
-const CLIENT_SCOPE = {
-  IN: 'City · Mandal · Ward',
-  US: 'City · County · ZIP',
-  GB: 'City · Borough · Postcode',
-  AU: 'City · Suburb · Postcode',
-  AE: 'City · District · Community'
-};
 
 export default function OmniSearchBar({
   edition = '',
@@ -85,11 +70,7 @@ export default function OmniSearchBar({
   } = search;
 
   const activeCountry = getCountryByCode(country);
-  const scopeText = `${activeCountry?.name || country} · ${
-    isMasterEdition
-      ? MASTER_SCOPE[country] || 'District · County · State'
-      : CLIENT_SCOPE[country] || 'City · Locality'
-  }`;
+  const scopeText = getCountryScopeLabel(activeCountry?.name || country, country, isMasterEdition);
   const sweepModeLabel = isMasterEdition ? 'Territory sweep' : 'City sweep';
 
   // Global "/" focuses the field on desktop or opens the sheet on mobile.

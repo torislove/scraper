@@ -16,16 +16,21 @@ const PLATFORM_LINKS = [
   { to: '/why-us', label: 'Why Scraper' },
   { to: '/google-maps-scraper', label: 'Google Maps Scraper' },
   { to: '/whatsapp-business-finder', label: 'WhatsApp Number Finder' },
-  { to: '/directory', label: '5-Country Directory' }
+  { to: '/directory', label: '11-Country Directory' }
 ];
 
 const MARKET_LINKS = [
-  { to: '/leads/in', label: 'India Business Leads (IN)' },
-  { to: '/leads/us', label: 'United States Leads (US)' },
-  { to: '/leads/gb', label: 'United Kingdom Leads (GB)' },
-  { to: '/leads/au', label: 'Australia Leads (AU)' },
-  { to: '/leads/ae', label: 'Dubai & UAE Leads (AE)' },
-  { to: '/compare/outscraper-alternative', label: 'Scraper vs Outscraper' }
+  { to: '/leads/in', label: 'India (IN)' },
+  { to: '/leads/us', label: 'United States (US)' },
+  { to: '/leads/gb', label: 'United Kingdom (GB)' },
+  { to: '/leads/au', label: 'Australia (AU)' },
+  { to: '/leads/ae', label: 'Dubai & UAE (AE)' },
+  { to: '/leads/ca', label: 'Canada (CA)' },
+  { to: '/leads/de', label: 'Germany (DE)' },
+  { to: '/leads/fr', label: 'France (FR)' },
+  { to: '/leads/ie', label: 'Ireland (IE)' },
+  { to: '/leads/nz', label: 'New Zealand (NZ)' },
+  { to: '/leads/sg', label: 'Singapore (SG)' }
 ];
 
 const LEGAL_LINKS = [
@@ -50,10 +55,10 @@ export default function LegalFooter({ isMaster = false }) {
               <span>{isMaster ? 'Scraper Master' : 'Scraper'}</span>
             </div>
             <p className="sc-footer__desc">
-              Every Zone. Every Number. Zero Noise. Made in India — public commercial-data indexing across India, US, UK, Australia &amp; UAE.
+              Every Zone. Every Number. Zero Noise. Made in India — public commercial-data indexing across 11 sovereign nations (IN, US, GB, AU, AE, CA, DE, FR, IE, NZ, SG).
             </p>
             <div className="sc-footer__compliance">
-              <Globe2 size={12} /> India DPDP · US CFAA · UK GDPR · AU APPs · UAE PDPL
+              <Globe2 size={12} /> DPDP · CFAA/CCPA · UK/EU GDPR · PIPEDA · APPs · PDPL · PDPA
             </div>
             <div style={{ marginTop: 4 }}>
               <SocialLinksBar compact />
@@ -72,8 +77,8 @@ export default function LegalFooter({ isMaster = false }) {
           </div>
 
           <div>
-            <div className="sc-footer__heading">Markets &amp; Guides</div>
-            <div className="sc-footer__list">
+            <div className="sc-footer__heading">11 Markets &amp; Guides</div>
+            <div className="sc-footer__list sc-footer__list--markets">
               {MARKET_LINKS.map((item) => (
                 <Link key={item.to} to={item.to} className="sc-footer__link">
                   {item.label}

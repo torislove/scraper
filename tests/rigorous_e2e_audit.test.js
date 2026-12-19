@@ -116,9 +116,9 @@ async function run() {
   assert.strictEqual(getOrLearnCategory('Starbucks', 'US'), null, 'Brands must not pollute adaptiveLearner');
   console.log('3. Google-level search parser, word-boundary brain, and brand shield verified.');
 
-  // 4. Strict 5-Country Default & Admin-Controlled Toggle + Admin Client Flows
-  assert.deepStrictEqual(countryRegistry.getEnabledCountryCodes().sort(), ['AE', 'AU', 'GB', 'IN', 'US']);
-  assert.throws(() => countryRegistry.assertCountryEnabled('FR'), /not enabled/i);
+  // 4. All 11 Countries Active + Admin-Controlled Toggle + Admin Client Flows
+  assert.deepStrictEqual(countryRegistry.getEnabledCountryCodes().sort(), ['AE', 'AU', 'CA', 'DE', 'FR', 'GB', 'IE', 'IN', 'NZ', 'SG', 'US']);
+  assert.throws(() => countryRegistry.assertCountryEnabled('XX'), /not enabled/i);
 
   const loginRes = auth.login({ email: 'admin@scraper.co.in', password: process.env.ADMIN_PASSWORD || 'admin123' });
   const authHdr = { Authorization: `Bearer ${loginRes.token}` };
@@ -128,28 +128,31 @@ async function run() {
   });
 
   try {
-    // Reject disabled country FR on /api/geo/resolve & /api/search/suggest
-    const frGeo = await req(server, 'GET', '/api/geo/resolve?city=Paris&country=FR');
-    assert.strictEqual(frGeo.status, 400);
-    const frSuggest = await req(server, 'GET', '/api/search/suggest?q=hospitals&country=FR');
-    assert.strictEqual(frSuggest.status, 400);
+    // Unknown country XX rejected on /api/geo/resolve & /api/search/suggest
+    const xxGeo = await req(server, 'GET', '/api/geo/resolve?city=Berlin&country=XX');
+    assert.strictEqual(xxGeo.status, 400);
+    const xxSuggest = await req(server, 'GET', '/api/search/suggest?q=hospitals&country=XX');
+    assert.strictEqual(xxSuggest.status, 400);
 
-    // Public active countries returns strictly 5 core markets initially
+    // Public active countries returns all 11 active countries initially
     const activeBefore = await req(server, 'GET', '/api/countries/active');
     assert.strictEqual(activeBefore.status, 200);
-    assert.strictEqual(activeBefore.json.activeCodes.length, 5);
+    assert.strictEqual(activeBefore.json.activeCodes.length, 11);
 
-    // Admin turns FR ON -> now accepted; then turns FR OFF cleanly
+    // Admin turns FR OFF -> rejected; then turns FR back ON -> 200
+    const toggleOff = await req(server, 'POST', '/api/admin/countries/FR/toggle', { headers: authHdr, body: { enabled: false } });
+    assert.strictEqual(toggleOff.status, 200);
+    assert.strictEqual(toggleOff.json.enabled, false);
+
+    const frSuggestDisabled = await req(server, 'GET', '/api/search/suggest?q=hospitals&country=FR');
+    assert.strictEqual(frSuggestDisabled.status, 400);
+
     const toggleOn = await req(server, 'POST', '/api/admin/countries/FR/toggle', { headers: authHdr, body: { enabled: true } });
     assert.strictEqual(toggleOn.status, 200);
     assert.strictEqual(toggleOn.json.enabled, true);
 
     const frSuggestEnabled = await req(server, 'GET', '/api/search/suggest?q=hospitals&country=FR');
     assert.strictEqual(frSuggestEnabled.status, 200);
-
-    const toggleOff = await req(server, 'POST', '/api/admin/countries/FR/toggle', { headers: authHdr, body: { enabled: false } });
-    assert.strictEqual(toggleOff.status, 200);
-    assert.strictEqual(toggleOff.json.enabled, false);
 
     // Admin country metrics returns leadsCount & mobileRate (no crash)
     const cMetrics = await req(server, 'GET', '/api/admin/metrics/countries', { headers: authHdr });

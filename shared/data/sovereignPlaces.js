@@ -86,7 +86,27 @@ export const CLIENT_CITY_GAZETTEER = [
   { name: 'Ajman', label: 'Ajman', state: 'Ajman Emirate', district: 'Ajman Emirate', country: 'AE', aliases: [] },
   { name: 'Fujairah', label: 'Fujairah', state: 'Fujairah Emirate', district: 'Fujairah Emirate', country: 'AE', aliases: [] },
   { name: 'Ras Al Khaimah', label: 'Ras Al Khaimah', state: 'Ras Al Khaimah Emirate', district: 'Ras Al Khaimah Emirate', country: 'AE', aliases: ['rak'] },
-  { name: 'Umm Al Quwain', label: 'Umm Al Quwain', state: 'Umm Al Quwain Emirate', district: 'Umm Al Quwain Emirate', country: 'AE', aliases: ['uaq'] }
+  { name: 'Umm Al Quwain', label: 'Umm Al Quwain', state: 'Umm Al Quwain Emirate', district: 'Umm Al Quwain Emirate', country: 'AE', aliases: ['uaq'] },
+  { name: 'Toronto', label: 'Toronto', state: 'Ontario', district: 'Toronto', country: 'CA', aliases: ['tornto', 'gta'] },
+  { name: 'Vancouver', label: 'Vancouver', state: 'British Columbia', district: 'Metro Vancouver', country: 'CA', aliases: ['vancuver'] },
+  { name: 'Montreal', label: 'Montreal', state: 'Quebec', district: 'Montreal', country: 'CA', aliases: ['montréal'] },
+  { name: 'Calgary', label: 'Calgary', state: 'Alberta', district: 'Calgary', country: 'CA', aliases: [] },
+  { name: 'Ottawa', label: 'Ottawa', state: 'Ontario', district: 'Ottawa', country: 'CA', aliases: [] },
+  { name: 'Berlin', label: 'Berlin', state: 'Berlin', district: 'Berlin', country: 'DE', aliases: [] },
+  { name: 'Munich', label: 'Munich', state: 'Bavaria', district: 'Upper Bavaria', country: 'DE', aliases: ['munic', 'münchen', 'muenchen'] },
+  { name: 'Hamburg', label: 'Hamburg', state: 'Hamburg', district: 'Hamburg', country: 'DE', aliases: [] },
+  { name: 'Frankfurt', label: 'Frankfurt', state: 'Hesse', district: 'Frankfurt am Main', country: 'DE', aliases: ['francfurt'] },
+  { name: 'Cologne', label: 'Cologne', state: 'North Rhine-Westphalia', district: 'Cologne', country: 'DE', aliases: ['köln', 'koeln'] },
+  { name: 'Paris', label: 'Paris', state: 'Île-de-France', district: 'Paris', country: 'FR', aliases: ['grand paris'] },
+  { name: 'Lyon', label: 'Lyon', state: 'Auvergne-Rhône-Alpes', district: 'Lyon', country: 'FR', aliases: [] },
+  { name: 'Marseille', label: 'Marseille', state: 'Provence-Alpes-Côte d\'Azur', district: 'Marseille', country: 'FR', aliases: [] },
+  { name: 'Dublin', label: 'Dublin', state: 'Leinster', district: 'Dublin', country: 'IE', aliases: [] },
+  { name: 'Cork', label: 'Cork', state: 'Munster', district: 'Cork', country: 'IE', aliases: [] },
+  { name: 'Galway', label: 'Galway', state: 'Connacht', district: 'Galway', country: 'IE', aliases: [] },
+  { name: 'Auckland', label: 'Auckland', state: 'Auckland', district: 'Auckland', country: 'NZ', aliases: [] },
+  { name: 'Wellington', label: 'Wellington', state: 'Wellington', district: 'Wellington', country: 'NZ', aliases: [] },
+  { name: 'Christchurch', label: 'Christchurch', state: 'Canterbury', district: 'Christchurch', country: 'NZ', aliases: [] },
+  { name: 'Singapore', label: 'Singapore', state: 'Singapore', district: 'Singapore', country: 'SG', aliases: ['singapoor', 'orchard', 'marina bay'] }
 ];
 
 const MASTER_EXTRA_TOKENS = [
@@ -120,7 +140,14 @@ const MASTER_EXTRA_TOKENS = [
   { token: 'kent', country: 'GB', label: 'Kent, England' },
   { token: 'new south wales', country: 'AU', label: 'New South Wales' },
   { token: 'victoria', country: 'AU', label: 'Victoria' },
-  { token: 'queensland', country: 'AU', label: 'Queensland' }
+  { token: 'queensland', country: 'AU', label: 'Queensland' },
+  { token: 'ontario', country: 'CA', label: 'Ontario' },
+  { token: 'british columbia', country: 'CA', label: 'British Columbia' },
+  { token: 'alberta', country: 'CA', label: 'Alberta' },
+  { token: 'bavaria', country: 'DE', label: 'Bavaria' },
+  { token: 'ile-de-france', country: 'FR', label: 'Ile-de-France' },
+  { token: 'leinster', country: 'IE', label: 'Leinster' },
+  { token: 'canterbury', country: 'NZ', label: 'Canterbury' }
 ];
 
 function matchWordBoundary(haystack, needle) {

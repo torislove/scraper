@@ -1,0 +1,37 @@
+{
+  "country_code": "CA",
+  "country_name": "Canada",
+  "hierarchy_labels": {
+    "level1": "Country",
+    "level2": "Province / Territory",
+    "level3": "Census Division / Regional Municipality",
+    "level4": "City / Town / Borough",
+    "level5": "Neighbourhood / Commercial District"
+  },
+  "urban_boundary_rules": {
+    "preferred_admin_levels": [8, 9, 10],
+    "exclude_place_tags_when_urban": ["hamlet", "isolated_dwelling"],
+    "default_include_outskirts": false,
+    "h3_default_resolution": 7,
+    "h3_max_resolution": 9
+  },
+  "postal_rules": {
+    "postal_system": "postal_ca",
+    "regex": "\\b([ABCEGHJ-NPRSTVXY]\\d[ABCEGHJ-NPRSTV-Z])\\s*(\\d[ABCEGHJ-NPRSTV-Z]\\d)\\b",
+    "normalize_upper": true,
+    "invalid_placeholders": ["00000", "A0A0A0"]
+  },
+  "phone_rules": {
+    "default_region": "CA",
+    "calling_code": "+1",
+    "legal_suffixes": ["inc", "ltd", "corp", "ulc", "llp"]
+  },
+  "noise_cleanup_rules": {
+    "suffix_strip_regex": "\\b(?:Unorganized|Regional Municipality)\\b",
+    "synthetic_label_banlist": [
+      "\\bgrid\\s*sector(?:\\s*\\d+)?\\b",
+      "\\b(?:north|south|east|west|central)(?:[-\\s]+(?:east|west))?\\s+sector(?:\\s*\\d+)?\\b"
+    ],
+    "allowed_real_sector_cities": []
+  }
+}

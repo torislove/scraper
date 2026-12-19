@@ -67,9 +67,9 @@ export default function CommandCenterHeader({
                 aria-label="Toggle workspace menu"
                 className="cc-icon-btn"
                 style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 10,
+                  width: 42,
+                  height: 42,
+                  borderRadius: 11,
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',

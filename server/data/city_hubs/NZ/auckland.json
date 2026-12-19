@@ -1,0 +1,18 @@
+{
+  "country": "NZ",
+  "city": "Auckland",
+  "aliases": ["tāmaki makaurau", "auckland region"],
+  "state": "Auckland",
+  "district": "Auckland",
+  "center": { "lat": -36.8485, "lng": 174.7633 },
+  "bounds": { "minLat": -37.02, "maxLat": -36.70, "minLng": 174.58, "maxLng": 174.96 },
+  "corridors": ["CBD & City Fringe", "North Shore", "East & South Auckland"],
+  "hubs": [
+    { "name": "Auckland CBD", "corridor": "CBD & City Fringe", "tier": 1, "lat": -36.8485, "lng": 174.7633, "radius_km": 1.6, "pincodes": ["1010"] },
+    { "name": "Newmarket", "corridor": "CBD & City Fringe", "tier": 1, "lat": -36.8698, "lng": 174.7779, "radius_km": 1.5, "pincodes": ["1023"] },
+    { "name": "Ponsonby", "corridor": "CBD & City Fringe", "tier": 1, "lat": -36.8548, "lng": 174.7453, "radius_km": 1.5, "pincodes": ["1011"] },
+    { "name": "Takapuna", "corridor": "North Shore", "tier": 1, "lat": -36.7879, "lng": 174.7731, "radius_km": 1.9, "pincodes": ["0622"] },
+    { "name": "Albany", "corridor": "North Shore", "tier": 1, "lat": -36.7285, "lng": 174.7067, "radius_km": 2.3, "pincodes": ["0632"] },
+    { "name": "Manukau", "corridor": "East & South Auckland", "tier": 2, "lat": -36.9929, "lng": 174.8799, "radius_km": 2.4, "pincodes": ["2104"] }
+  ]
+}

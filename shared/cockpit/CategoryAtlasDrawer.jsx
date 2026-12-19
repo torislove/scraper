@@ -167,7 +167,7 @@ export default function CategoryAtlasDrawer({ isOpen, onClose, country = 'IN', o
                 </span>
                 <div>
                   <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--lp-ink)' }}>
-                    5-Country Animated Services &amp; Stores Tree
+                    11-Country Animated Services &amp; Stores Tree
                   </div>
                   <div style={{ fontSize: 11.5, color: 'var(--lp-ink-3)' }}>
                     {activeCountry.name} ({activeCountry.currency}) · {activeCountry.paymentRail} · Click any branch or search leaf to populate search

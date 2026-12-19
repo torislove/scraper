@@ -19,16 +19,16 @@ export const PRIVACY_SECTIONS = [
   },
   {
     id: 'five-country-privacy',
-    heading: '2. Statutory Privacy Disclosures Across All 5 Sovereign Markets',
+    heading: '2. Statutory Privacy Disclosures Across All 11 Sovereign Countries',
     paragraphs: [
-      'We maintain transparent statutory disclosures aligned with the privacy statutes of every active market:'
+      'We maintain transparent statutory disclosures aligned with the privacy statutes of every active country (IN, US, GB, AU, AE, CA, DE, FR, IE, NZ, SG):'
     ],
     bullets: [
       'India (DPDP Act, 2023 & IT Act, 2000 Section 43A / IT Rules 2021): Subscribers act as Data Fiduciaries for exported leads; Scraper acts as Data Processor. Public business data relies on Section 3(c)(ii) (publicly made-available data). Any Data Principal or business owner may contact our Grievance Officer at support@scraper.co.in for correction, erasure, or delisting within 48 hours.',
-      'United States (California CCPA/CPRA, VCDPA, CPA, CTDPA, TDPSA): Scraper does NOT sell or share subscriber personal information for cross-context behavioral advertising. Residents may exercise Rights to Know, Correct, Delete, and Opt-Out via support@scraper.co.in or /opt-out without discrimination.',
-      'United Kingdom & EEA (UK GDPR / EU GDPR & Data Protection Act 2018): Account processing relies on Article 6(1)(b) (Contract); B2B public directory discovery relies on Article 6(1)(f) (Legitimate Interest) with Article 14 source transparency and immediate Article 21 Right to Object / Erasure (Article 17).',
-      'Australia (Privacy Act 1988 (Cth) & APPs 1–13): Commercial business records are handled in line with APPs 1, 5, 11 (security), and 12–13 (access/correction). Under APP 8, cloud infrastructure may operate in international hosting regions (US/EU/India) with TLS encryption.',
-      'United Arab Emirates (UAE Federal Decree-Law No. 45 of 2021 — PDPL): Public business contact indexing is restricted to B2B commercial use under controller/processor safeguards; data subjects may request correction, restriction, or erasure via support@scraper.co.in.'
+      'United States (California CCPA/CPRA, VCDPA, CPA, CTDPA, TDPSA) & Canada (PIPEDA / CASL): Scraper does NOT sell or share subscriber personal information for cross-context behavioral advertising. Subscribers & businesses may exercise Rights to Know, Correct, Delete, and Opt-Out via support@scraper.co.in or /opt-out without discrimination.',
+      'United Kingdom & European Union (UK GDPR, EU GDPR, DE BDSG, FR CNIL, IE DPC): Account processing relies on Article 6(1)(b) (Contract); B2B public directory discovery relies on Article 6(1)(f) (Legitimate Interest) with Article 14 source transparency and immediate Article 21 Right to Object / Erasure (Article 17).',
+      'Australia (Privacy Act 1988, APPs 1–13) & New Zealand (Privacy Act 2020): Commercial business records are handled in line with APP/IPP security & access safeguards.',
+      'UAE (Federal Decree-Law No. 45 of 2021 — PDPL) & Singapore (PDPA Business Contact Information): Public business contact indexing is restricted to B2B commercial use under controller/processor safeguards; data subjects may request correction, restriction, or erasure via support@scraper.co.in.'
     ]
   },
   {

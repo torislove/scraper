@@ -1101,7 +1101,7 @@ function buildCustomDomainFilters(lower = '') {
   const allTokens = [];
   for (const clause of clauses) {
     const normalizedClause = clause.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const rawWords = normalizedClause.split(/\s+/).map((w) => w.replace(/[^a-z0-9]/g, '')).filter(Boolean);
+    const rawWords = normalizedClause.split(/[\s-]+/).map((w) => w.replace(/[^a-z0-9]/g, '')).filter(Boolean);
     for (const w of rawWords) {
       if (w.length < 3 && !/^(?:ca|it|ac|ev|tv|hr|ai|pr|dj)$/i.test(w)) continue;
       allTokens.push(w);

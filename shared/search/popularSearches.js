@@ -35,6 +35,48 @@ export const POPULAR_SEARCHES = {
     { q: 'business setup consultants', c: 'Dubai' },
     { q: 'photographers', c: 'Sharjah' },
     { q: 'salons', c: 'Dubai' }
+  ],
+  CA: [
+    { q: 'dental clinics', c: 'Toronto' },
+    { q: 'plumbers', c: 'Vancouver' },
+    { q: 'law firms', c: 'Montreal' },
+    { q: 'real estate agents', c: 'Calgary' },
+    { q: 'accountants', c: 'Ottawa' }
+  ],
+  DE: [
+    { q: 'hospitals', c: 'Berlin' },
+    { q: 'dentists', c: 'Munich' },
+    { q: 'lawyers', c: 'Hamburg' },
+    { q: 'chartered accountants', c: 'Frankfurt' },
+    { q: 'restaurants', c: 'Cologne' }
+  ],
+  FR: [
+    { q: 'dental clinics', c: 'Paris' },
+    { q: 'restaurants', c: 'Lyon' },
+    { q: 'lawyers', c: 'Marseille' },
+    { q: 'bakery', c: 'Toulouse' },
+    { q: 'hotels', c: 'Nice' }
+  ],
+  IE: [
+    { q: 'hospitals', c: 'Dublin' },
+    { q: 'dental clinics', c: 'Cork' },
+    { q: 'lawyers', c: 'Galway' },
+    { q: 'plumbers', c: 'Limerick' },
+    { q: 'hotels', c: 'Dublin' }
+  ],
+  NZ: [
+    { q: 'plumbers', c: 'Auckland' },
+    { q: 'dental clinics', c: 'Wellington' },
+    { q: 'car repair', c: 'Christchurch' },
+    { q: 'builders', c: 'Hamilton' },
+    { q: 'cafes', c: 'Auckland' }
+  ],
+  SG: [
+    { q: 'dental clinics', c: 'Singapore' },
+    { q: 'chartered accountants', c: 'Singapore' },
+    { q: 'coaching centers', c: 'Singapore' },
+    { q: 'plumbers', c: 'Singapore' },
+    { q: 'restaurants', c: 'Singapore' }
   ]
 };
 
@@ -74,6 +116,33 @@ export const MASTER_POPULAR_SEARCHES = {
     { q: 'logistics companies', c: 'Sharjah Emirate, Sharjah' },
     { q: 'clinics', c: 'Al Ain Region, Abu Dhabi' },
     { q: 'contractors', c: 'Abu Dhabi' }
+  ],
+  CA: [
+    { q: 'dental clinics', c: 'Toronto, Ontario' },
+    { q: 'plumbers', c: 'Metro Vancouver, British Columbia' },
+    { q: 'law firms', c: 'Ontario' }
+  ],
+  DE: [
+    { q: 'hospitals', c: 'Berlin' },
+    { q: 'dentists', c: 'Bavaria' },
+    { q: 'accountants', c: 'Hesse' }
+  ],
+  FR: [
+    { q: 'dental clinics', c: 'Paris, Ile-de-France' },
+    { q: 'restaurants', c: 'Lyon' },
+    { q: 'hotels', c: 'Provence-Alpes-Cote d Azur' }
+  ],
+  IE: [
+    { q: 'hospitals', c: 'Dublin, Leinster' },
+    { q: 'solicitors', c: 'Cork, Munster' }
+  ],
+  NZ: [
+    { q: 'plumbers', c: 'Auckland' },
+    { q: 'builders', c: 'Wellington' }
+  ],
+  SG: [
+    { q: 'dental clinics', c: 'Singapore' },
+    { q: 'accountants', c: 'Central Region, Singapore' }
   ]
 };
 
@@ -81,6 +150,26 @@ export function popularFor(country = 'IN', edition = 'client') {
   const cc = String(country || 'IN').toUpperCase();
   const table = edition === 'master' ? MASTER_POPULAR_SEARCHES : POPULAR_SEARCHES;
   return table[cc] || table.IN;
+}
+
+const MASTER_SCOPE = {
+  IN: 'State / UT · District', US: 'State · County / Parish / Borough',
+  GB: 'Nation / Region · County / Metro Borough', AU: 'State / Territory · Region / LGA',
+  AE: 'Emirate · Administrative Region', CA: 'Province / Territory · Census Division',
+  DE: 'Bundesland · Kreis / Bezirk', FR: 'Région · Département',
+  IE: 'Province · County / Authority', NZ: 'Region · Territorial Authority', SG: 'Region · Planning Area'
+};
+const CLIENT_SCOPE = {
+  IN: 'City · Mandal · Ward', US: 'City · County · ZIP',
+  GB: 'City · Borough · Postcode', AU: 'City · Suburb · Postcode',
+  AE: 'City · District · Community', CA: 'City · Borough · FSA Postal',
+  DE: 'Stadt · Ortsteil · PLZ', FR: 'Ville · Arrondissement · Code Postal',
+  IE: 'City · District · Eircode', NZ: 'City · Suburb · Postcode', SG: 'Area · Subzone · 6-Digit Postal'
+};
+
+export function getCountryScopeLabel(countryName = 'India', code = 'IN', isMaster = false) {
+  const map = isMaster ? MASTER_SCOPE : CLIENT_SCOPE;
+  return `${countryName || code} · ${map[code] || (isMaster ? 'District · County · State' : 'City · Locality')}`;
 }
 
 export default POPULAR_SEARCHES;
