@@ -24,7 +24,7 @@ export async function probeLocalEngine(url) {
   return false;
 }
 
-export async function fetchJsonWithRetry(url, init, signal, maxRetries = 3) {
+export async function fetchJsonWithRetry(url, init, signal, maxRetries = 5) {
   let attempt = 0;
   const creds = init?.credentials || 'include';
   while (attempt <= maxRetries) {
@@ -33,15 +33,17 @@ export async function fetchJsonWithRetry(url, init, signal, maxRetries = 3) {
       const res = await fetch(url, { ...init, credentials: creds, signal });
       if (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) {
         if (attempt === maxRetries) return res;
-        const baseDelay = res.status === 429 ? 200 : 350;
-        await sleep(baseDelay * (attempt + 1) + Math.round(Math.random() * 180));
+        const retryAfterRaw = Number(res.headers?.get?.('retry-after') || 0);
+        const expDelay = Math.min(3500, (res.status === 429 ? 350 : 400) * (2 ** Math.min(3, attempt)));
+        const waitMs = retryAfterRaw > 0 ? Math.min(5000, retryAfterRaw * 1000) : expDelay;
+        await sleep(waitMs + Math.round(Math.random() * 240));
         attempt += 1;
         continue;
       }
       return res;
     } catch (err) {
       if (attempt === maxRetries || signal?.aborted) throw err;
-      await sleep(350 * (attempt + 1) + Math.round(Math.random() * 150));
+      await sleep(Math.min(3500, 350 * (attempt + 1)) + Math.round(Math.random() * 220));
       attempt += 1;
     }
   }

@@ -90,7 +90,7 @@ export function resolveUserHardwareProfile({
     if (tier === 'mobile_low') rawLanes = 3;
     else if (tier === 'mobile_pro') rawLanes = clamp(cpuCores, 4, isMaster ? 8 : 6);
     else if (tier === 'desktop_std') rawLanes = clamp(cpuCores, 6, isMaster ? 14 : 12);
-    else rawLanes = clamp(Math.max(12, cpuCores), isMaster ? 12 : 10, isMaster ? 24 : 20);
+    else rawLanes = clamp(Math.max(12, cpuCores), isMaster ? 14 : 12, isMaster ? 26 : 22);
   } else if (tier === 'mobile_low') {
     rawLanes = saveData ? 2 : 3;
   } else if (tier === 'mobile_pro') {
@@ -98,7 +98,7 @@ export function resolveUserHardwareProfile({
   } else if (tier === 'desktop_std') {
     rawLanes = clamp(cpuCores, 6, isMaster ? 14 : 12);
   } else {
-    rawLanes = clamp(Math.max(12, cpuCores), isMaster ? 12 : 10, isMaster ? 24 : 20);
+    rawLanes = clamp(Math.max(12, cpuCores), isMaster ? 14 : 12, isMaster ? 26 : 22);
   }
 
   const lanes = localEngineAvailable ? rawLanes : Math.min(planCap, rawLanes);

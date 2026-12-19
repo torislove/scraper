@@ -32,7 +32,7 @@ const CACHE_FILE = process.env.STORAGE_ROOT
   : path.resolve(__dirname, '../../../cache/geo_zones.json');
 const { haversineKm } = require('./osmPolygon');
 const { fetchQleverOsmZones, fetchOverpassWards, fetchWikipediaPlaces, isNoiseZoneLabel } = require('./externalHarvesters');
-const GEO_CACHE_VERSION = 14;
+const GEO_CACHE_VERSION = 15;
 const MAX_CACHE_ENTRIES = Number(process.env.MEMORY_LIMIT_MB || 512) <= 768 ? 10 : 32;
 
 const memoryCache = new Map();

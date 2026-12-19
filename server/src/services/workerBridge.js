@@ -75,6 +75,17 @@ async function resetAllOnWorker() {
   try { return await callWorker('/internal/admin/reset-all', 'POST', { confirmReset: 'CONFIRM_RESET' }, 12000); } catch (_) { return { ok: false }; }
 }
 
+async function startHubDeepRouted(launchHubDeepFn, payload) {
+  if (isApiProxy()) {
+    try {
+      return await callWorker('/internal/hub-deep/start', 'POST', payload, 8000);
+    } catch (_) {
+      return { launched: false, skipped: true };
+    }
+  }
+  return typeof launchHubDeepFn === 'function' ? launchHubDeepFn(payload) : { launched: false };
+}
+
 async function drainExportEnrichmentRouted(sessionId, countryCode = 'IN', timeoutMs = 3500) {
   if (isApiProxy()) {
     try {
@@ -208,6 +219,11 @@ function startWorkerControlServer({ orchestrator, startMasterSweep, folderStore,
           await handleZoneFetchInternal(fakeReq, wrappedRes, { overrideUid: authUid, skipWorkerProxy: true });
           return;
         }
+        if (cleanPath === '/internal/hub-deep/start' && req.method === 'POST') {
+          const { launchHubDeepScrape } = require('./hubDeepRunner');
+          const r = launchHubDeepScrape(body || {});
+          return send(200, r || { ok: true });
+        }
         if (cleanPath === '/internal/enrich/drain-export' && req.method === 'POST') {
           try {
             const { drainSessionEnrichment } = require('./leadEnricher');
@@ -282,6 +298,7 @@ module.exports = {
   startMasterSweepRouted,
   stopSweepRouted,
   drainExportEnrichmentRouted,
+  startHubDeepRouted,
   deleteFolderOnWorker,
   deleteAllFoldersOnWorker,
   resetAllOnWorker,

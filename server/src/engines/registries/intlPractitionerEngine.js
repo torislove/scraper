@@ -13,6 +13,7 @@ const { extractPhonesFromText } = require('../phoneUtils');
 const { isUnsafeLeadOrUrl } = require('../../taxonomy/safetyFilter');
 const { classifyQuery, passesUniversalPurityGate } = require('../../taxonomy/classifier');
 const { isEngineCircuitOpen, recordEngineResult } = require('../../services/engineHealthRegistry');
+const { postSidecarJson } = require('../sidecarPost');
 
 const REGISTRY_SPEC_ANCHOR_RE = /\b(dentist\w*|dental|orthodont\w*|endodont\w*|dermatolog\w*|cardiolog\w*|orthop[ae]d\w*|pediatr\w*|paediatr\w*|gyna?ecolog\w*|obstetr\w*|ophthalmolog\w*|neurolog\w*|neurosurg\w*|gastroenterolog\w*|urolog\w*|nephrolog\w*|oncolog\w*|endocrinolog\w*|diabetolog\w*|pulmonolog\w*|psychiatr\w*|psycholog\w*|otolaryngolog\w*|\bent\b|general\s*practitioner\w*|family\s*medicine|physiotherap\w*)\b/i;
 
@@ -92,20 +93,11 @@ async function scrapeIntlPractitioners({
       let html = '';
       for (const searchUrl of urls) {
         if (signal?.aborted) break;
-        const sidecarBase = (process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '');
         try {
-          const sRes = await fetch(`${sidecarBase}/fetch`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url: searchUrl, timeout: 6, unwrap: true }),
-            signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(7500)]) : AbortSignal.timeout(7500)
-          });
-          if (sRes.ok) {
-            const j = await sRes.json();
-            if (j?.text && (j.text.includes('b_algo') || j.text.includes('result__a'))) {
-              html = j.text;
-              break;
-            }
+          const j = await postSidecarJson('/fetch', { url: searchUrl, timeout: 6, unwrap: true }, 7500, signal);
+          if (j?.text && (j.text.includes('b_algo') || j.text.includes('result__a'))) {
+            html = j.text;
+            break;
           }
         } catch (_) {}
         const res = await fetch(searchUrl, {

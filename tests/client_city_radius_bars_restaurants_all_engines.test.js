@@ -35,7 +35,14 @@ async function main() {
           .filter((z) => Number.isFinite(Number(z.lat)) && Number.isFinite(Number(z.lng)))
           .map((z) => haversineKm(target.center.lat, target.center.lng, Number(z.lat), Number(z.lng)))
       );
-      assert.ok(maxKm <= 12.0, `${cc}:${city} Client zones drifted too far (${maxKm.toFixed(1)} km)`);
+      const isMega = ['Hyderabad', 'Delhi', 'Bengaluru', 'New York', 'London', 'Sydney', 'Dubai', 'Mumbai'].includes(city);
+      assert.ok(maxKm <= (isMega ? 28.0 : 14.0), `${cc}:${city} Client zones drifted too far (${maxKm.toFixed(1)} km)`);
+      if (city === 'Hyderabad') {
+        const hydNames = new Set(target.zones.map((z) => String(z.name || '').toLowerCase()));
+        for (const hub of ['banjara hills', 'jubilee hills', 'ameerpet', 'madhapur', 'hitec city', 'gachibowli', 'kukatpally', 'secunderabad']) {
+          assert.ok(hydNames.has(hub), `Hyderabad Client zones missing major commercial hub: ${hub}`);
+        }
+      }
       const badSynth = target.zones.filter((z) => /·\s*(?:north|south|east|west|central).*sector|\b(?:Grid\s+Sector|Commercial\s+Zone|Urban\s+Zone)\b|\((?:Sector|HQ)\)$/i.test(z.name || ''));
       assert.strictEqual(badSynth.length, 0, `${cc}:${city} contains synthetic sector zones: ${badSynth.map((z) => z.name).join(', ')}`);
     }

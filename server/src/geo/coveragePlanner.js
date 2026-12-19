@@ -53,6 +53,10 @@ function dedupeZones(candidates, cityName, countryCode = 'IN', includeOutskirts 
       .replace(/\bmazagaon\b/g, 'mazgaon')
       .replace(/\bgirgaum\b/g, 'girgaon')
       .replace(/\bvesava\b/g, 'versova')
+      .replace(/\bambarpet\b/g, 'amberpet')
+      .replace(/\bamirpet\b/g, 'ameerpet')
+      .replace(/\bkotapeta\b/g, 'kothapet')
+      .replace(/\bbowanpalli\b/g, 'bowenpally')
       .replace(/\bpeta\b/g, 'pet')
       .replace(/[^a-z0-9]/g, '');
     if (!key || lowClean === cleanCity) continue;
@@ -288,8 +292,11 @@ function dedupeByNormalizedName(zones = []) {
   return out;
 }
 
-function resolveCityTierLimits({ population = 0, realCount = 0, spanKm = 14, includeOutskirts = false } = {}) {
+const MEGA_METRO_RE = /\b(?:mumbai|delhi|new\s*delhi|bengaluru|bangalore|hyderabad|chennai|kolkata|pune|new\s*york|los\s*angeles|chicago|houston|london|sydney|melbourne|dubai)\b/i;
+
+function resolveCityTierLimits({ cityName = '', population = 0, realCount = 0, spanKm = 14, includeOutskirts = false } = {}) {
   const pop = Number(population || 0);
+  const isNamedMega = MEGA_METRO_RE.test(String(cityName || ''));
   if (includeOutskirts) {
     if (pop >= 1200000 || realCount >= 75 || spanKm >= 26) {
       return { tier: 'metro', maxUrbanRadiusKm: 32, minSpacingKm: 0.40, maxSmart: 180, maxAll: 320 };
@@ -299,12 +306,13 @@ function resolveCityTierLimits({ population = 0, realCount = 0, spanKm = 14, inc
     }
     return { tier: 'town', maxUrbanRadiusKm: 6.5, minSpacingKm: 0.25, maxSmart: 22, maxAll: 32 };
   }
-  // Client strict urban core + 5-10 km belt (giant 8M+ megacities capped at 11.5 km core footprint).
-  if (pop >= 8000000 || realCount >= 220) {
-    return { tier: 'metro', maxUrbanRadiusKm: 11.5, minSpacingKm: 0.35, maxSmart: 180, maxAll: 320 };
+  // Client urban envelope: compact Tier-2/3 cities keep 7.5-9.5km strict bounds (never drifting into neighboring towns like Prattipadu 17.6km out),
+  // while 3M+ / named megacities (Hyderabad, Bengaluru, Mumbai, Delhi, NY, London, Sydney, Dubai) preserve full 20.5km municipal corridors.
+  if (isNamedMega || pop >= 3000000 || realCount >= 140) {
+    return { tier: 'metro', maxUrbanRadiusKm: 20.5, minSpacingKm: 0.35, maxSmart: 180, maxAll: 320 };
   }
-  if (pop >= 1200000 || realCount >= 75 || spanKm >= 24) {
-    return { tier: 'metro', maxUrbanRadiusKm: 10.0, minSpacingKm: 0.35, maxSmart: 140, maxAll: 260 };
+  if (pop >= 1200000 || realCount >= 75) {
+    return { tier: 'metro', maxUrbanRadiusKm: 13.5, minSpacingKm: 0.35, maxSmart: 140, maxAll: 260 };
   }
   if ((pop >= 250000 && pop < 1200000) || (realCount >= 22 && realCount < 75)) {
     return { tier: 'city', maxUrbanRadiusKm: 9.5, minSpacingKm: 0.30, maxSmart: 60, maxAll: 110 };
@@ -370,8 +378,8 @@ function filterZonesToClientUrbanRadius(zones = [], center = null, { cityName = 
   const cLng = Number(center.lng);
   const core10Count = cleanReal.filter((z) => Number.isFinite(Number(z.lat)) && haversineKm(Number(z.lat), Number(z.lng), cLat, cLng) <= 10.5).length;
   const spanKm = bounds ? Math.max(Math.abs(bounds.maxLat - bounds.minLat) * 111, Math.abs(bounds.maxLng - bounds.minLng) * 95) : 14;
-  const limits = resolveCityTierLimits({ population, realCount: core10Count || cleanReal.length, spanKm, includeOutskirts: false });
-  const isWideMetro = Boolean(/\bmumbai\b/i.test(String(cityName || '')) && limits.tier === 'metro');
+  const limits = resolveCityTierLimits({ cityName, population, realCount: core10Count || cleanReal.length, spanKm, includeOutskirts: false });
+  const isWideMetro = Boolean(limits.tier === 'metro' && MEGA_METRO_RE.test(String(cityName || '')));
   const collarKm = limits.tier === 'town' ? 6.5 : (limits.tier === 'city' ? 8.5 : 10.0);
   const within = cleanReal.filter((z) => {
     const zLat = Number(z.lat);
@@ -394,8 +402,8 @@ function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geoj
   const realRaw = (Array.isArray(candidates) ? candidates : []).filter((c) => !isSyntheticGridZone(c));
   const spanKm = bounds ? Math.max(Math.abs(bounds.maxLat - bounds.minLat) * 111, Math.abs(bounds.maxLng - bounds.minLng) * 95) : 14;
   const roughCoreCount = realRaw.filter((c) => c && Number.isFinite(c.lat) && Number.isFinite(c.lng) && haversineKm(c.lat, c.lng, center.lat, center.lng) <= 10.5).length;
-  const limits = resolveCityTierLimits({ population, realCount: roughCoreCount, spanKm, includeOutskirts });
-  const isWideMetro = Boolean(/\bmumbai\b/i.test(String(cityName || '')) && limits.tier === 'metro');
+  const limits = resolveCityTierLimits({ cityName, population, realCount: roughCoreCount, spanKm, includeOutskirts });
+  const isWideMetro = Boolean(limits.tier === 'metro' && MEGA_METRO_RE.test(String(cityName || '')));
   const collarKm = limits.tier === 'town' ? 6.5 : (limits.tier === 'city' ? 8.5 : 10.0);
 
   const inside = realRaw.filter((c) => {
@@ -418,12 +426,15 @@ function buildCityZonePlan({ cityName, sectorBaseName = '', center, bounds, geoj
 
   let allClean = dedupeByNormalizedName(dedupeZones(inside, cityName, countryCode, includeOutskirts));
 
-  // Core-first priority ordering: genuine commercial hubs & central wards run FIRST
+  // Core-first priority ordering: curated commercial/hospital hubs run FIRST (#1..#42), then inner municipal suburbs/wards, then outer localities.
   allClean.sort((a, b) => {
+    const aCurated = a.source === 'curated' ? 1 : 0;
+    const bCurated = b.source === 'curated' ? 1 : 0;
+    if (aCurated !== bCurated) return bCurated - aCurated;
     const dA = haversineKm(a.lat, a.lng, center.lat, center.lng);
     const dB = haversineKm(b.lat, b.lng, center.lat, center.lng);
-    const aMajor = (a.source === 'curated' || MUNICIPAL_TAGS.has(a.placeTag) || Number(a.hubTier) === 1 || (a.weight || 0) >= 88) ? 1 : 0;
-    const bMajor = (b.source === 'curated' || MUNICIPAL_TAGS.has(b.placeTag) || Number(b.hubTier) === 1 || (b.weight || 0) >= 88) ? 1 : 0;
+    const aMajor = (MUNICIPAL_TAGS.has(a.placeTag) || Number(a.hubTier) === 1 || (a.weight || 0) >= 88) ? 1 : 0;
+    const bMajor = (MUNICIPAL_TAGS.has(b.placeTag) || Number(b.hubTier) === 1 || (b.weight || 0) >= 88) ? 1 : 0;
     const aInCore = dA <= coreRadiusKm ? 1 : 0;
     const bInCore = dB <= coreRadiusKm ? 1 : 0;
     if (aInCore !== bInCore) return bInCore - aInCore;

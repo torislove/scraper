@@ -70,8 +70,8 @@ export default function CommandCenter({ edition = EDITION_CONFIG }) {
     setFilterState((prev) => ({ ...prev, [key]: val }));
     const fMap = { query: 'setSearchQuery', whatsAppOnly: 'setWhatsappOnly', dmOnly: 'setDecisionMakerOnly', emailOnly: 'setEmailOnly', deepOnly: 'setDeepOnly', minRating: 'setMinRating', sort: 'setSortOrder' };
     if (fMap[key]) vault[fMap[key]](key === 'query' || key === 'sort' || key === 'minRating' ? val : Boolean(val));
-    if (key === 'phoneOnly') { vault.setMobileOnly(val); if (val) vault.setLandlineOnly(false); }
-    if (key === 'landlineOnly') { vault.setLandlineOnly(val); if (val) vault.setMobileOnly(false); }
+    if (key === 'phoneOnly') { vault.setPhoneOnly(val); if (val) { vault.setMobileOnly(false); vault.setLandlineOnly(false); } }
+    if (key === 'landlineOnly') { vault.setLandlineOnly(val); if (val) { vault.setMobileOnly(false); vault.setPhoneOnly(false); } }
     if (key === 'websiteOnly') { vault.setWebsiteOnly(val); if (val) vault.setNoWebsiteOnly(false); }
     if (key === 'noWebsiteOnly') { vault.setNoWebsiteOnly(val); if (val) vault.setWebsiteOnly(false); }
     if (key === 'primeOnly') { vault.setMobileOnly(val); vault.setMinRating(val ? 4 : 0); }

@@ -97,7 +97,7 @@ async function scrapeDirectGoogleMapsBatch({
   countryCode = 'IN',
   radius = 12000,
   maxPages = 6,
-  secondaryMaxPages = 2,
+  secondaryMaxPages = 4,
   concurrency = 6,
   signal,
   onLead
@@ -142,7 +142,7 @@ async function scrapeDirectGoogleMapsBatch({
           country: cc,
           maxPages,
           secondaryMaxPages
-        }, 32000, signal);
+        }, 38000, signal);
       });
       if (Array.isArray(batchRes?.leads)) {
         await ingest(batchRes.leads, (raw) => batch[Number(raw._queryIndex) || 0] || batch[0]);
@@ -165,7 +165,7 @@ async function scrapeDirectGoogleMapsBatch({
           radius,
           country: cc,
           maxPages: pagesForQuery
-        }, 26000, signal);
+        }, 30000, signal);
       });
 
       await ingest(res?.leads, () => cleanQ);

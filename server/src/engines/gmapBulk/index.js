@@ -56,7 +56,7 @@ async function runGmapBulkZoneBatch({
   baseCity,
   countryCode = 'IN',
   radius = 12000,
-  depth = 5,
+  depth = 8,
   concurrency = 4,
   timeoutMs = DEFAULT_CHUNK_TIMEOUT_MS,
   signal,
@@ -78,7 +78,7 @@ async function runGmapBulkZoneBatch({
     lng: zone?.lng ?? null
   }));
 
-  const maxPages = Math.max(1, Math.min(7, Number(depth) || 5));
+  const maxPages = Math.max(1, Math.min(12, Number(depth) || 8));
   const workers = Math.max(2, Math.min(10, Number(concurrency) || 4));
   const chunkTimeout = Math.max(10000, Number(timeoutMs) || DEFAULT_CHUNK_TIMEOUT_MS);
 

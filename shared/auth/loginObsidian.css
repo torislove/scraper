@@ -40,6 +40,25 @@
   color: #ffffff !important;
 }
 
+.login-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+}
+.login-hero-globe-bg {
+  position: absolute;
+  inset: -40px -20px -20px -40px;
+  opacity: 0.42;
+  pointer-events: none;
+  z-index: 0;
+  mask-image: radial-gradient(circle at 46% 42%, rgba(0, 0, 0, 0.95) 28%, transparent 78%);
+  -webkit-mask-image: radial-gradient(circle at 46% 42%, rgba(0, 0, 0, 0.95) 28%, transparent 78%);
+}
+.login-hero-content {
+  position: relative;
+  z-index: 1;
+}
+
 .login-eyebrow {
   background: rgba(255, 255, 255, 0.05) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;

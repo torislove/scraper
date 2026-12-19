@@ -26,9 +26,9 @@ const { translate: translateEdge } = require('../lanes');
 const { extractReduxState, isEstablishmentNode, mapDoctorEntity, mapEstablishmentEntity } = require('./practoState');
 const { PRACTO_ALL_SLUGS } = require('./practoTaxonomy');
 const { getLegacyDirectoryAlias } = require('../../geo/geoCanonical');
+const { postSidecarJson } = require('../sidecarPost');
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
-const SIDECAR = () => (process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '');
 const PROXY = () => process.env.PRACTO_PROXY_URL || process.env.SCRAPER_PROXY_URL || '';
 const UNIVERSE_CACHE = path.join(__dirname, '..', '..', '..', '..', 'cache', 'practo_universe.json');
 const UNIVERSE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -156,16 +156,9 @@ async function fetchViaSidecar(url, signal, proxy = '') {
   try {
     const body = { url, timeout: 20, impersonate: 'chrome124' };
     if (proxy) body.proxy = proxy;
-    const res = await fetch(`${SIDECAR()}/fetch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(35000)]) : AbortSignal.timeout(35000)
-    });
-    if (!res.ok) return null;
-    const data = await res.json().catch(() => null);
+    const data = await postSidecarJson('/fetch', body, 35000, signal);
     if (!data) return null;
-    return { status: Number(data.status_code || data.status || res.status), html: data.text || data.html || '' };
+    return { status: Number(data.status_code || data.status || 200), html: data.text || data.html || '' };
   } catch (_) {
     return null;
   }

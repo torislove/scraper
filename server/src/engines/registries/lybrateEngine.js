@@ -17,9 +17,9 @@ const { extractPhonesFromText } = require('../phoneUtils');
 const { isUnsafeLeadOrUrl } = require('../../taxonomy/safetyFilter');
 const { classifyQuery, passesUniversalPurityGate } = require('../../taxonomy/classifier');
 const { getLegacyDirectoryAlias } = require('../../geo/geoCanonical');
+const { postSidecarJson } = require('../sidecarPost');
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
-const SIDECAR = () => (process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '');
 const MAX_AREAS = 90;
 const AREA_CONCURRENCY = 3;
 
@@ -90,14 +90,7 @@ async function fetchHtml(url, signal) {
   } catch (_) {}
 
   try {
-    const res = await fetch(`${SIDECAR()}/fetch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, timeout: 18 }),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000)
-    });
-    if (!res.ok) return '';
-    const data = await res.json().catch(() => null);
+    const data = await postSidecarJson('/fetch', { url, timeout: 18 }, 30000, signal);
     return data?.text || data?.html || '';
   } catch (_) {
     return '';

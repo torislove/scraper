@@ -58,4 +58,67 @@ const k8s = fs.readFileSync(path.resolve(__dirname, '../deploy/k8s/production-st
 assert.ok(k8s.includes('HorizontalPodAutoscaler') && k8s.includes('tls-scrape-hpa') && k8s.includes('tls-enrich-hpa'));
 console.log('  [PASS] docker-compose.vps.yml (4 sidecars) + deploy/k8s/production-stack.yaml (HPAs) verified');
 
-console.log('ALL 6 MULTI-SIDECAR & ZERO-DROP CHECKS PASSED!');
+// 7. Verify all sidecar-backed engines & leadEnricher route via pooled postSidecarJson and stats work cleanly
+assert.ok(sp.pickTargetNode('/enrich/lead').origin === 'http://tls-enrich:5003', '/enrich/lead must isolate onto tls-enrich');
+const postStats = sp.getSidecarPostStats();
+assert.ok(postStats && typeof postStats.requests === 'number', 'getSidecarPostStats() must return clean stats without ReferenceError');
+for (const rel of [
+  '../server/src/engines/lanes.js',
+  '../server/src/engines/socialDork/index.js',
+  '../server/src/engines/serp/index.js',
+  '../server/src/engines/registries/practoEngine.js',
+  '../server/src/engines/registries/lybrateEngine.js',
+  '../server/src/engines/directories/indiaMart.js',
+  '../server/src/engines/justdial/mobileFetch.js',
+  '../server/src/services/leadEnricher.js'
+]) {
+  const src = fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
+  assert.ok(src.includes('postSidecarJson'), `${rel} must pool requests via postSidecarJson`);
+}
+console.log('  [PASS] All scraping engines & enricher pool across sidecarPost');
+
+// 8. Verify live SSE uram-* tracking + immediate onSessionBound hook + zero Zone-0/Zone-6 kill switches
+const sseMod = require('../server/src/sse');
+assert.strictEqual(typeof sseMod.trackActiveSession, 'function', 'sse.js must export trackActiveSession');
+const sseSrc = fs.readFileSync(path.resolve(__dirname, '../server/src/sse.js'), 'utf8');
+assert.ok(sseSrc.includes('isUramSession'), 'sse.js must recognize uram-*/ram-* startup sessions');
+const bridgeSrc = fs.readFileSync(path.resolve(__dirname, '../shared/utils/userRamStreamBridge.js'), 'utf8');
+assert.ok(bridgeSrc.includes('onSessionBound'), 'userRamStreamBridge must notify hooks via onSessionBound');
+const uramSrc = fs.readFileSync(path.resolve(__dirname, '../server/src/routes/userRamRoutes.js'), 'utf8');
+assert.ok(!uramSrc.includes("claimUniqueHubForSession(zoneSid, 'jdZones'") && !uramSrc.includes("claimUniqueHubForSession(zoneSid, 'regHubs'"), 'userRamRoutes must not cut off JD/Directories/Practo on Zone 0 or Zone 6');
+assert.ok(uramSrc.includes('startHubDeepRouted'), 'userRamRoutes must trigger worker-routed hubDeepRunner');
+
+// 9. Verify hubDeepRunner + workerBridge RPC exports
+const hubRunner = require('../server/src/services/hubDeepRunner');
+assert.strictEqual(typeof hubRunner.launchHubDeepScrape, 'function', 'hubDeepRunner must export launchHubDeepScrape');
+const wb = require('../server/src/services/workerBridge');
+assert.strictEqual(typeof wb.startHubDeepRouted, 'function', 'workerBridge must export startHubDeepRouted');
+console.log('  [PASS] Live SSE uram-* binding, hubDeepRunner & workerBridge RPC verified');
+
+// 10. Verify stopSweepRouted is module-scoped in server.js (no HTTP 500 ReferenceError) & retry hardening
+const srvSrc = fs.readFileSync(path.resolve(__dirname, '../server/server.js'), 'utf8');
+assert.ok(srvSrc.indexOf('stopSweepRouted') < srvSrc.indexOf('const handleStartScrape'), 'stopSweepRouted must be imported at module scope before route handlers');
+const wtSrc = fs.readFileSync(path.resolve(__dirname, '../shared/workers/workerTransport.js'), 'utf8');
+assert.ok(wtSrc.includes('maxRetries = 5') && wtSrc.includes('retry-after'), 'workerTransport must use >=5 retries + Retry-After backoff');
+const swSrc = fs.readFileSync(path.resolve(__dirname, '../shared/workers/scrapeOrchestratorWorker.js'), 'utf8');
+assert.ok(swSrc.includes("stJson.status === 'stopped'") && swSrc.includes('prevTries < 3'), 'scrapeOrchestratorWorker must verify 409 before aborting & allow 3 zone retries');
+
+// 11. Verify all 34 taxonomy umbrellas resolve via both key and label
+const { UMBRELLA_REGISTRY } = require('../server/src/taxonomy/umbrellas');
+const { getSubvectorsForQuery } = require('../server/src/taxonomy');
+for (const umb of UMBRELLA_REGISTRY) {
+  assert.ok((getSubvectorsForQuery(umb.label, 'IN') || []).length >= 2, `Umbrella label failed to expand: ${umb.label}`);
+}
+
+// 12. Verify landline contact filter, Contacts tile, PWA guard & login 3D globe
+const vaultSrc = fs.readFileSync(path.resolve(__dirname, '../client/src/v2/hooks/useLeadsVault.js'), 'utf8');
+assert.ok(vaultSrc.includes('phoneOnly') && vaultSrc.includes('setPhoneOnly'), 'useLeadsVault must expose phoneOnly (Mob + STD)');
+const zspSrc = fs.readFileSync(path.resolve(__dirname, '../shared/cockpit/ZonesSidePanel.jsx'), 'utf8');
+assert.ok(zspSrc.includes('Contacts') && zspSrc.includes('withPhone'), 'ZonesSidePanel must display Contacts (Mob + STD)');
+const pwaSrc = fs.readFileSync(path.resolve(__dirname, '../shared/utils/pwaRuntime.js'), 'utf8');
+assert.ok(pwaSrc.includes('if (window.__scraperInstallButtonMounted'), 'pwaRuntime must only call preventDefault when custom CTA mounted');
+const loginPaneSrc = fs.readFileSync(path.resolve(__dirname, '../shared/auth/LoginBrandPane.jsx'), 'utf8');
+assert.ok(loginPaneSrc.includes('HeroTelemetryGlobe'), 'LoginBrandPane must mount animated 3D HeroTelemetryGlobe');
+console.log('  [PASS] stop-all scope, zero-stop retry, 34-umbrella labels, landline Contacts & UI checks verified');
+
+console.log('ALL 12 MULTI-SIDECAR, ZERO-STOP, TAXONOMY & UI CHECKS PASSED!');

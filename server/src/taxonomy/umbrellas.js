@@ -420,7 +420,7 @@ const UMBRELLA_REGISTRY = [
     strictFilterRe: /(tents?|marquees?|shamiyanas?|shamianas?|stage\s*decor\w*|stage.*staging|event\s*staging|mandap\s*decor\w*|floral.*decor|light.*decor|lighting.*hire|led\s*light\s*rental|chair.*rental|seating\s*rental|chandelier.*rental|furniture\s*rental|linen\s*rental|party\s*(?:hire|rental)|event\s*(?:equipment|rental)|generator\s*rental|sound\s*system)/i,
     rejectRe: /(banquet\s*hall|hotel|hostel|hospital|clinic)/i,
     subcategoriesByCountry: {
-      IN: ['Tent House & Shamiyana Rentals', 'Mandap & Stage Decoration Contractors', 'Wedding Floral & Light Decoration', 'Plastic Chair, Table & Furniture Rentals', 'Generator & LED Light Rentals'],
+      IN: ['Tent House & Shamiyana Rentals', 'Mandap & Stage Decoration Contractors', 'Wedding Floral & Light Decoration', 'Plastic Chair, Table & Furniture Rentals', 'Generator & LED Light Rentals', 'Pandal & Waterproof German Hanger Rentals', 'Cooling Mist Fan & Event Seating Hire'],
       US: ['Party Tent & Canopy Rentals', 'Wedding & Event Stage Decorators', 'Chair, Table & Linen Rentals', 'Outdoor Lighting & Generator Hire'],
       GB: ['Marquee & Stretch Tent Hire', 'Wedding & Event Stage Decor', 'Table, Chair & Event Equipment Hire'],
       AU: ['Marquee & Party Hire', 'Event Staging & Lighting Hire', 'Chair, Table & Linen Rentals'],
@@ -435,7 +435,7 @@ const UMBRELLA_REGISTRY = [
     strictFilterRe: /(kirana|provision|grocery|general\s*store|supermarket|departmental|kiryana|milk\s*bar|dairy|corner\s*shop|convenience|baqala|minimart|deli|specialty\s*food|sp[aä]ti|[eé]picerie)/i,
     rejectRe: /(hospital|clinic|pharmacy|restaurant|hotel|computer|electrical)/i,
     subcategoriesByCountry: {
-      IN: ['Kirana & Provision Stores', 'General & Departmental Stores', 'Wholesale Grocery & Ration Dealers'],
+      IN: ['Kirana & Provision Stores', 'General & Departmental Stores', 'Wholesale Grocery & Ration Dealers', 'Supermarkets & Mini Marts', 'Organic Food & Dry Fruit Stores', 'Dairy Booths & Milk Parlours'],
       GB: ['Corner Shops & General Stores', 'Off-Licence & Convenience Stores'],
       US: ['Grocery & Convenience Stores', 'Deli & Specialty Food Stores'],
       AU: ['Convenience Stores & Milk Bars', 'Local Grocers & Supermarkets'],
@@ -472,8 +472,19 @@ function resolveUmbrella(query, countryCode = 'IN') {
   const stripped = clean.replace(/\s+(?:in|near|at|around)\s+[\w\s,.-]+$/i, '').trim();
   const code = String(countryCode || 'IN').toUpperCase();
 
+  const lowClean = clean.toLowerCase();
+  const lowStripped = stripped.toLowerCase();
+
   for (const item of UMBRELLA_REGISTRY) {
-    if (item.matchRe.test(clean) || (stripped && item.matchRe.test(stripped)) || clean.toLowerCase() === item.key.toLowerCase() || (stripped && stripped.toLowerCase() === item.key.toLowerCase())) {
+    const labelLow = String(item.label || '').toLowerCase();
+    const keyLow = String(item.key || '').toLowerCase();
+    if (
+      item.matchRe.test(clean)
+      || (stripped && item.matchRe.test(stripped))
+      || lowClean === keyLow
+      || (lowStripped && lowStripped === keyLow)
+      || (labelLow && (lowClean === labelLow || lowStripped === labelLow))
+    ) {
       const subs =
         item.subcategoriesByCountry[code] ||
         resolveIntlUmbrellaSubs(item.key, code) ||

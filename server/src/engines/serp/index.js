@@ -11,6 +11,7 @@ const { extractPhonesFromText } = require('../phoneUtils');
 const { serpSemaphore } = require('../../services/concurrency');
 const { isUnsafeLeadOrUrl, isValidBusinessEmail, SPAM_ARTICLE_TITLE_RE } = require('../../taxonomy/safetyFilter');
 const { classifyQuery, passesUniversalPurityGate } = require('../../taxonomy/classifier');
+const { postSidecarJson } = require('../sidecarPost');
 
 const SERP_STOP_TOKENS = new Set(['store', 'stores', 'shop', 'shops', 'service', 'services', 'repair', 'repairs', 'center', 'centre', 'centers', 'centres', 'firm', 'firms', 'company', 'companies', 'dealer', 'dealers', 'supplier', 'suppliers', 'club', 'clubs', 'house', 'mart', 'office']);
 const SPAM_QUESTION_TITLE_RE = /^(?:toothache\?|looking\s+for|need\s+a|where\s+to\s+find|how\s+to|top\s+\d+|best\s+\d+|list\s+of)\b/i;
@@ -47,7 +48,6 @@ function unwrapSerpUrl(rawUrl) {
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
 
-const SERP_SIDECAR = (process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '');
 let _tlsFallbackDownUntil = 0;
 
 // Bing answers a datacenter IP with HTTP 200 and a JS shell that contains no
@@ -80,17 +80,12 @@ async function directFetchHtml(url, timeoutMs, signal) {
 async function fetchViaTlsSidecar(url, timeoutMs, signal) {
   if (signal?.aborted || Date.now() < _tlsFallbackDownUntil) return '';
   try {
-    const res = await fetch(`${SERP_SIDECAR}/fetch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, timeout: Math.max(3, Math.ceil(timeoutMs / 1000)), unwrap: true }),
-      signal: combineAbort(Math.min(5000, timeoutMs + 1200), signal)
-    });
-    if (!res.ok) {
-      if (res.status === 404) _tlsFallbackDownUntil = Date.now() + 300000;
-      return '';
-    }
-    const data = await res.json();
+    const data = await postSidecarJson(
+      '/fetch',
+      { url, timeout: Math.max(3, Math.ceil(timeoutMs / 1000)), unwrap: true },
+      Math.min(6000, timeoutMs + 1500),
+      signal
+    );
     return typeof data?.text === 'string' ? data.text : '';
   } catch (_) {
     return '';

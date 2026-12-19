@@ -89,8 +89,8 @@ export default function CommandCenter() {
     }));
     const fMap = { query: 'setSearchQuery', source: 'setSourceFilter', whatsAppOnly: 'setWhatsappOnly', dmOnly: 'setDecisionMakerOnly', emailOnly: 'setEmailOnly', deepOnly: 'setDeepOnly', minRating: 'setMinRating', sort: 'setSortOrder' };
     if (fMap[key]) vault[fMap[key]](['query', 'source', 'minRating', 'sort'].includes(key) ? (val || (key === 'source' ? 'all' : key === 'sort' ? 'newest' : '')) : Boolean(val));
-    if (key === 'phoneOnly') { vault.setMobileOnly(val); if (val) vault.setLandlineOnly(false); }
-    if (key === 'landlineOnly') { vault.setLandlineOnly(val); if (val) vault.setMobileOnly(false); }
+    if (key === 'phoneOnly') { vault.setPhoneOnly(val); if (val) { vault.setMobileOnly(false); vault.setLandlineOnly(false); } }
+    if (key === 'landlineOnly') { vault.setLandlineOnly(val); if (val) { vault.setMobileOnly(false); vault.setPhoneOnly(false); } }
     if (key === 'websiteOnly') { vault.setWebsiteOnly(val); if (val) vault.setNoWebsiteOnly(false); }
     if (key === 'noWebsiteOnly') { vault.setNoWebsiteOnly(val); if (val) vault.setWebsiteOnly(false); }
     if (key === 'primeOnly') { vault.setMobileOnly(val); vault.setMinRating(val ? 4 : 0); }

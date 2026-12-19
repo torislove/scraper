@@ -152,8 +152,8 @@ function splitGmapZoneQueries(queries = [], zoneIndex = 0, opts = {}) {
     };
   }
 
-  const maxBulk = compactServer ? 8 : (isInnerCoreZone ? 14 : (isUltraHardware ? 13 : 11));
-  const maxDirect = compactServer ? 7 : (isInnerCoreZone ? 12 : (isUltraHardware ? 11 : 9));
+  const maxBulk = compactServer ? 8 : (isInnerCoreZone ? 18 : (isUltraHardware ? 16 : 14));
+  const maxDirect = compactServer ? 8 : (isInnerCoreZone ? 15 : (isUltraHardware ? 14 : 12));
   // Partition tail ~50/50 when tail fits within combined capacity so unpickedTail is never empty
   const halfTail = Math.ceil(tail.length / 2);
   const bulkTailCount = Math.min(Math.max(1, maxBulk - 1), tail.length <= (maxBulk + maxDirect - 2) ? halfTail : (maxBulk - 1));

@@ -98,7 +98,7 @@ async function runOrchestration(cfg) {
   const zones = Array.isArray(cfg.zones) ? [...cfg.zones] : [];
   const dynamicSubdivCap = cfg.isMaster ? Math.max(80, Math.min(360, Math.ceil(zones.length * 0.5))) : Math.max(48, Math.min(240, Math.ceil(zones.length * 0.75)));
   let dynamicSubdivAdded = 0;
-  const retriedZones = new Set();
+  const zoneRetryCounts = new Map();
   const knownZoneNames = new Set(zones.map((z) => String(z?.name || '').toLowerCase().trim()).filter(Boolean));
   const doneSet = new Set((Array.isArray(cfg.completedZoneIndices) ? cfg.completedZoneIndices : []).map(Number).filter((n) => Number.isInteger(n) && n >= 0));
   const pendingIndices = [];
@@ -261,10 +261,15 @@ async function runOrchestration(cfg) {
         }
 
         if (fetched.res.status === 409) {
-          stopped = true;
-          try { abortController?.abort(); } catch (_) {}
-          activeWorkersMap.delete(workerId);
-          break;
+          const stRes = await fetchJsonWithRetry(`${apiBase}/api/scrape/jobs/${encodeURIComponent(cfg.sessionId)}`, { headers }, signal, 1).catch(() => null);
+          const stJson = stRes?.ok ? await stRes.json().catch(() => null) : null;
+          if (stJson && (stJson.status === 'stopped' || stJson.stopReason === 'user_stopped')) {
+            stopped = true;
+            try { abortController?.abort(); } catch (_) {}
+            activeWorkersMap.delete(workerId);
+            break;
+          }
+          throw new Error('Zone session conflict retryable');
         }
         if (!fetched.res.ok) {
           throw new Error(`Zone HTTP ${fetched.res.status}`);
@@ -387,8 +392,9 @@ async function runOrchestration(cfg) {
         }
         activeWorkersMap.delete(workerId);
         if (!stopped && !signal.aborted) {
-          if (!retriedZones.has(zIdx)) {
-            retriedZones.add(zIdx);
+          const prevTries = zoneRetryCounts.get(zIdx) || 0;
+          if (prevTries < 3) {
+            zoneRetryCounts.set(zIdx, prevTries + 1);
             pendingIndices.push(zIdx);
           }
           self.postMessage({
@@ -464,28 +470,16 @@ async function runOrchestration(cfg) {
 
 self.onmessage = (ev) => {
   const msg = ev.data || {};
-  if (msg.type === 'START' && !running) {
-    runOrchestration(msg.config || {}).catch((err) => {
-      running = false;
-      self.postMessage({ type: 'ERROR', error: String(err?.message || err) });
-    });
-  } else if (msg.type === 'PAUSE') {
-    paused = true;
-    self.postMessage({ type: 'PAUSED' });
-  } else if (msg.type === 'RESUME') {
-    paused = false;
-    self.postMessage({ type: 'RESUMED' });
-  } else if (msg.type === 'STOP') {
-    stopped = true;
-    paused = false;
+  const status = msg.type;
+  if (status === 'START' && !running) {
+    runOrchestration(msg.config || {}).catch((err) => { running = false; self.postMessage({ type: 'ERROR', error: String(err?.message || err) }); });
+  } else if (status === 'PAUSE') { paused = true; self.postMessage({ type: 'PAUSED' }); }
+  else if (status === 'RESUME') { paused = false; self.postMessage({ type: 'RESUMED' }); }
+  else if (status === 'STOP') {
+    stopped = true; paused = false;
     try { abortController?.abort(); } catch (_) {}
-    for (const reader of activeReaders) {
-      try { reader.cancel().catch(() => {}); } catch (_) {}
-    }
+    for (const reader of activeReaders) { try { reader.cancel().catch(() => {}); } catch (_) {} }
     activeReaders.clear();
-  } else if (msg.type === 'BUILD_CSV') {
-    self.postMessage({ type: 'CSV_READY', jobId: msg.jobId, csv: buildCsv(msg.leads || []) });
-  } else if (msg.type === 'BUILD_VCARD') {
-    self.postMessage({ type: 'VCARD_READY', jobId: msg.jobId, vcf: buildVcf(msg.leads || []) });
-  }
+  } else if (status === 'BUILD_CSV') { self.postMessage({ type: 'CSV_READY', jobId: msg.jobId, csv: buildCsv(msg.leads || []) }); }
+  else if (status === 'BUILD_VCARD') { self.postMessage({ type: 'VCARD_READY', jobId: msg.jobId, vcf: buildVcf(msg.leads || []) }); }
 };

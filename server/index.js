@@ -31,13 +31,13 @@ let fatalCount = 0;
 
 process.on('unhandledRejection', (reason) => {
   fatalCount += 1;
-  const msg = reason && reason.stack ? reason.stack : String(reason);
+  const msg = process.env.DEBUG_SCRAPER === '1' && reason?.stack ? reason.stack : (reason?.message || String(reason || 'async_error'));
   console.error(`[Guard:${ROLE}] unhandledRejection #${fatalCount}:`, msg);
 });
 
 process.on('uncaughtException', (err) => {
   fatalCount += 1;
-  const msg = err && err.stack ? err.stack : String(err);
+  const msg = process.env.DEBUG_SCRAPER === '1' && err?.stack ? err.stack : (err?.message || String(err || 'runtime_error'));
   console.error(`[Guard:${ROLE}] uncaughtException #${fatalCount}:`, msg);
   // Hard-exit only on genuinely unrecoverable states; everything else keeps serving.
   if (err && (err.code === 'EADDRINUSE' || err.code === 'ERR_OUT_OF_MEMORY')) {
@@ -126,7 +126,7 @@ function startTurboReclaimer() {
           leaseCoordinator.applyEnrichedContactsToLead(task.leadId, task.sessionId, task.ownerUserId, clean, leadObj);
         }
       } catch (_) {}
-    }, 600, 24);
+    }, 250, 48);
   } catch (_) {}
 }
 

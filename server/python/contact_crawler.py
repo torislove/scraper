@@ -394,6 +394,8 @@ def crawl_single_website_contacts(raw_url, fetch_fn, is_public_fn, is_aggregator
 
 
 def crawl_websites_batch(urls, fetch_fn, is_public_fn, is_aggregator_fn, timeout=4.5, max_workers=8):
+    import time
+    from concurrent.futures import as_completed
     results = {}
     unique_urls = []
     seen = set()
@@ -413,7 +415,24 @@ def crawl_websites_batch(urls, fetch_fn, is_public_fn, is_aggregator_fn, timeout
             return target, extract_contacts_from_html_rich("")
 
     workers = max(1, min(int(max_workers or 8), len(unique_urls)))
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        for u, res in pool.map(_run_one, unique_urls):
-            results[u] = res
+    batch_deadline_sec = max(6.0, min(14.0, float(timeout or 4.5) * 2.3))
+    end_ts = time.monotonic() + batch_deadline_sec
+    pool = ThreadPoolExecutor(max_workers=workers)
+    try:
+        futures = {pool.submit(_run_one, u): u for u in unique_urls}
+        try:
+            for fut in as_completed(futures, timeout=batch_deadline_sec):
+                u = futures[fut]
+                try:
+                    _, res = fut.result(timeout=max(0.1, end_ts - time.monotonic()))
+                    results[u] = res
+                except Exception:
+                    results[u] = extract_contacts_from_html_rich("")
+        except Exception:
+            pass
+        for u in unique_urls:
+            if u not in results:
+                results[u] = extract_contacts_from_html_rich("")
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
     return results

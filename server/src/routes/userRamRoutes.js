@@ -38,10 +38,9 @@ const { snapLeadsToCleanZonesBatch, requestH3SubdivisionZones } = require('../se
 
 const { runGmapBulkZoneBatch } = require('../engines/gmapBulk');
 const { scrapeDirectGoogleMapsBatch } = require('../engines/gmapDirect');
-const { scrapeSovereignSingleZone, scrapeSovereignDirectory } = require('../engines/directories');
-const { scrapeJustdialTurbo } = require('../engines/justdial');
+const { scrapeSovereignSingleZone } = require('../engines/directories');
 const { scrapeSocialDorks } = require('../engines/socialDork');
-const { scrapeSovereignRegistries } = require('../engines/registries');
+const { launchHubDeepScrape } = require('../services/hubDeepRunner');
 const { queueLeadEnrichment } = require('../services/leadEnricher');
 
 const PLAN_RAM_LANES = { starter: 12, pro: 16, enterprise: 24, premium_server: 32 };
@@ -213,6 +212,7 @@ function registerUserRamRoutes(app) {
         ownerUserId: uid
       });
       folderStore.scheduleSave?.(true);
+      sse.trackActiveSession?.(sessionId, uid, Boolean(isMaster || plan.scope === 'district' || plan.scope === 'state'));
 
       if (reservation) {
         searchUsage.complete(uid, idempotencyKey, { sessionId, folderId: folder?.id || '' });
@@ -333,8 +333,30 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       const targetScope = String(claims.scope || zone.stage || (claims.m ? 'district' : 'city')).toLowerCase();
       const targetBounds = unpackCompactBounds(claims.b || b.bounds);
       const queries = Array.isArray(b.queries) && b.queries.length > 0
-        ? b.queries.map((q) => String(q || '').trim()).filter(Boolean).slice(0, 30)
+        ? b.queries.map((q) => String(q || '').trim()).filter(Boolean).slice(0, 45)
         : [claims.q || 'Businesses'];
+      const zoneHubCity = String(zone.searchLocation || zone.districtName || '').split(',')[0].replace(/\s+district$/i, '').trim() || city;
+
+      if (zoneSid && zoneHubCity && claimUniqueHubForSession(zoneSid, 'hubDeepStarted', zoneHubCity, 32)) {
+        sse.trackActiveSession?.(zoneSid, authCheck.uid, Boolean(claims.m));
+        workerBridge.startHubDeepRouted(launchHubDeepScrape, {
+          sessionId: zoneSid,
+          ownerUserId: authCheck.uid,
+          folderId: folderRow?.id || '',
+          city,
+          hubCity: zoneHubCity,
+          stateName: targetState,
+          districtName: zone.districtName || '',
+          country: cc,
+          query: claims.q || queries[0],
+          queries,
+          zones: folderRow?.zonesSnapshot || [zone],
+          bounds: packCompactBounds(targetBounds),
+          scope: targetScope,
+          isMaster: Boolean(claims.m),
+          timeoutMs: 110000
+        }).catch(() => {});
+      }
 
       // 1ms Cross-User Shared Redis Zone Cache hit (runs right on scraper-api before touching worker!)
       const zoneCacheKey = redisScheduler.buildZoneCacheKey({
@@ -382,8 +404,8 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       }
       untrackCtrl = trackZoneController(zoneSid, reqCtrl);
 
-      // Acquire weighted fair multi-user zone slot (28 global, 8/user under load, 16 burst when idle)
-      fairSlot = await redisScheduler.acquireFairSlot('zone', authCheck.uid, { signal: reqCtrl.signal, maxWaitMs: 14000 });
+      // Acquire weighted fair multi-user zone slot with generous backoff headroom under load
+      fairSlot = await redisScheduler.acquireFairSlot('zone', authCheck.uid, { signal: reqCtrl.signal, maxWaitMs: 25000 });
       if (!fairSlot?.acquired) {
         return res.status(429).json({ ok: false, error: 'scheduler_busy', retryable: true });
       }
@@ -391,7 +413,6 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       const specificity = classifyQuery(claims.q || queries[0], cc);
       const collected = [];
       const cacheCollected = [];
-      const deferredPhoneless = [];
       let emittedCount = 0;
       const seen = new Set();
       const engineStats = { gmapBulk: 0, gmapDirect: 0, directories: 0, justdialTurbo: 0, socialDorks: 0, registries: 0 };
@@ -444,11 +465,6 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
           norm.matchedSubcategory = resolvedSub;
           norm.subcategory = resolvedSub;
         }
-        const maxPhonelessQueue = isCompactServerRuntime() ? 4 : 12;
-        if (!norm.phone && !norm.mobilePhone && !norm.landlinePhone && deferredPhoneless.length < maxPhonelessQueue && (engineKey === 'directories' || engineKey === 'socialDorks' || engineKey === 'registries')) {
-          deferredPhoneless.push({ norm, engineKey });
-          return;
-        }
         emitAccepted(norm, engineKey);
       };
 
@@ -458,7 +474,7 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       const radiusM = Math.max(stageMinRadius, Math.min(12000, Math.round((Number(zone.radiusKm) || 2.5) * 1000)));
       const hardwareTier = String(b.hardwareTier || '');
       const compactServer = isCompactServerRuntime();
-      const isUltraHardware = !compactServer && hardwareTier === 'desktop_ultra';
+      const isUltraHardware = !compactServer && (hardwareTier === 'desktop_ultra' || Number(process.env.MEMORY_LIMIT_MB || 512) >= 4096);
       const isInnerCoreZone = zoneIndex < 16 || stageLow === 'hq_wards' || (Number.isFinite(Number(zone.radiusKm)) && Number(zone.radiusKm) <= 1.8);
       const dispatchPlan = planZoneEngineDispatch({
         category: claims.q || queries[0],
@@ -470,7 +486,7 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
         isUltraHardware,
         isInnerCoreZone
       });
-      const zoneHubCity = String(zone.searchLocation || zone.districtName || '').split(',')[0].replace(/\s+district$/i, '').trim() || city;
+      const isVillageZone = stageLow === 'villages';
       const tasks = [
         runGmapBulkZoneBatch({
           queries: dispatchPlan.bulkQueries,
@@ -478,9 +494,9 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
           baseCity: city,
           countryCode: cc,
           radius: radiusM,
-          depth: compactServer ? 5 : (isUltraHardware ? 7 : 6),
+          depth: compactServer ? 5 : (isUltraHardware ? 10 : 8),
           concurrency: compactServer ? 3 : (isUltraHardware ? 8 : 6),
-          timeoutMs: 22000,
+          timeoutMs: 26000,
           signal: zSignal,
           onLead: (r) => accept(r, 'gmapBulk')
         }).catch(() => []),
@@ -490,13 +506,13 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
           baseCity: city,
           countryCode: cc,
           radius: radiusM,
-          maxPages: compactServer ? 3 : 5,
-          secondaryMaxPages: compactServer ? 2 : 3,
+          maxPages: compactServer ? 3 : 6,
+          secondaryMaxPages: compactServer ? 2 : 4,
           concurrency: compactServer ? 3 : (isUltraHardware ? 6 : 5),
           signal: zSignal,
           onLead: (r) => accept(r, 'gmapDirect')
         }).catch(() => []),
-        runBoundedSecondary(zoneSid, 'directories', zSignal, 8500, (sig, hit) =>
+        runBoundedSecondary(zoneSid, 'directories', zSignal, 10000, (sig, hit) =>
           scrapeSovereignSingleZone({
             country: cc,
             ownerUserId: authCheck.uid,
@@ -511,76 +527,21 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
             onLead: (r) => { hit(); accept(r, 'directories'); }
           })
         ),
-        ...(dispatchPlan.runSocialDorks ? [
-          runBoundedSecondary(zoneSid, 'socialDorks', zSignal, 5500, (sig, hit) =>
+        ...(!isVillageZone && dispatchPlan.runSocialDorks ? [
+          runBoundedSecondary(zoneSid, 'socialDorks', zSignal, 8500, (sig, hit) =>
             scrapeSocialDorks({
-              category: queries[zoneIndex % queries.length],
+              category: queries[(zoneIndex * 2) % queries.length],
               location: (!zone.name || zone.placeTag === 'sector' || zone.source === 'polygon_grid' || /·|\bsector\b/i.test(zone.name))
                 ? zoneHubCity
                 : `${zone.name}, ${zoneHubCity}`,
               countryCode: cc,
-              maxPages: 1,
+              maxPages: 2,
               signal: sig,
               onLead: (r) => { hit(); accept(r, 'socialDorks'); }
             })
           )
         ] : [])
       ];
-
-      const jdZoneKey = `${zoneHubCity}|${String(zone.name || zoneIndex).trim().toLowerCase()}`;
-      const isJdZoneTrigger = zoneIndex === 0 || Boolean(b.isFirstBatchZone) || claimUniqueHubForSession(zoneSid, 'jdZones', jdZoneKey, 6);
-      const isRegHubTrigger = zoneIndex === 0 || Boolean(b.isFirstBatchZone) || claimUniqueHubForSession(zoneSid, 'regHubs', zoneHubCity, 25);
-      if (isJdZoneTrigger && cc === 'IN') {
-        tasks.push(
-          runBoundedSecondary(zoneSid, 'justdialTurbo', zSignal, 12000, (sig, hit) =>
-            scrapeJustdialTurbo({
-              category: claims.q || queries[0],
-              subcategories: queries,
-              city: zoneHubCity,
-              district: zone.districtName || '',
-              stateName: targetState,
-              targetBounds,
-              zones: [zone],
-              maxPages: 3,
-              signal: sig,
-              onLead: (r) => { hit(); accept(r, 'justdialTurbo'); }
-            })
-          )
-        );
-      }
-      if (isRegHubTrigger) {
-        tasks.push(
-          runBoundedSecondary(zoneSid, 'directoriesFull', zSignal, 9000, (sig, hit) =>
-            scrapeSovereignDirectory({
-              country: cc,
-              ownerUserId: authCheck.uid,
-              category: claims.q || queries[0],
-              subcategories: queries,
-              city: zoneHubCity,
-              district: zone.districtName || '',
-              bounds: targetBounds,
-              zones: [zone],
-              intentType: specificity.intentType || 'service',
-              signal: sig,
-              onLead: (r) => { hit(); accept(r, 'directories'); }
-            })
-          ),
-          runBoundedSecondary(zoneSid, 'registries', zSignal, 12000, (sig, hit) =>
-            scrapeSovereignRegistries({
-              category: claims.q || queries[0],
-              subcategories: queries,
-              city: zoneHubCity,
-              zones: [zone],
-              countryCode: cc,
-              maxResults: 200,
-              maxPages: 12,
-              deep: false,
-              signal: sig,
-              onLead: (r) => { hit(); accept(r, 'registries'); }
-            })
-          )
-        );
-      }
 
       let tier1RetryCount = 0;
       const isTier1Hub = Boolean(Number(zone.hubTier) === 1 || zone.source === 'curated');
@@ -617,41 +578,6 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
             }).catch(() => []);
           }
         }
-        if (deferredPhoneless.length > 0) {
-          if (!reqCtrl.signal.aborted) {
-            try {
-              const { lookupPlaceInGoogleMaps } = require('../engines/gmapDirect');
-              await Promise.race([
-                Promise.allSettled(deferredPhoneless.map(async (item) => {
-                  if (reqCtrl.signal.aborted) return;
-                  const found = await lookupPlaceInGoogleMaps({
-                    name: item.norm.name,
-                    locality: item.norm.locality || item.norm.area || zone.name,
-                    city: item.norm.city || zoneHubCity,
-                    lat: item.norm.lat ?? zone.lat ?? null,
-                    lng: item.norm.lng ?? zone.lng ?? null,
-                    country: cc
-                  }).catch(() => null);
-                  if (found && (found.phone || found.mobilePhone || found.landlinePhone)) {
-                    item.norm.phone = found.phone || item.norm.phone;
-                    item.norm.mobilePhone = found.mobilePhone || item.norm.mobilePhone;
-                    item.norm.landlinePhone = found.landlinePhone || item.norm.landlinePhone;
-                    item.norm.mobileVerified = found.mobileVerified || item.norm.mobileVerified;
-                    item.norm.isMobile = Boolean(found.isMobile || item.norm.isMobile);
-                    item.norm.whatsappLink = found.whatsappLink || item.norm.whatsappLink;
-                    item.norm.whatsappAvailable = Boolean(found.whatsappLink || found.mobilePhone || item.norm.whatsappAvailable);
-                    item.norm.phones = Array.from(new Set([...(item.norm.phones || []), ...(found.phones || []), found.phone].filter(Boolean)));
-                    item.norm.placeId = found.placeId || item.norm.placeId;
-                    item.norm.mapsLink = found.mapsLink || item.norm.mapsLink;
-                    item.norm.website = item.norm.website || found.website || '';
-                  }
-                })),
-                new Promise((resolve) => setTimeout(resolve, isCompactServerRuntime() ? 2600 : 3800))
-              ]);
-            } catch (_) {}
-          }
-          for (const item of deferredPhoneless) emitAccepted(item.norm, item.engineKey);
-        }
       };
 
       const abortPromise = new Promise((resolve) => {
@@ -670,14 +596,14 @@ async function handleZoneFetchInternal(req, res, { overrideUid = '', skipWorkerP
       }
 
       const gmapTotal = (Number(engineStats.gmapBulk) || 0) + (Number(engineStats.gmapDirect) || 0);
-      const needsSubdivision = Boolean(isInnerCoreZone && Number(zone.tileDepth || 0) < 1 && gmapTotal >= 45);
+      const needsSubdivision = Boolean(isInnerCoreZone && Number(zone.tileDepth || 0) < 1 && gmapTotal >= 38);
       let subdivisionZones = [];
       if (needsSubdivision && !timedOut && !reqCtrl.signal.aborted) {
         subdivisionZones = await requestH3SubdivisionZones(zone, {
           cityName: city,
           countryCode: cc,
           uniqueHits: gmapTotal,
-          maxChildren: 4
+          maxChildren: 6
         }).catch(() => []);
       }
       for (const [ek, cnt] of Object.entries(engineStats || {})) {
@@ -875,6 +801,7 @@ function registerUserRamTailRoutes(app) {
         // Flush SQLite WAL synchronously BEFORE pushing Redis enrich tasks so scraper-worker
         // never hits a 150ms write-buffer race and silently discards enriched contacts!
         try { store.flushSqliteWriteBuffer?.(); } catch (_) {}
+        sse.trackActiveSession?.(sid, ownerUserId, false);
         for (const lead of foldedReady) {
           sse.broadcastVendor(lead, sid, { ownerUserId });
         }

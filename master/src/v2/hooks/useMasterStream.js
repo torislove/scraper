@@ -289,7 +289,8 @@ export function useMasterStream({ onVendorReceived, onActivePoint, onSweepFinish
         setCurrentRun,
         setActivePoint,
         setSweepProgress,
-        finalizeIfTerminal
+        finalizeIfTerminal,
+        onSessionBound: (sid) => { if (sid) { setActiveStreamSessionId(sid); try { streamRef.current?.reconnect(); } catch (_) {} } }
       });
     }
     return workerBridgeRef.current;

@@ -8,8 +8,8 @@
  */
 
 const https = require('https');
-const http = require('http');
-const { justdialSemaphore, sharedHttpsAgent, localHttpAgent } = require('../../services/concurrency');
+const { justdialSemaphore, sharedHttpsAgent } = require('../../services/concurrency');
+const { postSidecarJson } = require('../sidecarPost');
 
 const RESULTS_URL = 'https://m.justdial.com/verticals/hotel/searchziva?source=2';
 const JD_SIDECAR = new URL(process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003');
@@ -138,40 +138,17 @@ function httpsPost(url, postBody, signal = null) {
  * already carries the upstream status_code (tls_engine.py), which the SSR
  * paging loop needs for 429/5xx backoff decisions. */
 function tlsSidecarFetch(targetUrl, timeoutSec = 8) {
-  return justdialSemaphore.run(() => new Promise((resolve) => {
+  return justdialSemaphore.run(async () => {
     try {
-      const payload = JSON.stringify({ url: targetUrl, timeout: timeoutSec });
-      const req = http.request({
-        hostname: JD_SIDECAR.hostname,
-        port: Number(JD_SIDECAR.port) || 5003,
-        path: '/fetch',
-        method: 'POST',
-        agent: localHttpAgent,
-        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) },
-        timeout: (timeoutSec + 2) * 1000
-      }, (res) => {
-        let body = '';
-        res.on('data', (c) => { body += c; });
-        res.on('end', () => {
-          try {
-            const parsed = JSON.parse(body);
-            resolve({
-              text: String(parsed?.text || parsed?.html || ''),
-              statusCode: Number(parsed?.status_code) || 0
-            });
-          } catch (_) {
-            resolve({ text: '', statusCode: 0 });
-          }
-        });
-      });
-      req.on('error', () => resolve({ text: '', statusCode: 0 }));
-      req.on('timeout', () => { req.destroy(); resolve({ text: '', statusCode: 0 }); });
-      req.write(payload);
-      req.end();
+      const parsed = await postSidecarJson('/fetch', { url: targetUrl, timeout: timeoutSec }, (timeoutSec + 2) * 1000);
+      return {
+        text: String(parsed?.text || parsed?.html || ''),
+        statusCode: Number(parsed?.status_code) || (parsed ? 200 : 0)
+      };
     } catch (_) {
-      resolve({ text: '', statusCode: 0 });
+      return { text: '', statusCode: 0 };
     }
-  }));
+  });
 }
 
 function tlsSidecarFetchText(targetUrl, timeoutSec = 8) {

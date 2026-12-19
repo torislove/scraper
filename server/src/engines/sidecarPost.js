@@ -240,7 +240,7 @@ function getSidecarPostStats() {
     ...stats,
     poolSize: SCRAPE_POOL.length,
     poolUrls: getPoolUrls(),
-    enrichNode: ENRICH_NODE ? ENRICH_NODE.origin : null,
+    enrichNode: ENRICH_POOL.length ? ENRICH_POOL[0].origin : null,
     inFlight: Object.fromEntries(nodeInFlight.entries()),
     errorStatuses: { ...errorStatuses }
   };

@@ -12,7 +12,7 @@
  *   translate  - Google Translate edge, one paced lane per target language
  */
 
-const SIDECAR = () => (process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '');
+const { postSidecarJson, getPoolUrls } = require('./sidecarPost');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 const LANGUAGES = ['hi', 'ta', 'te', 'bn', 'mr', 'gu', 'kn', 'ml'];
 
@@ -144,24 +144,17 @@ async function direct(url, { headers = {}, timeout = 15000, laneName = 'direct',
   return { ok: false, status: 0, body: '', lane: 'direct' };
 }
 
-/** Sidecar POST /fetch (curl_cffi impersonation). */
-async function sidecar(url, { headers = {}, timeout = 25, impersonate = 'chrome124', laneName = 'sidecar', interval = 35 } = {}) {
+/** Sidecar POST /fetch (curl_cffi impersonation pooled across all TLS_SIDECAR_URLS with failover). */
+async function sidecar(url, { headers = {}, timeout = 25, impersonate = 'chrome124', laneName = 'sidecar', interval = 15 } = {}) {
   try {
-    await pace(laneName, { minInterval: interval, cooldownMs: 8000, floorInterval: 20 });
-    const res = await fetch(`${SIDECAR()}/fetch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, headers, timeout, impersonate }),
-      signal: AbortSignal.timeout((timeout + 10) * 1000)
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      let retry = false;
-      try { retry = JSON.parse(body)?.retry === true; } catch (_) {}
-      if (!retry) { stats.sidecar.fail += 1; return { ok: false, status: res.status, body: '', lane: 'sidecar' }; }
-      return sidecar(url, { headers, timeout, impersonate, laneName, interval: interval * 2 });
+    const poolCount = Math.max(1, getPoolUrls().length);
+    const spacedInterval = poolCount > 1 ? Math.max(10, Math.round(interval / poolCount)) : interval;
+    await pace(laneName, { minInterval: spacedInterval, cooldownMs: 6000, floorInterval: 10 });
+    const data = await postSidecarJson('/fetch', { url, headers, timeout, impersonate }, (timeout + 10) * 1000);
+    if (!data) {
+      stats.sidecar.fail += 1;
+      return { ok: false, status: 503, body: '', lane: 'sidecar' };
     }
-    const data = await res.json();
     const status = Number(data.status_code || data.status || 0);
     note(laneName, status);
     if (status >= 200 && status < 300) stats.sidecar.ok += 1; else stats.sidecar.fail += 1;

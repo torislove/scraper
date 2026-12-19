@@ -114,10 +114,9 @@ export function initPwaRuntime({ isMaster = false } = {}) {
   ensureMeta('apple-mobile-web-app-title', isMaster ? 'Scraper Master' : 'Scraper');
 
   window.addEventListener('beforeinstallprompt', (e) => {
-    // Only suppress the browser mini-bar on routes with a dedicated custom Install button
-    // so Chrome never emits an orphaned beforeinstallprompt.preventDefault() warning.
-    const hasCustomButton = Boolean(window.__scraperInstallButtonMounted) || window.location.pathname === '/' || window.location.pathname.startsWith('/command');
-    if (hasCustomButton && !isStandaloneInstalled()) {
+    // Only call preventDefault() when a mounted custom Install trigger will consume prompt(),
+    // avoiding orphaned beforeinstallprompt.preventDefault() console warnings.
+    if (window.__scraperInstallButtonMounted && !isStandaloneInstalled()) {
       e.preventDefault();
     }
     deferredPrompt = e;

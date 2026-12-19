@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import { ArrowLeft, Check, ShieldCheck } from 'lucide-react';
 import { COUNTRIES } from '../data/countries';
 import { FlagSphere } from '../ui/FlagChip';
@@ -6,6 +6,8 @@ import ThemeTogglePill from '../ui/ThemeTogglePill';
 import { useUiTheme } from '../ui/uiTheme';
 import KineticTagline from '../ui/KineticTagline';
 import LoginVault3DStage from './LoginVault3DStage';
+
+const HeroTelemetryGlobe = lazy(() => import('../three/HeroTelemetryGlobe'));
 
 export function GoogleMark({ size = 18 }) {
   return (
@@ -142,34 +144,41 @@ export default function LoginBrandPane({ variant = 'client' }) {
 
   return (
     <section className="login-hero">
-      <LoginVault3DStage variant={variant} />
+      <div className="login-hero-globe-bg" aria-hidden="true">
+        <Suspense fallback={null}>
+          <HeroTelemetryGlobe />
+        </Suspense>
+      </div>
+      <div className="login-hero-content">
+        <LoginVault3DStage variant={variant} />
 
-      <span className="login-eyebrow">
-        <span className="login-eyebrow-dot" />
-        {copy.eyebrow}
-      </span>
+        <span className="login-eyebrow">
+          <span className="login-eyebrow-dot" />
+          {copy.eyebrow}
+        </span>
 
-      <KineticTagline edition={variant === 'master' ? 'master' : 'client'} variant="login" intervalMs={4600} />
+        <KineticTagline edition={variant === 'master' ? 'master' : 'client'} variant="login" intervalMs={4600} />
 
-      <ul className="login-points">
-        {copy.points.map(([head, body]) => (
-          <li key={head}>
-            <span className="login-point-icon"><Check size={13} strokeWidth={3} /></span>
-            <span>
-              <b>{head}</b>
-              <i>{body}</i>
+        <ul className="login-points">
+          {copy.points.map(([head, body]) => (
+            <li key={head}>
+              <span className="login-point-icon"><Check size={13} strokeWidth={3} /></span>
+              <span>
+                <b>{head}</b>
+                <i>{body}</i>
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="login-markets" aria-label="Five supported markets">
+          {COUNTRIES.map((c) => (
+            <span key={c.code} className={`login-market-chip ${c.code === 'IN' ? 'is-home' : ''}`}>
+              <FlagSphere code={c.code} size={18} active={c.code === 'IN'} />
+              {c.code}
             </span>
-          </li>
-        ))}
-      </ul>
-
-      <div className="login-markets" aria-label="Five supported markets">
-        {COUNTRIES.map((c) => (
-          <span key={c.code} className={`login-market-chip ${c.code === 'IN' ? 'is-home' : ''}`}>
-            <FlagSphere code={c.code} size={18} active={c.code === 'IN'} />
-            {c.code}
-          </span>
-        ))}
+          ))}
+        </div>
       </div>
     </section>
   );

@@ -346,9 +346,9 @@ function ZonesSidePanelInner({
             <div className="zsp-kpi-cell__label">Leads</div>
             <div className="zsp-kpi-cell__val is-amber">{Number(metrics?.total || 0).toLocaleString()}</div>
           </div>
-          <div className="zsp-kpi-cell" style={{ '--zsp-accent': '#34d399' }}>
-            <div className="zsp-kpi-cell__label">Mobiles</div>
-            <div className="zsp-kpi-cell__val is-emerald">{Number(metrics?.mobiles || 0).toLocaleString()}</div>
+          <div className="zsp-kpi-cell" style={{ '--zsp-accent': '#34d399' }} title={`${Number(metrics?.mobiles || 0).toLocaleString()} Mobiles + ${Number(metrics?.landlines || 0).toLocaleString()} STD Landlines`}>
+            <div className="zsp-kpi-cell__label">Contacts</div>
+            <div className="zsp-kpi-cell__val is-emerald">{Number(metrics?.withPhone ?? metrics?.mobiles ?? 0).toLocaleString()}</div>
           </div>
           <div className="zsp-kpi-cell" style={{ '--zsp-accent': '#38bdf8' }}>
             <div className="zsp-kpi-cell__label">WhatsApp</div>

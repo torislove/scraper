@@ -921,7 +921,8 @@ function pumpSocialQueue() {
           }
           if ((!lead.email || !lead.instagram || !lead.facebook || !lead.linkedin || !lead.youtube) && !stoppedSessions.has(sessionId) && (await isTlsSidecarHealthy())) {
             const safeSite = lead.website && !isSharedDirectoryHost(lead.website) ? lead.website : '';
-            const hunted = await postJson(`${(process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '')}/enrich/lead`, {
+            const { postSidecarJson } = require('../engines/sidecarPost');
+            const hunted = await postSidecarJson('/enrich/lead', {
               name: lead.name, locality: lead.locality, city: lead.city, country, website: safeSite
             }, 20000);
             if (!stoppedSessions.has(sessionId) && hunted?.success && hunted.lead && bingMatchesLeadIdentity(JSON.stringify(hunted.lead), lead) && applyHuntedToLead(lead, hunted.lead)) {

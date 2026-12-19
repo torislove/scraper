@@ -43,10 +43,10 @@ function getLocalZoneCacheDb() {
   }
 }
 
-const GLOBAL_ZONE_SLOTS = Math.max(4, Number(process.env.GLOBAL_ZONE_SLOTS || 36));
-const GLOBAL_ENRICH_SLOTS = Math.max(8, Number(process.env.GLOBAL_ENRICH_SLOTS || 64));
-const PER_USER_ZONE_BASE = Math.max(2, Number(process.env.PER_USER_ZONE_BASE || 6));
-const PER_USER_ZONE_BURST = Math.max(PER_USER_ZONE_BASE, Number(process.env.PER_USER_ZONE_BURST || 16));
+const GLOBAL_ZONE_SLOTS = Math.max(4, Number(process.env.GLOBAL_ZONE_SLOTS || 48));
+const GLOBAL_ENRICH_SLOTS = Math.max(8, Number(process.env.GLOBAL_ENRICH_SLOTS || 96));
+const PER_USER_ZONE_BASE = Math.max(2, Number(process.env.PER_USER_ZONE_BASE || 10));
+const PER_USER_ZONE_BURST = Math.max(PER_USER_ZONE_BASE, Number(process.env.PER_USER_ZONE_BURST || 24));
 const SLOT_LEASE_SEC = 45;
 const ZONE_CACHE_TTL_SEC = Math.max(3600, Number(process.env.ZONE_CACHE_TTL_SEC || 48 * 3600)); // 48h default (24-72h)
 const ZONE_PLAN_TTL_SEC = 7 * 24 * 3600; // 7-day city/district zone split cache (<10ms instant zones)

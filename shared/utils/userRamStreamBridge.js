@@ -69,7 +69,8 @@ export function createWorkerStreamBridge({
   setCurrentRun,
   setActivePoint,
   setSweepProgress,
-  finalizeIfTerminal
+  finalizeIfTerminal,
+  onSessionBound
 } = {}) {
   let activeOrchestrator = null;
   let startedAtMs = 0;
@@ -334,6 +335,7 @@ export function createWorkerStreamBridge({
     if (sid) activeBridgesBySession.set(sid, bridgeApi);
     if (activeSessionIdRef) activeSessionIdRef.current = sid;
     if (terminalSessionIdRef) terminalSessionIdRef.current = '';
+    if (sid) onSessionBound?.(sid);
     setCurrentRun?.({ ...data, runId: sid });
     setSweepProgress?.((prev) => ({
       ...prev,
@@ -387,6 +389,7 @@ export function createWorkerStreamBridge({
     if (sid) activeBridgesBySession.set(sid, bridgeApi);
     if (activeSessionIdRef) activeSessionIdRef.current = sid;
     if (terminalSessionIdRef) terminalSessionIdRef.current = '';
+    if (sid) onSessionBound?.(sid);
     setCurrentRun?.({ ...data, runId: sid });
     setScanning?.(true);
     setStopping?.(false);
@@ -473,25 +476,14 @@ export function createWorkerStreamBridge({
 
   function destroy() {
     const sid = String(activeSessionIdRef?.current || '');
-    if (stopFallbackTimer) {
-      clearTimeout(stopFallbackTimer);
-      stopFallbackTimer = null;
-    }
+    if (stopFallbackTimer) { clearTimeout(stopFallbackTimer); stopFallbackTimer = null; }
     flushLeadQueue(sid);
-    if (sid && activeBridgesBySession.get(sid) === bridgeApi) {
-      activeBridgesBySession.delete(sid);
-    }
+    if (sid && activeBridgesBySession.get(sid) === bridgeApi) activeBridgesBySession.delete(sid);
     activeOrchestrator?.destroy?.();
     activeOrchestrator = null;
   }
 
-  const bridgeApi = {
-    hasActiveWorker: () => Boolean(activeOrchestrator),
-    startSweepWithWorker,
-    resumeFolderWithWorker,
-    stopWorker,
-    destroy
-  };
+  const bridgeApi = { hasActiveWorker: () => Boolean(activeOrchestrator), startSweepWithWorker, resumeFolderWithWorker, stopWorker, destroy };
   return bridgeApi;
 }
 

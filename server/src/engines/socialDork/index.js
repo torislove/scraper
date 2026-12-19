@@ -12,6 +12,7 @@ const { serpSemaphore } = require('../../services/concurrency');
 const { isUnsafeLeadOrUrl, isValidBusinessEmail, SPAM_ARTICLE_TITLE_RE } = require('../../taxonomy/safetyFilter');
 const { classifyQuery, passesUniversalPurityGate } = require('../../taxonomy/classifier');
 const { isEngineCircuitOpen, recordEngineResult } = require('../../services/engineHealthRegistry');
+const { postSidecarJson } = require('../sidecarPost');
 
 const SOCIAL_STOP_TOKENS = new Set(['store', 'stores', 'shop', 'shops', 'service', 'services', 'repair', 'repairs', 'center', 'centre', 'centers', 'centres', 'firm', 'firms', 'company', 'companies', 'dealer', 'dealers', 'supplier', 'suppliers', 'club', 'clubs', 'house', 'mart']);
 
@@ -44,18 +45,11 @@ function unwrapSearchUrl(rawUrl) {
   return s;
 }
 
-async function fetchSidecarHtml(url, timeoutSec = 8) {
-  const sidecarBase = (process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '');
+async function fetchSidecarHtml(url, timeoutSec = 8, signal = null) {
   try {
-    const res = await fetch(`${sidecarBase}/fetch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      // unwrap decodes Bing ck/a redirects, otherwise every card URL stays on bing.com
-      body: JSON.stringify({ url, timeout: timeoutSec, unwrap: true }),
-      signal: AbortSignal.timeout(timeoutSec * 1000 + 1000)
-    });
-    if (!res.ok) return '';
-    const data = await res.json();
+    // unwrap decodes Bing ck/a redirects, otherwise every card URL stays on bing.com;
+    // postSidecarJson pools evenly across all TLS_SIDECAR_URLS containers with busy failover.
+    const data = await postSidecarJson('/fetch', { url, timeout: timeoutSec, unwrap: true }, timeoutSec * 1000 + 2000, signal);
     return typeof data?.text === 'string' ? data.text : '';
   } catch (_) {
     return '';

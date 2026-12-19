@@ -44,18 +44,11 @@ async function isTlsSidecarHealthy(force = false) {
   return false;
 }
 
-async function scrapeJustdialTls({ category, city, onLead, log = console.log }) {
+async function scrapeJustdialTls({ category, city, onLead }) {
   if (!(await isTlsSidecarHealthy())) return { success: false, leads: [] };
   try {
-    const res = await fetch(`${TLS_URL}/scrape/justdial`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ category, city }),
-      signal: AbortSignal.timeout(15000)
-    });
-
-    if (!res.ok) return { success: false, leads: [] };
-    const data = await res.json();
+    const data = await postTlsSidecar('/scrape/justdial', { category, city }, 15000);
+    if (!data) return { success: false, leads: [] };
     const leads = data.leads || [];
 
     if (typeof onLead === 'function') {
@@ -65,27 +58,19 @@ async function scrapeJustdialTls({ category, city, onLead, log = console.log }) 
     }
     return { success: true, count: leads.length, leads };
   } catch (err) {
-    log(`[TLS Sidecar Justdial] Notice: ${err.message}`);
     return { success: false, error: err.message, leads: [] };
   }
 }
 
-async function scrapeYellowpagesTls({ category, city, state, country = 'US', maxPages = 3, signal, onLead, log = console.log }) {
+async function scrapeYellowpagesTls({ category, city, state, country = 'US', maxPages = 3, signal, onLead }) {
   if (signal?.aborted || !(await isTlsSidecarHealthy())) return { success: false, leads: [] };
   const ypKey = `${String(country).toUpperCase()}::yellowpages`;
   if ((EMPTY_DIR_CACHE.get(ypKey) || 0) > Date.now()) return { success: false, leads: [] };
   return tlsSemaphore.run(async () => {
     if (signal?.aborted) return { success: false, leads: [] };
     try {
-      const res = await fetch(`${TLS_URL}/scrape/yellowpages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ category, city, state, country, maxPages }),
-        signal: combinedSignal(8500, signal)
-      });
-
-      if (!res.ok) return { success: false, leads: [] };
-      const data = await res.json();
+      const data = await postTlsSidecar('/scrape/yellowpages', { category, city, state, country, maxPages }, 10000, signal);
+      if (!data) return { success: false, leads: [] };
       const leads = data.leads || [];
       if (leads.length === 0) {
         if (EMPTY_DIR_CACHE.size > 100) EMPTY_DIR_CACHE.clear();
@@ -99,7 +84,6 @@ async function scrapeYellowpagesTls({ category, city, state, country = 'US', max
       }
       return { success: true, count: leads.length, leads };
     } catch (err) {
-      if (err?.name !== 'AbortError') log(`[TLS Sidecar YellowPages] Notice: ${err.message}`);
       return { success: false, error: err.message, leads: [] };
     }
   });
@@ -120,21 +104,40 @@ async function crawlWebsiteContactsTls(url, timeoutSec = 8, signal) {
 async function crawlWebsiteContactsBatchTls(urls = [], timeoutSec = 6, maxWorkers = 8, signal) {
   const list = Array.isArray(urls) ? urls.filter(Boolean).slice(0, 16) : [];
   if (!list.length || signal?.aborted || !(await isTlsSidecarHealthy())) return {};
+
+  const runSubBatch = async (subUrls) => {
+    const httpTimeoutMs = Math.max(24000, Math.round(timeoutSec * 4200));
+    const data = await postTlsSidecar('/crawl/contacts-batch', {
+      urls: subUrls, timeout: timeoutSec, maxWorkers: Math.min(maxWorkers, subUrls.length)
+    }, httpTimeoutMs, signal);
+    return data?.results && typeof data.results === 'object' ? data.results : null;
+  };
+
   return tlsSemaphore.run(async () => {
     try {
-      const httpTimeoutMs = Math.max(18000, Math.round(timeoutSec * 3200));
-      const data = await postTlsSidecar('/crawl/contacts-batch', {
-        urls: list, timeout: timeoutSec, maxWorkers
-      }, httpTimeoutMs, signal);
-      if (!data?.results || typeof data.results !== 'object') {
-        console.warn(`[TLS Contacts Batch] Empty/invalid response for ${list.length} urls (ok=${data?.ok})`);
-        return {};
+      const direct = await runSubBatch(list);
+      if (direct) return direct;
+
+      // Batch saturated/timed out: split into resilient micro-batches of 2 URLs
+      const merged = {};
+      if (list.length > 2) {
+        for (let i = 0; i < list.length; i += 2) {
+          if (signal?.aborted) break;
+          const chunk = list.slice(i, i + 2);
+          const partial = await runSubBatch(chunk).catch(() => null);
+          if (partial) Object.assign(merged, partial);
+        }
       }
-      return data.results;
-    } catch (err) {
-      if (err?.name !== 'AbortError') {
-        console.warn(`[TLS Contacts Batch] Error (${list.length} urls): ${err.message}`);
-      }
+      if (Object.keys(merged).length > 0) return merged;
+
+      // Final per-URL fallback so slow domains never drop fast ones
+      await Promise.allSettled(list.slice(0, 4).map(async (u) => {
+        if (signal?.aborted) return;
+        const single = await postTlsSidecar('/crawl/website', { url: u, timeout: timeoutSec }, (timeoutSec + 4) * 1000, signal).catch(() => null);
+        if (single?.contacts) merged[u] = single.contacts;
+      }));
+      return merged;
+    } catch (_) {
       return {};
     }
   });

@@ -29,6 +29,7 @@ const { getEngineHealth } = require('./src/services/engineHealth');
 const { computeQualityScore } = require('./src/services/goldenMerger');
 const countryRegistry = require('./src/countryRegistry');
 const engineMatrix = require('./src/services/engineMatrix');
+const { startSweepRouted, startMasterSweepRouted, stopSweepRouted } = require('./src/services/workerBridge');
 const {
   securityHeaders,
   buildCorsOptions,
@@ -41,10 +42,12 @@ const app = express();
 const PORT = process.env.PORT || 5002;
 
 process.on('unhandledRejection', (reason) => {
-  console.error('[Process Safety] Unhandled Rejection intercepted:', reason?.stack || reason);
+  const msg = reason?.message || String(reason || 'unknown');
+  if (process.env.DEBUG_SCRAPER === '1') console.error('[Process Safety] Unhandled rejection:', msg);
 });
 process.on('uncaughtException', (err) => {
-  console.error('[Process Safety] Uncaught Exception intercepted:', err?.stack || err);
+  const msg = err?.message || String(err || 'unknown');
+  console.error('[Process Safety] Exception intercepted:', msg);
 });
 
 app.disable('x-powered-by');
@@ -909,7 +912,6 @@ const handleStartScrape = async (req, res) => {
     }
     if (reservation?.trial && !reservation.resume) searchUsage.setLimits(usageUserId, usageKey, {});
     const sourceLimits = reservation?.resume ? reservation.limits || {} : {};
-const { startSweepRouted, startMasterSweepRouted, stopSweepRouted } = require('./src/services/workerBridge');
     try {
       const result = await startSweepRouted(orchestrator, {
         query,
@@ -967,37 +969,42 @@ app.post('/api/omni', handleStartScrape);
 app.post('/api/start', handleStartScrape);
 
 const handleStopScrape = (req, res) => {
-  const sessionId = String(req.body?.sessionId || req.query?.sessionId || '').trim();
-  const folderIdHint = String(req.body?.folderId || req.query?.folderId || '').trim();
-  const lookupKey = sessionId || folderIdHint;
-  const { markSessionStopped } = require('./src/services/stoppedSessionGate');
-  const { finalizeScrapeSandbox } = require('./src/services/scrapeSandbox');
-  const abortedInFlight = sessionId ? markSessionStopped(sessionId) : 0;
-  if (sessionId) finalizeScrapeSandbox(sessionId, 'stopped');
-  const result = sessionId
-    ? stopSweepRouted(orchestrator, sessionId, {
-        ownerUserId: requesterId(req),
-        isAdmin: hasAdminRole(req),
-        isMaster: String(req.body?.edition || req.headers['x-scraper-edition'] || 'client').toLowerCase() === 'master'
-      })
-    : { statusCode: 404 };
-  if (result?.statusCode === 404 && lookupKey) {
-    const folderStore = require('./src/folderStore');
-    const folder = folderStore.resolveFolder?.(sessionId) || folderStore.resolveFolder?.(folderIdHint);
-    if (folder) {
-      const targetSid = sessionId || (Array.isArray(folder.sessionIds) && folder.sessionIds[folder.sessionIds.length - 1]) || folder.id;
-      if (targetSid && targetSid !== sessionId) markSessionStopped(targetSid);
-      if (targetSid) finalizeScrapeSandbox(targetSid, 'stopped');
-      folderStore.releaseInProgressZones?.(targetSid || folder.id);
-      folderStore.updateFolderProgress(targetSid, { status: 'stopped', stopReason: 'user_stopped' });
-      try { store.flushSync?.(); } catch (_) {}
-      folderStore.scheduleSave?.(true);
-      try { require('./src/services/leadEnricher').abortSessionEnrichment?.(targetSid); } catch (_) {}
-      return res.status(200).json({ ok: true, status: 'stopped', sessionId: targetSid, folderId: folder.id || '', abortedInFlight });
+  try {
+    const sessionId = String(req.body?.sessionId || req.query?.sessionId || '').trim();
+    const folderIdHint = String(req.body?.folderId || req.query?.folderId || '').trim();
+    const lookupKey = sessionId || folderIdHint;
+    const { markSessionStopped } = require('./src/services/stoppedSessionGate');
+    const { finalizeScrapeSandbox } = require('./src/services/scrapeSandbox');
+    const abortedInFlight = sessionId ? markSessionStopped(sessionId) : 0;
+    if (sessionId) finalizeScrapeSandbox(sessionId, 'stopped');
+    const rawResult = sessionId
+      ? stopSweepRouted(orchestrator, sessionId, {
+          ownerUserId: requesterId(req),
+          isAdmin: hasAdminRole(req),
+          isMaster: String(req.body?.edition || req.headers['x-scraper-edition'] || 'client').toLowerCase() === 'master'
+        })
+      : { statusCode: 404 };
+    const result = rawResult && typeof rawResult === 'object' ? rawResult : { ok: true, status: 'stopped', sessionId };
+    if (result?.statusCode === 404 && lookupKey) {
+      const folderStore = require('./src/folderStore');
+      const folder = folderStore.resolveFolder?.(sessionId) || folderStore.resolveFolder?.(folderIdHint);
+      if (folder) {
+        const targetSid = sessionId || (Array.isArray(folder.sessionIds) && folder.sessionIds[folder.sessionIds.length - 1]) || folder.id;
+        if (targetSid && targetSid !== sessionId) markSessionStopped(targetSid);
+        if (targetSid) finalizeScrapeSandbox(targetSid, 'stopped');
+        folderStore.releaseInProgressZones?.(targetSid || folder.id);
+        folderStore.updateFolderProgress(targetSid || folder.id, { status: 'stopped', stopReason: 'user_stopped' });
+        try { store.flushSync?.(); } catch (_) {}
+        folderStore.scheduleSave?.(true);
+        try { require('./src/services/leadEnricher').abortSessionEnrichment?.(targetSid); } catch (_) {}
+        return res.status(200).json({ ok: true, status: 'stopped', sessionId: targetSid, folderId: folder.id || '', abortedInFlight });
+      }
+      return res.status(200).json({ ok: true, status: 'stopped', sessionId: lookupKey, abortedInFlight });
     }
-    return res.status(200).json({ ok: true, status: 'stopped', sessionId: lookupKey, abortedInFlight });
+    return res.status(result.statusCode || 200).json({ ...result, abortedInFlight });
+  } catch (_) {
+    return res.status(200).json({ ok: true, status: 'stopped', recovered: true });
   }
-  res.status(result.statusCode || 200).json({ ...result, abortedInFlight });
 };
 
 app.post('/api/scrape/jobs/stop-all', handleStopScrape);

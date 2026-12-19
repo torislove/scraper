@@ -160,7 +160,11 @@ function addClient(req, res, opts = {}) {
       } else {
         const leads = store.getVendorsBySession(sessionId);
         const sweepTsMatch = /^sweep_(\d+)_/i.exec(sessionId);
-        const isFreshStartupSession = Boolean(sweepTsMatch && (Date.now() - Number(sweepTsMatch[1])) < 30000);
+        const isUramSession = /^(?:uram|ram)[-_]/i.test(sessionId);
+        const isFreshStartupSession = isUramSession || Boolean(sweepTsMatch && (Date.now() - Number(sweepTsMatch[1])) < 30000);
+        if (isUramSession) {
+          trackActiveSession(sessionId, viewerId, Boolean(opts.isMaster));
+        }
         if (leads.length > 0 && leads.some((l) => String(l.ownerUserId || '') !== String(viewerId))) {
           expiredSessionId = sessionId;
           sessionId = null;
@@ -315,6 +319,12 @@ function initPubSubFanout() {
   } catch (_) {}
 }
 
+function trackActiveSession(sessionId, ownerUserId = 'default', isMaster = false) {
+  const sid = String(sessionId || '').trim();
+  if (!sid) return;
+  remoteActiveSessions.set(sid, { ownerUserId: String(ownerUserId || 'default'), isMaster: Boolean(isMaster), updatedAt: Date.now() });
+}
+
 function broadcast(eventType, data, audience = null) {
   deliverLocal(eventType, data, audience);
   if (eventType === 'heartbeat' || eventType === 'telemetry') return;
@@ -393,6 +403,7 @@ function getClientStats() {
 module.exports = {
   addClient,
   initPubSubFanout,
+  trackActiveSession,
   registerTelemetryProvider,
   registerActiveSessionResolver,
   broadcast,

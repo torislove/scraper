@@ -11,6 +11,7 @@ const { normalizeLead } = require('../contract');
 const { isTlsSidecarHealthy } = require('../tlsSidecar');
 const { classifyQuery, passesUniversalPurityGate } = require('../../taxonomy/classifier');
 const { isEngineCircuitOpen, recordEngineResult } = require('../../services/engineHealthRegistry');
+const { postSidecarJson } = require('../sidecarPost');
 
 const IM_CAT_SLUGS = [
   [/\bpaint|enamel|emulsion|distemper|primer|wall\s*putty|waterproof/i, ['paints', 'wall-paint', 'decorative-paints', 'waterproofing-chemicals']],
@@ -72,16 +73,8 @@ function buildCategorySlugs(category, subcategories = []) {
 }
 
 async function fetchSidecarPage(url) {
-  const base = (process.env.TLS_SIDECAR_URL || 'http://127.0.0.1:5003').replace(/\/+$/, '');
   try {
-    const res = await fetch(`${base}/fetch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, timeout: 7 }),
-      signal: AbortSignal.timeout(9000)
-    });
-    if (!res.ok) return '';
-    const json = await res.json();
+    const json = await postSidecarJson('/fetch', { url, timeout: 7 }, 9500);
     return json?.status_code === 200 ? String(json.text || '') : '';
   } catch (_) {
     return '';
